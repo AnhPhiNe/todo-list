@@ -155,3 +155,29 @@
 .pg-goals .gT~.conf{margin:12px 0 16px}
 @media (hover:hover){.pg-goals .gXoa:hover{color:#ffb3a2!important}}
 @media (max-width:900px){.pg-goals .gT .gBut svg{display:none}.pg-goals .gT .gBut{padding:0 10px!important}}
+.pg-goals .gDong i{font-style:normal}
+
+/* ===== điện thoại (23/12): thanh trên cố định, mỗi phần một tấm riêng, vòng tích thẳng hàng với chữ ===== */
+@media (max-width:900px){
+  .pg-goals .det .gT h2{font-size:31px}
+  .pg-goals .gDich{margin-top:4px;font-size:19px}
+  .pg-goals .gDong{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 14px;margin:12px 0 12px!important;font-size:16px;color:#f1eaf6}
+  .pg-goals .gDong i{display:none}
+  .pg-goals .gDong b{order:9;flex:1 0 100%;font-size:15px;font-weight:500}
+  .pg-goals .det>.pb{height:8px}
+  .pg-goals .gKeO{margin-top:18px;padding:14px 16px 16px;border-radius:18px;background:#ffffff12;box-shadow:inset 0 0 0 1px #ffffff1c}
+  .pg-goals .gKe{margin:0;gap:4px 8px}
+  .pg-goals .gKe>.tk{margin-left:0}
+  .pg-goals .gKeT b{font-size:23px}
+  .pg-goals .gKeN{padding-left:0;margin-top:10px;gap:10px}
+  .pg-goals .gKeN>*{min-height:48px}
+  .pg-goals .gCols{margin-top:14px;border-top:0}
+  .pg-goals .gMain{padding:0 16px;border-radius:18px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff17}
+  .pg-goals .gMain .tsk{margin-left:0}
+  .pg-goals .det .stgHd{min-height:58px}
+  .pg-goals .det .stgHd .val{font-size:14.5px}
+  .pg-goals .det .stg .tasks .tsk{min-height:50px}
+  .pg-goals .gSide{margin:14px 0 0;padding:16px;gap:16px;border-top:0;border-radius:18px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff17}
+  .pg-goals .gSide .pb{height:6px}
+}
+@media (max-width:360px){.pg-goals .gKeN>*{min-width:0;padding:0 10px!important}}

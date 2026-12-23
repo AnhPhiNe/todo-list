@@ -281,7 +281,7 @@ function TimeGridBase({ L, liftId }: Props) {
                           title="Kéo để đổi thời lượng"
                           onPointerDown={(e) => {
                             e.stopPropagation();
-                            if (e.button === 0) startDrag(e, { k: 'rz', id: ev.id });
+                            if (e.button === 0) startDrag(e, { k: 'rz', id: ev.id, lech: (top + ht + 3 - (e.clientY - e.currentTarget.closest('.col')!.getBoundingClientRect().top)) / k });
                           }}
                         />
                       )}

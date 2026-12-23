@@ -72,7 +72,7 @@ export function PlansView({ variant }: { variant: Variant }) {
   const exempt = Boolean(profile?.aiTrialExempt);
   const isPro = profile?.plan === 'pro';
   const unlimited = exempt || isPro;
-  const { reserve, total } = creditBreakdown(profile);
+  const { daily, reserve, total } = creditBreakdown(profile);
   const limit = dailyLimit(profile) || FREE_DAILY_TURNS;
   const out = Boolean(user && profile && !unlimited && total <= 0);
   const acct = accountCode(user?.id);
@@ -101,8 +101,15 @@ export function PlansView({ variant }: { variant: Variant }) {
               </>
             ) : (
               <>
+                {reserve === 0 && limit <= 8 && (
+                  <div className="pl-den" role="img" aria-label={`Còn ${daily} trong ${limit} lượt hôm nay`}>
+                    {Array.from({ length: limit }, (_, i) => (
+                      <img key={i} src="/ho/den-troi.webp" alt="" className={i < daily ? 'sang' : ''} width={44} height={56} />
+                    ))}
+                  </div>
+                )}
                 <p className="pl-big">
-                  <b className="m-num">{total}</b> lượt còn lại
+                  Còn <b className="m-num">{total}</b> lượt{reserve === 0 ? ' hôm nay' : ''}
                 </p>
                 <p className="pl-sub">
                   {out
@@ -124,7 +131,7 @@ export function PlansView({ variant }: { variant: Variant }) {
         </section>
       )}
 
-      <section className="pl-sec pl-letter" aria-labelledby={`${inputId}-letter`}>
+      <section className="pl-letter" aria-labelledby={`${inputId}-letter`}>
         <h2 id={`${inputId}-letter`} className="pl-h">
           Đôi lời từ người làm Nhịp
         </h2>
@@ -162,8 +169,9 @@ export function PlansView({ variant }: { variant: Variant }) {
         {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
 
+      <div className="pl-nhom">
       {user && (
-        <section className="pl-sec pl-redeem-sec">
+        <section className="pl-redeem-sec">
           <button
             type="button"
             className="pl-link"
@@ -263,8 +271,9 @@ export function PlansView({ variant }: { variant: Variant }) {
           )}
         </dl>
       </details>
+      </div>
 
-      <p className="pl-hint" style={{ paddingTop: 10 }}>
+      <p className="pl-chan">
         <a href="/chinh-sach-rieng-tu" className="pl-luat">
           Chính sách riêng tư
         </a>

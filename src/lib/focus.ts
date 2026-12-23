@@ -131,13 +131,25 @@ export function resumeRun(r: FocusRun, now: number): FocusRun {
   return { ...rest, end: now + left * 1000 };
 }
 
-export function canExtend(r: FocusRun): boolean {
-  return !r.ended && !isInGrace(r) && !isOvertime(r) && r.total + EXTRA_MIN * 60 <= RUN_MAX_SEC;
+export function canExtend(r: FocusRun, minutes = EXTRA_MIN): boolean {
+  return !r.ended && !isInGrace(r) && !isOvertime(r) && r.total + minutes * 60 <= RUN_MAX_SEC;
+}
+
+/** Độ rộng một nấc trên thanh tiến độ (phút): phiên ngắn 5, phiên dài thưa hơn để không quá bảy, tám nấc. */
+export const nacPhut = (totalSec: number): number => (totalSec <= 40 * 60 ? 5 : totalSec <= 80 * 60 ? 10 : totalSec <= 120 * 60 ? 15 : 30);
+
+/** Các nấc của phiên: `dai` là số giây của nấc, `day` là phần đã qua (0 đến 1). */
+export function nacPhien(totalSec: number, quaSec: number): { dai: number; day: number }[] {
+  const b = nacPhut(totalSec) * 60;
+  return Array.from({ length: Math.max(1, Math.ceil(totalSec / b)) }, (_, i) => {
+    const dai = Math.min(b, totalSec - i * b);
+    return { dai, day: Math.max(0, Math.min(1, (quaSec - i * b) / dai)) };
+  });
 }
 
 /** Cộng thêm vài phút, giữ nguyên phần đã trôi. */
 export function extendRun(r: FocusRun, minutes = EXTRA_MIN): FocusRun {
-  if (!canExtend(r)) return r;
+  if (!canExtend(r, minutes)) return r;
   const add = minutes * 60;
   return r.left !== undefined ? { ...r, total: r.total + add, left: r.left + add } : { ...r, total: r.total + add, end: r.end + add * 1000 };
 }

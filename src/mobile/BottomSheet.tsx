@@ -1,74 +1,11 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { create } from 'zustand';
 import { useDialogFocus } from '../components/useDialogFocus';
+import { batBanPhim } from '../lib/banPhim';
 
-interface VirtualKeyboardLike extends EventTarget {
-  overlaysContent: boolean;
-  readonly boundingRect: DOMRectReadOnly;
-}
-
-let keyboardOwners = 0;
-let overlaysBefore = false;
-
-/**
- * Bàn phím ảo nâng đáy bảng lên qua biến --kb, trong MỘT chuyển động.
- * Chrome/Samsung Android: bật VirtualKeyboard.overlaysContent khi bảng mở, nên trang không bị co
- * lại sau khi bàn phím mở xong (cú giật thứ hai); geometrychange báo độ cao ngay lúc bàn phím bắt đầu trượt.
- * iOS và trình duyệt khác: đo bằng visualViewport; chỉ cuộn phần nội dung của bảng nếu ô nhập bị che.
- * Chạy trong layout effect và trước useDialogFocus để chế độ phủ bật trước khi ô nhập nhận focus.
- */
-export function useKeyboardInset(open: boolean, surface: RefObject<HTMLDivElement | null>) {
-  useLayoutEffect(() => {
-    if (!open) return;
-    const root = document.documentElement;
-    let last = -1;
-    let frame = 0;
-    const revealFocused = () => {
-      window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        if (last <= 0) return;
-        const field = document.activeElement;
-        if (!(field instanceof HTMLElement) || !surface.current?.contains(field) || !field.matches('input, textarea, select')) return;
-        const pane = field.closest<HTMLElement>('.m-sheet-body, .nmod-b');
-        if (!pane) return;
-        const input = field.getBoundingClientRect();
-        const box = pane.getBoundingClientRect();
-        if (input.bottom > box.bottom - 12) pane.scrollTop += input.bottom - box.bottom + 12;
-        else if (input.top < box.top + 12) pane.scrollTop -= box.top - input.top + 12;
-      });
-    };
-    const setKb = (value: number) => {
-      const px = Math.max(0, Math.round(value));
-      if (px === last) return;
-      last = px;
-      root.style.setProperty('--kb', `${px}px`);
-      revealFocused();
-    };
-    document.addEventListener('focusin', revealFocused);
-    const vk = (navigator as Navigator & { virtualKeyboard?: VirtualKeyboardLike }).virtualKeyboard;
-    const vv = window.visualViewport;
-    const overlay = Boolean(vk && 'overlaysContent' in vk);
-    if (keyboardOwners++ === 0 && overlay && vk) overlaysBefore = vk.overlaysContent;
-    if (overlay && vk) vk.overlaysContent = true;
-
-    const update = () => setKb(overlay && vk
-      ? vk.boundingRect.height
-      : vv ? window.innerHeight - vv.height - vv.offsetTop : 0);
-    update();
-    if (overlay) vk?.addEventListener('geometrychange', update);
-    else vv?.addEventListener('resize', update);
-
-    return () => {
-      window.cancelAnimationFrame(frame);
-      document.removeEventListener('focusin', revealFocused);
-      if (overlay) vk?.removeEventListener('geometrychange', update);
-      else vv?.removeEventListener('resize', update);
-      if (--keyboardOwners === 0) {
-        if (overlay && vk) vk.overlaysContent = overlaysBefore;
-        root.style.removeProperty('--kb');
-      }
-    };
-  }, [open, surface]);
+/** Bảng đang mở thì theo dõi bàn phím (xem lib/banPhim). Chạy trước useDialogFocus để chế độ phủ bật trước khi ô nhập nhận focus. */
+export function useKeyboardInset(open: boolean) {
+  useLayoutEffect(() => (open ? batBanPhim() : undefined), [open]);
 }
 
 interface BottomSheetProps {
@@ -270,7 +207,7 @@ function useSheetDrag(
 export function BottomSheet({ open, onClose, label, tall = false, surfaceClassName, initialFocus, children }: BottomSheetProps) {
   const surfaceRef = useRef<HTMLDivElement>(null);
   const backdropRef = useRef<HTMLDivElement>(null);
-  useKeyboardInset(open, surfaceRef);
+  useKeyboardInset(open);
   const dialog = useDialogFocus(open, onClose, initialFocus);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;

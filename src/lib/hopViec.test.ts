@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { appDataSchema, type Label, type Task } from '../store/types';
 import { seedData } from '../store/seed';
 import { migrateCoreLabelColors } from '../store/labelColors';
-import { applyFilter, boardColumns, doneGroups, donOrder, groupInbox, isGentle, laterGroups, matchQuery, nextAvail, NO_FILTER, pendingTasks, planTight, splitLines, todayLoad } from './hopViec';
+import { applyFilter, boardColumns, doneGroups, groupInbox, isGentle, laterGroups, matchQuery, nextAvail, NO_FILTER, pendingTasks, planTight, splitLines, todayLoad } from './hopViec';
 
 const TODAY = '2026-12-13';
 const mk = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 30, status: 'inbox', createdAt: TODAY, ...o });
@@ -84,16 +84,12 @@ describe('Để sau và Đã xong', () => {
   });
 });
 
-describe('tìm, Dọn, Bảng', () => {
+describe('tìm, Bảng', () => {
   const labels: Label[] = [{ id: 'hoc', name: 'Học tập', color: '#fff' }, { id: 'viec', name: 'Công việc', color: '#000' }];
   it('tìm không dấu, cả theo tên nhãn', () => {
     expect(matchQuery(mk('Gửi báo cáo'), labels, 'bao cao')).toBe(true);
     expect(matchQuery(mk('x', { labelId: 'viec' }), labels, 'cong viec')).toBe(true);
     expect(matchQuery(mk('x'), labels, 'zzz')).toBe(false);
-  });
-  it('Dọn: việc cũ hơn 7 ngày lên trước', () => {
-    const r = donOrder([mk('moi'), mk('cu', { createdAt: '2026-12-01' })], TODAY);
-    expect(r[0].id).toBe('cu');
   });
   it('Bảng có cột Chưa có nhãn', () => {
     const cols = boardColumns([mk('a'), mk('b', { labelId: 'zz' })], labels);

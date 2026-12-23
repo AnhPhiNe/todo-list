@@ -1,4 +1,5 @@
-import { Suspense, useEffect, useMemo, useRef, useState, type ReactElement } from 'react';
+import { batBanPhim } from '../lib/banPhim';
+import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
@@ -98,6 +99,8 @@ export function MobileShell() {
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [hidden, setHidden] = useState(() => typeof document !== 'undefined' && document.hidden);
   const moreBtnRef = useRef<HTMLButtonElement>(null);
+
+  useLayoutEffect(() => batBanPhim(), []);
 
   // Tab ẩn thì tạm dừng mọi chuyển động nền cho đỡ tốn pin
   useEffect(() => {

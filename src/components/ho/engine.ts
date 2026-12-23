@@ -116,7 +116,7 @@ export interface HoOpts {
   left: () => number;
   pha: number;
   /** trang Tập trung: khoảng trống (px) giữa hàng nút và các nút dưới cùng, chiếc giữa hồ nằm gọn trong đó */
-  khe: () => { tren: number; duoi: number } | null;
+  khe: () => { tren: number; duoi: number; giua?: boolean } | null;
   onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null, xong: { n: number; x: number; y: number } | null) => void;
   /** máy này đã biết là yếu: vẽ ở độ nét vừa phải ngay từ đầu */
   kem: boolean;
@@ -324,9 +324,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   /* ---------- Tập trung: một chiếc giữa hồ ---------- */
   const choTT = (xong: boolean): Cho => {
     const thap = VH < 700;
-    if (xong) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
-    const to = nar() ? 0.24 : 0.27;
     const k = opts.khe();
+    if (xong && !k?.giua) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
+    const to = xong ? 0.2 : nar() ? 0.24 : 0.27;
     if (!k) return [0.5, thap ? 0.77 : 0.81, to * 0.85];
     // cao nhất là thuyền: từ đỉnh buồm tới mặt nước khoảng 0,8 lần cỡ; chừa 24px mỗi đầu cho thoáng
     const { y: goc, h } = oTranh(VW, VH);
@@ -391,7 +391,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
           tw(q, 'al', 0, 1.2);
         }
       xepTT(2.2);
-    }
+    } else if (t.bo !== cu.bo) xepTT(0.9);
   };
 
   const nhan = (f: HoFeed | null) => {
@@ -709,44 +709,68 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
   };
+  /** Việc nặng xếp hàng, mỗi khung hình một việc, để lúc mở app không dồn thành một nhịp đứng hình. */
+  let hangDoi: Promise<unknown> = Promise.resolve();
+  const luot = () => {
+    const nay = hangDoi.then(
+      () =>
+        new Promise<void>((xong) => {
+          const hen = setTimeout(xong, 60); // tab ẩn không có khung hình
+          requestAnimationFrame(() => {
+            clearTimeout(hen);
+            xong();
+          });
+        }),
+    );
+    hangDoi = nay;
+    return nay;
+  };
+  /** Giải nén tranh ở luồng khác; trình duyệt không có thì dùng ảnh thường. */
+  const layAnh = async (url: string, nhan: boolean): Promise<TexImageSource> => {
+    if (typeof createImageBitmap === 'function' && !url.includes('thuyen')) {
+      try {
+        const r = await fetch(url);
+        if (r.ok) return await createImageBitmap(await r.blob(), { premultiplyAlpha: nhan ? 'premultiply' : 'none' });
+      } catch {
+        /* dùng cách dưới */
+      }
+    }
+    const im = new Image();
+    im.decoding = 'async';
+    im.src = url;
+    await im.decode();
+    return im;
+  };
   const tai = async (ten: string) => {
     if (TX[ten] || dangTai.has(ten)) return;
     dangTai.add(ten);
-    const im = new Image();
-    im.decoding = 'async';
-    im.src = `/ho/${ten}.webp`;
-    // tranh cảnh: vá trời vào chỗ cành hoa, vì cành hoa vẽ thành lớp riêng
-    const mieng = ten in MAU_HOA ? new Image() : null;
-    if (mieng) mieng.src = `/ho/troi-${ten}.webp`;
-    let anh: TexImageSource = im;
+    const nhan = ten === 'hoa';
+    let anh: TexImageSource;
+    let mieng: TexImageSource | null;
     try {
-      await Promise.all([im.decode(), mieng?.decode()]);
-      if (mieng) {
-        const cv2 = document.createElement('canvas');
-        cv2.width = im.naturalWidth;
-        cv2.height = im.naturalHeight;
-        const c2 = cv2.getContext('2d')!;
-        c2.drawImage(im, 0, 0);
-        c2.drawImage(mieng, 992, 0);
-        anh = cv2;
-      }
+      // tranh cảnh: vá trời vào chỗ cành hoa, vì cành hoa vẽ thành lớp riêng
+      [anh, mieng] = await Promise.all([layAnh(`/ho/${ten}.webp`, nhan), ten in MAU_HOA ? layAnh(`/ho/troi-${ten}.webp`, false) : null]);
     } catch {
       dangTai.delete(ten);
       throw new Error(`Không tải được ${ten}`);
     }
+    await luot();
     dangTai.delete(ten);
     if (huy) return;
     const t = gl.createTexture();
     bind(7, t);
     for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
     gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, ten === 'hoa');
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, nhan);
     gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, anh);
+    if (mieng) gl.texSubImage2D(gl.TEXTURE_2D, 0, 992, 0, gl.RGBA, gl.UNSIGNED_BYTE, mieng);
     gl.generateMipmap(gl.TEXTURE_2D);
+    for (const a of [anh, mieng]) if (a && 'close' in a) (a as ImageBitmap).close();
     TX[ten] = t;
     if (ready) veNgay();
   };
-  const prog = (v: string, f: string): Prog => {
+  /** Giao mã cho card hình dịch; chưa hỏi kết quả, vì hỏi ngay là phải đứng chờ. */
+  const giaoMa = (v: string, f: string) => {
     const p = gl.createProgram();
     for (const [k, s] of [[gl.VERTEX_SHADER, v], [gl.FRAGMENT_SHADER, f]] as const) {
       const o = gl.createShader(k)!;
@@ -755,6 +779,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       gl.attachShader(p, o);
     }
     gl.linkProgram(p);
+    return p;
+  };
+  const prog = (p: WebGLProgram): Prog => {
     if (!gl.getProgramParameter(p, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(p) ?? 'shader');
     gl.useProgram(p);
     const u: Prog['u'] = {};
@@ -956,7 +983,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const lod = max(0, Math.log2(1600 / ((map.w * w) / VW)));
     const troiSang = (u: Prog['u']) => {
       gl.uniform4f(u.uSun!, 0.7153, oTT ? max(ySun, 0.51) : ySun, 0.05, sun * ro);
-      gl.uniform4f(u.uMoon!, oTT ? (nar() ? 0.655 : 0.33) : 0.709, oTT ? (nar() ? max(yMoon, VH < 700 ? 0.53 + ha0 : 0.48 + ha0) : yMoon - 0.06) : yMoon, 0.04, moon * ro);
+      gl.uniform4f(u.uMoon!, oTT ? (nar() ? 0.655 : 0.33) : 0.709, oTT ? (nar() ? 0.62 + ha0 : yMoon - 0.06) : yMoon, 0.04, moon * ro);
       gl.uniform1f(u.uPhase!, opts.pha);
       gl.uniform1f(u.uDay!, o.day * k);
       gl.uniform1f(u.uMix!, rn > 0 ? rn : m);
@@ -1210,6 +1237,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     raf = requestAnimationFrame(buoc);
   };
   const onResize = () => {
+    // máy cũ co trang theo bàn phím: hồ giữ nguyên cỡ, không dựng lại
+    if (innerWidth === VW && innerHeight < VH && document.documentElement.dataset.phim) return;
     VW = innerWidth;
     VH = innerHeight;
     if (tt) xepTT(0);
@@ -1234,16 +1263,22 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   cv.addEventListener('webglcontextlost', onLost);
 
   const batDau = async () => {
-    PR.canh = prog(FULL, CANH);
-    PR.net = prog(FULL, NET);
-    PR.man = prog(FULL, MAN);
-    PR.vat = prog(VAT_V, VAT_F);
-    PR.hoa = prog(HOA_V, HOA_F);
+    const ma = { canh: giaoMa(FULL, CANH), net: giaoMa(FULL, NET), man: giaoMa(FULL, MAN), vat: giaoMa(VAT_V, VAT_F), hoa: giaoMa(HOA_V, HOA_F) };
+    const [a, b] = capTranh(dich.h);
+    const choTranh = Promise.all(['mat-na-2', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    choTranh.catch(() => undefined); // lỗi được báo ở chỗ chờ bên dưới
+    const song = gl.getExtension('KHR_parallel_shader_compile');
+    for (const k of Object.keys(ma) as Array<keyof typeof ma>) {
+      const het = performance.now() + 3000;
+      do await luot();
+      while (song && !huy && performance.now() < het && !gl.getProgramParameter(ma[k], song.COMPLETION_STATUS_KHR));
+      if (huy) return;
+      PR[k] = prog(ma[k]);
+    }
     gl.bindVertexArray(gl.createVertexArray());
     gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
     fbo = gl.createFramebuffer();
-    const [a, b] = capTranh(dich.h);
-    await Promise.all(['mat-na-2', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    await choTranh;
     if (huy) return;
     ready = true;
     // không có card hình thật, bộ xử lý phải vẽ thay: biết trước là không kham nổi

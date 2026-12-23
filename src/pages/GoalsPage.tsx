@@ -18,6 +18,7 @@ import {
 import { DEFAULT_GOAL_HOURS, GOAL_EXAMPLES, type GoalExample } from '../lib/goalForm';
 import { habitsOfGoal, weekCount } from '../lib/habits';
 import { isRealEnter } from '../lib/keys';
+import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { focusUrl, type FocusTarget } from '../lib/focus';
 import { diffDays, fmtDuration, WEEKDAY_SHORT, weekday, type IsoDate } from '../lib/time';
 import { useClock } from '../lib/useClock';
@@ -267,6 +268,7 @@ interface DetailProps {
 
 function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }: DetailProps) {
   const c = label.color;
+  const mobile = useMedia(MOBILE_Q);
   const som = paceDays(g, tasksIdx, td);
   const habits = useStore((st) => st.data.habits);
   const kem = habitsOfGoal(habits, g.id);
@@ -363,22 +365,33 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
     return () => window.clearTimeout(id);
   }, [vuaXong, nxId]);
 
+  const nutSua = (
+    <>
+      <button type="button" className="gBut" onClick={onEdit} aria-label={`Sửa mục tiêu ${g.title}`} title="Sửa">
+        <Icon name="pen" />
+        Sửa
+      </button>
+      <button type="button" className="gBut gXoa" onClick={() => setHoiXoa((v) => !v)} aria-expanded={hoiXoa} aria-label={`Xóa mục tiêu ${g.title}`}>
+        <Icon name="trash" />
+        Xóa
+      </button>
+    </>
+  );
+
   return (
     <div ref={det} className={'det' + (open ? ' open' : '')} style={{ ['--lc' as string]: c }} aria-label="Chi tiết mục tiêu" role="region">
-      <button type="button" className="back" onClick={onBack}>
-        <Icon name="chevL" />
-        Mục tiêu
-      </button>
+      {mobile && (
+        <div className="dTop">
+          <button type="button" className="back" onClick={onBack}>
+            <Icon name="chevL" />
+            Mục tiêu
+          </button>
+          {nutSua}
+        </div>
+      )}
       <div className="gT">
         <h2>{g.title}</h2>
-        <button type="button" className="gBut" onClick={onEdit} aria-label={`Sửa mục tiêu ${g.title}`} title="Sửa">
-          <Icon name="pen" />
-          Sửa
-        </button>
-        <button type="button" className="gBut gXoa" onClick={() => setHoiXoa((v) => !v)} aria-expanded={hoiXoa} aria-label={`Xóa mục tiêu ${g.title}`}>
-          <Icon name="trash" />
-          Xóa
-        </button>
+        {!mobile && nutSua}
       </div>
       {hoiXoa && (
         <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu">
@@ -403,16 +416,16 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
       )}
       {g.doneWhen && <p className="gDich">Đích: {g.doneWhen}</p>}
       <p className="gDong num">
-        {counts.taskTotal > 0 ? `${counts.taskDone}/${counts.taskTotal} việc` : g.done ? 'Đã xong' : ''}
+        {(counts.taskTotal > 0 || g.done) && <span>{counts.taskTotal > 0 ? `${counts.taskDone}/${counts.taskTotal} việc` : 'Đã xong'}</span>}
         {!g.done && dueRel && (
           <>
-            {counts.taskTotal > 0 ? ', ' : ''}
+            {counts.taskTotal > 0 && <i>, </i>}
             <span className={overdue ? 'lte' : undefined} title={`Hạn ${fullDate(g.due!)}`}>{counts.taskTotal > 0 ? dueRel : dueRel.replace(/^./, (x) => x.toUpperCase())}</span>
           </>
         )}
         {nhip && (
           <>
-            {', '}
+            <i>, </i>
             <b className={som! < 0 ? 'lte' : undefined}>{nhip}</b>
           </>
         )}

@@ -1,0 +1,28 @@
+/* Chính sách riêng tư, Điều khoản: tóm tắt trước, từng câu hỏi có câu trả lời ngắn, bấm mới mở phần kỹ. */
+.lg{display:flex;flex-direction:column;gap:14px;width:100%;max-width:680px;margin:0 auto;padding-bottom:20px;color:#fff;font:400 15.5px/1.6 var(--sans)}
+.lg :is(p,ul,h2){margin:0}
+.lg a{color:var(--acc);font-weight:600;text-underline-offset:3px}
+.lg-dau{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 12px}
+.lg-dau a{display:inline-flex;align-items:center;min-height:44px;text-decoration:none}
+.lg-dau span{font-size:14px;color:#e3dbec}
+.lg :is(.lg-tom,.lg-ds){border-radius:20px;background:linear-gradient(var(--panel),var(--panel)),color-mix(in srgb,var(--scrim) 80%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+.lg h2{font:600 16.5px/1.35 var(--sans)}
+.lg-tom{display:flex;flex-direction:column;gap:10px;padding:18px 20px}
+.lg-tom h2{font:400 24px/1.2 var(--serif);color:#fff8ee}
+.lg ul{display:flex;flex-direction:column;gap:7px;padding-left:20px}
+.lg li::marker{color:var(--acc)}
+.lg-nhac{padding:0 4px;font-size:14.5px;color:#e3dbec}
+.lg-ds{padding:4px 20px}
+.lg-muc+.lg-muc{border-top:1px solid #ffffff1f}
+.lg-muc summary{display:flex;align-items:center;gap:12px;padding:14px 0;list-style:none;cursor:pointer}
+.lg-muc summary::-webkit-details-marker{display:none}
+.lg-muc summary>span{display:flex;flex-direction:column;gap:3px;flex:1;min-width:0}
+.lg-muc .dap{font-size:15px;line-height:1.45;color:#e3dbec;text-wrap:pretty}
+.lg-muc summary .i{flex:none;transition:rotate .2s}
+.lg-muc[open] summary .i{rotate:180deg}
+.lg-muc[open] h2{color:var(--acc)}
+.lg-muc summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.lg-ky{display:flex;flex-direction:column;gap:10px;padding:0 0 18px;color:#f0eaf6}
+.lg-them{padding:0 4px}
+@media (prefers-reduced-motion:reduce){.lg-muc summary .i{transition:none}}
+.m-topbar .lg-ten{font:400 30px/1.15 var(--serif);color:#fff8ee}

@@ -83,7 +83,7 @@
   .pg-gopy .gy-head{padding:2px 16px 0}
   .pg-gopy .gy-head h1{font-size:36px}
   .pg-gopy .gy-head p{font-size:15px}
-  .gy-news{display:flex}
+  .pg-gopy .gy-news{display:flex;width:calc(100% + 8px);max-width:none;margin-inline:-4px}
   .gy-news .all{display:none}
   .gy-news::after{content:"›";margin-left:auto;padding-left:6px;font-size:18px;color:#f4eef8}
   .gy-grid{padding:0 12px}
@@ -110,7 +110,7 @@
 .pg-gopy .gy-seg button{justify-content:center}
 .pg-gopy .gy-mood{flex-direction:column;justify-content:flex-start;min-height:0;padding:10px 0 8px}
 .pg-gopy .gy-more{padding:0}
-.pg-gopy .gy-news{padding:0 14px;background:color-mix(in srgb,var(--scrim) 55%,transparent)}
+.pg-gopy .gy-news{margin-top:16px;padding:0 14px;background:color-mix(in srgb,var(--scrim) 55%,transparent)}
 .pg-gopy .gy-shot button{justify-content:center;padding:0}
 @media (max-width:760px){.pg-gopy .gy-foot .u-btn{width:100%;min-height:50px}}
 
@@ -129,3 +129,4 @@
 @media (max-width:900px){:root .pg-gopy .gy-moods{gap:2px}:root .pg-gopy .gy-mood{font-size:12.5px;white-space:nowrap}}
 @media (max-width:360px){:root .pg-gopy .gy-mood{font-size:11.5px;letter-spacing:-.01em}}
 @media (max-width:900px){.pg-gopy .gy-foot{flex-wrap:wrap}.pg-gopy .gy-foot .gy-hoi{order:2;width:100%;height:44px;background:none;font-size:15px;font-weight:500}.pg-gopy .gy-foot #gy-kem{order:3}.pg-gopy .gy-foot .u-btn{width:100%}}
+@media (max-width:400px){.pg-gopy .gy-seg{grid-template-columns:auto auto auto}.pg-gopy .gy-seg button{gap:6px;padding:0 6px;font-size:14.5px;white-space:nowrap}}

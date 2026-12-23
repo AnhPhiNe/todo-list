@@ -3,6 +3,7 @@ import { ExpandRow } from './ExpandRow';
 import { NewLabelSheet } from './NewLabelSheet';
 import { HI, type HIconName } from '../pages/hop-viec/icons';
 import type { Label } from '../store/types';
+import { tenKhiRe } from '../lib/useMedia';
 import './task-sheets.css';
 
 /* Mảnh dùng chung của menu một việc (Hộp việc, Hôm nay, Lịch): dòng bấm, ô công cụ, dòng Nhãn bung chấm màu. */
@@ -32,9 +33,9 @@ export function LabelRow({ labels, value, open, onToggle, onPick }: { labels: re
   const lab = labels.find((l) => l.id === value);
   return (
     <>
-      <ExpandRow icon="tag" label="Nhãn" value={lab ? <><i className="ts-dot" style={{ background: lab.color }} />{lab.name}</> : 'Chưa có'} open={open} onToggle={onToggle} kind="labels">
+      <ExpandRow icon="tag" label="Nhãn" value={lab ? <><i className="ts-dot" style={{ background: lab.color }} />{lab.name}</> : 'Chưa có'} open={open} onToggle={onToggle} kind="labels" ten={lab?.name}>
         {labels.map((l) => (
-          <button key={l.id} type="button" className="tm-lab" title={l.name} aria-pressed={value === l.id} style={{ ['--lc' as string]: l.color }} onClick={() => onPick(l.id, l.name)}>
+          <button key={l.id} type="button" className="tm-lab" title={tenKhiRe(l.name)} aria-pressed={value === l.id} style={{ ['--lc' as string]: l.color }} onClick={() => onPick(l.id, l.name)}>
             <i className="ts-dot" />
             <span>{l.name}</span>
             {value === l.id && <svg className="tm-tick" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" /></svg>}

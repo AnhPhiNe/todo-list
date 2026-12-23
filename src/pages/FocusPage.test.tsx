@@ -276,8 +276,7 @@ describe('Trang Tập trung', () => {
     it('đủ giờ thì mời xem hạng mới; ẩn hạng rồi thì không nhắc gì tới hạng', () => {
       const cu = Array.from({ length: 10 }, (_, i) => ({ id: 'fcu' + i, date: `2026-11-${10 + i}`, start: 0, minutes: 59, title: '', labelId: 'viec' }));
       const hop = xong(25, {}, cu);
-      expect(hop).toHaveTextContent('Bạn đã đủ giờ lên hạng Đồng');
-      expect(within(hop).getByRole('button', { name: 'Xem hạng mới' })).toBeInTheDocument();
+      expect(within(hop).getByRole('button', { name: /Lên hạng Đồng, xem ngay$/ })).toBeInTheDocument();
       act(() => batHang(false));
       expect(hop).not.toHaveTextContent(/hạng/i);
     });

@@ -154,6 +154,30 @@ export const chotKet = (): void => {
   if (ketRaw() !== null) luuKet(null);
 };
 
+/**
+ * Bấm "Nghỉ" hay "Làm tiếp" trên thông báo hết phiên: ghi phiên vừa xong nếu app chưa kịp ghi rồi sang bước đó luôn.
+ * App có thể đã tự sang giờ nghỉ, đang đếm thêm giờ hoặc chưa chạy lại từ lúc hết giờ. Trả false khi phiên vẫn còn đang chạy.
+ */
+export function sauPhien(viec: 'nghi' | 'tiep', now: number = Date.now()): boolean {
+  const run = loadRun();
+  if (!run) return false;
+  const lamXong = run.ended || isInGrace(run) || isOvertime(run) || isOver(run, now);
+  if (run.phase === 'work' && !lamXong) return false;
+  if (viec === 'nghi') {
+    // đang nghỉ sẵn thì thôi, đừng tính lại từ đầu
+    if (run.phase === 'work') completeWorkToBreak(run, now);
+  } else {
+    if (run.phase === 'work' && !run.ended) {
+      if (isInGrace(run)) finishGrace(run);
+      else if (isOvertime(run)) stopRun(run, now);
+      else finishRun(run, now);
+    }
+    saveRun(startRun({ phase: 'work', minutes: run.work, title: run.title, taskId: run.taskId, labelId: run.labelId, work: run.work, brk: run.brk }, now));
+  }
+  chotKet();
+  return true;
+}
+
 export const BOT_BUOC = 5;
 
 /** Bớt giờ của phiên vừa xong: thấp nhất 5 phút, cao nhất bằng số phút lúc hết phiên. */

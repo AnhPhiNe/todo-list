@@ -7,8 +7,8 @@
 @media (hover:hover){.tf-sheet .u-ibtn:hover:not(:disabled){background:#ffffff1f}}
 .tf-sheet .u-sheet-h{padding-top:30px;align-items:flex-start}
 .tf-sheet .u-sheet-b{gap:0;padding-top:9px}
-.tf-sheet .u-sheet-f{display:block;padding:30px 24px calc(30px + env(safe-area-inset-bottom));background:color-mix(in srgb,var(--scrim) 55%,#14112a);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
-@media (max-width:900px){.tf-sheet .u-sheet-f{padding:22px 18px calc(22px + env(safe-area-inset-bottom))}}
+.tf-sheet .u-sheet-f{display:block;padding:30px 24px calc(30px + var(--day,env(safe-area-inset-bottom)));background:color-mix(in srgb,var(--scrim) 55%,#14112a);-webkit-backdrop-filter:blur(18px);backdrop-filter:blur(18px)}
+@media (max-width:900px){.tf-sheet .u-sheet-f{padding:22px 18px calc(22px + var(--day,env(safe-area-inset-bottom)))}}
 .tf-wrap{min-width:0;outline:0}
 .tf{display:flex;flex-direction:column;gap:22px;min-width:0}
 .tf [hidden]{display:none!important}
@@ -152,7 +152,7 @@
 @media (max-width:360px){
   .tf-foot{gap:8px}.tf-del{padding:0 8px}
   .tf-sheet .u-sheet-h{padding-top:18px}
-  .tf-sheet .u-sheet-f{padding:12px 18px calc(12px + env(safe-area-inset-bottom))}
+  .tf-sheet .u-sheet-f{padding:12px 18px calc(12px + var(--day,env(safe-area-inset-bottom)))}
 }
 @media (prefers-reduced-motion:reduce){.tf-chk::before,.tf-more-t{flex:none;white-space:nowrap}
 .tf-chev{flex:none}
@@ -211,7 +211,8 @@
 .tf-when .u-input.tf-date{width:auto;flex:1 1 7.5em;max-width:10em;text-align:left;padding:0 12px}
 .tf-dash{color:var(--dim);font-size:16px}
 .tf-morebox{overflow:hidden}
-.tf-row.is-open{background:#ffffff08}
+/* hàng đang mở: không phủ nền, chỉ tên hàng đổi sang màu nhấn */
+.tf-row.is-open .tf-row-l{color:var(--acc)}
 @media (hover:hover){.tf-row.is-open .tf-row-h:hover{background:none}}
 @media (max-width:360px){.tf-when{gap:6px}.tf-when .u-input{width:4.4em;padding:0 4px;font-size:16px}.tf-when .u-input.tf-date{flex-basis:6.5em}}
 /* "Khác": ô số phút thay chỗ nút Khác, cùng hàng với các mức */
@@ -240,8 +241,8 @@
 
 
 /* chân form cùng nền với form: không tô màu riêng, chỉ một đường kẻ mảnh */
-.tf-sheet .u-sheet-f{padding:14px 28px calc(16px + env(safe-area-inset-bottom));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--hair)}
-@media (max-width:900px){.tf-sheet .u-sheet-f{padding:12px 18px calc(14px + env(safe-area-inset-bottom))}}
+.tf-sheet .u-sheet-f{padding:14px 28px calc(16px + var(--day,env(safe-area-inset-bottom)));background:none;-webkit-backdrop-filter:none;backdrop-filter:none;border-top:1px solid var(--hair)}
+@media (max-width:900px){.tf-sheet .u-sheet-f{padding:12px 18px calc(14px + var(--day,env(safe-area-inset-bottom)))}}
 
 
 /* Khi nào: một nhóm phân đoạn có viền (như Xếp lịch); chọn = nền trung tính, chữ trắng đậm, không màu đào */
@@ -269,7 +270,7 @@
 /* chuẩn form 20/12: "Thêm chi tiết" không đóng hộp trong modal (hộp lồng hộp); các dòng nằm thẳng lề, kẻ mảnh */
 .tf-morebox{margin:0;background:none;box-shadow:none;border-radius:0}
 .tf-row-h{padding:0 2px}
-.tf-row-b{padding:0 2px 14px}
+.tf-row-b{padding:4px 2px 16px}
 @media (hover:hover){.tf-row-h:hover{background:#ffffff08;border-radius:10px}}
 
 /* ===== 22/12: form Việc theo mockup form-viec-22-12. Vật đậu trên mép form, một câu gõ, ô ngày, ô giờ ===== */
@@ -376,3 +377,18 @@
   .tf-gio .trong button{padding:0 5px;font-size:14.5px}.tf-gio .trong span{font-size:14px;margin-right:2px}
 }
 @media (prefers-reduced-motion:reduce){.tf-vat{animation:none}.tf-vat i{transition:none}}
+
+/* ===== điện thoại (23/12): bảng có vật đậu trên mép giữ MỘT chiều cao. Đổi ngày, mở lịch, thêm dòng thì chỉ phần trong đổi,
+   mép bảng và chiếc đèn đứng yên; chỗ cho giờ và giờ trống luôn được chừa sẵn ===== */
+@media (max-width:900px){
+  .m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(720px,calc(100dvh - var(--kb,0px) - 104px))!important;max-height:none}
+  .m-sheet-surface:has(.tf-vat)>.u-sheet--m{flex:1 1 auto!important}
+  .m-sheet-surface:has(.tf-vat) .u-sheet-b{flex:1 1 auto;min-height:0}
+  .tf-gio .trong{min-height:44px}
+  .tf .tf-gio--cho{display:grid;place-items:center;box-sizing:border-box;min-height:104px;margin:14px 0 0;padding:0 22px;border-radius:12px;background:#0b0b2b61;font-size:15px;line-height:1.45;text-align:center;color:#e3d9ec}
+  :root .m-sheet-surface:has(.tf-vat) .u-sheet--m.u-sheet .u-sheet-f.u-sheet-f{background:none!important}
+  .tf-thang .g{min-height:230px;align-content:start}
+  .tf-khac,.tf-gio{animation:tfHien .18s ease-out}
+}
+@keyframes tfHien{from{opacity:0}}
+@media (max-width:360px){.m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(720px,calc(100dvh - var(--kb,0px) - 84px))!important}.tf .tf-gio--cho{min-height:98px}}

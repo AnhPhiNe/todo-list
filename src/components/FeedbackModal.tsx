@@ -41,7 +41,7 @@ export function FeedbackModal() {
   const [done, setDone] = useState(false);
   const [bonus, setBonus] = useState(0);
   const dialog = useDialogFocus(open, close);
-  useKeyboardInset(open && isMobile, dialog);
+  useKeyboardInset(open && isMobile);
 
   useEffect(() => {
     if (!open) {

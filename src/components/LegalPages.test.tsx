@@ -28,9 +28,10 @@ describe('LegalPages', () => {
     expect(screen.getByRole('link', { name: 'Điều khoản sử dụng' })).toHaveAttribute('href', '/dieu-khoan');
 
     expect(screen.getByText(/localStorage/)).toBeInTheDocument();
-    expect(screen.getByText(/Supabase Auth/)).toBeInTheDocument();
-    expect(screen.getByText(/Nhật ký không bao giờ được gửi cho Trợ lý AI/)).toBeInTheDocument();
-    expect(screen.getByText(/LangSmith/, { selector: 'h2' })).toBeInTheDocument();
+    expect(screen.getByText(/Supabase, dịch vụ lưu trữ/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Nhật ký không bao giờ được gửi cho Trợ lý AI/)).toHaveLength(2); // tóm tắt và phần kỹ
+    expect(screen.getByText(/chưa được mã hóa đầu cuối/)).toBeInTheDocument();
+    expect(screen.getByText('LangSmith')).toBeInTheDocument();
     expect(screen.getByText(/ghi lại ở/)).toHaveTextContent(/14 ngày/);
     expect(screen.getByText(/ghi lại ở/)).not.toHaveTextContent(/ẩn danh/);
     expect(screen.getByText(/máy chủ Trợ lý và/)).toHaveTextContent(/OpenAI/);

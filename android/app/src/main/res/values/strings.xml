@@ -1,0 +1,15 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Nhịp</string>
+    <string name="title_activity_main">Nhịp</string>
+    <string name="package_name">vn.io.nhip.app</string>
+    <string name="custom_url_scheme">vn.io.nhip.app</string>
+    <string name="widget_hom_nay">Danh sách việc hôm nay, bấm ô tròn để xong</string>
+    <string name="widget_tiep_theo">Việc sắp tới và nút Tập trung</string>
+    <string name="widget_tap_trung">Hạng của bạn và nút học 25 phút</string>
+    <string name="widget_thoi_quen">Đánh dấu thói quen hôm nay</string>
+    <string name="lt_them">Thêm việc</string>
+    <string name="lt_hoc">Tập trung 25 phút</string>
+    <string name="lt_lich">Lịch hôm nay</string>
+    <string name="lt_phong">Học cùng bạn</string>
+</resources>

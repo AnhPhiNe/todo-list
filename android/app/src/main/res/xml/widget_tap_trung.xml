@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android" android:minWidth="130dp" android:minHeight="120dp" android:targetCellWidth="2" android:targetCellHeight="2" android:minResizeWidth="110dp" android:minResizeHeight="110dp" android:resizeMode="horizontal|vertical" android:updatePeriodMillis="1800000" android:initialLayout="@layout/w_tap_trung" android:previewImage="@drawable/xem_tap_trung" android:description="@string/widget_tap_trung" android:widgetCategory="home_screen"/>

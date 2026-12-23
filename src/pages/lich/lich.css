@@ -121,7 +121,8 @@ body.calDragging .hbar{display:none!important}
 .ev.sel .rz,.ev:focus-visible .rz{pointer-events:auto}
 .ev.sel .rz:after,.ev:focus-visible .rz:after{opacity:1}
 @media (hover:hover) and (pointer:fine){.ev:hover .rz{pointer-events:auto}.ev:hover .rz:after{opacity:1}}
-@media (pointer:coarse){.ev .rz{height:16px}.ev .rz:after{bottom:4px}}
+/* cảm ứng: mép dưới luôn nắm được, kéo là đổi độ dài ngay */
+@media (pointer:coarse){.ev .rz{left:calc(50% - min(44px,50%));right:auto;width:min(88px,100%);height:min(22px,42%);pointer-events:auto;touch-action:pan-y}.ev .rz:after{bottom:4px;left:calc(50% - 15px);width:30px;height:3px;background:#ffffff8c;opacity:1}}
 .flag{font-style:normal;font-size:11px;font-weight:600;white-space:nowrap;align-self:flex-start;margin-top:3px;padding:0;color:#ffb4a0}
 .flag.miss{color:#ffb8a6;font-weight:500}
 .ev.short .flag,.ev.snug .flag{position:absolute;right:8px;top:50%;transform:translateY(-50%);margin:0}
@@ -547,3 +548,13 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 
 .ti-nhanh{flex:none;width:100%;min-height:44px;margin:4px 0 8px;gap:8px}
 .ti-nhanh svg.i{width:18px;height:18px}
+/* điện thoại (23/12): giờ và kẻ giờ rõ hơn, khối việc đậm hơn và chữ to hơn, đọc được trên cả nền xanh ban ngày */
+@media (max-width:900px){
+  .pg-lich .gBody .gutter span{font-size:13px;color:#e6deef}
+  .pg-lich .col{--hair:#ffffff2e}
+  .pg-lich .ev:not(.done){background:color-mix(in srgb,var(--c) 34%,#171c40)}
+  .pg-lich :is(.n1) .ev b{font-size:16px}
+  .pg-lich :is(.n1) .ev small{font-size:14px;color:#f1eaf6}
+  .pg-lich .n1 .ev.short b{font-size:14.5px}
+  .pg-lich .n1 .ev.short small{font-size:13px}
+}

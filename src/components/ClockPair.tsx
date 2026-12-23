@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { fmtClock, fmtDurationShort, fmtEndClock, parseClockLoose } from '../lib/time';
+import { NutGio, useCham } from '../ui/GioXoay';
 
 /** Hai ô giờ 24h "bắt đầu – kết thúc" gõ tay (9, 930, 9:30, 9h30 đều được); sửa kết thúc là đổi thời lượng.
  *  `live`: báo thay đổi ngay khi gõ (bảng thêm việc); không live: chỉ áp dụng khi rời ô hoặc Enter (việc đã có trên lịch). */
 export function ClockPair({ from, dur, onChange, onEnter, live = false }: { from: number; dur: number; onChange: (start: number, dur: number) => void; onEnter?: () => void; live?: boolean }) {
   const [st, setSt] = useState<string | null>(null);
   const [en, setEn] = useState<string | null>(null);
+  const cham = useCham();
   const end = Math.min(from + dur, 1440);
   const applyStart = (v: string) => {
     const m = parseClockLoose(v);
@@ -24,6 +26,15 @@ export function ClockPair({ from, dur, onChange, onEnter, live = false }: { from
     }
     onEnter?.();
   };
+  if (cham)
+    return (
+      <div className="lc-tr" role="group" aria-label="Giờ bắt đầu và kết thúc">
+        <NutGio label="Giờ bắt đầu" value={fmtClock(from)} onPick={applyStart} />
+        <span aria-hidden="true">–</span>
+        <NutGio label="Giờ kết thúc" value={fmtEndClock(end)} tu={from} onPick={applyEnd} />
+        <em>{fmtDurationShort(Math.max(0, end - from))}</em>
+      </div>
+    );
   return (
     <div className="lc-tr" role="group" aria-label="Giờ bắt đầu và kết thúc">
       <input

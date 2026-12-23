@@ -57,7 +57,7 @@ export function choGan(slots: readonly Slot[], muon: number, dai: number): numbe
 export interface MucKeo {
   t: Task;
   kieu: 'xep' | 'doi' | 'dai';
-  /** số phút từ đầu khối tới chỗ nắm */
+  /** số phút từ đầu khối (kéo độ dài: từ mép dưới khối) tới chỗ nắm */
   nam: number;
 }
 export interface ChoDat {
@@ -169,7 +169,7 @@ export function Side({ h, lich, onNgay, keo, tren, vua, onMo, onKeo, onPhim, cuo
                       title="Kéo để đổi độ dài"
                       onPointerDown={(ev) => {
                         const t = viecCua(e.id);
-                        if (t) onKeo(ev, { t, kieu: 'dai', nam: 0 });
+                        if (t) onKeo(ev, { t, kieu: 'dai', nam: ((ev.clientY - ev.currentTarget.getBoundingClientRect().bottom) / GIO_PX) * 60 });
                       }}
                     />
                   )}

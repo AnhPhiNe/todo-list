@@ -316,9 +316,9 @@ describe('Cài đặt thông báo', () => {
       expect(screen.getByRole('button', { name: '06:15' })).toHaveAttribute('aria-pressed', 'true');
 
       // 4. Mục Dữ liệu chưa mở thì chưa thấy nút phá hủy
-      expect(screen.queryByRole('button', { name: 'Trang trắng' })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu' }));
-      expect(screen.getByRole('button', { name: 'Trang trắng' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

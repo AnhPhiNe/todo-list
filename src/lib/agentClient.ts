@@ -101,6 +101,10 @@ export interface ChatTurn {
   content: string;
 }
 
+/** Lỗi do nơi đặt máy chủ (Hugging Face, proxy) trả về, không phải Trợ lý: Trợ lý luôn nói tiếng Việt và mã lỗi viết thường. */
+const loiNoiDatMayChu = (j: { error?: string; code?: string }) =>
+  j.code ? /^[A-Z_]+$/.test(j.code) : Boolean(j.error) && !/[À-ỹĐđ]/.test(j.error!);
+
 /** Đọc luồng SSE từ một phản hồi fetch (EventSource không gửi được POST). */
 export async function* readSse(body: ReadableStream<Uint8Array>): AsyncGenerator<{ event: string; data: string }> {
   const reader = body.getReader();
@@ -176,15 +180,19 @@ export async function* chat(
     let quota: AgentQuota | undefined;
     try {
       const j = (await res.json()) as { error?: string; code?: string; quota?: AgentQuota };
-      if (j.error) {
-        msg = j.error;
-        fromServer = true;
+      if (!loiNoiDatMayChu(j)) {
+        if (j.error) {
+          msg = j.error;
+          fromServer = true;
+        }
+        code = j.code;
+        quota = j.quota;
       }
-      code = j.code;
-      quota = j.quota;
     } catch {
       /* giữ câu mặc định */
     }
+    // nơi đặt máy chủ chặn trước khi câu hỏi tới được Trợ lý: lượt chưa bị tính
+    if (!fromServer && [401, 402, 403, 404].includes(res.status)) msg = 'Máy chủ Trợ lý đang tạm nghỉ, không phải do lượt của bạn. Lượt của bạn vẫn còn nguyên, bạn thử lại sau nhé.';
     // không có phản hồi từ máy chủ Trợ lý (máy chủ tắt, proxy báo lỗi)
     if (!fromServer && res.status >= 500) {
       code = 'network_uncertain';

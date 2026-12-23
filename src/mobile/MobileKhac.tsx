@@ -14,13 +14,14 @@ import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { MIcon, type MIconName } from './MobileIcons';
 import { Duck } from '../components/duck/Duck';
 import { Icon } from '../components/Icon';
+import { useCoBang } from '../store/daMo';
 import { useSoBanHoc } from '../store/useSoBanHoc';
 import { useXepHang } from '../store/xepHang';
 import './khac.css';
 
 /**
- * Tab "Tất cả" trên điện thoại (22/12, trước là "Khác"): mỗi trang một ô lớn có hình cho thấy đang tới đâu,
- * để không ai bỏ lỡ chức năng; Trợ lý đứng đầu, Tập trung có nút làm ngay; cài đặt và hỗ trợ gom riêng ở dưới.
+ * Tab "Tất cả" trên điện thoại (làm gọn 23/12): Trợ lý đứng đầu; Tập trung, Học cùng bạn và Xếp hạng chung một khối;
+ * bốn trang của mỗi ngày là bốn ô nhỏ có hình cho thấy đang tới đâu. Việc hôm nay chưa làm thì dòng chữ đổi màu nhấn để khỏi quên.
  */
 export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () => void; onUrgentBug: () => void; extra?: React.ReactNode }) {
   const navigate = useNavigate();
@@ -51,24 +52,28 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
 
   const phong = useSoBanHoc();
   const bang = useXepHang();
+  const coBang = useCoBang();
 
   /* Thói quen: việc chưa tích hôm nay, theo giờ nhắc */
   const habits = data.habits;
   const doneN = habits.filter((h) => h.log[td]).length;
   const nextH = [...habits].filter((h) => !h.log[td]).sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'))[0];
-  const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `${doneN}/${habits.length}, tiếp: ${nextH.name}` : `Xong cả ${habits.length} hôm nay`;
+  const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `Còn ${habits.length - doneN} hôm nay` : 'Hôm nay xong cả';
 
   /* Nhật ký */
   const jd = journalDay(td, now);
   const entry = data.journal.find((e) => e.date === jd);
   const jStreak = useMemo(() => journalStreak(data.journal, jd), [data.journal, jd]);
-  const journalSub = entry ? `Đã viết hôm nay${jStreak > 1 ? ` · chuỗi ${jStreak} ngày` : ''}` : 'Hôm nay bạn thấy sao?';
+  const journalSub = entry ? (jStreak > 1 ? `Đã viết, ${jStreak} ngày liền` : 'Hôm nay đã viết') : 'Hôm nay chưa viết';
+
+  /** bảy ngày gần nhất, ngày nào đã viết */
+  const viet = useMemo(() => Array.from({ length: 7 }, (_, i) => data.journal.some((e) => e.date === addDays(jd, i - 6))), [data.journal, jd]);
 
   /* Mục tiêu: mục tiêu đang làm có hạn gần nhất */
   const idx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const active = data.goals.filter((g) => !g.done);
   const g0 = [...active].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0];
-  const goalSub = g0 ? `${Math.round(progress(g0, idx) * 100)}% · ${g0.title}` : 'Đặt mục tiêu đầu tiên';
+  const goalSub = g0 ? g0.title : 'Đặt mục tiêu đầu tiên';
 
   /* Nhìn lại: phút tập trung tuần này */
   const week = useMemo(() => {
@@ -79,17 +84,17 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
     });
   }, [data.focus, td]);
   const weekMin = week.reduce((s, m) => s + m, 0);
-  const reviewSub = weekMin ? `Tuần này ${fmtDuration(weekMin)}` : 'Xem tuần qua làm được gì';
+  const reviewSub = weekMin ? `Tuần này ${fmtDuration(weekMin)}` : 'Xem lại tuần qua';
 
   /** ô của một trang: biểu tượng, tên, hình nhỏ cho thấy đang tới đâu, một dòng nói rõ */
-  const o = (path: string, icon: MIconName, hue: string, name: string, sub: string, hinh?: React.ReactNode) => (
+  const o = (path: string, icon: MIconName, hue: string, name: string, sub: string, hinh?: React.ReactNode, nho = false) => (
     <li className="kh-o" style={{ ['--hue' as string]: hue }}>
       <button type="button" onPointerDown={() => prefetchRoute(path)} onClick={() => go(path)}>
-        <span className="ic" aria-hidden="true">
-          <MIcon name={icon} size={22} />
-        </span>
-        <b>{name}</b>
-        <small>{sub}</small>
+        <b>
+          <MIcon name={icon} size={20} />
+          {name}
+        </b>
+        <small className={nho ? 'nho' : undefined}>{sub}</small>
         {hinh && (
           <span className="kh-hinh" aria-hidden="true">
             {hinh}
@@ -110,9 +115,9 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
       <h1 className="kh-title">Tất cả</h1>
 
       <ul className="kh-luoi" aria-label="Các trang">
-        <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
+        <li className="kh-tl">
           <button type="button" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
-            <Duck size={50} className="kh-vit" />
+            <Duck size={46} className="kh-vit" />
             <span className="t">
               <b>Trợ lý Nhịp</b>
               <small>Nhắn một câu, Nhịp lo xếp lịch</small>
@@ -120,16 +125,14 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
             <Icon name="chevR" />
           </button>
         </li>
-        <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
-          <button type="button" onPointerDown={() => prefetchRoute('/tap-trung')} onClick={() => go('/tap-trung')}>
-            <span className="ic" aria-hidden="true">
-              <MIcon name="timer" size={22} />
-            </span>
-            <span className="t">
-              <b>Tập trung</b>
-              <small>{focusSub}</small>
-              {!running && vach(goal ? stats.total / goal : 0)}
-            </span>
+        <li className="kh-tt">
+          <button type="button" className="kh-tt-chinh" onPointerDown={() => prefetchRoute('/tap-trung')} onClick={() => go('/tap-trung')}>
+            <b>
+              <MIcon name="timer" size={20} />
+              Tập trung
+            </b>
+            <small>{focusSub}</small>
+            {!running && vach(goal ? stats.total / goal : 0)}
           </button>
           {running ? (
             <span className="kh-live" aria-hidden="true" />
@@ -139,35 +142,29 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
               25 phút
             </button>
           )}
+          {(phong.mo || coBang) && (
+            <div className="kh-cung">
+              {phong.mo && (
+                <button type="button" onPointerDown={() => prefetchRoute('/phong')} onClick={() => go('/phong')}>
+                  <b>
+                    <MIcon name="lodge" size={20} />
+                    Học cùng bạn
+                  </b>
+                  <small className={phong.n ? 'nho' : undefined}>{!phong.phong ? 'Rủ bạn vào phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học'}</small>
+                </button>
+              )}
+              {coBang && (
+                <button type="button" onPointerDown={() => prefetchRoute('/xep-hang')} onClick={() => go('/xep-hang')}>
+                  <b>
+                    <MIcon name="sail" size={20} />
+                    Xếp hạng
+                  </b>
+                  <small>{bang.toi?.joined ? 'Bạn đang có tên' : 'Ai chăm nhất tuần'}</small>
+                </button>
+              )}
+            </div>
+          )}
         </li>
-        {phong.mo && (
-          <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
-            <button type="button" onPointerDown={() => prefetchRoute('/phong')} onClick={() => go('/phong')}>
-              <span className="ic" aria-hidden="true">
-                <MIcon name="lodge" size={22} />
-              </span>
-              <span className="t">
-                <b>Học cùng bạn</b>
-                <small>{!phong.phong ? 'Rủ bạn vào chung một phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học lúc này'}</small>
-              </span>
-              <Icon name="chevR" />
-            </button>
-          </li>
-        )}
-        {bang.tai !== 'chuaMo' && (
-          <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
-            <button type="button" onPointerDown={() => prefetchRoute('/xep-hang')} onClick={() => go('/xep-hang')}>
-              <span className="ic" aria-hidden="true">
-                <MIcon name="sail" size={22} />
-              </span>
-              <span className="t">
-                <b>Xếp hạng</b>
-                <small>{bang.toi?.joined ? `Bạn đang có tên là ${bang.toi.name}` : 'Xem ai học chăm nhất tuần này'}</small>
-              </span>
-              <Icon name="chevR" />
-            </button>
-          </li>
-        )}
         {o(
           '/thoi-quen',
           'sprig',
@@ -181,9 +178,15 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
               ))}
             </span>
           ),
+          Boolean(nextH),
         )}
-        {o('/muc-tieu', 'target', '#f3a9b9', 'Mục tiêu', goalSub, g0 && vach(progress(g0, idx)))}
-        {o('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub)}
+        {o('/muc-tieu', 'target', '#f3a9b9', 'Mục tiêu', goalSub, g0 && (
+          <>
+            {vach(progress(g0, idx))}
+            <em>{Math.round(progress(g0, idx) * 100)}%</em>
+          </>
+        ))}
+        {o('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub, <span className="kh-cham">{viet.map((v, i) => <i key={i} className={v ? 'on' : ''} />)}</span>, !entry)}
         {o(
           '/nhin-lai',
           'review',
@@ -213,7 +216,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
         {metered && (
           <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
             <MIcon name="spark" size={19} />
-            <span>Còn {remainingCredits(profile)} lượt Trợ lý</span>
+            <span>{remainingCredits(profile)} lượt Trợ lý</span>
           </button>
         )}
         <button type="button" className="kh-row" onClick={onUrgentBug}>

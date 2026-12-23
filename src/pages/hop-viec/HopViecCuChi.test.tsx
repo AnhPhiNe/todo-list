@@ -25,10 +25,6 @@ const renderPage = () =>
 const old = (id: string, title: string, days = 12) => task(id, title, { createdAt: addDays(TD, -days) });
 const row = (title: string) => screen.getByText(title, { selector: '.hv-name' }).closest('li') as HTMLElement;
 const moreBtn = () => screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ });
-const moDon = () => {
-  fireEvent.click(moreBtn());
-  fireEvent.click(screen.getByRole('menuitem', { name: /^Dọn/ }));
-};
 const moBang = () => {
   fireEvent.click(moreBtn());
   fireEvent.click(screen.getByRole('menuitem', { name: 'Xem dạng bảng' }));
@@ -44,51 +40,6 @@ beforeEach(() => {
 afterEach(() => {
   vi.useRealTimers();
   window.matchMedia = origMatchMedia;
-});
-
-describe('Dọn: Hoàn tác cả lượt, Esc', () => {
-  beforeEach(() => mq(false));
-  it('Hoàn tác cả lượt trả đúng từng việc (Mai, Xóa, Xong) về trạng thái ban đầu', async () => {
-    const before = [old('a', 'Việc A', 14), old('b', 'Việc B', 11), old('c', 'Việc C', 9)];
-    load(before);
-    renderPage();
-    moDon();
-    fireEvent.keyDown(document, { key: '3' });
-    await screen.findByRole('heading', { level: 3, name: 'Việc B' });
-    expect(status('a')).toBe('scheduled');
-    fireEvent.keyDown(document, { key: '6' });
-    await screen.findByRole('heading', { level: 3, name: 'Việc C' });
-    expect(useStore.getState().data.tasks.map((t) => t.id)).not.toContain('b');
-    fireEvent.keyDown(document, { key: '5' });
-    await screen.findByText('Mặt hồ gọn hơn rồi.');
-    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác cả lượt' }));
-    const after = useStore.getState().data.tasks;
-    expect(after.map((t) => t.id).sort()).toEqual(['a', 'b', 'c']);
-    for (const t of before) expect(after.find((x) => x.id === t.id)).toEqual(t);
-    expect(screen.queryByText('Mặt hồ gọn hơn rồi.')).toBeNull();
-  });
-
-  it('Esc thoát Dọn về Danh sách như nút Dừng', () => {
-    load([old('a', 'Việc A')]);
-    renderPage();
-    moDon();
-    expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: 'Dừng' })).toBeNull();
-    expect(screen.getByRole('textbox', { name: 'Ghi nhanh việc' })).toBeInTheDocument();
-  });
-
-  it('Esc không thoát Dọn khi một bảng trượt đang mở', () => {
-    load([old('a', 'Việc A')]);
-    renderPage();
-    moDon();
-    const modal = document.createElement('div');
-    modal.setAttribute('aria-modal', 'true');
-    document.body.appendChild(modal);
-    fireEvent.keyDown(document, { key: 'Escape' });
-    modal.remove();
-    expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
-  });
 });
 
 describe('Bảng: thả thẻ sang cột khác', () => {
@@ -246,25 +197,6 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     fireEvent.click(within(row('Việc A')).getByRole('button', { name: /^Hoàn thành/ }));
     await waitFor(() => expect(status('a')).toBe('done'));
     expect(screen.queryByRole('button', { name: /Sửa chi tiết/ })).toBeNull();
-  });
-
-  it('chấm ⋯ và mục Dọn chỉ có khi có việc chưa đụng hơn 7 ngày; mục Dọn mở Từng việc', () => {
-    load([task('a', 'Việc mới')]);
-    const { unmount } = renderPage();
-    expect(moreBtn().className).not.toMatch(/has-dot/);
-    fireEvent.click(moreBtn());
-    expect(screen.queryByRole('menuitem', { name: /để quá một tuần/ })).toBeNull();
-    unmount();
-    load([old('a', 'Việc cũ A'), old('b', 'Việc cũ B', 9), task('c', 'Việc mới')]);
-    renderPage();
-    expect(moreBtn().className).toMatch(/has-dot/);
-    expect(moreBtn()).toHaveAccessibleName(/có 2 việc chưa đụng hơn một tuần/);
-    fireEvent.click(moreBtn());
-    const items = screen.getAllByRole('menuitem');
-    expect(items[0]).toHaveTextContent('Dọn 2 việc để quá một tuần');
-    fireEvent.click(items[0]);
-    expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Dừng' })).toBeInTheDocument();
   });
 
   it('"Chờ N ngày" nằm ở dòng nhỏ của hàng việc cũ, việc mới không có', () => {

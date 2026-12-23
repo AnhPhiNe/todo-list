@@ -163,14 +163,4 @@ export function setDateFor(ids: string[], date: IsoDate, today: IsoDate) {
   useStore.getState().patchTasks(ids, { status: 'scheduled', date, start: undefined }, `Đã đặt ${ids.length} việc làm ${word}`);
 }
 
-/** Khôi phục lại các việc trong `ids` về trạng thái trước lượt Dọn (kể cả việc đã bị xóa). Một bước hoàn tác. */
-export function restoreTasks(before: readonly Task[], ids: readonly string[], message: string) {
-  const set = new Set(ids);
-  useStore.getState().change(message, (d) => {
-    const keep = d.tasks.filter((t) => !set.has(t.id));
-    const back = before.filter((t) => set.has(t.id));
-    return { ...d, tasks: [...back, ...keep] };
-  });
-}
-
 export { doneKey };

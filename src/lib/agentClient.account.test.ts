@@ -39,3 +39,10 @@ it('lý do từ chối hết suất người dùng mới có câu thân thiện 
   for await (const ev of chat('Xếp lịch', [], {} as AgentSnapshot, 'req1')) events.push(ev);
   expect(events).toMatchObject([{ type: 'error', code: 'trial_full', message: expect.stringContaining('nhận đủ người dùng mới') }]);
 });
+
+it('nơi đặt máy chủ báo lỗi (Quota exceeded): không đưa câu tiếng Anh cho người dùng, nói rõ lượt còn nguyên', async () => {
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ error: 'Quota exceeded', code: 'FORBIDDEN' }, { status: 403 })));
+  const events = [];
+  for await (const ev of chat('Xếp lịch', [], {} as AgentSnapshot, 'req1')) events.push(ev);
+  expect(events).toMatchObject([{ type: 'error', message: expect.stringContaining('Lượt của bạn vẫn còn nguyên') }]);
+});

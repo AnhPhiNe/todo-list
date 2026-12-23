@@ -1,5 +1,6 @@
 import type { Session, User } from '@supabase/supabase-js';
 import { create } from 'zustand';
+import { laApp, LINK_DANG_NHAP } from '../lib/laApp';
 import { unsubscribePush } from '../lib/push';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 
@@ -286,6 +287,22 @@ export const useAuth = create<AuthState>()((set, get) => ({
 
   signInWithGoogle: async () => {
     if (!supabase) return { ok: false, error: 'Chưa cấu hình đăng nhập Supabase.' };
+    if (laApp()) {
+      // Google chặn đăng nhập trong WebView: mở trình duyệt của máy, xong thì link đưa về app
+      const loi = { ok: false, error: 'Không mở được đăng nhập Google. Bạn thử lại nhé.' };
+      try {
+        const { data, error } = await supabase.auth.signInWithOAuth({
+          provider: 'google',
+          options: { redirectTo: LINK_DANG_NHAP, skipBrowserRedirect: true, queryParams: { prompt: 'select_account' } },
+        });
+        if (error || !data.url) return loi;
+        const { Browser } = await import('@capacitor/browser');
+        await Browser.open({ url: data.url });
+        return { ok: true };
+      } catch {
+        return loi;
+      }
+    }
     const redirectTo = typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined;
     const { error } = await supabase.auth.signInWithOAuth({
       provider: 'google',

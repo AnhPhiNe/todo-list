@@ -1,3 +1,4 @@
+import { useBanPhim } from '../../lib/banPhim';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Duck } from '../duck/Duck';
@@ -82,31 +83,6 @@ function useFollow(listRef: RefObject<HTMLElement | null>, msgs: readonly Msg[])
   }, [listRef]);
 }
 
-/** Bàn phím điện thoại đang mở: nhường chỗ cho cuộc trò chuyện, ẩn thanh dưới và đầu trang. */
-function useKeyboardOpen(active: boolean): boolean {
-  const [open, setOpen] = useState(false);
-  useEffect(() => {
-    const vv = window.visualViewport;
-    if (!active || !vv) return;
-    let tallest = vv.height;
-    const check = () => {
-      tallest = Math.max(tallest, vv.height);
-      const typing = document.activeElement?.matches('.tro textarea, .tro input') ?? false;
-      setOpen(typing && tallest - vv.height > 120);
-    };
-    vv.addEventListener('resize', check);
-    return () => vv.removeEventListener('resize', check);
-  }, [active]);
-  useEffect(() => {
-    if (!open) return;
-    document.documentElement.dataset.phim = '1';
-    return () => {
-      delete document.documentElement.dataset.phim;
-    };
-  }, [open]);
-  return open;
-}
-
 /** Vừa duyệt xong thì true trong vài giây. */
 function useJustDone(last: Msg | undefined): boolean {
   const at = last?.proposal?.state === 'applied' && last.proposal.results?.some((r) => r.ok) ? (last.proposal.decidedAt ?? 0) : 0;
@@ -175,7 +151,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const [meo, setMeo] = useState(false);
   const [ke, setKe] = useState('');
   const mau = useCauMau(opening && !draft);
-  const keyboard = useKeyboardOpen(variant === 'mobile');
+  const keyboard = useBanPhim((s) => s.phim === 'trang') && variant === 'mobile';
   const onScroll = useFollow(listRef, msgs);
 
   useEffect(() => {

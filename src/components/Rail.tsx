@@ -15,6 +15,7 @@ import { isWelcomed } from '../pages/ChaoPage';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
+import { useCoBang } from '../store/daMo';
 import { useSoBanHoc } from '../store/useSoBanHoc';
 import { useXepHang } from '../store/xepHang';
 
@@ -74,7 +75,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
 
   const phong = useSoBanHoc();
-  const bangMo = useXepHang((s) => s.tai !== 'chuaMo');
+  const bangMo = useCoBang();
 
   const extra = (key: string) => {
     if (key === 'room' && phong.n) return <em className="ban" aria-label={`${phong.n} bạn đang học`} title={`${phong.n} bạn đang học`}>{phong.n}</em>;

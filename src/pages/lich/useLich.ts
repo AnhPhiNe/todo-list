@@ -34,7 +34,7 @@ import { taskLinkDate } from '../../lib/taskLink';
 import { useCalendarDraft } from '../../lib/useCalendarDraft';
 import type { QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
-import { haptic, moveByKey, snapMinutes, useDragMove, type DragPoint } from '../../lib/useDragMove';
+import { haptic, moveByKey, snapMinutes, TOUCH_HOLD_MEP_MS, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { focusUrl } from '../../lib/focus';
@@ -72,7 +72,8 @@ export type LichSheet =
 /** Đang kéo cái gì. */
 export type DragItem =
   | { k: 'mv'; id: string; grab: number }
-  | { k: 'rz'; id: string }
+  /** `lech`: số phút từ chỗ nắm tới mép dưới khối, để giữ rồi thả mà không kéo thì độ dài không đổi */
+  | { k: 'rz'; id: string; lech: number }
   | { k: 'tr'; id: string }
   | { k: 'new'; date: IsoDate; s0: number }
   | { k: 'mo'; id: string };
@@ -594,7 +595,7 @@ export function useLich() {
       if (!task?.date || task.start === undefined) return null;
       const c = document.querySelector<HTMLElement>(`.pg-lich .col[data-day="${task.date}"]`);
       if (!c) return null;
-      const duration = Math.max(15, Math.min(1440 - task.start, snapMinutes(minAt(c)) - task.start));
+      const duration = Math.max(15, Math.min(1440 - task.start, snapMinutes(minAt(c) + item.lech) - task.start));
       const hit = hitsAt(blockedOnLatest(task.date), { id: task.id, date: task.date, start: task.start, duration });
       return { ...base, date: task.date, start: task.start, duration, hit, rect: rectOf(c, task.start, duration) };
     }
@@ -614,6 +615,7 @@ export function useLich() {
   };
 
   const { drag, begin } = useDragMove<DragItem>({
+    giu: (item) => (item.k === 'rz' ? TOUCH_HOLD_MEP_MS : undefined),
     maxScroll: 6,
     scrollEl,
     onStart: () => {
@@ -672,15 +674,6 @@ export function useLich() {
     setPv(null);
     window.setTimeout(() => (movedRef.current = false), 0);
   }
-  // đang kéo trên cảm ứng: chặn cuộn trang, nếu không trình duyệt sẽ nuốt cử chỉ
-  useEffect(() => {
-    if (!drag) return;
-    const stop = (e: TouchEvent) => {
-      if (e.cancelable) e.preventDefault();
-    };
-    window.addEventListener('touchmove', stop, { passive: false });
-    return () => window.removeEventListener('touchmove', stop);
-  }, [drag]);
   useEffect(() => () => document.body.classList.remove('calDragging'), []);
 
   /** Dời bằng phím mũi tên khi khối đang focus: ↑↓ 15 phút, ←→ một ngày, Shift+↑↓ đổi thời lượng. */

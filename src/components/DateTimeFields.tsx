@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type InputHTMLAttributes, type Ref } from 'react';
 import { createPortal } from 'react-dom';
 import { fmtClock, fmtDateShort, parseClockLoose, type IsoDate } from '../lib/time';
+import { laCham, NutGio } from '../ui/GioXoay';
 
 export interface TimeOption {
   value: string;
@@ -73,17 +74,11 @@ export function DateInput({
   );
 }
 
-/** Máy cảm ứng (điện thoại, máy tính bảng): dùng bộ chọn giờ của máy thay cho bàn phím số. */
-function prefersNativeTimePicker(): boolean {
-  return typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
-}
-
 /**
  * Ô giờ 24 giờ ("14:30"). Giá trị ra luôn là "HH:MM" hoặc "".
  * - Máy có chuột: ô chữ, gõ tay được "1430", "9h", "9:30". Không dùng <input type="time"> vì ô gốc theo locale
  *   trình duyệt (Chrome tiếng Anh hiện SA/CH, AM/PM).
- * - Máy cảm ứng: <input type="time"> để mở đồng hồ/bánh xe chọn giờ của máy (bàn phím số không có dấu ":"),
- *   chữ của ô gốc được giấu và chữ 24 giờ của app nằm đè lên như DateInput.
+ * - Máy cảm ứng: nút mở bánh xe chọn giờ (bàn phím số không có dấu ":").
  */
 export function TimeInput({
   value,
@@ -102,7 +97,7 @@ export function TimeInput({
   ref?: Ref<HTMLInputElement>;
 }) {
   const [draft, setDraft] = useState(value);
-  const [touch] = useState(prefersNativeTimePicker);
+  const [touch] = useState(laCham);
   const [menuOpen, setMenuOpen] = useState(false);
   const [hiIdx, setHiIdx] = useState(-1);
   const [menuPos, setMenuPos] = useState<{ left: number; top: number; width: number } | null>(null);
@@ -157,38 +152,7 @@ export function TimeInput({
     setHiIdx(-1);
   };
 
-  if (touch) {
-    const open = () => {
-      const el = own.current;
-      if (!el || el.disabled || el.readOnly) return;
-      try {
-        el.showPicker?.();
-      } catch {
-        /* trình duyệt không cho mở: để ô gốc tự xử lý */
-      }
-    };
-    return (
-      <span className={'vi-date vi-clock' + (value ? '' : ' vi-ph')} data-text={value || placeholder || '--:--'}>
-        <input
-          {...rest}
-          ref={(el) => {
-            own.current = el;
-            if (typeof ref === 'function') ref(el);
-            else if (ref) (ref as { current: HTMLInputElement | null }).current = el;
-          }}
-          type="time"
-          lang="vi"
-          className={'vi-time' + (className ? ' ' + className : '')}
-          value={value}
-          onChange={(e) => onChange(e.currentTarget.value)}
-          onClick={(e) => {
-            rest.onClick?.(e);
-            open();
-          }}
-        />
-      </span>
-    );
-  }
+  if (touch) return <NutGio label={rest['aria-label'] ?? 'Giờ'} value={value} placeholder={placeholder} disabled={rest.disabled || rest.readOnly} className={className} onPick={onChange} />;
   return (
     <>
       <input

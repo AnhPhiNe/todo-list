@@ -303,6 +303,6 @@
 .lrem-card .lrem-btn--ghost{background:none;color:#ffffffd9}
 .lrem-card .lrem-btn--ghost:hover{background:#ffffff14}
 @media (max-width:900px){
-  .lrem-stack{top:calc(max(10px,env(safe-area-inset-top)) + 6px);left:12px;right:12px;width:auto;max-width:420px;margin:0 auto}
+  .lrem-stack{top:calc(calc(10px + env(safe-area-inset-top,0px)) + 6px);left:12px;right:12px;width:auto;max-width:420px;margin:0 auto}
   .lrem-card .lrem-close{width:44px;height:44px;margin:-8px -8px 0 0}
 }

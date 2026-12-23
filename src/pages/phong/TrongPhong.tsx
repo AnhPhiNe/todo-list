@@ -5,7 +5,7 @@ import { NenHang } from '../../components/hang/NenHang';
 import { Icon } from '../../components/Icon';
 import type { Canh } from '../../lib/canh';
 import { copyText } from '../../lib/clipboard';
-import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak, taskOfFocus } from '../../lib/focus';
+import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak } from '../../lib/focus';
 import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
 import { CO_VU, MA_MO, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
 import { duongQr, maQr, QR_CO } from '../../lib/qr';
@@ -44,7 +44,6 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const navigate = useNavigate();
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
-  const patchTask = useStore((s) => s.patchTask);
   const { today: td } = useClock();
   const { run, now, commit } = useFocusRun();
   const cuaBan = usePhong();
@@ -111,32 +110,27 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const ketLuu = usePhienVuaGhi(ketRaw);
   const ket = useMemo(() => docKet(ketLuu), [ketLuu]);
   const phienKet = ket && data.focus.find((f) => f.id === ket.id);
-  const viecKet = ket ? taskOfFocus(data.tasks, ket, td) : undefined;
   const hang = useMemo(() => hangCua({ focus: data.focus, settings: data.settings }), [data.focus, data.settings]);
   const coHang = hangBat(data);
-  const chot = (xong: boolean, chieu = false) => {
+  const chot = (chieu = false) => {
     chotKet();
-    if (xong && viecKet) {
-      patchTask(viecKet.id, { status: 'done' }, 'Xong');
-      setPick(TRONG);
-    }
     if (chieu && coHang && hang.moi) setCanhHang(hang.b);
   };
   const m0 = run?.work ?? phut;
   const hocTiep: BuocKe = {
     chu: `Học tiếp ${m0} phút`,
-    lam: (xong) => {
-      const p = xong ? TRONG : run?.title ? { title: run.title, taskId: run.taskId, labelId: run.labelId } : pick;
-      chot(xong);
+    lam: () => {
+      const p = run?.title ? { title: run.title, taskId: run.taskId, labelId: run.labelId } : pick;
+      chot();
       batDau(m0, p);
     },
   };
   const buoc: BuocKe[] = nghi
-    ? [{ chu: 'Nghỉ tiếp', lam: (x) => chot(x, true) }, hocTiep]
+    ? [{ chu: 'Nghỉ tiếp', lam: () => chot(true) }, hocTiep]
     : run?.ended && run.phase === 'work'
-      ? [{ chu: `Nghỉ ${run.brk || suggestBreak(run.work)} phút`, lam: (x) => { chot(x, true); nghiNgay(); } }, hocTiep]
-      : [hocTiep, { chu: 'Về phòng', lam: (x) => chot(x, true) }];
-  const thoiHoc: BuocKe | undefined = run ? { chu: 'Thôi học', lam: (x) => { chot(x, true); thoi(); } } : undefined;
+      ? [{ chu: `Nghỉ ${run.brk || suggestBreak(run.work)} phút`, lam: () => { chot(true); nghiNgay(); } }, hocTiep]
+      : [hocTiep, { chu: 'Về phòng', lam: () => chot(true) }];
+  const thoiHoc: BuocKe | undefined = run ? { chu: 'Thôi học', lam: () => { chot(true); thoi(); } } : undefined;
   const hopKet = !!ket && !!phienKet && canhHang === null && !(active && !nghi);
 
   /* người trong phòng */
@@ -234,7 +228,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
             <div className="phg-nut">
               {nghi || run?.ended ? (
                 <>
-                  <Button onClick={() => hocTiep.lam(false)}>{hocTiep.chu}</Button>
+                  <Button onClick={() => hocTiep.lam()}>{hocTiep.chu}</Button>
                   <Button variant="quiet" className="nen" onClick={thoi}>
                     Thôi học
                   </Button>
@@ -354,14 +348,13 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
           ket={ket}
           phien={phienKet}
           data={data}
-          viec={viecKet?.title}
           tomTat={`Hôm nay bạn đã học ${fmtDuration(dayStats(data.focus, td).total)}`}
           coVu={mo ? phong.soCoVu : phong.cheers}
           dangNghi={nghi ? fmtTimer(left) : undefined}
           buoc={buoc}
           phu={thoiHoc}
-          onXemHang={(b, xong) => { chot(xong); setCanhHang(b); }}
-          onDong={() => chot(false)}
+          onXemHang={(b) => { chot(); setCanhHang(b); }}
+          onDong={() => chot()}
         />
       )}
       <Suspense fallback={null}>

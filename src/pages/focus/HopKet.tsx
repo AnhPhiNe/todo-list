@@ -11,20 +11,17 @@ import { Sheet } from '../../ui/Sheet';
 
 export interface BuocKe {
   chu: string;
-  /** xong: người dùng đã đánh dấu xong việc của phiên */
-  lam: (xong: boolean) => void;
+  lam: () => void;
 }
 
 /**
  * Hộp hết phiên: bao nhiêu phút, câu danh ngôn, sửa giờ và bước tiếp theo.
  * Phiên đã ghi rồi, nên đóng hộp cũng không mất gì; còn mở là còn bớt giờ được.
  */
-export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
+export function HopKet({ ket, phien, data, tomTat, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
   ket: KetPhien;
   phien: FocusSession;
   data: AppData;
-  /** tên việc chưa xong gắn với phiên */
-  viec?: string;
   /** "Hôm nay 45/120 phút" */
   tomTat: string;
   /** tên bạn cùng phòng đã cổ vũ phiên này */
@@ -32,15 +29,14 @@ export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, p
   coVu?: readonly string[] | number;
   /** đồng hồ nghỉ đang chạy, ví dụ "4:32" */
   dangNghi?: string;
-  /** nút khối, nút đầu là chính */
+  /** nút đầu là nút chính, các nút sau là chữ */
   buoc: BuocKe[];
   /** nút chữ nằm cuối */
   phu?: BuocKe;
-  onXemHang: (b: number, xong: boolean) => void;
+  onXemHang: (b: number) => void;
   onDong: () => void;
 }) {
   const [bot, setBot] = useState<number | null>(null);
-  const [xong, setXong] = useState(false);
   const hang = hangCua(data);
   const bat = hangBat(data);
   const len = bat && hang.moi;
@@ -82,59 +78,47 @@ export function HopKet({ ket, phien, data, viec, tomTat, coVu, dangNghi, buoc, p
     );
   }
 
-  const nut: BuocKe[] = len ? [{ chu: 'Xem hạng mới', lam: (x) => onXemHang(hang.b, x) }, ...buoc] : buoc;
+  /** đồng hồ nghỉ nằm ngay trong nút Nghỉ tiếp, khỏi thêm một dòng riêng */
+  const nhan = (n: BuocKe) => (dangNghi && n.chu === 'Nghỉ tiếp' ? <>{n.chu} <span className="dem">{dangNghi}</span></> : n.chu);
   return (
     <Sheet open onClose={onDong} title={`Xong ${fmtDuration(phien.minutes)}`} mid={440} className="fcv-ket">
-      <p>
-        {tomTat}.{' '}
+      <p className="tt">
+        {tomTat}
         {suaDuoc && (
           <button type="button" className="suag" onClick={() => setBot(phien.minutes)}>
             Sửa giờ
           </button>
         )}
       </p>
-      {len ? (
-        <p className="hangm">
-          <HuyHieu b={hang.b} co={64} />
-          Bạn đã đủ giờ lên hạng {HANG[hang.b].ten}
+      {bat && !len && them.themSao && (
+        <p className="hangm sao">
+          <Sao n={hang.sao} />
+          Bạn vừa lên {HANG[hang.b].ten} {hang.sao} sao
         </p>
-      ) : (
-        bat && them.themSao && (
-          <p className="hangm sao">
-            <Sao n={hang.sao} />
-            Bạn vừa lên {HANG[hang.b].ten} {hang.sao} sao
-          </p>
-        )
       )}
       {bat && them.chamTran && <p>Hôm nay đã đủ 10 giờ tính hạng, nghỉ ngơi nhé.</p>}
       {!!(typeof coVu === 'number' ? coVu : coVu?.length) && <p className="covu">{typeof coVu === 'number' ? `${coVu} người` : keTen(coVu!)} đã cổ vũ bạn</p>}
-      <blockquote>
-        <p>“{cau}”</p>
-        <cite>{tacGia}</cite>
-      </blockquote>
-      {viec && (
-        <button type="button" className="xg" role="checkbox" aria-checked={xong} onClick={() => setXong((v) => !v)}>
-          <i aria-hidden="true" />
-          <span>Đã xong “{viec}”</span>
-        </button>
+      {/* lên hạng là tin chính, câu danh ngôn nhường chỗ */}
+      {!len && (
+        <blockquote>
+          <p>“{cau}”</p>
+          <cite>{tacGia}</cite>
+        </blockquote>
       )}
       <div className="nut">
-        {nut.slice(0, 2).map((n, i) => (
-          <Button key={n.chu} variant={i ? 'quiet' : 'primary'} onClick={() => n.lam(xong)}>
-            {n.chu}
+        {/* tin lên hạng nằm ngay trên nút xem, không nói hai lần */}
+        {len && (
+          <Button className="len" onClick={() => onXemHang(hang.b)}>
+            <HuyHieu b={hang.b} co={64} />
+            Lên hạng {HANG[hang.b].ten}, xem ngay
+          </Button>
+        )}
+        {[...buoc, ...(phu ? [phu] : [])].map((n, i) => (
+          <Button key={n.chu} variant={i || len ? 'text' : 'primary'} onClick={() => n.lam()}>
+            {nhan(n)}
           </Button>
         ))}
       </div>
-      {(nut.length > 2 || phu) && (
-        <div className="chu">
-          {[...nut.slice(2), ...(phu ? [phu] : [])].map((n) => (
-            <Button key={n.chu} variant="text" onClick={() => n.lam(xong)}>
-              {n.chu}
-            </Button>
-          ))}
-        </div>
-      )}
-      {dangNghi && <p className="nghi">Đang nghỉ, còn {dangNghi}</p>}
     </Sheet>
   );
 }

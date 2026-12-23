@@ -1,5 +1,8 @@
 import { useMemo } from 'react';
-import { addDays, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT } from '../../lib/time';
+import { addDays, fmtDateShort, weekday, WEEKDAY_LONG, WEEKDAY_SHORT, type IsoDate } from '../../lib/time';
+import { useCham } from '../../ui/GioXoay';
+import { DateInput } from '../DateTimeFields';
+import { dmy, parseDmy } from './text';
 import { dayOfMonth, recurrenceConflict, repeatDates, seriesInterval } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import type { RepeatRule } from '../../store/types';
@@ -29,6 +32,7 @@ export function RepeatSection({ rule, onChange, date, start, duration, untilText
   untilError?: string;
 }) {
   const data = useStore((s) => s.data);
+  const cham = useCham();
   const kind = kindOf(rule);
   const weekdays = rule?.weekdays ?? [weekday(date)];
   const interval = rule ? seriesInterval(rule) : 1;
@@ -91,7 +95,7 @@ export function RepeatSection({ rule, onChange, date, start, duration, untilText
           <span className="tf-sublab">
             Kết thúc<em className="tf-tag">· không bắt buộc</em>
           </span>
-          <input
+          {cham ? <DateInput className="u-input" aria-label="Ngày kết thúc lặp" min={date} value={untilText ? parseDmy(untilText) ?? '' : ''} placeholder="Không có" onChange={(v) => onUntilText(v ? dmy(v as IsoDate) : '')} /> : <input
             className="u-input"
             inputMode="numeric"
             aria-label="Ngày kết thúc lặp"
@@ -99,7 +103,7 @@ export function RepeatSection({ rule, onChange, date, start, duration, untilText
             value={untilText}
             aria-invalid={untilError ? true : undefined}
             onChange={(e) => onUntilText(e.currentTarget.value)}
-          />
+          />}
           {untilError && (
             <p className="tf-err" role="alert">
               {untilError}

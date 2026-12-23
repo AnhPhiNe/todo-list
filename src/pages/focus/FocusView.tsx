@@ -1,13 +1,14 @@
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
+import type { IconName } from '../../components/icons';
 import { BangNho } from '../../ui/BangNho';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 import {
-  EXTRA_MIN,
   PRESETS,
   canExtend,
+  nacPhien,
   dayStats,
   extendRun,
   fmtTimer,
@@ -43,8 +44,9 @@ import { useCanh } from '../../lib/useCanh';
 import { useClock } from '../../lib/useClock';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
-import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, savePrefs, stopRun } from '../../store/focus';
+import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, sauPhien, savePrefs, stopRun } from '../../store/focus';
 import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
+import { useCoPhong } from '../../store/daMo';
 import { usePhong } from '../../store/phong';
 import { useStore } from '../../store/store';
 import type { Task } from '../../store/types';
@@ -86,6 +88,9 @@ const AmIcon = ({ k }: { k: AmKey }) => (
     <path d={AM_ICON[k]} />
   </svg>
 );
+/** Các mức thêm giờ trong Tùy chọn (phút). */
+const THEM_PHUT = [5, 10, 15] as const;
+
 const NoteIcon = () => (
   <svg className="i" viewBox="0 0 24 24" aria-hidden="true">
     <path d="M9 18V6l11-2v12" />
@@ -99,15 +104,16 @@ const amForScene = (): AmKey | null => {
   return c === 'rain' ? 'mua' : c === 'night' ? 'song' : null;
 };
 
-/** Hàng có dấu ✓ bên phải: bật hoặc tắt một tùy chọn. */
-function TickRow({ text, sub, on, onToggle }: { text: string; sub: string; on: boolean; onToggle: () => void }) {
+/** Hàng có công tắc bên phải: bật hoặc tắt một tùy chọn. */
+function TickRow({ icon, text, sub, on, onToggle }: { icon: IconName; text: string; sub: string; on: boolean; onToggle: () => void }) {
   return (
     <button type="button" className="fcv-trow" role="switch" aria-checked={on} onClick={onToggle}>
+      <Icon name={icon} />
       <span className="tx">
         {text}
         <small>{sub}</small>
       </span>
-      <Icon name="check" />
+      <b className="sw" aria-hidden="true" />
     </button>
   );
 }
@@ -151,10 +157,14 @@ export function FocusView() {
 
   /* ---------- tham số từ trang khác: ?task=&min=&p= ---------- */
   useEffect(() => {
-    if (!sp.has('task') && !sp.has('id') && !sp.has('min') && !sp.has('p') && !sp.has('go')) return;
+    if (!sp.has('task') && !sp.has('id') && !sp.has('min') && !sp.has('p') && !sp.has('go') && !sp.has('sau')) return;
     const q = parseFocusParams(sp);
     const go = sp.get('go') === '1';
-    if (loadRun()) {
+    const sau = sp.get('sau');
+    if (sau) {
+      // nút trên thông báo hết phiên của app Android
+      if (sau === 'nghi' || sau === 'tiep') sauPhien(sau);
+    } else if (loadRun()) {
       if (!go) say('Đang có một phiên chạy, chưa đổi việc.');
     } else {
       const viec = taskOfFocus(data.tasks, { title: q.title, taskId: q.taskId ?? undefined }, td);
@@ -176,7 +186,7 @@ export function FocusView() {
     setSp(
       (prev) => {
         const n = new URLSearchParams(prev);
-        ['task', 'id', 'min', 'p', 'go'].forEach((k) => n.delete(k));
+        ['task', 'id', 'min', 'p', 'go', 'sau'].forEach((k) => n.delete(k));
         return n;
       },
       { replace: true },
@@ -208,7 +218,7 @@ export function FocusView() {
   };
   const stayInFlow = () => {
     if (!run) return;
-    if (enterOvertime(run, Date.now())) say('Đang flow — đồng hồ sẽ đếm thêm thời gian.');
+    if (enterOvertime(run, Date.now())) say('Làm tiếp nhé, đồng hồ đếm thêm giờ.');
   };
   const again = () => {
     if (!run) return;
@@ -223,10 +233,11 @@ export function FocusView() {
     const t = Date.now();
     commit(isPaused(run) ? resumeRun(run, t) : pauseRun(run, t));
   };
-  const plus = () => {
+  const plus = (phut: number) => {
     if (!run) return;
-    commit(extendRun(run));
-    say(`Đã cộng thêm ${EXTRA_MIN} phút cho phiên này`);
+    commit(extendRun(run, phut));
+    setOptsOpen(false);
+    say(`Đã thêm ${phut} phút cho phiên này`);
   };
   const stop = () => {
     if (!run) return;
@@ -271,6 +282,11 @@ export function FocusView() {
   const isBrk = run?.phase === 'break';
   const workCompleted = !isBrk && (inGrace || overtime || ended);
   const left = run ? leftSeconds(run, now) : work * 60;
+  /** giờ đồng hồ sau `giay` giây nữa. Đang chạy thì tính từ mốc kết thúc để không nhảy qua lại giữa hai phút */
+  const gioSau = (giay: number) => {
+    const d = new Date(run && run.left === undefined ? run.end + (giay - left) * 1000 : now + giay * 1000);
+    return fmtClock(d.getHours() * 60 + d.getMinutes());
+  };
   const graceLeft = run && inGrace ? graceSeconds(run, now) : 0;
   const overSec = run && overtime ? overtimeSeconds(run, now) : 0;
   const frac = run ? (ended ? 0 : fractionLeft(run, now)) : 1;
@@ -294,7 +310,8 @@ export function FocusView() {
   const running = active && !ended && !paused && !inGrace && !isBrk;
   const qua = workCompleted || isBrk ? 1 : active ? 0.1 + 0.9 * (Math.round(pct) / 100) : 0.06;
   const daXong = workCompleted || (isBrk && active);
-  useEffect(() => setFeed({ tasks: [], sel: null, session: running, tt: { qua, chay: running, xong: daXong } }), [setFeed, qua, running, daXong]);
+  const boCuc = !active ? 'nghi' : ended ? 'xong' : inGrace ? 'het' : overtime ? 'them' : paused ? 'dung' : isBrk ? 'giai-lao' : 'chay';
+  useEffect(() => setFeed({ tasks: [], sel: null, session: running, tt: { qua, chay: running, xong: daXong, bo: boCuc } }), [setFeed, qua, running, daXong, boCuc]);
   useEffect(() => () => setFeed(null), [setFeed]);
 
   /* đang chạy: khung điều hướng lặn đi; chạm mặt hồ thì hiện lại vài giây */
@@ -330,30 +347,28 @@ export function FocusView() {
   const [canhHang, setCanhHang] = useState<number | null>(null);
   const coVuToi = usePhong((s) => s.phong?.cheers);
   const navigate = useNavigate();
-  const coPhong = usePhong((s) => s.tai !== 'chuaMo');
+  const coPhong = useCoPhong();
   const ketLuu = usePhienVuaGhi(ketRaw);
   const ket = useMemo(() => docKet(ketLuu), [ketLuu]);
   const phienKet = ket && data.focus.find((f) => f.id === ket.id);
-  const viecKet = ket ? taskOfFocus(data.tasks, ket, td) : undefined;
   /** Chốt số phút rồi đi tiếp. Nghỉ là lúc chiếu cảnh Lên hạng; làm tiếp thì để dành tới lần nghỉ sau. */
-  const chot = (xong: boolean, chieu = false) => {
+  const chot = (chieu = false) => {
     chotKet();
-    if (xong && viecKet) patchTask(viecKet.id, { status: 'done' }, 'Xong');
     if (chieu && coHang && hang.moi) setCanhHang(hang.b);
   };
   const lamTiep = (phut: number): BuocKe => ({
     chu: `Làm tiếp ${phut} phút`,
-    lam: (xong) => {
+    lam: () => {
       const r = run;
-      chot(xong);
-      if (r) startWork(phut, phut, phut === r.work ? r.brk : suggestBreak(phut), xong ? { title: '', labelId: '' } : r);
+      chot();
+      if (r) startWork(phut, phut, phut === r.work ? r.brk : suggestBreak(phut), r);
     },
   });
-  const nghi: BuocKe = { chu: `Nghỉ ${run?.brk ?? 0} phút`, lam: (xong) => { chot(xong, true); startBreak(); } };
-  const thoi: BuocKe = { chu: tryRun ? 'Dừng ở đây' : 'Thôi', lam: (xong) => { chot(xong); if (run?.ended) finishAll(); else if (run) stop(); } };
-  const nghiTiep: BuocKe = { chu: 'Nghỉ tiếp', lam: (xong) => chot(xong, true) };
+  const nghi: BuocKe = { chu: `Nghỉ ${run?.brk ?? 0} phút`, lam: () => { chot(true); startBreak(); } };
+  const thoi: BuocKe = { chu: tryRun ? 'Dừng ở đây' : 'Thôi', lam: () => { chot(); if (run?.ended) finishAll(); else if (run) stop(); } };
+  const nghiTiep: BuocKe = { chu: 'Nghỉ tiếp', lam: () => chot(true) };
   const buocKet: BuocKe[] = !run
-    ? [{ chu: 'Xong', lam: (xong) => chot(xong) }]
+    ? [{ chu: 'Xong', lam: () => chot() }]
     : isBrk
       ? run.ended ? [lamTiep(run.work)] : [nghiTiep, lamTiep(run.work)]
       : tryRun
@@ -408,7 +423,7 @@ export function FocusView() {
             ? 'Tạm dừng. Tiếp tục khi sẵn sàng.'
             : isBrk
               ? 'Đứng dậy, uống nước, nhìn ra xa một chút.'
-              : `Còn ${Math.ceil(left / 60)} phút. Chỉ làm một việc này thôi.`;
+              : `Xong lúc ${gioSau(left)}. Chỉ làm một việc này thôi.`;
   const timeTxt = overtime ? `+${mmss(overSec)}` : inGrace || (ended && !isBrk) ? mmss(0) : mmss(left);
 
   /* đồng hồ trên tiêu đề tab */
@@ -535,22 +550,30 @@ export function FocusView() {
     </BangNho>
   );
   const bangTuyChon = (nut: ReactElement) => (
-    <BangNho open={optsOpen} onOpen={setOptsOpen} title="Tùy chọn" rong={400} nut={nut}>
+    <BangNho open={optsOpen} onOpen={setOptsOpen} title="Tùy chọn" rong={400} nut={nut} className="fcv-tuy">
       {dangChay && (
                 <>
                   {!isBrk && (
-                    <button type="button" className="fcv-trow go" disabled={!canExtend(run!)} onClick={plus}>
-                      <span className="tx">{`+${EXTRA_MIN} phút`}</span>
-                      <Icon name="plus" />
-                    </button>
+                    <div className="fcv-them" role="group" aria-label="Thêm giờ cho phiên này">
+                      <h3>Thêm giờ</h3>
+                      {THEM_PHUT.map((n) => (
+                        <button key={n} type="button" aria-label={`+${n} phút`} disabled={!canExtend(run!, n)} onClick={() => plus(n)}>
+                          <b>+{n} phút</b>
+                          <small>xong {gioSau(left + n * 60)}</small>
+                        </button>
+                      ))}
+                    </div>
                   )}
                   <button type="button" className="fcv-trow go" aria-haspopup="dialog" onClick={() => { setOptsOpen(false); setAmOpen(true); }}>
-                    <span className="tx">Âm thanh nền{amName ? ` · ${amName}` : ''}</span>
+                    <NoteIcon />
+                    <span className="tx">Âm thanh nền</span>
+                    {amName && <span className="val">{amName}</span>}
                     <Icon name="chevR" />
                   </button>
                   {/* đang chạy giờ thì thanh bên ẩn, đây là đường vào phòng */}
                   {coPhong && (
                     <button type="button" className="fcv-trow go" onClick={() => navigate('/phong')}>
+                      <Icon name="lodge" />
                       <span className="tx">Học cùng bạn</span>
                       <Icon name="chevR" />
                     </button>
@@ -559,13 +582,15 @@ export function FocusView() {
               )}
               {!dangChay && coHang && (
                 <button type="button" className="fcv-trow go hg-thap" aria-haspopup="dialog" onClick={() => { setOptsOpen(false); setHangMo(true); }}>
-                  <span className="tx">Hạng của bạn: {HANG[hang.b].ten}</span>
+                  <Icon name="sail" />
+                  <span className="tx">Hạng của bạn</span>
+                  <span className="val">{HANG[hang.b].ten}</span>
                   <Icon name="chevR" />
                 </button>
               )}
-              <TickRow text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
-              <TickRow text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
-              {!dangChay && <TickRow text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => { setOptsOpen(false); setZen((z) => !z); }} />}
+              <TickRow icon="bell" text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
+              <TickRow icon="later" text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
+              {!dangChay && <TickRow icon="eye" text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => { setOptsOpen(false); setZen((z) => !z); }} />}
     </BangNho>
   );
 
@@ -599,6 +624,15 @@ export function FocusView() {
           <div className={'fcv-clock' + (overtime ? ' over' : '')} role="timer" aria-live="off">
             {timeTxt}
           </div>
+          {dangChay && (
+            <div className="fcv-tien" aria-hidden="true">
+              {nacPhien(run!.total, (run!.total * pct) / 100).map((n, i) => (
+                <i key={i} style={{ flexGrow: n.dai }}>
+                  <b style={{ transform: `scaleX(${n.day.toFixed(3)})` }} />
+                </i>
+              ))}
+            </div>
+          )}
           <p className="fcv-st" aria-live="polite">
             {stTxt}
           </p>
@@ -714,7 +748,7 @@ export function FocusView() {
               </Button>,
             )}
             {!am.prefs.key || !run || ended ? (
-              <Button variant="text" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
+              <Button variant="text" className="fcv-amb" aria-haspopup="dialog" onClick={() => setAmOpen(true)}>
                 <NoteIcon />
                 Âm thanh nền
               </Button>
@@ -823,14 +857,13 @@ export function FocusView() {
           ket={ket}
           phien={phienKet}
           data={data}
-          viec={viecKet?.title}
           tomTat={`Hôm nay ${stats.total}/${goal} phút`}
           coVu={coVuToi}
           dangNghi={isBrk && !ended ? fmtTimer(left) : undefined}
           buoc={buocKet}
           phu={run?.ended ? thoi : undefined}
-          onXemHang={(b, xong) => { chot(xong); setCanhHang(b); }}
-          onDong={() => chot(false)}
+          onXemHang={(b) => { chot(); setCanhHang(b); }}
+          onDong={() => chot()}
         />
       )}
       <Suspense fallback={null}>
@@ -871,7 +904,7 @@ export function FocusView() {
           <NoteIcon />
           <input type="range" min={0} max={100} value={am.prefs.vol} aria-label="Âm lượng" onChange={(e) => setAmVolume(Number(e.target.value))} />
         </label>
-        <TickRow text="Nhỏ dần khi hết phiên" sub="Giờ nghỉ yên tĩnh, vào phiên mới thì phát lại" on={am.prefs.fade} onToggle={() => setAmFade(!am.prefs.fade)} />
+        <TickRow icon="sound" text="Nhỏ dần khi hết phiên" sub="Giờ nghỉ yên tĩnh, vào phiên mới thì phát lại" on={am.prefs.fade} onToggle={() => setAmFade(!am.prefs.fade)} />
         <p className="fcv-am-note">Âm thanh tạo ngay trên máy, không cần mạng.</p>
       </Sheet>
 

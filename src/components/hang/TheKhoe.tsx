@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { greetingName } from '../../lib/greetingName';
 import { HANG } from '../../lib/hang';
+import { laApp } from '../../lib/laApp';
+import { luuTep } from '../../lib/luuTep';
 import { useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
 import { veThe } from './veThe';
@@ -43,11 +45,7 @@ export function TheKhoe({ b, onDong }: { b: number; onDong: () => void }) {
   }, [b, ten, doc, lan]);
 
   const luu = () => {
-    if (!anh) return;
-    const a = document.createElement('a');
-    a.href = anh.url;
-    a.download = anh.tep.name;
-    a.click();
+    if (anh) luuTep(anh.tep, anh.tep.name);
   };
   const chia = () => {
     if (anh) navigator.share({ files: [anh.tep] }).catch(() => undefined); // đóng bảng chia sẻ thì thôi
@@ -82,9 +80,12 @@ export function TheKhoe({ b, onDong }: { b: number; onDong: () => void }) {
                   Chia sẻ
                 </button>
               )}
-              <button type="button" className={`u-btn ${chiaSe ? 'u-btn--quiet' : 'u-btn--primary'}`} disabled={!anh} onClick={luu}>
-                Lưu ảnh
-              </button>
+              {/* trong app, bảng chia sẻ của điện thoại đã có mục lưu ảnh */}
+              {!(chiaSe && laApp()) && (
+                <button type="button" className={`u-btn ${chiaSe ? 'u-btn--quiet' : 'u-btn--primary'}`} disabled={!anh} onClick={luu}>
+                  Lưu ảnh
+                </button>
+              )}
             </>
           )}
           <button type="button" className="u-btn u-btn--text" onClick={onDong}>

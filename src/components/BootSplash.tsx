@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, type CSSProperties } from 'react';
+import { khiHoSan } from '../lib/moMan';
 
 /** Nhịp chung của mọi màn chờ: tính từ lúc mở trang, nên hình dựng lại không bị chạy lại từ đầu. */
 const nhip = () => ({ '--t0': `-${Math.round(performance.now())}ms` }) as CSSProperties;
@@ -7,24 +8,22 @@ const nhip = () => ({ '--t0': `-${Math.round(performance.now())}ms` }) as CSSPro
 export function CanhCho({ tuDau = false }: { tuDau?: boolean }) {
   const t0 = useRef(tuDau ? undefined : nhip());
   return (
-<svg style={t0.current} className="boot-canh" viewBox="0 0 160 96" aria-hidden="true">
-<clipPath id="boot-nuoc">
-<path d="M0 0h160v62H0z"/>
-</clipPath>
-<g clipPath="url(#boot-nuoc)">
-<circle className="boot-sun" cx="74" cy="48" r="22"/>
-</g>
-<path className="boot-bong" d="M56 72h36M62 80h24M68 88h12"/>
-<g className="boot-thuyen">
-<path d="M118 44v14h-10z M120 47v11h7z" fill="#fff3e0"/>
-<path d="M105 60h25q-3 7-8 7h-9q-5 0-8-7z" fill="#e0705a"/>
-</g>
-<path className="boot-song" d="M-40 62q10-5 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0"/>
-</svg>
+<div style={t0.current} className="boot-canh" aria-hidden="true">
+      <div className="boot-nuoc">
+        <svg className="boot-sun" viewBox="0 0 160 96"><circle cx="74" cy="48" r="22" /></svg>
+      </div>
+      <svg className="boot-bong" viewBox="0 0 160 96"><path d="M56 72h36M62 80h24M68 88h12" /></svg>
+      <svg className="boot-thuyen" viewBox="0 0 160 96">
+        <path d="M118 44v14h-10z M120 47v11h7z" fill="#fff3e0" />
+        <path d="M105 60h25q-3 7-8 7h-9q-5 0-8-7z" fill="#e0705a" />
+      </svg>
+      <svg className="boot-song" viewBox="0 0 160 96"><path d="M-40 62q10-5 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></svg>
+    </div>
   );
 }
 
-/** Màn chờ giống hệt khung trong index.html, dùng khi chờ đăng nhập hoặc tải nhánh giao diện. Tải xong thì tan dần vào trang. */
+/** Màn chờ giống hệt khung trong index.html, dùng khi chờ đăng nhập hoặc tải nhánh giao diện. Tải xong thì ở lại phủ trang
+ * cho tới khi hồ vẽ xong (phần nặng chạy ngay dưới màn này), rồi mới tan dần. */
 export function BootSplash() {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -33,13 +32,16 @@ export function BootSplash() {
     return () => {
       if (!el || performance.now() - luc < 60 || typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
       const b = el.cloneNode(true) as HTMLElement;
-      b.className = 'boot boot-di';
+      b.className = 'boot boot-giu';
       b.removeAttribute('role');
       b.setAttribute('aria-hidden', 'true');
       b.querySelector('.boot-sr')?.remove();
-      b.querySelector<SVGElement>('.boot-canh')?.style.setProperty('--t0', `-${Math.round(performance.now())}ms`);
+      b.querySelector<HTMLElement>('.boot-canh')?.style.setProperty('--t0', `-${Math.round(performance.now())}ms`);
       document.body.append(b);
-      setTimeout(() => b.remove(), 480);
+      khiHoSan(() => {
+        b.className = 'boot boot-di';
+        setTimeout(() => b.remove(), 480);
+      });
     };
   }, []);
   return (

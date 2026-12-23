@@ -1,15 +1,29 @@
 import { create } from 'zustand';
+import { laApp } from './laApp';
 import { getRegistration } from './push';
 
 /** Thông báo của trình duyệt cho Nhịp: xin quyền, hiện thông báo tại chỗ, nhận biết iPhone chưa cài lên Màn hình chính. */
 
 export type NotifyPermission = NotificationPermission | 'unsupported';
 
+/** App Android hỏi quyền theo kiểu chờ trả lời, nên giữ lại câu trả lời mới nhất ở đây. */
+let quyenApp: NotifyPermission = 'default';
+export function datQuyenApp(q: NotifyPermission): void {
+  if (q === quyenApp) return;
+  quyenApp = q;
+  window.dispatchEvent(new Event('focus')); // các nơi đang nghe 'focus' để đọc lại quyền
+}
+
 export function notifyPermission(): NotifyPermission {
+  if (laApp()) return quyenApp;
   return typeof Notification === 'undefined' ? 'unsupported' : Notification.permission;
 }
 
 export async function requestNotifyPermission(): Promise<NotifyPermission> {
+  if (laApp()) {
+    datQuyenApp(await import('./nhacApp').then((m) => m.xinQuyen()).catch(() => quyenApp));
+    return quyenApp;
+  }
   if (typeof Notification === 'undefined') return 'unsupported';
   if (Notification.permission !== 'default') return Notification.permission;
   try {
@@ -40,6 +54,7 @@ export interface LocalNotice {
 /** Hiện thông báo ngay trên máy: qua Service Worker nếu có (chạy được cả khi tab nền), không thì Notification thường. */
 export async function showLocalNotification(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
+  if (laApp()) return import('./nhacApp').then((m) => m.hienNgay(n)).catch(() => false);
   const tag = n.tag?.startsWith('digest:') ? 'nhip-today-digest' : n.tag;
   const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
   const mobile = /Android|iPhone|iPad|iPod|Mobile/i.test(ua);
@@ -91,6 +106,7 @@ export function isIos(ua = typeof navigator !== 'undefined' ? navigator.userAgen
 
 export function isStandalone(): boolean {
   if (typeof window === 'undefined') return false;
+  if (laApp()) return true;
   const nav = navigator as Navigator & { standalone?: boolean };
   return nav.standalone === true || (typeof matchMedia === 'function' && matchMedia('(display-mode: standalone)').matches);
 }

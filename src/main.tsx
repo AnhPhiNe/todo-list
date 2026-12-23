@@ -5,6 +5,8 @@ import { BrowserRouter } from 'react-router-dom';
 import { App } from './App';
 import { analyticsBeforeSend } from './lib/analytics';
 import { initInstallPrompt } from './lib/install';
+import { laApp } from './lib/laApp';
+import { ganChiaSe } from './lib/luuTep';
 import { preventIosInputZoom } from './lib/iosInputZoom';
 import { registerServiceWorker } from './lib/pwa';
 import { ganAnMung } from './ui/anMung';
@@ -23,16 +25,24 @@ import './styles/hieu-ung.css';
 applyResetParam();
 preventIosInputZoom();
 registerServiceWorker();
+ganChiaSe();
 initInstallPrompt();
 ganHieuUng();
 ganMayYeu();
 ganAnMung();
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>
-    <BrowserRouter>
-      <App />
-    </BrowserRouter>
-    {import.meta.env.PROD && <Analytics beforeSend={analyticsBeforeSend} />}
-  </StrictMode>,
-);
+const chay = () =>
+  createRoot(document.getElementById('root')!).render(
+    <StrictMode>
+      <BrowserRouter>
+        <App />
+      </BrowserRouter>
+      {import.meta.env.PROD && !laApp() && <Analytics beforeSend={analyticsBeforeSend} />}
+    </StrictMode>,
+  );
+
+// trong app Android: lấy việc đã bấm ở thông báo và widget trước khi trang chạy; quá lâu thì cứ mở
+if (laApp()) {
+  const viec = Promise.all([import('./lib/nhacApp'), import('./lib/viecNgoai')]).then(async ([a, b]) => b.nhan((await a.Nhip.layViecNgoai()).ds));
+  void Promise.race([viec.catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]).then(chay);
+} else chay();

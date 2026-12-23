@@ -5,6 +5,7 @@ import { haBac, useHieuUng, useMay } from '../../lib/mayYeu';
 import { useClock } from '../../lib/useClock';
 import { useStore } from '../../store/store';
 import { useAnyDialogOpen } from '../useDialogFocus';
+import { hoSan } from '../../lib/moMan';
 import type { Ho } from './engine';
 import { hoBus, useHoFeed } from './feed';
 import './ho.css';
@@ -53,7 +54,10 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
   moi.current = { h, rain, level, feed, dialog, noi };
 
   useEffect(() => {
-    if (!can || !coWebgl() || hong) return;
+    if (!can || !coWebgl() || hong) {
+      hoSan();
+      return;
+    }
     let bo = false;
     void import('./engine')
       .then(({ taoHo }) => {
@@ -64,7 +68,11 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
           left: () => document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
           khe: () => {
             const o = (c: string) => document.querySelector(c)?.getBoundingClientRect();
-            const tren = o('.fcv-ctl')?.bottom;
+            const ctl = o('.fcv-ctl');
+            const chu = o('.fcv-top')?.bottom ?? 0;
+            // điện thoại đang chạy giờ: nút nằm ở đáy, thuyền đứng giữa chữ và nút
+            if (ctl && innerWidth <= 900 && document.querySelector('.fcv.act') && ctl.top - chu > 40) return { tren: chu, duoi: ctl.top, giua: true };
+            const tren = ctl?.bottom;
             const duoi = [o('.fcv-mini'), o('.fcv-info')].find((r) => r?.height)?.top ?? window.innerHeight;
             return tren && duoi > tren ? { tren, duoi } : null;
           },
@@ -74,7 +82,10 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
           onCham: (bac) => {
             if (haBac(bac) && bac === 2) useStore.getState().say('Máy đang chậm nên hồ đứng yên. Bật lại ở nút Đổi cảnh.');
           },
-          onReady: () => setSan(true),
+          onReady: () => {
+            setSan(true);
+            hoSan();
+          },
           onLost: () => {
             setSan(false);
             setHong(true);
@@ -107,7 +118,12 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
   useEffect(() => ho.current?.canh(h, rain), [h, rain]);
   useEffect(() => ho.current?.level(level), [level]);
   useEffect(() => ho.current?.feed(feed), [feed]);
-  useEffect(() => ho.current?.pause(dialog), [dialog]);
+  // mở bảng thì dừng ngay; đóng thì đợi bảng trượt xong mới chạy lại, để hai việc nặng không trùng nhịp
+  useEffect(() => {
+    if (dialog) return ho.current?.pause(true);
+    const hen = window.setTimeout(() => ho.current?.pause(false), 280);
+    return () => window.clearTimeout(hen);
+  }, [dialog]);
 
   return (
     <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden' } : undefined} aria-hidden="true">

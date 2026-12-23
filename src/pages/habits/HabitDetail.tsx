@@ -114,6 +114,11 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
       </div>
       <h2>{h.name}</h2>
       <p className="dueLn">
+        <span className="hdNhan">
+          <i className="cd" />
+          {label.name}
+          {info.length > 0 && <>&nbsp;·&nbsp;</>}
+        </span>
         {info.map((t, i) => (
           <span key={i}>
             {i > 0 && ' · '}
@@ -146,7 +151,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
               `${msTitle} ✓`
             ) : (
               <>
-                Còn <b>{ms.left} ngày</b> tới mốc {ms.target}
+                Còn <b>{ms.left} ngày</b> tới mốc{'\u00a0'}{ms.target}
               </>
             )}
           </span>

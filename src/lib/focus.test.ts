@@ -2,6 +2,7 @@ import {
   FLOW_PING_SEC,
   GRACE_SEC,
   canExtend,
+  nacPhien,
   dayStats,
   extendRun,
   fitSessions,
@@ -240,4 +241,12 @@ describe('10s chờ tự động nghỉ và đếm dư flow', () => {
     expect(tabTitleForRun({ ...base, overtime: true }, base.end + 65_000)).toBe('+1:05 · Đang flow');
     expect(tabTitleForRun({ ...base, overtime: true }, base.end + FLOW_PING_SEC * 1000)).toBe('+15:00 · Nghỉ chút nhé?');
   });
+});
+
+it('chia nấc: phiên 25 phút có năm nấc, thêm giờ thì thêm nấc, nấc cuối có thể ngắn hơn', () => {
+  const a = nacPhien(1500, 450);
+  expect(a.map((x) => x.day)).toEqual([1, 0.5, 0, 0, 0]);
+  expect(nacPhien(1800, 0)).toHaveLength(6);
+  expect(nacPhien(52 * 60, 0).at(-1)!.dai).toBe(120);
+  expect(nacPhien(180 * 60, 180 * 60).every((x) => x.day === 1)).toBe(true);
 });

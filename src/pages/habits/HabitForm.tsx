@@ -227,6 +227,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
           <div className="tf-gio">
             <div className="gi">
               <OBuoc
+                gio
                 label="Giờ nhắc"
                 bot="Sớm hơn 15 phút"
                 them="Muộn hơn 15 phút"

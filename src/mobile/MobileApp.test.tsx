@@ -122,7 +122,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
   it('Tất cả: bấm dòng mở trang, nút 25 phút bắt đầu tập trung, Báo lỗi gấp mở bảng', async () => {
     await renderMobile('/khac');
     const list = await screen.findByRole('list', { name: 'Các trang' });
-    expect(within(list).getByRole('button', { name: /^Thói quen/ })).toHaveTextContent(/hôm nay|tiếp:|Gieo/);
+    expect(within(list).getByRole('button', { name: /^Thói quen/ })).toHaveTextContent(/hôm nay|Hôm nay|Gieo/);
     fireEvent.click(screen.getByRole('button', { name: /Báo lỗi gấp/ }));
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
   });
@@ -244,7 +244,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Cài đặt' });
     expect(dlg).toBeInTheDocument();
 
-    fireEvent.click(within(dlg).getByRole('button', { name: /Cá nhân/ }));
+    fireEvent.click(within(dlg).getByRole('button', { name: /Tên gọi và mục tiêu/ }));
     fireEvent.click(within(dlg).getByRole('button', { name: '3 giờ' }));
     expect(useStore.getState().data.settings.focusGoalMinutes).toBe(180);
 
@@ -258,10 +258,10 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     // Trang con Dữ liệu: quay lại danh sách mục rồi mở, mới hiện nút Đặt lại mẫu
     fireEvent.click(within(dlg).getByRole('button', { name: 'Quay lại' }));
-    expect(within(dlg).queryByRole('button', { name: 'Đặt lại mẫu' })).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: /^Dùng dữ liệu mẫu/ })).toBeNull();
     expect(within(dlg).queryByRole('button', { name: /^Hỗ trợ/ })).toBeNull();
-    fireEvent.click(within(dlg).getByRole('button', { name: /^Tài khoản & dữ liệu/ }));
-    expect(within(dlg).getByRole('button', { name: 'Đặt lại mẫu' })).toBeInTheDocument();
+    fireEvent.click(within(dlg).getByRole('button', { name: /Tài khoản và sao lưu/ }));
+    expect(within(dlg).getByRole('button', { name: /^Dùng dữ liệu mẫu/ })).toBeInTheDocument();
   });
 
   it('render Hôm nay với một việc chính và cho phép đánh dấu xong', async () => {
@@ -317,7 +317,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.tasks[0].start).toBeUndefined();
   });
 
-  it('render Hộp việc, chuyển Từng việc và thêm việc qua QuickAdd NLP', async () => {
+  it('render Hộp việc và thêm việc qua QuickAdd NLP', async () => {
     await renderMobile('/hop-viec');
     const before = useStore.getState().data.tasks.length;
     fireEvent.click(screen.getByRole('button', { name: /^Thêm việc nhanh/ }));
@@ -325,30 +325,7 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     fireEvent.change(input, { target: { value: 'Ôn đề thứ 6 9h 45p #học-tập gấp' } });
     fireEvent.click(within(screen.getByRole('dialog', { name: 'Việc mới' })).getByRole('button', { name: /^Thêm vào/ }));
     expect(useStore.getState().data.tasks.length).toBe(before + 1);
-
-    fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    expect(screen.getByRole('button', { name: /Làm ngay/ })).toBeVisible();
   });
-
-  it('Từng việc: hôm nay kín thì không còn khung tối nay, phím 3 xếp vào sáng mai', async () => {
-    vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date(2026, 11, 3, 6, 40));
-    const td = today();
-    useStore.setState({ data: { ...emptyData(), tasks: [
-      { id: 'in', title: 'Việc đang chờ', labelId: 'canhan', duration: 30, status: 'inbox', createdAt: td },
-      { id: 'busy', title: 'Kín hôm nay', labelId: 'canhan', duration: 1080, status: 'scheduled', date: td, start: 360, createdAt: td },
-    ] } });
-    await renderMobile('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    // hôm nay kín: không còn khung tối nay, phím 3 xếp vào sáng mai
-    expect(screen.getByRole('button', { name: /Hết chỗ tối nay/ })).toBeDisabled();
-    // bảng Báo lỗi gấp của test trước có thể còn mở trong store dùng chung: đóng để phím tắt của Dọn chạy
-    fireEvent.keyDown(document, { key: 'Escape' });
-    fireEvent.keyDown(document, { key: '3' });
-    await waitFor(() => expect(useStore.getState().data.tasks[0]).toMatchObject({ status: 'scheduled', date: addDays(td, 1), start: 540 }));
-  }, 20000);
 
   it('chuyển qua lại giữa Ngày, 3N và Tháng trên Lịch mobile', async () => {
     await renderMobile('/lich');
@@ -410,20 +387,4 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     expect(useStore.getState().data.journal.length).toBe(memBefore + 1);
   });
 
-  it('cho phép vuốt thẻ ở Hộp việc Từng việc', async () => {
-
-    await renderMobile('/hop-viec');
-    fireEvent.click(await screen.findByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    const topCard = document.querySelector('.hv-dcard') as HTMLElement;
-    const cardTitle = within(topCard).getByRole('heading', { level: 3 }).textContent ?? '';
-    fireEvent.pointerDown(topCard, { pointerId: 10, clientX: 100, clientY: 100, button: 0, isPrimary: true });
-    fireEvent.pointerMove(topCard, { pointerId: 10, clientX: 130, clientY: 100 });
-    fireEvent.pointerUp(topCard, { pointerId: 10, clientX: 130, clientY: 100 });
-    expect(useStore.getState().data.tasks.find((t) => t.title === cardTitle)?.status).toBe('inbox');
-    fireEvent.pointerDown(topCard, { pointerId: 9, clientX: 180, clientY: 280, button: 0, isPrimary: true });
-    fireEvent.pointerMove(topCard, { pointerId: 9, clientX: 80, clientY: 282 });
-    fireEvent.pointerUp(topCard, { pointerId: 9, clientX: 80, clientY: 282 });
-    await waitFor(() => expect(useStore.getState().data.tasks.find((t) => t.title === cardTitle)?.status).toBe('later'));
-  });
 });

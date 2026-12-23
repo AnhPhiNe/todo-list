@@ -1,4 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { laApp } from './laApp';
 
 const SUPABASE_URL = ((import.meta.env.VITE_SUPABASE_URL as string | undefined) ?? '').trim();
 const SUPABASE_KEY = ((import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined) ?? '').trim();
@@ -12,7 +13,9 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        detectSessionInUrl: true,
+        // app Android: Google trả mã về qua link mở app (xem AppMay), mã chỉ đổi được phiên trên chính máy đã xin
+        detectSessionInUrl: !laApp(),
+        ...(laApp() ? { flowType: 'pkce' as const } : {}),
       },
     })
   : null;
@@ -37,6 +40,7 @@ export function getDeviceId(): string {
 
 /** Nhận diện trình duyệt nhúng trong app (Threads, Instagram, Facebook, Zalo, Line) nơi Google OAuth thường bị chặn 403. */
 export function isInAppBrowser(ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''): boolean {
+  if (laApp()) return false; // app của Nhịp cũng có dấu "wv"
   return /(FBAN|FBAV|Instagram|Barcelona|Threads|Zalo|TikTok|musical_ly|Bytedance|Line\/|MicroMessenger|; wv\))/i.test(ua);
 }
 

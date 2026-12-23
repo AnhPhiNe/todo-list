@@ -1,11 +1,12 @@
 import { hangBat } from '../lib/hang';
 import { batHang } from '../store/focus';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { CANH_LIST, isCanh } from '../lib/canh';
 import { toggleSong, useSongOn } from '../lib/tiengSong';
 import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
+import { laApp } from '../lib/laApp';
 import { notifyOf } from '../lib/reminders';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
@@ -20,8 +21,11 @@ import { MemorySection } from './MemorySection';
 import { NotifySettings } from './NotifySettings';
 import { CONTACT_THREADS_URL } from '../lib/plans';
 import { SyncActions } from './SyncActions';
+import { dong } from './task-form/moi';
 import { useDialogFocus } from './useDialogFocus';
 import './settings-v2.css';
+
+const BanApp = lazy(() => import('./BanApp'));
 
 function NameField({ value, onSave }: { value: string; onSave: (v: string) => void }) {
   const [v, setV] = useState(value);
@@ -89,8 +93,12 @@ const NAV: ReadonlyArray<{ key: Panel; label: string; icon: IconName }> = [
   { key: 'data', label: 'Dữ liệu', icon: 'inbox' },
   { key: 'support', label: 'Hỗ trợ', icon: 'chat' },
 ];
-/** Điện thoại (A+ 21/12): gộp Dữ liệu vào Tài khoản; Hỗ trợ đã có ở tab Tất cả (Góp ý, Báo lỗi gấp). */
-const MOBILE_NAV = NAV.filter((n) => n.key !== 'data' && n.key !== 'support').map((n) => (n.key === 'account' ? { ...n, label: 'Tài khoản & dữ liệu' } : n));
+/** Điện thoại (23/12): tài khoản là thẻ đầu trang (gộp cả Dữ liệu), cảnh và tiếng sóng chỉnh ngay tại chỗ; Hỗ trợ đã có ở tab Tất cả. */
+const MOBILE_NAV: typeof NAV = [
+  { key: 'notifications', label: 'Thông báo', icon: 'bell' },
+  { key: 'personal', label: 'Tên gọi và mục tiêu', icon: 'leaf' },
+  { key: 'memory', label: 'Nhịp nhớ gì', icon: 'spark' },
+];
 
 /** Công tắc bật/tắt theo chuẩn form (role="switch"). */
 function Switch({ on, label, onChange }: { on: boolean; label: string; onChange: () => void }) {
@@ -105,6 +113,18 @@ function GopYTile({ onBeforeOpen }: { onBeforeOpen: () => void }) {
       <Icon name="chat" size={19} /><span>Góp ý<small>Xem lại góp ý đã gửi</small></span>
     </button>
   );
+}
+
+/** Điện thoại: mỗi trang con cao vừa nội dung của nó, bảng co giãn êm khi qua lại thay vì nhảy bậc hay để trống cả mảng. */
+function useCaoTrang(trong: RefObject<HTMLElement | null>, trang: string | null) {
+  const cao = useRef({ trang, h: 0 });
+  useLayoutEffect(() => {
+    const bang = trong.current?.closest<HTMLElement>('.m-sheet-surface');
+    if (!bang) return;
+    const h = bang.offsetHeight;
+    if (cao.current.trang !== trang && cao.current.h && Math.abs(cao.current.h - h) > 3) dong(bang, [{ height: `${cao.current.h}px` }, { height: `${h}px` }], { duration: 240 });
+    cao.current = { trang, h };
+  });
 }
 
 interface BackupPreview {
@@ -173,11 +193,11 @@ export function SettingsContent({
     });
   };
   const summary: Record<Panel, string> = {
-    account: accountName ? `${accountName} · ${SYNC_LABEL[syncState]}` : 'Chưa đăng nhập, dữ liệu ở trình duyệt này',
+    account: accountName ? `${accountName} · ${SYNC_LABEL[syncState]}` : 'Chưa đăng nhập, dữ liệu ở máy này',
     personal: `Tập trung ${fmtGoalLong(goal)} mỗi ngày`,
     scene: `${isCanh(canhChon) ? CANH_LIST.find((c) => c.key === canhChon)?.ten : 'Tự đổi theo giờ'} · Tiếng sóng ${song ? 'bật' : 'tắt'}`,
     notifications: notify.enabled ? 'Đang bật' : 'Đang tắt',
-    memory: data.memories.length ? `${data.memories.length} điều đã nhớ` : 'Chưa có điều đã nhớ',
+    memory: data.memories.length ? `Đang nhớ ${data.memories.length} điều` : 'Dặn một lần, Nhịp tự xếp đúng ý',
     data: 'Sao lưu, nhập tệp, làm mới',
     support: 'Góp ý, báo lỗi gấp',
   };
@@ -241,7 +261,9 @@ export function SettingsContent({
       <>
         {user ? (
           <div className="st-me">
-            <span className="st-av" aria-hidden="true">{(accountName || '?').trim().charAt(0).toUpperCase()}</span>
+            <span className="st-av" aria-hidden="true">
+              {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : (accountName || '?').trim().charAt(0).toUpperCase()}
+            </span>
             <div className="st-t">
               <b>{accountName}</b>
               {user.email && user.email !== accountName && <small>{user.email}</small>}
@@ -264,9 +286,6 @@ export function SettingsContent({
         )}
         {plans}
         <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
-        <div className="st-grp st-grp--cal">
-          <h4>Kết nối</h4>
-        </div>
         {user && (
           <div className="st-tiles st-tiles--top">
             <button type="button" className="st-tile" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOutNow()}>
@@ -322,18 +341,13 @@ export function SettingsContent({
       </>
     ),
     notifications: <NotifySettings variant={variant} />,
-    memory: (
-      <>
-        <p className="st-lead">Trợ lý dùng những điều này để xếp lịch hợp với bạn. Bỏ điều nào không đúng.</p>
-        <MemorySection showTitle={false} />
-      </>
-    ),
+    memory: <MemorySection onMo={onClose} />,
     data: (
       <>
         <h4 className="st-h4">Sao lưu</h4>
         <div className="st-tiles">
-          <button type="button" className="st-tile" onClick={exportData}><span>Tải bản sao<small>Tệp JSON về máy</small></span></button>
-          <button type="button" className="st-tile" onClick={() => file.current?.click()}><span>Nhập từ tệp<small>Xem trước rồi mới thay</small></span></button>
+          <button type="button" className="st-tile" onClick={exportData}><Icon name="download" size={19} /><span>Tải bản sao<small>Tệp JSON về máy</small></span></button>
+          <button type="button" className="st-tile" onClick={() => file.current?.click()}><Icon name="upload" size={19} /><span>Nhập từ tệp<small>Xem trước rồi mới thay</small></span></button>
           <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => {
             const selected = e.currentTarget.files?.[0];
             e.currentTarget.value = '';
@@ -346,7 +360,7 @@ export function SettingsContent({
             <p className="settings-import-name">{backup.name}</p>
             <p>{user
               ? 'Tệp này sẽ thay dữ liệu đang lưu của tài khoản. Thay đổi sẽ cập nhật trên các thiết bị khi đồng bộ.'
-              : 'Tệp này sẽ thay dữ liệu hiện tại trong trình duyệt này.'}</p>
+              : 'Tệp này sẽ thay dữ liệu hiện tại trong máy này.'}</p>
             <table>
               <thead><tr><th scope="col">Dữ liệu</th><th scope="col">Hiện tại</th><th scope="col">Trong tệp</th></tr></thead>
               <tbody>
@@ -384,8 +398,8 @@ export function SettingsContent({
             </div>
           ) : (
             <div className="st-tiles">
-              <button type="button" className="st-tile" onClick={() => reset('clear')}>Trang trắng</button>
-              <button type="button" className="st-tile" onClick={() => reset('reset')}>Đặt lại mẫu</button>
+              <button type="button" className="st-tile" onClick={() => reset('clear')}><Icon name="trash" size={19} /><span>Xóa hết để bắt đầu lại<small>Việc, thói quen, mục tiêu, nhật ký</small></span></button>
+              <button type="button" className="st-tile" onClick={() => reset('reset')}><Icon name="undo" size={19} /><span>Dùng dữ liệu mẫu<small>Thay dữ liệu hiện tại bằng ví dụ</small></span></button>
             </div>
           )}
           <p className="st-note">{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác ngay sau khi làm mới.'}</p>
@@ -413,27 +427,31 @@ export function SettingsContent({
             </a>
           )}
         </div>
+        {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
         <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
       </>
     ),
   };
 
   const current = NAV.find((n) => n.key === panel);
+  const than = useRef<HTMLDivElement>(null);
+  useCaoTrang(than, panel);
 
   if (mobile) {
-    const mCurrent = MOBILE_NAV.find((n) => n.key === panel) ?? current;
+    const mCurrent = current?.key === 'account' ? { ...current, label: 'Tài khoản & dữ liệu' } : (MOBILE_NAV.find((n) => n.key === panel) ?? current);
     const body = (k: Panel) =>
       k === 'account' ? (
         <>
           {sections.account}
           <div className="st-merge" aria-label="Dữ liệu" role="group">{sections.data}</div>
-          <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
+          {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
+        <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
         </>
       ) : (
         sections[k]
       );
     return (
-      <div className="st st--mobile">
+      <div className="st st--mobile" ref={than}>
         <header className="st-mhead">
           {current && (
             <button type="button" className="st-icon" aria-label="Quay lại" onClick={() => go(null)}>
@@ -445,19 +463,54 @@ export function SettingsContent({
             <Icon name="x" size={20} />
           </button>
         </header>
-        <div className="st-mbody">
+        <div className="st-mbody" key={panel ?? 'chinh'}>
           {current ? (
             <section className="st-sec" aria-label={mCurrent?.label ?? current.label}>{body(current.key)}</section>
           ) : (
-            <nav className="st-list" aria-label="Mục cài đặt">
-              {MOBILE_NAV.map((n) => (
-                <button key={n.key} type="button" className={`st-li${n.key === 'memory' ? ' st-li--gap' : ''}`} onClick={() => go(n.key)}>
-                  <Icon name={n.icon} size={19} />
-                  <span className="st-t"><b>{n.label}</b><small>{n.key === 'account' && !accountName ? 'Chưa đăng nhập · sao lưu, nhập tệp' : summary[n.key]}</small></span>
-                  <Icon name="chevR" size={16} />
+            <>
+              <button type="button" className="st-the st-ho" onClick={() => go('account')}>
+                <span className="st-av" aria-hidden="true">
+                  {user ? profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : (accountName || '?').trim().charAt(0).toUpperCase() : <Icon name="cloud" size={22} />}
+                </span>
+                <span className="st-t">
+                  <b>{accountName ?? 'Chưa đăng nhập'}</b>
+                  {user ? <span className={`st-sync st-sync--${syncState}`}>{SYNC_LABEL[syncState]}</span> : <small>Dữ liệu đang nằm trên máy này</small>}
+                  <small>Tài khoản và sao lưu</small>
+                </span>
+                <Icon name="chevR" size={16} />
+              </button>
+              {!user && <button type="button" className="u-btn u-btn--primary st-vao" onClick={() => { onClose(); openAuth(); }}>Đăng nhập Google</button>}
+
+              <h4 className="st-h4">Cảnh bên hồ</h4>
+              <div className="st-canh" role="group" aria-label="Chọn cảnh">
+                <button type="button" aria-pressed={canhChon === 'auto'} onClick={() => pickCanh('auto')}>
+                  <i className="nua"><img src="/ho/day-900.webp" alt="" width={160} height={90} /><img src="/ho/night-900.webp" alt="" width={160} height={90} /></i>
+                  <span>Theo giờ</span>
                 </button>
-              ))}
-            </nav>
+                {CANH_LIST.map((c) => (
+                  <button key={c.key} type="button" aria-pressed={canhChon === c.key} onClick={() => pickCanh(c.key)}>
+                    <i><img src={`/ho/${c.key}-900.webp`} alt="" width={160} height={90} /></i>
+                    <span>{c.ten}</span>
+                  </button>
+                ))}
+              </div>
+              <div className="st-the st-song">
+                <Icon name="sound" size={20} />
+                <span className="st-t"><b>Tiếng sóng</b></span>
+                <Switch on={song} label="Tiếng sóng" onChange={flipSong} />
+              </div>
+
+              <h4 className="st-h4">Theo ý bạn</h4>
+              <nav className="st-list" aria-label="Mục cài đặt">
+                {MOBILE_NAV.map((n) => (
+                  <button key={n.key} type="button" className="st-li" onClick={() => go(n.key)}>
+                    <Icon name={n.icon} size={20} />
+                    <span className="st-t"><b>{n.label}</b><small>{summary[n.key]}</small></span>
+                    <Icon name="chevR" size={16} />
+                  </button>
+                ))}
+              </nav>
+            </>
           )}
         </div>
       </div>

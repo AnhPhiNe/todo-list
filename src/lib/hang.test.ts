@@ -45,7 +45,7 @@ describe('tính hạng', () => {
 
   it('đọc giờ gọn', () => {
     expect([docGio(45), docGio(60), docGio(200), docGio(601), docGio(60000)]).toEqual(['45 phút', '1 giờ', '3 giờ 20 phút', '11 giờ', '1.000 giờ']);
-    expect(conBaoNhieu(viTri(550))).toBe('còn 50 phút lên Đồng');
+    expect(conBaoNhieu(viTri(550))).toBe('còn 50p lên Đồng');
   });
 });
 

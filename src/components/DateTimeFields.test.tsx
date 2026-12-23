@@ -1,5 +1,6 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
+import { NutGio } from '../ui/GioXoay';
 import { DateInput, TimeInput } from './DateTimeFields';
 
 function DateHarness({ initial = '' }: { initial?: string }) {
@@ -69,7 +70,7 @@ describe('TimeInput: ô giờ 24 giờ', () => {
   });
 });
 
-describe('TimeInput trên máy cảm ứng: dùng bộ chọn giờ của máy', () => {
+describe('TimeInput trên máy cảm ứng: chọn giờ bằng bánh xe', () => {
   const original = window.matchMedia;
   beforeEach(() => {
     window.matchMedia = ((q: string) => ({
@@ -87,20 +88,27 @@ describe('TimeInput trên máy cảm ứng: dùng bộ chọn giờ của máy',
     window.matchMedia = original;
   });
 
-  it('là type=time (không bật bàn phím số), chữ hiển thị 24 giờ do app vẽ', () => {
-    const { container } = render(<TimeHarness initial="14:30" />);
-    const input = screen.getByLabelText('Giờ') as HTMLInputElement;
-    expect(input.type).toBe('time');
-    expect(input.inputMode).toBe('');
-    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('14:30');
-    fireEvent.change(input, { target: { value: '07:05' } });
+  it('chạm ô thì mở bánh xe, không có ô gõ; chọn giờ, phút rồi Xong', () => {
+    render(<TimeHarness initial="14:30" />);
+    expect(screen.queryByRole('textbox')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Giờ: 14:30' }));
+    const bang = within(screen.getByRole('dialog', { name: 'Giờ' }));
+    fireEvent.click(within(bang.getByRole('spinbutton', { name: 'Giờ' })).getByText('07'));
+    fireEvent.click(within(bang.getByRole('spinbutton', { name: 'Phút' })).getByText('05'));
+    fireEvent.click(bang.getByRole('button', { name: 'Xong' }));
     expect(screen.getByTestId('v')).toHaveTextContent('07:05');
-    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('07:05');
   });
-  it('chưa chọn thì hiện --:--, xóa thì ra chuỗi rỗng', () => {
-    const { container } = render(<TimeHarness initial="08:00" />);
-    fireEvent.change(screen.getByLabelText('Giờ'), { target: { value: '' } });
-    expect(screen.getByTestId('v')).toBeEmptyDOMElement();
-    expect(container.querySelector('.vi-clock')?.getAttribute('data-text')).toBe('--:--');
+  it('giờ kết thúc: báo độ dài, không cho chọn trước giờ bắt đầu, tới được 24:00', () => {
+    const chon = vi.fn();
+    render(<NutGio label="Giờ kết thúc" value="23:00" tu={22 * 60 + 30} onPick={chon} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Giờ kết thúc: 23:00' }));
+    const bang = within(screen.getByRole('dialog'));
+    expect(bang.getByText('Dài 30 phút')).toBeInTheDocument();
+    fireEvent.click(bang.getByRole('button', { name: '22' }));
+    expect(bang.getByRole('button', { name: 'Xong' })).toBeDisabled();
+    expect(bang.getByText('Phải sau 22:30')).toBeInTheDocument();
+    fireEvent.click(bang.getByRole('button', { name: '24' }));
+    fireEvent.click(bang.getByRole('button', { name: 'Xong' }));
+    expect(chon).toHaveBeenCalledWith('24:00');
   });
 });

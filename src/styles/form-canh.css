@@ -191,3 +191,27 @@
 @media (max-width:900px){:root .hv-ttl h1,:root .pg-lich.mob .calHead h1,:root .s3 .head h1,:root .pg-gopy .gy-head h1,:root .vHead h1,:root .kh-title{font:400 34px/1.1 var(--serif);letter-spacing:-.01em}}
 @media (min-width:901px){:root .hv-head{margin-top:8px}:root .calHead{margin-top:-4px}:root .s3page .head{margin-top:-8px}:root .vHead,:root .pg-gopy .gy-head{margin-top:2px}}
 @media (max-width:900px){:root .hv-head{margin-top:-4px}:root .pg-lich.mob .calHead{margin-top:4px}:root .s3page .head{margin-top:-10px}:root .vHead,:root .pg-gopy .gy-head{margin-top:6px}}
+
+/* ---------- nhiều hơn năm lựa chọn: xếp hai hàng, chữ không đè nhau (Nhắc) ---------- */
+:root .tf-opts.tf-opts--nhieu{grid-auto-flow:row!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
+@media (max-width:360px){:root .tf-opts.tf-opts--nhieu button{font-size:14px!important;padding:0 2px!important}}
+
+/* ---------- hàng nhãn không co giật (23/12): mọi chấm cùng một cỡ, nhãn đang chọn có vòng và dấu tích;
+ * tên nhãn đang chọn nằm ở dòng riêng ngay dưới, chỗ luôn được chừa sẵn nên đổi nhãn không xô các chấm khác ---------- */
+:root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){position:relative!important;padding-bottom:28px!important}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl)>button[role=radio][aria-checked=true],
+:root .tmLabs>button.tmLab:not(.urg)[aria-pressed=true],
+:root .tm-exp--labels>button.tm-lab[aria-pressed=true],
+:root .lc-chips>button.lc-chip.on{position:static!important;display:grid!important;place-items:center!important;width:40px!important;min-width:40px!important;height:40px!important;min-height:40px!important;margin:0!important;padding:0!important;border:0!important;border-radius:50%!important;background:none!important;box-shadow:none!important;color:#fff!important}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl)>button[role=radio][aria-checked=true]>*,
+:root .tmLabs>button.tmLab:not(.urg)[aria-pressed=true]>*,
+:root .tm-exp--labels>button.tm-lab[aria-pressed=true]>*,
+:root .lc-chips>button.lc-chip.on>*{grid-area:1/1}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs)>button:is([aria-checked=true],.tmLab:not(.urg)[aria-pressed=true])>:is(.tf-sw,.cd),
+:root .tm-exp--labels>button.tm-lab[aria-pressed=true] .ts-dot,
+:root .lc-chips>button.lc-chip.on>i{display:block!important;width:24px!important;height:24px!important;margin:0!important;border-radius:50%!important;background:var(--lc,var(--c))!important;outline:2px solid #fff;outline-offset:3px;box-shadow:none!important}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on):not(.urg)>:is(span,.nm):not(.tf-sw,.cd,.ts-dot){position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;white-space:nowrap}
+/* tên vẽ một chỗ duy nhất, thuộc về hàng chứ không thuộc về chấm: nhấn hay đổi nhãn không còn lóe chữ ngay trên chấm */
+:root [data-ten]::after{content:attr(data-ten);position:absolute;left:8px;bottom:2px;max-width:calc(100% - 16px);overflow:hidden;font:600 15px/1.35 var(--sans);color:#fff;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){display:block!important;width:15px!important;height:15px!important;margin:0!important;fill:none!important;stroke:#1c2350!important;color:#1c2350!important;stroke-width:3!important}
+:root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs,.tm-exp--labels,.lc-chips)>button{animation:none!important;transition:none!important}

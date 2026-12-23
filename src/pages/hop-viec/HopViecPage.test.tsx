@@ -177,27 +177,6 @@ describe.each([['máy tính', false], ['điện thoại', true]] as const)('Hộ
     expect(st()).toBe('inbox,inbox,inbox');
   });
 
-  it('Dọn bằng phím: 5 là Xong rồi, 4 là Để sau, mỗi phím một việc', async () => {
-    load([task('a', 'Việc cũ A', { createdAt: addDays(today(), -12) }), task('b', 'Việc cũ B', { createdAt: addDays(today(), -10) })]);
-    renderPage();
-    if (mobile) {
-      fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-      fireEvent.click(screen.getByRole('button', { name: 'Từng việc' }));
-    } else {
-      fireEvent.click(screen.getByRole('button', { name: /^Thêm thao tác cho Hộp việc/ }));
-      fireEvent.click(screen.getByRole('menuitem', { name: /^Dọn/ }));
-    }
-    expect(screen.getByRole('heading', { level: 3, name: 'Việc cũ A' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: '5' });
-    await waitFor(() => expect(useStore.getState().data.tasks[0].status).toBe('done'));
-    await screen.findByRole('heading', { level: 3, name: 'Việc cũ B' });
-    fireEvent.keyDown(document, { key: '4' });
-    await waitFor(() => expect(useStore.getState().data.tasks[1].status).toBe('later'));
-    expect(await screen.findByText('Mặt hồ gọn hơn rồi.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Hoàn tác cả lượt' }));
-    expect(useStore.getState().data.tasks.map((t) => t.status)).toEqual(['inbox', 'inbox']);
-  });
-
   it('Đã xong: bấm nút mở lại, toast nói việc đi đâu', () => {
     const td = today();
     load([task('d1', 'Việc xong', { status: 'done', date: td, doneAt: td })]);

@@ -21,8 +21,8 @@ beforeEach(() => {
 describe('Nhịp nhớ gì về bạn', () => {
   it('liệt kê, quên từng điều và hoàn tác được', () => {
     render(<MemorySection />);
-    expect(screen.getByText('luật')).toBeTruthy();
-    expect(screen.getByText('sở thích')).toBeTruthy();
+    expect(screen.getByRole('region', { name: 'Luôn làm theo' })).toHaveTextContent('Không xếp việc sau 21:00');
+    expect(screen.getByRole('region', { name: 'Sở thích của bạn' })).toHaveTextContent('Học tốt nhất buổi sáng');
     fireEvent.click(screen.getByRole('button', { name: 'Quên “Không xếp việc sau 21:00”' }));
     expect(useStore.getState().data.memories.map((m) => m.id)).toEqual(['m2']);
     act(() => {
@@ -35,7 +35,7 @@ describe('Nhịp nhớ gì về bạn', () => {
     render(<MemorySection />);
     fireEvent.click(screen.getByRole('button', { name: 'Quên hết' }));
     expect(useStore.getState().data.memories).toHaveLength(2);
-    fireEvent.click(screen.getByRole('button', { name: 'Bấm lần nữa để xác nhận' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Bấm lần nữa để quên hết' }));
     expect(useStore.getState().data.memories).toHaveLength(0);
   });
 

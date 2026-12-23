@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { laApp } from '../lib/laApp';
 import { isInAppBrowser } from '../lib/supabase';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
@@ -44,6 +45,7 @@ export function AuthModal() {
     setBusy(true);
     setErr(null);
     const r = await signInWithGoogle();
+    if (laApp()) setBusy(false); // trình duyệt mở đè lên app: quay lại thì bấm được ngay
     if (!r.ok) {
       setBusy(false);
       setErr(r.error ?? 'Chưa đăng nhập được, bạn thử lại nhé.');

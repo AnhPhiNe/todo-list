@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { create } from 'zustand';
 import { flyToToday } from '../lib/feedback';
+import { laApp } from '../lib/laApp';
 import { notifyPermission, showLocalNotification, usePushState } from '../lib/notify';
 import { applyPwaUpdate, usePwa } from '../lib/pwa';
 import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from '../lib/push';
@@ -56,6 +57,8 @@ export function snoozeLiveReminder(item: Reminder, minutes: number): void {
   if (prevTimer !== undefined) window.clearTimeout(prevTimer);
 
   useStore.getState().say(`Sẽ nhắc lại “${item.title}” sau ${minutes} phút`);
+  const henApp = laApp() && notifyPermission() === 'granted';
+  if (henApp) void import('../lib/nhacApp').then((m) => m.henLai({ ...item, body: item.body.startsWith('Nhắc lại · ') ? item.body : `Nhắc lại · ${item.body}` }, minutes));
   const timerId = window.setTimeout(() => {
     snoozeTimers.delete(baseKey);
     const data = useStore.getState().data;
@@ -74,7 +77,7 @@ export function snoozeLiveReminder(item: Reminder, minutes: number): void {
       body: item.body.startsWith('Nhắc lại · ') ? item.body : `Nhắc lại · ${item.body}`,
     };
     useLiveReminders.getState().push(nextItem);
-    if (notifyPermission() === 'granted' && notifyOf(data).enabled) {
+    if (!henApp && notifyPermission() === 'granted' && notifyOf(data).enabled) {
       void showLocalNotification(noticePayloadForReminder(nextItem));
     }
   }, minutes * 60000);
@@ -289,6 +292,11 @@ export function ReminderEngine() {
 
   // mức B: đăng ký hoặc hủy đẩy của thiết bị này
   useEffect(() => {
+    if (laApp()) {
+      // app Android tự hẹn nhắc với điện thoại (AppMay): coi như đã có đẩy để không báo đôi
+      setPushActive(enabled && perm === 'granted');
+      return;
+    }
     if (!userId || !VAPID_PUBLIC_KEY) {
       setPushActive(false);
       return;

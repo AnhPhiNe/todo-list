@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nen_widget" android:clipToOutline="true" android:theme="@android:style/Theme.DeviceDefault">
+<ImageView android:id="@+id/tranh" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+<LinearLayout android:id="@+id/ds" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="53dp" android:paddingBottom="4dp"/>
+<TextView android:id="@+id/trong" android:layout_width="match_parent" android:layout_height="match_parent" android:gravity="center" android:paddingTop="53dp" android:paddingStart="12dp" android:paddingEnd="12dp" android:textColor="#FFFFFF" android:textSize="14sp" android:visibility="gone"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="9dp" android:paddingStart="14dp" android:paddingEnd="10dp">
+<ImageView android:id="@+id/tieu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart"/>
+<TextView android:id="@+id/phu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFFFFF" android:textSize="13sp" android:maxLines="1" android:shadowColor="#99000000" android:shadowDy="2" android:shadowRadius="8"/></LinearLayout>
+</FrameLayout>

@@ -6,6 +6,8 @@ export const DRAG_THRESHOLD = 4;
 export const SNAP_MINUTES = 15;
 /** Trên cảm ứng, giữ ngón tay chừng này mili giây mới bắt đầu kéo, để không lẫn với cuộn. */
 export const TOUCH_HOLD_MS = 300;
+/** Tay nắm ở mép dưới khối: giữ ngắn hơn một chút. Không bắt kéo ngay, vì vuốt cuộn trang rất hay bắt đầu đúng chỗ này. */
+export const TOUCH_HOLD_MEP_MS = 220;
 /** Vùng sát mép (px) bắt đầu tự cuộn và tốc độ cuộn tối đa mỗi khung hình (px). */
 export const EDGE_ZONE = 48;
 export const MAX_SCROLL_STEP = 18;
@@ -82,6 +84,8 @@ export interface UseDragMoveOptions<T> {
   onCancel?: (item: T) => void;
   threshold?: number;
   holdMs?: number;
+  /** mục này cần giữ lâu hay mau hơn mặc định (tay nắm ở mép khối) */
+  giu?: (item: T) => number | undefined;
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -103,6 +107,16 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
 
   useEffect(() => () => cleanup.current?.(), []);
 
+  // Đang kéo bằng ngón tay thì chặn cuộn. Phải gắn sẵn từ trước: gắn lúc đã chạm xuống thì trình duyệt vẫn giành cử chỉ để cuộn và hủy việc kéo.
+  const dangKeo = useRef(false);
+  useEffect(() => {
+    const chan = (e: TouchEvent) => {
+      if (dangKeo.current && e.cancelable) e.preventDefault();
+    };
+    window.addEventListener('touchmove', chan, { passive: false });
+    return () => window.removeEventListener('touchmove', chan);
+  }, []);
+
   const begin = useCallback((e: { pointerId: number; pointerType?: string; button?: number; clientX: number; clientY: number }, item: T) => {
     if (e.button !== undefined && e.button !== 0) return;
     cleanup.current?.();
@@ -119,6 +133,7 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
 
     const start = () => {
       active = true;
+      dangKeo.current = touch;
       o().onStart?.(item, p);
       if (touch) haptic(10);
       setDrag({ item, point: p });
@@ -175,7 +190,14 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
       end(false);
       o().onCancel?.(item);
     };
+    // Android coi giữ lâu là mở menu (contextmenu) đúng lúc đang nhấc khối lên: bỏ qua, giữ là để kéo
+    const onMenu = (ev: Event) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+    };
     function end(_dropped: boolean) {
+      dangKeo.current = false;
+      window.removeEventListener('contextmenu', onMenu, true);
       clearTimeout(holdTimer);
       cancelAnimationFrame(raf);
       window.removeEventListener('pointermove', onMove);
@@ -189,13 +211,14 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
     window.addEventListener('pointerup', onUp);
     window.addEventListener('pointercancel', onCancel);
     window.addEventListener('keydown', onKey, true);
+    if (touch) window.addEventListener('contextmenu', onMenu, true);
     cleanup.current = () => end(false);
-    if (touch) {
+    if (!held) {
       holdTimer = setTimeout(() => {
         held = true;
         // giữ đủ lâu: bắt đầu ngay, không cần di chuyển thêm
         if (!active) start();
-      }, o().holdMs ?? TOUCH_HOLD_MS);
+      }, o().giu?.(item) ?? o().holdMs ?? TOUCH_HOLD_MS);
     }
   }, []);
 

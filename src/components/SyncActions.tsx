@@ -123,7 +123,7 @@ export function SyncActions({ buttonClass, exportData, exportRemote }: { buttonC
           <button type="button" className={buttonClass} onClick={() => setConfirm(null)}>Bỏ qua</button>
         </>
       ) : (
-        <button type="button" className={buttonClass} onClick={() => setConfirm('guest')}>Nhập dữ liệu khách…</button>
+        <button type="button" className={buttonClass} onClick={() => setConfirm('guest')}>Đưa dữ liệu lúc chưa đăng nhập vào tài khoản</button>
       )}
     </div>
   );

@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nen_widget" android:clipToOutline="true" android:theme="@android:style/Theme.DeviceDefault">
+<ImageView android:id="@+id/tranh" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+<!-- khoảng chừa cho tiêu đề đặt bằng padding trong Widget.java, đổi theo chiều cao ô -->
+<LinearLayout android:id="@+id/ds" android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="98dp" android:paddingBottom="6dp"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:paddingTop="12dp" android:paddingStart="18dp" android:paddingEnd="60dp">
+<ImageView android:id="@+id/tieu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:scaleType="fitStart"/>
+<TextView android:id="@+id/phu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:textColor="#FFFFFF" android:textSize="13.5sp" android:maxLines="1" android:ellipsize="end" android:shadowColor="#99000000" android:shadowDy="2" android:shadowRadius="8"/></LinearLayout>
+<FrameLayout android:id="@+id/cong" android:layout_width="64dp" android:layout_height="64dp" android:layout_gravity="end|top" android:contentDescription="Thêm việc"><ImageView android:layout_width="40dp" android:layout_height="40dp" android:layout_gravity="center" android:background="@drawable/nut_kem" android:src="@drawable/dau_cong" android:scaleType="center" android:importantForAccessibility="no"/></FrameLayout>
+</FrameLayout>

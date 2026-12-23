@@ -360,8 +360,6 @@
   inset: 0;
   z-index: 50;
   background: rgba(4, 8, 18, 0.68);
-  backdrop-filter: blur(4px);
-  -webkit-backdrop-filter: blur(4px);
   animation: mBackdropIn 0.2s ease-out;
 }
 
@@ -373,8 +371,6 @@
   z-index: 51;
   border-radius: 32px;
   background: linear-gradient(180deg, rgba(16, 26, 48, 0.84), rgba(11, 19, 36, 0.90));
-  backdrop-filter: blur(32px) saturate(1.35);
-  -webkit-backdrop-filter: blur(32px) saturate(1.35);
   border: 1px solid rgba(255, 255, 255, 0.18);
   box-shadow: 0 -12px 44px rgba(0, 0, 0, 0.56), inset 0 1px 0 rgba(255, 255, 255, 0.18);
   overflow: hidden;
@@ -382,7 +378,8 @@
   display: flex;
   flex-direction: column;
   overscroll-behavior: contain;
-  animation: mSheetIn 0.28s var(--spring);
+  animation: mSheetIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  will-change: transform;
   /* thả tay chưa đủ ngưỡng thì bật về chỗ cũ (không nảy quá đà để khỏi hở đáy ở bảng tall) */
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
 }
@@ -716,6 +713,9 @@
   display: flex;
   flex-direction: column;
 }
+/* đang gõ ở một ô trên trang: phần trang dừng ngay trên bàn phím, ô đang gõ luôn thấy được */
+html[data-phim='trang'] .m-layer { margin-bottom: var(--kb, 0px); }
+html[data-phim='trang'] .m-layer :is(textarea, input) { scroll-margin-block: 20px 28px; }
 
 .m-page-anim {
   display: flex;
@@ -735,7 +735,7 @@
 
 /* Unified 1-Row Top Bar */
 .m-topbar {
-  padding: max(16px, env(safe-area-inset-top)) 16px 8px;
+  padding: calc(16px + env(safe-area-inset-top,0px)) 16px 8px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1154,7 +1154,7 @@ button.m-card:active {
 /* Trên Hôm nay: nằm ngay phía trên thẻ "Sắp tới" để không che nút Tập trung */
 /* Trên Hôm nay: neo dưới thanh tiêu đề để không che hàng hoa lúc đang nở */
 .m-toast--today {
-  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  top: calc(calc(10px + env(safe-area-inset-top,0px)) + 64px);
   bottom: auto;
   animation: mToastTopIn 0.28s var(--spring);
 }
@@ -1165,7 +1165,7 @@ button.m-card:active {
 
 /* Trên Hộp việc: neo dưới thanh tiêu đề để không che nút Từng việc (Lên lịch / Bỏ) và nút + */
 .m-toast--inbox {
-  top: calc(max(10px, env(safe-area-inset-top)) + 64px);
+  top: calc(calc(10px + env(safe-area-inset-top,0px)) + 64px);
   bottom: auto;
   animation: mToastTopIn 0.28s var(--spring);
 }

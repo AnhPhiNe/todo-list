@@ -137,7 +137,7 @@ span.tro-time{display:grid;align-content:center;background:none}
 
 /* điện thoại */
 .tro--mobile .tro-head,.tro--sheet .tro-head{padding:8px 8px 4px 16px;gap:0}
-.tro--mobile .tro-head{padding-top:max(10px,env(safe-area-inset-top))}
+.tro--mobile .tro-head{padding-top:calc(10px + env(safe-area-inset-top,0px))}
 .tro--sheet .tro-head{padding-top:0}
 .tro--sheet .tro-head h1{font-size:27px}
 .tro--mobile .tro-head h1{font-size:34px}
@@ -145,11 +145,13 @@ span.tro-time{display:grid;align-content:center;background:none}
 .tro--mobile .tro-start>h2,.tro--sheet .tro-start>h2{font-size:28px}
 .tro--mobile .tro-dock{padding:0 12px calc(max(8px,env(safe-area-inset-bottom)) + 74px)}
 .tro--sheet .tro-dock{padding:0 12px 12px}
-.tro--mobile.is-typing .tro-head,.tro--mobile.is-typing .ndk,.tro--mobile.is-typing .tro-shore:not(:has(.tro-decide)){display:none}
+/* đang gõ: giữ tên trang và số lượt, chỉ nhường chỗ của vịt */
+.tro--mobile.is-typing .ndk,.tro--mobile.is-typing .tro-shore:not(:has(.tro-decide)){display:none}
+.tro--mobile.is-typing .tro-head h1{font-size:26px}
 .tro--mobile.is-typing .tro-dock{padding:6px 12px 8px}
 /* thông báo nổi đứng trên hàng vịt, không che ô nhắn */
 body:has(.tro--mobile) .toast{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 200px)}
-html[data-phim] :is(.m-nav,.m-head){display:none}
+html[data-phim=trang] .m-nav{display:none}
 @media (max-width:900px){
   .tro-edit{gap:6px}
   .tro-edit input{width:62px;padding:0 4px}
@@ -309,7 +311,8 @@ html:is([data-canh=sunset],[data-canh=night]) .meo-doan i{background-image:url(/
 }
 .tro--mobile .tro-mo:not(.tro-gt){padding-top:clamp(20px,11vh,110px)}
 .tro--mobile .tro-gt{padding:4px 0 calc(max(8px,env(safe-area-inset-bottom)) + 54px)}
-.tro--mobile.is-typing :is(.tro-canh,.tro-mo-nut){display:none}
+.tro--mobile.is-typing .tro-canh{display:none}
+.tro--mobile.is-typing .tro-mo:not(.tro-gt){padding-top:4px}
 /* thẻ đề xuất trên điện thoại: nền đặc, nút duyệt rộng, vịt nhường chỗ */
 :is(.tro--mobile,.tro--sheet) .tro-card{background:color-mix(in srgb,var(--scrim) 93%,#8f9cff)}
 :is(.tro--mobile,.tro--sheet) .co-duyet .ndk{display:none}

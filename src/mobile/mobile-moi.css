@@ -5,7 +5,7 @@
 .m-stage--work .m-topbar{padding-top:4px}
 
 /* ---------- đầu trang ---------- */
-.m-head{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(56px + max(8px,env(safe-area-inset-top)));padding:max(8px,env(safe-area-inset-top)) 10px 0 16px}
+.m-head{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(56px + calc(8px + env(safe-area-inset-top,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 10px 0 16px}
 .m-head-logo{display:flex;align-items:center;gap:8px;font:500 28px/30px var(--serif);letter-spacing:-.03em;color:var(--ink)}
 .m-head-logo svg{width:29px;height:26px;color:var(--acc)}
 .m-head-acts{display:flex;align-items:center;gap:4px}
@@ -41,10 +41,10 @@
 .m-toast button{flex:none;min-height:44px;min-width:44px;margin:0;padding:0 10px}
 /* có bảng đang mở: thông báo lên đầu màn hình, không che nội dung bảng */
 /* tin bản mới tự hiện lúc vào app: nằm dưới hàng đầu trang, khỏi che ô nhắn và các nút */
-.m-toast.m-toast--tin{top:calc(max(8px,env(safe-area-inset-top)) + 56px);bottom:auto}
+.m-toast.m-toast--tin{top:calc(calc(8px + env(safe-area-inset-top,0px)) + 56px);bottom:auto}
 /* Hôm nay và Tập trung có hàng nút lớn ở đáy: thông báo lên trên, kẻo "Hoàn tác" nằm đè đúng nút đó */
-.m-toast.m-toast--today{top:calc(max(8px,env(safe-area-inset-top)) + 56px);bottom:auto}
-.m-toast.m-toast--over{top:calc(max(10px,env(safe-area-inset-top)) + 12px);bottom:auto;z-index:400}
+.m-toast.m-toast--today{top:calc(calc(8px + env(safe-area-inset-top,0px)) + 56px);bottom:auto}
+.m-toast.m-toast--over{top:calc(calc(10px + env(safe-area-inset-top,0px)) + 12px);bottom:auto;z-index:400}
 @media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
 
 /* ---------- Menu: danh sách phẳng ---------- */

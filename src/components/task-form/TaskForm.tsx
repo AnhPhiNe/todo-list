@@ -32,6 +32,8 @@ import { Textarea } from '../../ui/Field';
 import { Sheet } from '../../ui/Sheet';
 import { Button } from '../../ui/Button';
 import { validRepeat } from '../RepeatPicker';
+import { DateInput } from '../DateTimeFields';
+import { NutGio, useCham } from '../../ui/GioXoay';
 import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
 import { CauViec, dong as chuyen, HangNgay, LichThang, ngayGan, phanDaHieu, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from './moi';
 import { RepeatSection } from './RepeatSection';
@@ -309,6 +311,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const narrow = useMedia('(max-width:420px)');
   const hep = useMedia('(max-width:360px)');
   const startRef = useRef<HTMLInputElement>(null);
+  const camUng = useCham();
   const dateRef = useRef<HTMLInputElement>(null);
   const durRef = useRef<HTMLInputElement>(null);
   const dueRef = useRef<HTMLInputElement>(null);
@@ -843,7 +846,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         />
         {when === 'date' && (
           <div className="tf-khac">
-            <input
+            {!camUng && <input
               ref={dateRef}
               className="u-input tf-date"
               inputMode="numeric"
@@ -861,7 +864,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                   submit();
                 }
               }}
-            />
+            />}
             {errP('date', dateError)}
             {moLich && (
               <LichThang
@@ -877,7 +880,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
             )}
           </div>
         )}
-        {when !== 'later' && Boolean(draft.date) && (
+        {mobile && when === 'later' && <p className="tf-gio tf-gio--cho">Việc nằm trong Hộp việc. Chọn một ngày khi bạn muốn đặt giờ.</p>}
+        {when !== 'later' && Boolean(draft.date) && !(mobile && moLich) && (
           <div className="tf-gio">
             <div className="gi">
               <div className={'og' + (timeError || clashes.length ? ' tg' : '')}>
@@ -886,7 +890,20 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                     <path d="M6 12h12" />
                   </svg>
                 </button>
-                <input
+                {camUng ? (
+                  <NutGio
+                    ref={startRef as unknown as React.RefObject<HTMLButtonElement | null>}
+                    label="Giờ bắt đầu"
+                    value={draft.time}
+                    goiY={tuGio(eff.date || td)}
+                    invalid={Boolean(timeError)}
+                    describedBy={timeError ? `${uid}-time` : undefined}
+                    onPick={(v) => {
+                      cham('time');
+                      set('time', v);
+                    }}
+                  />
+                ) : <input
                   ref={startRef}
                   inputMode="numeric"
                   aria-label="Giờ bắt đầu"
@@ -913,7 +930,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                       buocGio(e.key === 'ArrowUp' ? 1 : -1);
                     }
                   }}
-                />
+                />}
                 <button type="button" aria-label="Muộn hơn 15 phút" onClick={() => buocGio(1)}>
                   <svg viewBox="0 0 24 24" aria-hidden="true">
                     <path d="M12 6v12M6 12h12" />
@@ -921,7 +938,18 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                 </button>
               </div>
               <div className="toi">
-                {startMinute !== null && (
+                {startMinute !== null && camUng && (
+                  <span className="cham">
+                    tới
+                    <NutGio label="Giờ kết thúc" value={endText.replace(/^–\s*/, '')} tu={startMinute} onPick={(v) => {
+                      const m = v === '24:00' ? 1440 : parseClock(v);
+                      if (m === null || m <= startMinute) return;
+                      cham('dur', 'time');
+                      set('duration', String(m - startMinute));
+                    }} />
+                  </span>
+                )}
+                {startMinute !== null && !camUng && (
                   <label>
                     tới
                     <input
@@ -951,6 +979,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
               </div>
             </div>
             {errP('time', timeError)}
+            {mobile && !gioTrong.length && <div className="trong" aria-hidden="true" />}
             {gioTrong.length > 0 && (
               <div className="trong" role="group" aria-label="Giờ trống">
                 <span aria-hidden="true">Giờ trống</span>
@@ -1036,7 +1065,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           <ChoiceRow label="Hạn chót" items={DUES} value={duePick === 'none' ? null : duePick} onPick={pickDue} />
           {duePick === 'date' && (
             <>
-              <input
+              {camUng ? <DateInput className="u-input" aria-label="Hạn chót" min={td} value={dueText ? parseDmy(dueText) ?? '' : ''} placeholder="Chọn ngày" onChange={(v) => onDueText(v ? dmy(v as IsoDate) : '')} /> : <input
                 ref={dueRef}
                 className="u-input"
                 inputMode="numeric"
@@ -1047,7 +1076,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                 aria-invalid={!dueTextOk || result.errors.due ? true : undefined}
                 aria-describedby={!dueTextOk || result.errors.due ? `${uid}-due` : undefined}
                 onChange={(e) => onDueText(e.currentTarget.value)}
-              />
+              />}
               {errP('due', !dueTextOk ? 'Nhập ngày dạng 20/12/2026' : result.errors.due)}
             </>
           )}
@@ -1055,7 +1084,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
           {duePick !== 'none' && (
             <>
               <div className="tf-time">
-                <input
+                {camUng ? <NutGio label="Giờ hạn" placeholder="Chọn giờ" value={draft.dueTime} goiY={17 * 60} xoa="Bỏ giờ" invalid={Boolean(result.errors.dueTime)} onPick={(v) => set('dueTime', v)} /> : <input
                   className="u-input"
                   inputMode="numeric"
                   aria-label="Giờ hạn"
@@ -1069,7 +1098,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                     const snapped = snapTimeText(looseClock(e.currentTarget.value), task.dueTime);
                     if (snapped && snapped !== draft.dueTime) set('dueTime', snapped);
                   }}
-                />
+                />}
                 <span className="tf-end">không bắt buộc</span>
               </div>
               {errP('dueTime', result.errors.dueTime)}

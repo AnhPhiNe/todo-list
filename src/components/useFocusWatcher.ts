@@ -14,6 +14,7 @@ import {
   tabTitleForRun,
   type FocusRun,
 } from '../lib/focus';
+import { laApp } from '../lib/laApp';
 import { showLocalNotification } from '../lib/notify';
 import { notifyOf, reminderIconFor, skyBannerForHour } from '../lib/reminders';
 import { breakChime, chime, flowPing } from '../pages/focus/audio';
@@ -61,6 +62,7 @@ export function useFocusWatcher(): void {
     };
     const notifyEnd = (run: FocusRun, now: number, subtitle?: string) => {
       if (!notifyOf(useStore.getState().data).enabled) return;
+      if (laApp()) return; // app đã hẹn sẵn với điện thoại (AppMay), báo nữa là đôi
       const img = skyBannerForHour(new Date(now).getHours());
       void showLocalNotification(
         run.phase === 'break'

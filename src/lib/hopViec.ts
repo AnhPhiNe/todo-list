@@ -165,13 +165,6 @@ export function dayWord(iso: IsoDate, today: IsoDate): string {
   return n === 0 ? 'hôm nay' : n === 1 ? 'mai' : n === -1 ? 'hôm qua' : fmtDateShort(iso, today);
 }
 
-/** Thứ tự Dọn: việc cũ hơn 7 ngày lên trước, rồi cũ trước mới sau. */
-export function donOrder(tasks: readonly Task[], today: IsoDate): Task[] {
-  return [...tasks].sort(
-    (a, b) => Number(ageDays(b, today) > STALE_DAYS) - Number(ageDays(a, today) > STALE_DAYS) || (a.createdAt || '').localeCompare(b.createdAt || ''),
-  );
-}
-
 export interface BoardColumn {
   id: string;
   label: Label | null;

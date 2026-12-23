@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { laApp } from './laApp';
 
 /** Đăng ký Service Worker và báo khi có bản mới đang chờ kích hoạt. */
 
@@ -11,6 +12,7 @@ const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]', '::1']);
 
 /** Chỉ chạy ở bản build production hoặc ngoài localhost, để dev không bị cache che mất thay đổi. */
 export function shouldRegisterSw(): boolean {
+  if (laApp()) return false; // app đã có sẵn mọi tệp
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) return false;
   return import.meta.env.PROD || !LOCAL_HOSTS.has(location.hostname);
 }

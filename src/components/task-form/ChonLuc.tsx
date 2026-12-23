@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { DAY_PREF_START, freeStartOptions, type Ev } from '../../lib/calendar';
 import { fmtClock, fmtEndClock, parseClock, type IsoDate } from '../../lib/time';
+import { NutGio, useCham } from '../../ui/GioXoay';
 import { HangNgay, LichThang, ngayGan, OBuoc } from './moi';
 import { looseClock } from './text';
 import './task-form.css';
@@ -22,12 +23,14 @@ export function OGio({ from, dur, trung, them = 0, coDinh, onChange, onEnter }: 
 }) {
   const [go, setGo] = useState<string | null>(null);
   const [toi, setToi] = useState<string | null>(null);
+  const cham = useCham();
   const sai = go !== null && go.trim() !== '' && from === null;
   const qua = from !== null && from + dur > 1440;
   return (
     <div className="tf-gio">
       <div className="gi">
         <OBuoc
+          gio
           label="Giờ bắt đầu"
           placeholder="--:--"
           bot="Sớm hơn 15 phút"
@@ -51,7 +54,16 @@ export function OGio({ from, dur, trung, them = 0, coDinh, onChange, onEnter }: 
         />
         <div className="toi">
           {from !== null && !qua && coDinh && <span className="het">tới {fmtEndClock(from + dur)}</span>}
-          {from !== null && !qua && !coDinh && (
+          {from !== null && !qua && !coDinh && cham && (
+            <span className="cham">
+              tới
+              <NutGio label="Giờ kết thúc" value={fmtEndClock(from + dur)} tu={from} onPick={(v) => {
+                const m = v === '24:00' ? 1440 : parseClock(v);
+                if (m !== null && m > from) onChange(from, m - from);
+              }} />
+            </span>
+          )}
+          {from !== null && !qua && !coDinh && !cham && (
             <label>
               tới
               <input

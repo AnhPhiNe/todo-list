@@ -2,6 +2,7 @@ import { Component, Suspense, lazy, useEffect, useState, type ComponentType, typ
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { CanhCho } from '../components/BootSplash';
 import { useStore } from '../store/store';
+import { luuTep } from './luuTep';
 import { today } from './time';
 
 export type LazyPage<T extends ComponentType<any> = ComponentType> = LazyExoticComponent<T> & { preload: () => void };
@@ -43,14 +44,7 @@ const CHUNK_ERROR_RE = /Failed to fetch dynamically imported module|Importing a 
 function downloadEmergencyBackup(): void {
   try {
     const blob = new Blob([JSON.stringify({ app: 'nhip', version: 1, data: useStore.getState().data }, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `nhip-sao-luu-${today()}.json`;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    luuTep(blob, `nhip-sao-luu-${today()}.json`);
   } catch {
     /* bỏ qua nếu trình duyệt chặn tải tệp */
   }

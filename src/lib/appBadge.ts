@@ -1,3 +1,4 @@
+import { laApp } from './laApp';
 import type { Task } from '../store/types';
 
 /** Số việc của hôm nay chưa xong (đã xếp lịch, chưa đánh dấu hoàn thành). Việc ở Hộp việc chưa có ngày nên không tính. */
@@ -15,6 +16,7 @@ type BadgeNav = Navigator & {
 const defaultNav = () => (typeof navigator === 'undefined' ? undefined : navigator);
 
 export function appBadgeSupported(nav: Navigator | undefined = defaultNav()): boolean {
+  if (laApp()) return false; // Android tự hiện chấm khi có thông báo, WebView không đặt số được
   const b = nav as BadgeNav | undefined;
   return !!b && typeof b.setAppBadge === 'function' && typeof b.clearAppBadge === 'function';
 }

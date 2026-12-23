@@ -120,8 +120,6 @@
 .st--mobile .st-scenes{grid-template-columns:repeat(2,minmax(0,1fr))}
 .st--mobile .st-scene{grid-column:auto}.st--mobile .st-scene:last-child{grid-column:1/-1}
 .st--mobile .st-me--guest .u-btn{width:100%}
-/* không có Google Calendar (bản chưa bật / chưa đăng nhập): ẩn cả nhóm Kết nối */
-.st-grp--cal:not(:has(section)){display:none}
 /* xóa tài khoản: nhóm đã có tiêu đề, chỉ giữ một dòng mô tả và nút đỏ */
 .st .st-grp .nset-row{display:flex;flex-direction:column;align-items:flex-start;gap:2px;padding:0}
 .st .st-grp .nset-row b{display:none}
@@ -134,3 +132,82 @@
 .st-pane .settings-status{background:linear-gradient(var(--panel,#1c2050f2),var(--panel,#1c2050f2)),#12163a}
 /* điện thoại (21/12): Dữ liệu gộp dưới Tài khoản, ngăn bằng một đường */
 .st--mobile .st-merge{margin-top:18px;padding-top:16px;border-top:1px solid var(--hair)}
+.st-ban .st-row>button{border-radius:10px;flex:none}
+
+/* ===== hàng thay ô nút trên điện thoại (23/12): mỗi nhóm một tiêu đề và một khung, các hàng ngăn bằng kẻ mảnh, nhấn cả hàng ===== */
+.st-av{overflow:hidden}
+.st-av img{width:100%;height:100%;object-fit:cover}
+.st .sync-actions .u-btn,.st .st-sec>.u-btn{border-radius:12px}
+.st--mobile .st-tiles{gap:0;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14;overflow:hidden}
+.st--mobile .st-tile{min-height:58px;padding:8px 16px;border-radius:0;background:none;font-size:16px}
+.st--mobile .st-tile+.st-tile{border-top:1px solid #ffffff14}
+.st--mobile .st-tile:active{background:#ffffff14}
+.st--mobile .st-tile svg{flex:none;color:#e6dcee}
+.st--mobile .st-tile--warn svg{color:inherit}
+.st--mobile .st-tile small{font-size:14px;color:#d3c9e0}
+.st--mobile .st-t b{font-size:16px}
+.st--mobile .st-t small,.st--mobile .st-note{font-size:14.5px;color:#d3c9e0}
+.st--mobile .st-merge{margin-top:24px;padding-top:0;border-top:0}
+.st--mobile .st-grp{margin-top:24px;padding-top:0;border-top:0}
+.st--mobile :is(.st-grp>h4,.st-h4){margin:0 0 10px 2px;font:400 21px/1.3 var(--serif);color:#fff8ee}
+.st--mobile .st-me{padding:16px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .st-me+.st-row{margin-top:10px;padding:8px 16px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .sync-actions .u-btn{width:100%;min-height:50px;border-radius:14px;background:#ffffff14;font-size:16px}
+.st--mobile .st-more summary{min-height:50px;font-size:16px}
+.st--mobile .st-legal{display:flex;justify-content:center;gap:8px;margin-top:18px}
+.st--mobile .st-legal a{display:inline-flex;align-items:center;min-height:44px}
+.st--mobile .st-legal{font-size:0}
+.st--mobile .st-legal a{margin:0 10px;font-size:14.5px}
+.st--mobile .st-more{padding:0 16px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .st-more[open]{padding-bottom:14px}
+.st-more summary{list-style:none}
+.st-more summary::-webkit-details-marker{display:none}
+.st-more summary::after{content:'';flex:none;width:8px;height:8px;margin:0 4px 4px auto;border:solid #ffffffb3;border-width:0 1.8px 1.8px 0;transform:rotate(45deg)}
+.st-more[open] summary::after{transform:translateY(4px) rotate(225deg)}
+.st--mobile .st-privacy p{font-size:15px!important;color:#e0d7ea}
+.st--mobile .st-grp .nset-row{margin-top:10px;padding:12px 16px 4px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .st-grp .nset-row span{font-size:14.5px;line-height:1.45;color:#d3c9e0}
+@media (max-width:360px){.st-mhead h2{font-size:22px;white-space:nowrap}}
+
+/* ===== trang chính của Cài đặt trên điện thoại (23/12): thẻ tài khoản, cảnh đổi tại chỗ, ba mục còn lại ===== */
+@media (max-width:900px){.m-sheet-surface.settings-shell{height:auto;max-height:min(720px,calc(100dvh - var(--kb,0px) - 96px))}}
+.st--mobile{flex:1 1 auto;min-height:0}
+.st--mobile .st-mbody{flex:1 1 auto;min-height:0;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none;padding:2px 16px 20px;animation:stVao .2s ease-out}
+.st--mobile .st-mbody::-webkit-scrollbar{display:none}
+@keyframes stVao{from{opacity:0;translate:0 6px}}
+@media (prefers-reduced-motion:reduce){.st--mobile .st-mbody{animation:none}}
+.st-the,.st--mobile .st-list{border:0;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14;color:inherit}
+.st-ho{display:flex;align-items:center;gap:14px;width:100%;min-height:80px;padding:12px 14px;text-align:left;font:inherit;cursor:pointer}
+.st-ho .st-av{width:52px;height:52px}
+.st-ho .st-t b{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.st-ho .st-sync{margin:0;font-size:14px}
+.st-ho>svg,.st--mobile .st-li>svg:last-child{flex:none;color:#d3c9e0}
+.st-vao{width:100%;min-height:50px;margin-top:10px}
+.st--mobile .st-mbody>.st-h4{margin:20px 0 10px 2px}
+.st-canh{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px 8px}
+.st-canh button{display:grid;gap:5px;min-width:0;padding:0;border:0;background:none;color:#ece3f3;font:500 14px/1.3 var(--sans);text-align:center;cursor:pointer}
+.st-canh i{position:relative;display:block;height:58px;border-radius:12px;overflow:hidden;background:#2a3168}
+.st-canh img{width:100%;height:100%;object-fit:cover;display:block}
+.st-canh .nua img+img{position:absolute;inset:0;clip-path:polygon(58% 0,100% 0,100% 100%,42% 100%)}
+.st-canh button[aria-pressed=true]{color:var(--acc);font-weight:600}
+.st-canh button[aria-pressed=true] i{outline:2px solid var(--acc);outline-offset:2px}
+.st-canh button:focus-visible{outline:2px solid #fff;outline-offset:3px;border-radius:12px}
+.st-song{display:flex;align-items:center;gap:14px;min-height:56px;margin-top:12px;padding:4px 16px}
+.st--mobile .st-list{overflow:hidden}
+.st--mobile .st-li{min-height:62px;padding:8px 14px 8px 16px}
+.st--mobile .st-li+.st-li{border-top:1px solid #ffffff14}
+.st--mobile :is(.st-li,.st-ho):active{background:#ffffff1c}
+@media (max-width:340px){.st-canh button{font-size:13px}}
+/* trang con: cùng khung với trang chính */
+.st--mobile .st-sec{padding-bottom:4px}
+.st--mobile .settings-field>b{font:400 21px/1.3 var(--serif);color:#fff8ee}
+.st--mobile .settings-field>input[type=text]{box-sizing:border-box;width:100%;min-height:52px;margin-top:2px;padding:0 16px;border:0;border-radius:14px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .settings-field>input[type=text]:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+.st--mobile .st-grp+.st-row{margin-top:24px;padding:12px 16px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .notify-row span{font-size:14.5px;color:#d3c9e0}
+.st--mobile .notify-sec b{font-size:16px}
+.st--mobile .settings-field>b{padding-left:2px}
+.st--mobile .notify-sec{display:grid;gap:10px}
+.st--mobile .notify-sec>.notify-row,.st--mobile .st-sec .notify-sec>.notify-row:not(:first-child){min-height:62px;margin:0;padding:12px 16px;border:0;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
+.st--mobile .notify-sec>:is(.b,.m-btn,button){min-height:50px;margin:0;border:0;border-radius:12px;background:#ffffff1c;font-size:16px}
+.st--mobile .notify-sec .notify-hint{margin:0 2px;font-size:14.5px;line-height:1.45}

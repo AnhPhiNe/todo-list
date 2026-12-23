@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { appBadgeSupported } from '../lib/appBadge';
+import { laApp } from '../lib/laApp';
 import {
   needsHomeScreenInstall,
   notifyPermission,
@@ -27,8 +28,10 @@ import { DIGEST_TIMES, NOTIFY_LEADS, type NotifySettings as NotifyValue } from '
 import { dismissInstall } from '../lib/install';
 import { InstallGuide, InstallGuideSheet } from './InstallPrompt';
 import { PresetBarWithCustom } from './PresetBarWithCustom';
+import { NutGio, useCham } from '../ui/GioXoay';
 
 const fmtLead = (m: number) => (m === 0 ? 'Đúng giờ' : m % 60 === 0 ? `${m / 60} giờ` : `${m} phút`);
+const APP_CHAN = 'Điện thoại đang chặn thông báo của Nhịp. Vào Cài đặt › Ứng dụng › Nhịp › Thông báo để cho phép.';
 const PREVIEW_TASK_TITLE = 'Viết báo cáo';
 const PREVIEW_DIGEST = { title: 'Hôm nay · 2 việc', body: '08:30 Họp nhóm\n14:00 Viết báo cáo' };
 
@@ -63,6 +66,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [leadErr, setLeadErr] = useState('');
 
   const [digestCustomOpen, setDigestCustomOpen] = useState(false);
+  const cham = useCham();
   const [digestInput, setDigestInput] = useState(() => fmtClock(digestMin));
   const [digestErr, setDigestErr] = useState('');
   const [testing, setTesting] = useState(false);
@@ -88,7 +92,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
     }
     say(
       result === 'denied'
-        ? 'Trình duyệt đang chặn thông báo. Bạn cho phép Nhịp trong cài đặt trang web nhé.'
+        ? laApp() ? APP_CHAN : 'Trình duyệt đang chặn thông báo. Bạn cho phép Nhịp trong cài đặt trang web nhé.'
         : result === 'unsupported'
           ? 'Trình duyệt này chưa hỗ trợ thông báo.'
           : 'Bạn chưa cho phép thông báo nên Nhịp chưa bật được.',
@@ -194,13 +198,14 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         ? 'Trên iPhone, hãy thêm Nhịp vào Màn hình chính rồi mở từ biểu tượng đó để bật thông báo.'
         : 'Trình duyệt này chưa hỗ trợ thông báo.'
       : perm === 'denied'
-        ? 'Trình duyệt đang chặn thông báo của Nhịp. Hãy cho phép trong cài đặt trang web.'
+        ? laApp() ? APP_CHAN : 'Trình duyệt đang chặn thông báo của Nhịp. Hãy cho phép trong cài đặt trang web.'
         : notify.enabled && perm !== 'granted'
           ? 'Thiết bị này chưa cho phép thông báo. Bấm Cho phép để bật.'
           : '';
 
-  const contextHint =
-    !user && install
+  const contextHint = laApp()
+    ? '' // app hẹn sẵn với điện thoại, đóng app hay chưa đăng nhập vẫn nhắc
+    : !user && install
       ? 'Nhắc cả khi đã đóng app cần đăng nhập; trên iPhone cần thêm Nhịp vào Màn hình chính trước.'
       : !user
         ? 'Nhắc cả khi đã đóng app cần đăng nhập.'
@@ -367,7 +372,10 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
               >
                 <label>
                   <span>Gửi lúc</span>
-                  <input
+                  {cham ? <NutGio label="Giờ gửi bản tin sáng" value={digestInput} onPick={(v) => {
+                    setDigestInput(v);
+                    setDigestErr('');
+                  }} /> : <input
                     type="text"
                     inputMode="numeric"
                     placeholder="hh:mm"
@@ -380,7 +388,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
                       setDigestInput(e.target.value);
                       setDigestErr('');
                     }}
-                  />
+                  />}
                 </label>
               </PresetBarWithCustom>
             </div>

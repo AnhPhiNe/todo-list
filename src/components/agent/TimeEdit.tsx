@@ -3,6 +3,7 @@ import type { AgentOp } from '../../lib/agentClient';
 import { durationOf, editSlot } from '../../lib/proposalEdit';
 import { addDays, fmtClock, fmtEndClock, parseClockLoose, today } from '../../lib/time';
 import { isRealEnter } from '../../lib/keys';
+import { NutGio, useCham } from '../../ui/GioXoay';
 import { dateOf, dayLabel, startOf } from './proposalParts';
 
 const DAYS_AHEAD = 14;
@@ -19,6 +20,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
   const [toTouched, setToTouched] = useState(false);
   const [dai, setDai] = useState(length);
   const [error, setError] = useState('');
+  const cham = useCham();
   const now = today();
   const days = [...new Set([...Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(now, i)), dateOf(o)])].filter(Boolean).sort();
   const a = parseClockLoose(from);
@@ -30,6 +32,18 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
     const issue = editSlot(msgId, o.id, { ...(day ? { date: day } : {}), start: a, end: b });
     if (issue) return setError(issue);
     onDone();
+  };
+  const doiTu = (next: string) => {
+    setFrom(next);
+    setError('');
+    const start = parseClockLoose(next);
+    // đổi giờ bắt đầu thì giữ độ dài, trừ khi đã tự đặt giờ kết thúc
+    if (!toTouched && start !== null && start + dai <= 1440) setTo(fmtEndClock(start + dai));
+  };
+  const doiToi = (next: string) => {
+    setTo(next);
+    setToTouched(true);
+    setError('');
   };
   const onKey = (e: KeyboardEvent) => {
     if (isRealEnter(e)) {
@@ -53,7 +67,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
           ))}
         </select>
       )}
-      <input
+      {cham ? <NutGio label="Bắt đầu" value={from} onPick={doiTu} /> : <input
         autoFocus
         aria-label="Bắt đầu"
         aria-invalid={Boolean(error) && a === null}
@@ -61,29 +75,18 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
         maxLength={5}
         autoComplete="off"
         onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          const next = e.target.value;
-          setFrom(next);
-          setError('');
-          const start = parseClockLoose(next);
-          // đổi giờ bắt đầu thì giữ độ dài, trừ khi đã tự gõ giờ kết thúc
-          if (!toTouched && start !== null && start + dai <= 1440) setTo(fmtEndClock(start + dai));
-        }}
-      />
+        onChange={(e) => doiTu(e.target.value)}
+      />}
       <span aria-hidden="true">–</span>
-      <input
+      {cham ? <NutGio label="Kết thúc" value={to} tu={a ?? 0} onPick={doiToi} /> : <input
         aria-label="Kết thúc"
         aria-invalid={Boolean(error) && (b === null || (a !== null && b <= a))}
         value={to}
         maxLength={5}
         autoComplete="off"
         onFocus={(e) => e.target.select()}
-        onChange={(e) => {
-          setTo(e.target.value);
-          setToTouched(true);
-          setError('');
-        }}
-      />
+        onChange={(e) => doiToi(e.target.value)}
+      />}
       <button type="button" className="u-btn u-btn--quiet" onClick={save}>
         Xong
       </button>

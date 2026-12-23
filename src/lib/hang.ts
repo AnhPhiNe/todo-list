@@ -100,9 +100,12 @@ export function docGio(phut: number): string {
   return g ? `${g} giờ${p ? ` ${p} phút` : ''}` : `${p} phút`;
 }
 
+/** Viết gọn cho chỗ hẹp: "45p", "3h", "3h20"; từ 10 giờ làm tròn lên. */
+const gioGon = (phut: number) => (phut >= 600 ? `${Math.ceil(phut / 60)}h` : phut < 60 ? `${phut}p` : `${Math.floor(phut / 60)}h${phut % 60 ? String(phut % 60).padStart(2, '0') : ''}`);
+
 /** Câu "còn bao nhiêu nữa" ngắn nhất: tới sao kế, rồi tới hạng sau. */
 export function conBaoNhieu(v: ViTri): string {
-  if (v.toiSao) return `còn ${docGio(v.toiSao)} tới ${v.sao + 1} sao`;
-  if (v.toiHang) return `còn ${docGio(v.toiHang)} lên ${HANG[v.b + 1].ten}`;
+  if (v.toiSao) return `còn ${gioGon(v.toiSao)} tới ${v.sao + 1} sao`;
+  if (v.toiHang) return `còn ${gioGon(v.toiHang)} lên ${HANG[v.b + 1].ten}`;
   return 'hạng cao nhất';
 }

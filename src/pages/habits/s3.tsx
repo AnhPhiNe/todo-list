@@ -1,6 +1,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
+import { tenKhiRe } from '../../lib/useMedia';
 import type { Label } from '../../store/types';
 import './s3.css';
 
@@ -43,9 +44,9 @@ export interface ChipItem {
 /** Thẻ màu nhạt xếp dòng (chấm màu + tên); thẻ chọn đậm hơn, có viền và ✓. */
 export function Chips({ label, items, value, onPick, extra }: { label: string; items: readonly ChipItem[]; value: string; onPick: (id: string) => void; extra?: ReactNode }) {
   return (
-    <div className="dtl" role="radiogroup" aria-label={label}>
+    <div className="dtl" role="radiogroup" aria-label={label} data-ten={items.find((l) => l.id === value)?.name}>
       {items.map((l) => (
-        <button key={l.id} type="button" role="radio" aria-checked={value === l.id} aria-pressed={value === l.id} title={l.name} style={{ ['--lc' as string]: l.color }} onClick={() => onPick(l.id)}>
+        <button key={l.id} type="button" role="radio" aria-checked={value === l.id} aria-pressed={value === l.id} title={tenKhiRe(l.name)} style={{ ['--lc' as string]: l.color }} onClick={() => onPick(l.id)}>
           <i className="cd" />
           <span className="nm">{l.name}</span>
           <Tck />

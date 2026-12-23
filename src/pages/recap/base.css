@@ -75,3 +75,6 @@
 }
 @media (max-width:360px){.vHead h1{font-size:34px}}
 @media (prefers-reduced-motion:reduce){.v2pg *{transition:none!important}}
+/* điện thoại (23/12): tấm nội dung là một thẻ trọn, bo cả bốn góc, cách mép màn hình */
+@media (max-width:900px){.v2pg .vPanel{margin:0 10px;border-radius:22px;padding:20px 16px 20px;box-shadow:inset 0 0 0 1px var(--panelEdge)}}
+@media (max-width:360px){.v2pg .vPanel{margin:0 8px;padding-inline:14px}}

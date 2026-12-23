@@ -9,6 +9,7 @@ import { useClock } from '../../lib/useClock';
 import { isRealEnter } from '../../lib/keys';
 import { useStore } from '../../store/store';
 import { hoBus } from '../ho/feed';
+import { NutGio, useCham } from '../../ui/GioXoay';
 import { Icon } from '../Icon';
 
 /* Thành phần của form Việc theo mockup form-viec-22-12: câu gõ tô phần đã hiểu, ô ngày, ô giờ, vật đậu trên mép form. */
@@ -56,12 +57,12 @@ export function useKhiDoi<T>(v: T, fn: (moi: T, cu: T) => void) {
   }, [v]);
 }
 
-/** Bảng cao lên hay thấp xuống êm khi nội dung đổi, thay vì nhảy bậc. `trong` là một phần tử nằm trong bảng. */
+/** Hộp thoại trên máy tính cao lên hay thấp xuống êm khi nội dung đổi, thay vì nhảy bậc. Trên điện thoại bảng luôn cao cố định (task-form.css) nên không cần. `trong` là một phần tử nằm trong bảng. */
 export function useCaoEm(trong: RefObject<HTMLElement | null>) {
   const cao = useRef(0);
   const chay = useRef<Animation | null>(null);
   useLayoutEffect(() => {
-    const bang = trong.current?.closest<HTMLElement>('.m-sheet-surface, .u-sheet--mid');
+    const bang = trong.current?.closest<HTMLElement>('.u-sheet--mid');
     if (!bang) return;
     const dangCo = chay.current?.playState === 'running' ? bang.offsetHeight : 0;
     chay.current?.cancel();
@@ -340,7 +341,7 @@ export function CauViec({ value, title = value, doan, label = 'Tên việc', taR
 }
 
 /** Ô số lớn gõ được, hai bên là nút bớt và thêm. */
-export function OBuoc({ label, value, placeholder, bot, them, invalid, inputRef, onText, onXong, onBuoc, onEnter }: {
+export function OBuoc({ label, value, placeholder, bot, them, invalid, inputRef, gio, onText, onXong, onBuoc, onEnter }: {
   label: string;
   value: string;
   placeholder?: string;
@@ -349,11 +350,14 @@ export function OBuoc({ label, value, placeholder, bot, them, invalid, inputRef,
   them: string;
   invalid?: boolean;
   inputRef?: RefObject<HTMLInputElement | null>;
+  /** ô này là giờ trong ngày: máy cảm ứng chọn bằng bánh xe */
+  gio?: boolean;
   onText: (v: string) => void;
   onXong?: () => void;
   onBuoc: (n: 1 | -1) => void;
   onEnter?: () => void;
 }) {
+  const cham = useCham() && gio;
   return (
     <div className={'og' + (invalid ? ' tg' : '')}>
       <button type="button" aria-label={bot} onClick={() => onBuoc(-1)}>
@@ -361,7 +365,7 @@ export function OBuoc({ label, value, placeholder, bot, them, invalid, inputRef,
           <path d="M6 12h12" />
         </svg>
       </button>
-      <input
+      {cham ? <NutGio ref={inputRef as unknown as RefObject<HTMLButtonElement | null>} label={label} value={value} placeholder={placeholder} invalid={invalid} onPick={onText} /> : <input
         ref={inputRef}
         inputMode="numeric"
         aria-label={label}
@@ -382,7 +386,7 @@ export function OBuoc({ label, value, placeholder, bot, them, invalid, inputRef,
             onBuoc(e.key === 'ArrowUp' ? 1 : -1);
           }
         }}
-      />
+      />}
       <button type="button" aria-label={them} onClick={() => onBuoc(1)}>
         <svg viewBox="0 0 24 24" aria-hidden="true">
           <path d="M12 6v12M6 12h12" />

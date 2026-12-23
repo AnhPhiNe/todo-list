@@ -1,0 +1,17 @@
+{
+  "appId": "vn.io.nhip.app",
+  "appName": "Nhịp",
+  "webDir": "dist-app",
+  "backgroundColor": "#0b1427",
+  "server": {
+    "hostname": "nhip.io.vn",
+    "androidScheme": "https"
+  },
+  "plugins": {
+    "SystemBars": {
+      "insetsHandling": "native",
+      "initialViewportFitValueHint": "cover",
+      "style": "DARK"
+    }
+  }
+}

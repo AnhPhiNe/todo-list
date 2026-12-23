@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/hang" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginStart="8dp" android:layout_marginEnd="8dp" android:background="@drawable/nen_dau" android:orientation="horizontal" android:gravity="center_vertical">
+<ImageView android:id="@+id/tich" android:layout_width="42dp" android:layout_height="match_parent" android:scaleType="center"/>
+<TextView android:id="@+id/ten" android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:maxLines="1" android:ellipsize="end" android:textColor="#FFFFFF" android:textSize="15sp" android:fontFamily="sans-serif-medium"/>
+<TextView android:id="@+id/gio" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="10dp" android:layout_marginEnd="8dp" android:textColor="#FFD2A1" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:fontFeatureSettings="tnum" android:maxLines="1"/></LinearLayout>

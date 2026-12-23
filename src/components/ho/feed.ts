@@ -15,6 +15,8 @@ export interface HoTask {
 export interface HoTapTrung {
   /** phần đã làm 0..1: đèn sáng tới đâu (thuyền luôn căng buồm) */
   qua: number;
+  /** tên bố cục đang hiện: đổi thì hàng nút đổi chỗ, vật giữa hồ dời theo */
+  bo?: string;
   /** đang chạy (cảnh tiến lại gần một chút) */
   chay: boolean;
   /** vừa trọn phiên: thuyền ra khơi, đèn bay lên */

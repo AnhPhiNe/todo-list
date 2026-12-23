@@ -7,7 +7,7 @@ import { flyToToday } from '../../lib/feedback';
 import { isActiveRepeat, noOutReason } from '../../lib/viecLap';
 import { focusUrl } from '../../lib/focus';
 import { addDays, fmtClock, fmtDuration } from '../../lib/time';
-import { moveByKey, useDragMove } from '../../lib/useDragMove';
+import { moveByKey, TOUCH_HOLD_MEP_MS, useDragMove } from '../../lib/useDragMove';
 import { hoaRoi } from '../../ui/hieuUng';
 import { doneTask, laterTask } from '../../store/hopViec';
 import { useAssistant } from '../../store/assistant';
@@ -18,7 +18,6 @@ import { Archive } from './Archive';
 import { Board } from './Board';
 import { BulkBar } from './BulkBar';
 import { Capture, type CaptureApi } from './Capture';
-import { Don } from './Don';
 import { Head } from './Head';
 import { ManageLabels } from './ManageLabels';
 import { Pending } from './Pending';
@@ -28,7 +27,7 @@ import { useHop } from './useHop';
 import './hop-viec.css';
 
 
-/** Trang Hộp việc cho cả máy tính và điện thoại: Đang chờ, Để sau, Đã xong (?xem=), Danh sách, Bảng, Dọn. */
+/** Trang Hộp việc cho cả máy tính và điện thoại: Đang chờ, Để sau, Đã xong (?xem=), Danh sách, Bảng. */
 export function HopViecPage() {
   const h = useHop();
   const { xem, view, mobile, navigate } = h;
@@ -62,7 +61,7 @@ export function HopViecPage() {
     const truc = (m.kieu === 'dai' ? cuonRef.current?.querySelector<HTMLElement>('[data-truc]') : el?.closest<HTMLElement>('[data-truc]')) ?? null;
     trongLich.current = Boolean(truc);
     if (!truc) return { cho: null, ra: m.kieu === 'doi' && Boolean(el?.closest('.hv-main')) };
-    return { cho: choDat(lich, m, ((y - truc.getBoundingClientRect().top) / GIO_PX) * 60), ra: false };
+    return { cho: choDat(lich, m, ((y - truc.getBoundingClientRect().top) / GIO_PX) * 60 - (m.kieu === 'dai' ? m.nam : 0)), ra: false };
   };
   const dat = (t: Task, cho: ChoDat, msg: string) =>
     patchTask(t.id, { status: 'scheduled', date: lich.date, ...cho }, msg + (t.status === 'scheduled' && isActiveRepeat(t, seriesIds) ? ', chỉ buổi này' : ''));
@@ -72,6 +71,7 @@ export function HopViecPage() {
     trongLich.current = false;
   };
   const keo = useDragMove<MucKeo>({
+    giu: (m) => (m.kieu === 'dai' ? TOUCH_HOLD_MEP_MS : undefined),
     maxScroll: 4,
     scrollEl: () => (trongLich.current ? cuonRef.current : null),
     onStart: () => { daKeo.current = true; setVua(null); },
@@ -234,12 +234,11 @@ export function HopViecPage() {
         ) : (
           <Head h={h} onManage={() => setManage(true)} />
         )}
-        {!selectingM && (xem !== 'cho' || view !== 'don') && <Capture ref={cap} h={h} />}
+        {!selectingM && <Capture ref={cap} h={h} />}
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => batKeo(e, { t, kieu: 'xep', nam: 0 })} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.t.id ?? null} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
-        {xem === 'cho' && view === 'don' && <Don h={h} onFocusTask={focusTask} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
       </div>
       {!mobile && view === 'list' && <Side h={h} lich={lich} onNgay={setNgay} keo={keo.drag?.item ?? null} tren={tren} vua={vua} onKeo={batKeo} onPhim={phimKhoi} onMo={(id) => { if (!daKeo.current) setEditId(id); }} cuonRef={cuonRef} />}

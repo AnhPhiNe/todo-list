@@ -8,10 +8,9 @@ import { nowMinutes, today as todayNow } from '../../lib/time';
 import { useStore } from '../../store/store';
 
 export type Xem = 'cho' | 'de-sau' | 'da-xong';
-export type View = 'list' | 'board' | 'don';
+export type View = 'list' | 'board';
 
 const KEY_DESK = 'nhip-hop-xem';
-const KEY_MOB = 'nhip-hop-xem-mobile';
 const read = (k: string) => {
   try {
     return localStorage.getItem(k);
@@ -51,30 +50,10 @@ export function useHop() {
   );
 
   const [deskView, setDeskView] = useState<'list' | 'board'>(() => (read(KEY_DESK) === 'board' ? 'board' : 'list'));
-  const [mobView, setMobView] = useState<'list' | 'don'>(() => (read(KEY_MOB) === 'don' ? 'don' : 'list'));
-  const [donOn, setDonOn] = useState(false);
-  // điện thoại nhớ chế độ Từng việc: mở lại trang là vào thẳng
-  useEffect(() => {
-    if (mobile && mobView === 'don' && xem === 'cho') setDonOn(true);
-  }, [mobile, mobView, xem]);
-  const view: View = donOn && xem === 'cho' ? 'don' : !mobile && deskView === 'board' ? 'board' : 'list';
+  const view: View = !mobile && deskView === 'board' ? 'board' : 'list';
   const setView = (v: View) => {
-    if (v === 'don') {
-      setDonOn(true);
-      if (mobile) {
-        setMobView('don');
-        write(KEY_MOB, 'don');
-      }
-      return;
-    }
-    setDonOn(false);
-    if (mobile) {
-      setMobView('list');
-      write(KEY_MOB, 'list');
-    } else {
-      setDeskView(v);
-      write(KEY_DESK, v);
-    }
+    setDeskView(v);
+    write(KEY_DESK, v);
   };
 
   const [filter, setFilter] = useState<HopFilter>(NO_FILTER);
@@ -132,7 +111,7 @@ export function useHop() {
   const askPlan = () => askAgent('Xếp các việc chưa xếp giờ vào giờ trống mấy ngày tới giúp mình');
 
   return {
-    today, now, data, mobile, navigate, sp, setSp, xem, setXem, view, setView, donOn, setDonOn,
+    today, now, data, mobile, navigate, sp, setSp, xem, setXem, view, setView,
     filter, patchFilter, clearFilter, filtered, groups, pending, laterCount, doneCount, doneExtra, setDoneExtra, doneShown, load, hasFilter: hasFilter(filter),
     sel, isSelecting, selecting, setSelecting, toggleSel, clearSel, setSel,
     q, setQ, qOpen, setQOpen, askPlan,

@@ -1,5 +1,6 @@
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { isRealEnter } from '../../lib/keys';
+import { tenKhiRe } from '../../lib/useMedia';
 import { displayLinkTitle, makeTaskLink, MAX_TASK_LINKS } from '../../lib/taskLinks';
 import { makeId } from '../../store/seed';
 import type { Label, Subtask, TaskLink } from '../../store/types';
@@ -48,7 +49,7 @@ export function ChoiceRow<K extends string>({ label, items, value, onPick, class
   className?: string;
 }) {
   return (
-    <div className={`tf-opts${className ? ' ' + className : ''}`} role="group" aria-label={label}>
+    <div className={`tf-opts${items.length > 5 ? ' tf-opts--nhieu' : ''}${className ? ' ' + className : ''}`} role="group" aria-label={label}>
       {items.map((it) => (
         <button key={it.key} type="button" aria-pressed={value === it.key} onClick={() => onPick(it.key)}>
           {it.label}
@@ -89,9 +90,9 @@ export function LabelSwatches({ labels, value, onChange }: {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <div className="tf-cols" role="radiogroup" aria-label="Nhãn">
+      <div className="tf-cols" role="radiogroup" aria-label="Nhãn" data-ten={labels.find((l) => l.id === value)?.name}>
         {labels.map((l) => (
-          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={l.name} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
+          <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={tenKhiRe(l.name)} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
             <i className="tf-sw" />
             <span>{l.name}</span>
             {value === l.id && (

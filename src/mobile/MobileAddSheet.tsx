@@ -332,7 +332,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
               </>
             )}
             {/* nhãn luôn hiện sẵn: chạm là chọn, chạm lại là bỏ */}
-              <div className="tmOpts tmLabs" role="group" aria-label="Nhãn">
+              <div className="tmOpts tmLabs" role="group" aria-label="Nhãn" data-ten={labels.find((l) => l.id === chips.labelId)?.name}>
                 {labels.map((l) => (
                   <button
                     key={l.id}
@@ -340,7 +340,6 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
                     aria-pressed={chips.labelId === l.id}
                     className="tmLab"
                     style={{ ['--c' as string]: l.color }}
-                    title={l.name}
                     onClick={() => {
                       touch('lab', chips.labelId === l.id ? null : l.id);
                     }}

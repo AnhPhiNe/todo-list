@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Tabs } from '../../ui/Tabs';
-import { AVAIL_STEPS, staleTasks } from '../../lib/hopViec';
+import { AVAIL_STEPS } from '../../lib/hopViec';
 import { fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
 import { moXepNhanh } from '../../components/xep-nhanh/mo';
@@ -58,25 +58,16 @@ export function Head({ h, onManage }: Props) {
   }, [h.qOpen]);
 
   const items: MenuItem[] = [];
-  const stale = xem === 'cho' ? staleTasks(h.pending, h.today).length : 0;
-  if (xem === 'cho' && stale > 0 && view !== 'don') {
-    items.push({ label: `Dọn ${stale} việc để quá một tuần`, icon: 'cards', onClick: () => setView('don') });
-  }
   if (xem === 'cho') {
-    if (mobile) {
-      items.push({ label: 'Danh sách', view: true, onClick: () => setView('list'), pressed: view !== 'don' }, { label: 'Từng việc', view: true, onClick: () => setView('don'), pressed: view === 'don', disabled: !h.pending.length });
-    } else {
-      items.push({ label: view === 'board' ? 'Xem dạng danh sách' : 'Xem dạng bảng', onClick: () => setView(view === 'board' ? 'list' : 'board') });
-      if (!stale) items.push({ label: 'Dọn từng việc', onClick: () => setView('don'), disabled: !h.pending.length || view === 'don' });
-    }
-    items.push({ label: h.isSelecting ? 'Thôi chọn nhiều' : 'Chọn nhiều', icon: 'check', onClick: () => (h.isSelecting ? h.clearSel() : h.setSelecting(true)), disabled: !h.pending.length || view === 'don' });
+    if (!mobile) items.push({ label: view === 'board' ? 'Xem dạng danh sách' : 'Xem dạng bảng', onClick: () => setView(view === 'board' ? 'list' : 'board') });
+    items.push({ label: h.isSelecting ? 'Thôi chọn nhiều' : 'Chọn nhiều', icon: 'check', onClick: () => (h.isSelecting ? h.clearSel() : h.setSelecting(true)), disabled: !h.pending.length });
   }
   items.push({ label: 'Quản lý nhãn', icon: 'tag', onClick: onManage });
   items.push({ label: 'Nhịp xếp giúp', icon: 'cal', onClick: h.askPlan, disabled: !h.pending.length, sep: true });
   if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
 
   const dangLoc = [h.filter.avail ? RANH[h.filter.avail] : '', h.data.labels.find((l) => l.id === h.filter.label)?.name ?? ''].filter(Boolean).join(', ');
-  const coLoc = xem === 'cho' ? h.pending.length > 0 && view !== 'don' : true;
+  const coLoc = xem === 'cho' ? h.pending.length > 0 : true;
 
   return (
     <header className="hv-head">
@@ -144,8 +135,7 @@ export function Head({ h, onManage }: Props) {
         {xem === 'cho' && (
         <MoreMenu
           items={items}
-          dot={stale > 0}
-          label={stale > 0 ? `Thêm thao tác cho Hộp việc, có ${stale} việc chưa đụng hơn một tuần` : 'Thêm thao tác cho Hộp việc'}
+          label="Thêm thao tác cho Hộp việc"
         />
         )}
       </div>

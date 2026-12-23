@@ -15,7 +15,7 @@ import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
-import { MOBILE_Q, useMedia } from '../../lib/useMedia';
+import { MOBILE_Q, tenKhiRe, useMedia } from '../../lib/useMedia';
 import { ClockPair } from '../../components/ClockPair';
 import { ChonLuc, OGio, useLuc } from '../../components/task-form/ChonLuc';
 import { Button, Sheet } from '../../ui';
@@ -326,11 +326,11 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
         />
         <OGio from={from} dur={dur} trung={hit[0]?.title} them={hit.length - 1} onChange={(m, d) => m !== null && setTime(m, Math.max(5, Math.min(d, 1440 - m)))} onEnter={submit} />
         {/* nhãn hiện sẵn dạng thẻ màu (chấm + tên), chạm một lần là chọn — không giấu sau nút */}
-        <div className="lc-labs" role="radiogroup" aria-label="Nhãn">
+        <div className="lc-labs" role="radiogroup" aria-label="Nhãn" data-ten={labNew ? `${labNew} (mới)` : data.labels.find((l) => l.id === (labId ?? 'canhan'))?.name}>
           {data.labels.map((lb) => {
             const on = !labNew && lb.id === (labId ?? 'canhan');
             return (
-              <button key={lb.id} type="button" role="radio" aria-checked={on} aria-label={lb.name} title={lb.name} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
+              <button key={lb.id} type="button" role="radio" aria-checked={on} aria-label={lb.name} title={tenKhiRe(lb.name)} style={{ ['--c' as string]: lb.color }} onClick={() => pickLabel(lb.id)}>
                 <i />
                 <span>{lb.name}</span>
               </button>

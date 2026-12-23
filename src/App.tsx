@@ -10,6 +10,7 @@ import { SaveFailBanner } from './components/SaveFailBanner';
 import { initAuthAndSync } from './lib/cloudSync';
 import { warmAgent } from './lib/agentClient';
 import { hasConsent } from './lib/agentConsent';
+import { laApp } from './lib/laApp';
 import { ChunkBoundary, whenIdle } from './lib/lazyRoute';
 import { prefetchWhenIdle } from './lib/routeChunks';
 import { MOBILE_Q, useMedia } from './lib/useMedia';
@@ -20,6 +21,7 @@ import { useStore } from './store/store';
 // Mỗi thiết bị chỉ tải nhánh giao diện của mình
 const DesktopRoutes = lazy(() => import('./DesktopRoutes').then((m) => ({ default: m.DesktopRoutes })));
 const MobileRoutes = lazy(() => import('./mobile/MobileRoutes').then((m) => ({ default: m.MobileRoutes })));
+const AppMay = lazy(() => import('./components/AppMay')); // chỉ tải trong app Android
 const LinkedTaskEditor = lazy(() => import('./components/LinkedTaskEditor'));
 
 function RepeatClock() {
@@ -56,6 +58,7 @@ export function App() {
       <Fragment key={scope}>
         <RepeatClock />
         <ReminderEngine />
+        {laApp() && <Suspense fallback={null}><AppMay /></Suspense>}
         <AppBadge />
         <PhongDongBo />
         <XepHangDongBo />
