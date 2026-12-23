@@ -93,7 +93,7 @@ export function PrivacyPolicyPage() {
 
       <LegalSection heading="Hạng tập trung">
         <p style={{ margin: 0 }}>
-          Hạng và sao được tính ngay trên máy từ số phút bạn đã tập trung, chỉ mình bạn thấy, trừ khi bạn vào phòng học cùng bạn bè. Khi đăng nhập, hạng cao nhất và công tắc ẩn hạng đồng bộ cùng phần Cài đặt của bạn. Thẻ khoe hạng được vẽ trên máy và chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
+          Hạng và sao được tính ngay trên máy từ số phút bạn đã tập trung, chỉ mình bạn thấy, trừ khi bạn vào phòng học cùng bạn bè hoặc tham gia bảng xếp hạng. Khi đăng nhập, hạng cao nhất và công tắc ẩn hạng đồng bộ cùng phần Cài đặt của bạn. Thẻ khoe hạng được vẽ trên máy và chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
         </p>
       </LegalSection>
 
@@ -103,6 +103,15 @@ export function PrivacyPolicyPage() {
         </p>
         <p style={{ margin: 0 }}>
           Người có link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
+        </p>
+      </LegalSection>
+
+      <LegalSection heading="Bảng xếp hạng">
+        <p style={{ margin: 0 }}>
+          Bạn chỉ có tên trên bảng khi tự bấm Tham gia. Lúc đó Nhịp gửi lên máy chủ thời điểm và số phút các phiên tập trung trong 4 tuần gần đây và các phiên về sau. Mọi người dùng đã đăng nhập thấy: tên bạn đặt cho bảng, khung hạng (nếu bạn không ẩn), thứ hạng và điểm. <b>Không ai thấy tên việc, email hay ảnh đại diện của bạn.</b>
+        </p>
+        <p style={{ margin: 0 }}>
+          Khi bạn báo một tên, Nhịp lưu tài khoản đã báo để tránh báo trùng và không cho người bị báo biết là ai. Rời bảng là tên và các phiên đã gửi bị xóa ngay. Xóa tài khoản thì mọi thứ trên bảng cũng bị xóa.
         </p>
       </LegalSection>
 

@@ -16,6 +16,7 @@ import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { GROUPS, ROUTES } from './routes';
 import { useSoBanHoc } from '../store/useSoBanHoc';
+import { useXepHang } from '../store/xepHang';
 
 const FOLD_KEY = 'nhip-rail-gon';
 const readFold = () => {
@@ -73,6 +74,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
 
   const phong = useSoBanHoc();
+  const bangMo = useXepHang((s) => s.tai !== 'chuaMo');
 
   const extra = (key: string) => {
     if (key === 'room' && phong.n) return <em className="ban" aria-label={`${phong.n} bạn đang học`} title={`${phong.n} bạn đang học`}>{phong.n}</em>;
@@ -102,7 +104,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
       </div>
       <RailCreate />
       {/* một danh sách cách đều, không chia nhóm: khoảng ngắt mà không có tên nhóm thì người xem phải đoán */}
-      {GROUPS.flatMap((g) => ROUTES.filter((r) => r.group === g && (r.key !== 'room' || phong.mo))).map((r) => (
+      {GROUPS.flatMap((g) => ROUTES.filter((r) => r.group === g && (r.key !== 'room' || phong.mo) && (r.key !== 'rank' || bangMo))).map((r) => (
         <NavLink
           key={r.key}
           to={r.path}

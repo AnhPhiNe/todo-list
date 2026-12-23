@@ -29,8 +29,8 @@ const coWebgl = () => typeof WebGL2RenderingContext !== 'undefined' && typeof ma
  * Tập trung: một chiếc lớn giữa hồ; các trang khác: chỉ cảnh, vài giây sau thì lặng hẳn cho đỡ tốn máy.
  * Tranh tĩnh nằm sẵn bên dưới: hiện ngay lập tức, và ở lại nếu máy không vẽ được. Dữ liệu đọc từ useHoFeed do từng trang ghi vào.
  */
-export type HoTrang = 'nay' | 'tt' | 'lam';
-export const hoTrang = (path: string): HoTrang => (path.startsWith('/hom-nay') ? 'nay' : path.startsWith('/tap-trung') ? 'tt' : 'lam');
+export type HoTrang = 'nay' | 'tt' | 'bang' | 'lam';
+export const hoTrang = (path: string): HoTrang => (path.startsWith('/hom-nay') ? 'nay' : path.startsWith('/tap-trung') ? 'tt' : path.startsWith('/xep-hang') ? 'bang' : 'lam');
 
 /** `an`: trang đang mở có nền riêng (Trợ lý). Hồ vẫn giữ nguyên, chỉ ẩn và ngừng vẽ, để quay lại là có ngay chứ không dựng lại từ đầu. */
 export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh; trang?: HoTrang; an?: boolean }) {

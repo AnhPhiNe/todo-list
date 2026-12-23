@@ -48,7 +48,7 @@ import './mobile-moi.css';
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
-const MORE_PATHS = new Set(['/khac', '/tap-trung', '/phong', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
+const MORE_PATHS = new Set(['/khac', '/tap-trung', '/phong', '/xep-hang', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
 /** giữ nút Thêm bao lâu thì mở 3 việc nhanh */
 const LONG_PRESS_MS = 450;
 

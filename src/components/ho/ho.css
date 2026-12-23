@@ -21,3 +21,6 @@
 .ho[data-trang=nay] .ho-man{opacity:1;background:linear-gradient(#08103000 84%,#08103080)}
 @media (max-width:900px){.ho[data-trang=nay] .ho-man{background:linear-gradient(#08103000 64%,#081030b3 78%,#081030e6)}}
 html[data-ngam] .ho[data-trang] .ho-man{opacity:0}
+/* Xếp hạng: hồ sáng vì ba thuyền dẫn đầu đậu trên đó; điện thoại kéo cảnh lên cho mặt nước nằm trên danh sách */
+.ho[data-trang=bang] .ho-man{background:linear-gradient(#0b1130a6,#0b113000 200px)}
+@media (max-width:900px){.ho[data-trang=bang]{translate:0 -25vh}.ho[data-trang=bang] .ho-man{background:linear-gradient(#0b1130a6 25%,#0b113026 52%)}}

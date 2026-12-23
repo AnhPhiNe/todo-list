@@ -36,7 +36,7 @@ create policy focus_sessions_select_own on public.focus_sessions
 -- Ghi một phiên, hoặc bớt phút của phiên đã ghi. Trả về:
 --   saved     đã ghi, đã bớt, hoặc gửi lại đúng phiên cũ
 --   overlap   chồng lên một phiên khác quá 1 phút
---   too_late  kết thúc quá 7 ngày trước
+--   too_late  kết thúc quá 29 ngày trước (bảng Đều đặn xét 28 ngày)
 --   invalid   giờ hoặc số phút không hợp lý
 create function public.record_focus_session(
   p_client_id text,
@@ -79,7 +79,7 @@ begin
     return 'saved';
   end if;
 
-  if p_ended_at < now() - interval '7 days' then
+  if p_ended_at < now() - interval '29 days' then
     return 'too_late';
   end if;
   -- cho lệch 1 phút vì hai phiên liền nhau có thể sát giây

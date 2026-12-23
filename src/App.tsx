@@ -4,6 +4,7 @@ import { BootSplash } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { PhongDongBo } from './components/PhongDongBo';
+import { XepHangDongBo } from './components/XepHangDongBo';
 import { PwaUpdateBanner, ReminderEngine } from './components/ReminderEngine';
 import { SaveFailBanner } from './components/SaveFailBanner';
 import { initAuthAndSync } from './lib/cloudSync';
@@ -57,6 +58,7 @@ export function App() {
         <ReminderEngine />
         <AppBadge />
         <PhongDongBo />
+        <XepHangDongBo />
         <PwaUpdateBanner />
         <SaveFailBanner />
         <GuestImportPrompt />

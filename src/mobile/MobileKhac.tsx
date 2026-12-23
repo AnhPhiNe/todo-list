@@ -15,6 +15,7 @@ import { MIcon, type MIconName } from './MobileIcons';
 import { Duck } from '../components/duck/Duck';
 import { Icon } from '../components/Icon';
 import { useSoBanHoc } from '../store/useSoBanHoc';
+import { useXepHang } from '../store/xepHang';
 import './khac.css';
 
 /**
@@ -49,6 +50,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
     : `Hôm nay ${stats.total}/${goal} phút`;
 
   const phong = useSoBanHoc();
+  const bang = useXepHang();
 
   /* Thói quen: việc chưa tích hôm nay, theo giờ nhắc */
   const habits = data.habits;
@@ -147,6 +149,20 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
               <span className="t">
                 <b>Học cùng bạn</b>
                 <small>{!phong.phong ? 'Rủ bạn vào chung một phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học lúc này'}</small>
+              </span>
+              <Icon name="chevR" />
+            </button>
+          </li>
+        )}
+        {bang.tai !== 'chuaMo' && (
+          <li className="kh-o kh-dai" style={{ ['--hue' as string]: '#ffd2a1' }}>
+            <button type="button" onPointerDown={() => prefetchRoute('/xep-hang')} onClick={() => go('/xep-hang')}>
+              <span className="ic" aria-hidden="true">
+                <MIcon name="sail" size={22} />
+              </span>
+              <span className="t">
+                <b>Xếp hạng</b>
+                <small>{bang.toi?.joined ? `Bạn đang có tên là ${bang.toi.name}` : 'Xem ai học chăm nhất tuần này'}</small>
               </span>
               <Icon name="chevR" />
             </button>

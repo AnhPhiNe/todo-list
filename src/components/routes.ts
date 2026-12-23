@@ -19,6 +19,7 @@ export const ROUTES: RouteDef[] = [
   { key: 'habit', path: '/thoi-quen', label: 'Thói quen', icon: 'sprig', group: 'Phát triển', hint: 'Chuỗi ngày và 12 tuần' },
   { key: 'focus', path: '/tap-trung', label: 'Tập trung', icon: 'timer', group: 'Hằng ngày', hint: 'Đồng hồ và âm thanh nền' },
   { key: 'room', path: '/phong', label: 'Học cùng bạn', icon: 'lodge', group: 'Hằng ngày', hint: 'Phòng học chung với bạn bè' },
+  { key: 'rank', path: '/xep-hang', label: 'Xếp hạng', icon: 'sail', group: 'Hằng ngày', hint: 'Ai học chăm nhất tuần này' },
   { key: 'stats', path: '/nhin-lai', label: 'Nhìn lại', icon: 'review', group: 'Nhìn lại', hint: 'Giờ tập trung và giờ vàng' },
   { key: 'journal', path: '/nhat-ky', label: 'Nhật ký', icon: 'journal', group: 'Nhìn lại', hint: 'Khép lại ngày trong 1 phút' },
 ];

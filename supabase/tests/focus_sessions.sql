@@ -1,4 +1,5 @@
 -- Hai tài khoản thử trong cùng một giao dịch. Dữ liệu mẫu bị hoàn tác ở cuối.
+-- Chạy TRƯỚC khi áp 20261223180000_leaderboard.sql: từ đó app chỉ ghi phiên qua leaderboard_sync.
 begin;
 
 insert into auth.users (id, email) values
@@ -36,7 +37,7 @@ begin
   -- giờ vô lý
   if public.record_focus_session('ftest0004', t + interval '60 minutes', t + interval '70 minutes', 50) <> 'invalid' then raise exception 'more minutes than time'; end if;
   if public.record_focus_session('ftest0005', now() + interval '1 hour', now() + interval '2 hours', 30) <> 'invalid' then raise exception 'future'; end if;
-  if public.record_focus_session('ftest0006', now() - interval '9 days', now() - interval '9 days' + interval '30 minutes', 30) <> 'too_late' then raise exception 'too old'; end if;
+  if public.record_focus_session('ftest0006', now() - interval '30 days', now() - interval '30 days' + interval '30 minutes', 30) <> 'too_late' then raise exception 'too old'; end if;
 end;
 $$;
 
