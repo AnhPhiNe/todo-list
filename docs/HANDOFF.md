@@ -3,7 +3,7 @@
 > **Cập nhật 22/12/2026, đọc trước.** Mục này là hiện trạng. Các phần có ngày 02/12 trở về trước ở bên dưới là lịch sử.
 >
 > **Trợ lý (nhánh `agent/tinh-gon`, đã gộp `main` vào, chưa push, chưa gộp ngược về `main`):**
-> - Mô hình `gpt-6-luna`, `reasoning_effort=high`; lời nhắc **v38**; 20 công cụ. Kiến trúc, số đo và cấu trúc thư mục ở [agent/README.md](../agent/README.md).
+> - Mô hình `gpt-6-luna`, `reasoning_effort=high`; lời nhắc **v39**; 20 công cụ. Kiến trúc, số đo và cấu trúc thư mục ở [agent/README.md](../agent/README.md).
 > - Nguyên tắc đã chốt: **mô hình hiểu nghĩa, mã chỉ tìm, tính và kiểm cấu trúc**. Không thêm regex hay so từ để đoán ý người dùng (`agent/tests/test_text_rules.py` khóa điều này).
 > - Đã gỡ: sổ yêu cầu, biệt danh việc, gửi kèm ảnh, Google Calendar, so sánh phương án, chia nhỏ việc. Bản có sổ yêu cầu còn ở tag `agent-v28.3-so-yeu-cau`.
 > - Trợ lý miễn phí 3 lượt mỗi ngày cho mỗi tài khoản, không còn bán gói. Trang `/goi` là **Lượt Trợ lý**.

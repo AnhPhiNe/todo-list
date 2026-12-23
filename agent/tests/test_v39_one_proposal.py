@@ -344,3 +344,13 @@ def test_thu_trung_hom_nay_ma_gio_da_qua_thi_la_tuan_sau(snap, args, day):
     # hôm nay Chủ nhật 22/11, 14:30
     _, (r,) = run(snap, ("resolve_when", {"weekday": 6} | args))
     assert r["date"] == day
+
+
+def test_bo_cham_biet_do_dai_moi():
+    """Lời trả lời "9:00–10:30" là đúng khi đề xuất dời kèm đổi độ dài thành 90 phút."""
+    from evals.faithfulness import reply_faithful
+
+    args = {"date": "2026-11-27", "start": 540, "duration": 60, "set_duration": 90, "original_date": "2026-11-24", "original_start": 1140}
+    run_ = {"ops": [{"args": args}], "text": "Mình dời Đề 4 từ 19:00 sang 9:00–10:30."}
+    assert reply_faithful({"message": "Đề 4 sang sáng thứ 6, học tới 10 rưỡi"}, run_)
+    assert not reply_faithful({"message": "Đề 4 sang sáng thứ 6"}, run_ | {"text": "Mình dời sang 9:00–11:15."})

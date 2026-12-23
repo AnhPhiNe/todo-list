@@ -58,11 +58,6 @@ def _days(r: Rule) -> set[str]:
     return set(r.days or memory.DAY_CODES)
 
 
-def _stricter(a: Rule, b: Rule) -> bool:
-    """a chặn nhiều hơn b (cùng loại no_after hay no_before)."""
-    return (a.end or 0) < (b.end or 0) if a.type == "no_after" else (a.start or 0) > (b.start or 0)
-
-
 def _overlap(a: Memory, b: Memory) -> bool:
     """Hai điều nhớ có ngày cùng áp."""
     first = not a.valid_from or not b.valid_until or a.valid_from <= b.valid_until
@@ -77,12 +72,9 @@ def _covers(a: Any, a_rule: Rule, b: Any, b_rule: Rule) -> bool:
 
 
 def _clashes(new: Memory, old: Memory) -> bool:
-    """Hai luật giờ cùng loại không đứng cạnh nhau được: một câu sẽ làm câu kia sai hoặc thừa. Luật hẹp hơn mà chặt hơn thì đứng
-    cạnh được ("mọi ngày không sau 21h, riêng thứ 2 không sau 20h"): mã áp cả hai, giờ chặt hơn thắng đúng ở phần hẹp."""
+    """Hai luật giờ cùng loại có thứ chung thì không đứng cạnh nhau: người dùng phải chọn thay hay giữ."""
     a, b = new.rule, old.rule
-    if not a or not b or a.type != b.type or a.type not in ("no_after", "no_before") or not _days(a) & _days(b):
-        return False
-    return not ((_stricter(a, b) and not _covers(new, a, old, b)) or (_stricter(b, a) and not _covers(old, b, new, a)))
+    return bool(a and b and a.type == b.type and a.type in ("no_after", "no_before") and _days(a) & _days(b))
 
 
 def _replace_hint(new: Memory, old: list[Memory]) -> str:
