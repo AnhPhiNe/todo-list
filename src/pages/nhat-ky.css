@@ -177,3 +177,40 @@
 .v2pg .nkLb{flex-wrap:wrap;row-gap:0}
 .v2pg .nkLb label{white-space:nowrap}
 @media (max-width:360px){.nkMn{font-size:11px;letter-spacing:-.01em}.v2pg .nkLb .nkCal{font-size:13.5px}}
+
+/* ===== 23/12 trang giấy: phần viết và lịch tâm trạng là hai tấm riêng, chữ nằm trên dòng kẻ, không còn ô xám ===== */
+.pg-journal{--dong:34px;--ke:#ffffff2b}
+.v2pg textarea.nkTa,.v2pg textarea.nkTa:focus{min-height:calc(var(--dong)*2);padding:0 2px;border-radius:0;color:#fff8ee;font:400 19px/var(--dong) var(--serif);
+  background:repeating-linear-gradient(transparent 0 calc(var(--dong) - 1px),var(--ke) calc(var(--dong) - 1px) var(--dong))}
+.v2pg textarea.nkTa[rows="3"]{min-height:calc(var(--dong)*3)}
+.v2pg textarea.nkTa::placeholder{font-style:italic;color:#ffffff80}
+/* đang viết ở ý nào thì nhãn và dòng kẻ của ý đó sáng lên */
+.v2pg textarea.nkTa:focus-visible{outline:0}
+.nkF:focus-within{--ke:color-mix(in srgb,var(--acc) 62%,transparent)}
+.nkF:focus-within .nkLb label{color:var(--acc)}
+.v2pg .nkLb{margin-bottom:0;font-size:14.5px}
+.nkRead .nkLb span:first-child{color:var(--soft)}
+.v2pg .nkRead .nkF p{font:400 19px/var(--dong) var(--serif);color:#fff8ee;background:repeating-linear-gradient(transparent 0 calc(var(--dong) - 1px),var(--ke) calc(var(--dong) - 1px) var(--dong))}
+.v2pg .nkRead .nkF p.nul{font-style:italic;color:var(--dim)}
+/* chọn mặt nào thì mặt đó nhô lên, các mặt khác lùi lại */
+.nkMood .fc{transition:transform .28s cubic-bezier(.3,1.5,.5,1),opacity .2s,background .15s}
+.v2pg .nkMood button[aria-checked=true] .fc{background:none;transform:scale(1.2)}
+.nkMood:has([aria-checked=true]) button:not([aria-checked=true]) .fc{opacity:.7}
+.nkMood:has([aria-checked=true]) button:not([aria-checked=true]):hover .fc{opacity:1}
+.nkLeg{justify-content:center;margin:8px 0 10px}
+.v2pg .nkRw{width:calc(100% + 16px);margin:0 -8px;padding:9px 8px;border-radius:12px}
+.nkRw .nkPd,.nkRw .dot{align-self:flex-start}
+.nkRw .dot{margin-top:6px}
+.v2pg .nkRw .tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal;line-height:1.4;overflow-wrap:anywhere}
+.nkRw .nkPd{line-height:21px}
+.pg-journal .vSec+.vSec{margin-top:10px;padding-top:12px}
+@media (min-width:901px){
+  .pg-journal .vPanel{padding:0;border-radius:0;background:none!important;box-shadow:none}
+  .pg-journal .vCols{grid-template-columns:minmax(0,1fr) minmax(360px,430px);gap:16px;align-items:start}
+  .pg-journal .vCols>div,.pg-journal .vCols>div+div,.pg-journal .vCols>div:first-child{padding:28px 32px 26px;border:0;border-radius:22px;background:var(--panel);box-shadow:inset 0 1px 0 #ffffff24,inset 0 0 0 1px var(--panelEdge)}
+  .pg-journal .vCols>div+div{padding:24px 26px 20px}
+  .nkTitle h2{font-size:32px}
+  .v2pg .nkF{margin-top:18px}
+  .v2pg .nkAdd{margin-top:8px}
+}
+@media (prefers-reduced-motion:reduce){.nkMood .fc{transition:none}}

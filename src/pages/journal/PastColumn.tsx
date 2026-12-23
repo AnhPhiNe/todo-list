@@ -25,7 +25,7 @@ const p2 = (n: number) => String(n).padStart(2, '0');
 const dm = (d: IsoDate) => `${p2(fromIso(d).getDate())}/${p2(fromIso(d).getMonth() + 1)}`;
 /** "T6 11/12" */
 export const shortDay = (d: IsoDate, today: IsoDate) => (d === today ? 'Hôm nay' : `${WEEKDAY_SHORT[(fromIso(d).getDay() + 6) % 7]} ${dm(d)}`);
-const LIST_MORE = 6;
+const LIST_MORE = 5;
 
 type Item = { kind: 'entry'; date: IsoDate; mood: number; quote: string; editing: boolean } | { kind: 'draft'; date: IsoDate; mood: number | null; quote: string };
 
@@ -144,7 +144,6 @@ export function PastColumn({ entries, drafts, today, selected, peek, onPeek, fil
         <div className="cl" role="group" aria-label={monLabel}>
           {cells}
         </div>
-        {peekLine}
         <div className="nkLeg" aria-hidden="true">
           <span>Mệt</span>
           {MOODS.map((m, i) => (
@@ -152,6 +151,7 @@ export function PastColumn({ entries, drafts, today, selected, peek, onPeek, fil
           ))}
           <span>Tuyệt</span>
         </div>
+        {peekLine}
       </section>
 
       {(total > 0 || items.length > 0) && (

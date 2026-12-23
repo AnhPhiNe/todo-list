@@ -32,7 +32,15 @@ describe('trang Nhật ký', () => {
     expect(screen.queryByText('Các ngày trước')).toBeNull();
   });
 
-  it('chỉ mở sẵn ô Vui; Vướng, Mai, Viết thêm bấm mới mở; Enter mở ô kế; phím tắt chỉ hiện khi đang gõ', () => {
+  it('máy tính: ba ý mở sẵn như một trang giấy, chỉ Viết thêm là bấm mới mở', () => {
+    render(page());
+    for (const l of ['Điều vui', 'Điều vướng', 'Việc đầu tiên mai']) expect(screen.getByLabelText(l)).toBeInTheDocument();
+    expect(screen.queryByLabelText('Viết thêm')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Đặt vào/ })).toBeNull(); // chưa viết việc thì chưa có gì để đặt
+  });
+
+  it('điện thoại: chỉ mở sẵn ô Vui; Vướng, Mai, Viết thêm bấm mới mở; Enter mở ô kế; phím tắt chỉ hiện khi đang gõ; gợi ý không biến mất khi rời ô', () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q.includes('max-width: 900px'), addEventListener() {}, removeEventListener() {} }));
     render(page());
     expect(screen.getByLabelText('Điều vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm nay khiến bạn vui…');
     expect(screen.queryByLabelText('Điều vướng')).toBeNull();
@@ -48,6 +56,7 @@ describe('trang Nhật ký', () => {
     expect(screen.getByText(/Ctrl\+Enter lưu/)).toBeInTheDocument();
     act(() => vui.blur());
     expect(screen.queryByText(/Ctrl\+Enter/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Xong việc đúng hạn' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Viết thêm/ }));
     expect(screen.getByLabelText('Viết thêm')).toBeInTheDocument();
     expect(screen.getByRole('radiogroup', { name: 'Cảm xúc hôm nay' })).toBeInTheDocument();
@@ -145,13 +154,13 @@ describe('trang Nhật ký', () => {
     expect(useStore.getState().data.journal.find((e) => e.date === '2026-11-20')).toMatchObject({ mood: 0, answers: ['Bù', '', ''] });
   });
 
-  it('Các ngày trước: sáu dòng rồi Xem thêm; lọc theo tâm trạng gom trong nút Lọc', () => {
+  it('Các ngày trước: năm dòng rồi Xem thêm; lọc theo tâm trạng gom trong nút Lọc', () => {
     const list: JournalEntry[] = Array.from({ length: 9 }, (_, i) => ({ date: `2026-11-${String(21 - i).padStart(2, '0')}`, mood: i % 2 ? 4 : 1, answers: [`Ngày thứ ${i}`, '', ''] }));
     setJournal(list);
     render(page());
     const sec = screen.getByRole('region', { name: 'Các ngày trước' });
-    expect(within(sec).getAllByRole('listitem')).toHaveLength(6);
-    fireEvent.click(within(sec).getByRole('button', { name: 'Xem thêm 3' }));
+    expect(within(sec).getAllByRole('listitem')).toHaveLength(5);
+    fireEvent.click(within(sec).getByRole('button', { name: 'Xem thêm 4' }));
     expect(within(sec).getAllByRole('listitem')).toHaveLength(9);
     fireEvent.click(within(sec).getByRole('button', { name: 'Thu gọn' }));
     fireEvent.click(within(sec).getByRole('button', { name: 'Lọc' }));

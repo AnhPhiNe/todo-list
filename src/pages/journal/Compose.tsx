@@ -4,7 +4,9 @@ import { addChip, dayLabel, draftDiffers, draftToEntry, entryToDraft, LIMITS, MO
 import { isRealEnter } from '../../lib/keys';
 import { fmtClock, type IsoDate } from '../../lib/time';
 import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, saveEntry, setDraft, tomorrowStart, useDrafts } from '../../store/journal';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { useStore } from '../../store/store';
+import { anMung } from '../../ui/anMung';
 import type { JournalEntry } from '../../store/types';
 import { BACK, CAL, Face, Glyph, NEXT } from './parts';
 
@@ -39,11 +41,15 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
   const [nudge, setNudge] = useState(0);
   const [armed, setArmed] = useState(false);
   const [focus, setFocus] = useState<number | null>(null);
-  /* ô Vướng và Mai gập thành nút, bấm mới mở; gợi ý chỉ hiện dưới ô đang gõ */
+  /** ô gõ gần nhất: gợi ý ở lại dưới ô này cả khi rời ô, kẻo hàng gợi ý biến mất làm nút bên dưới nhảy chỗ và cú bấm bị hụt */
+  const [goiY, setGoiY] = useState<number | null>(null);
+  /* ô Vướng và Mai gập thành nút, bấm mới mở; gợi ý chỉ hiện dưới ô vừa gõ */
   const [openF, setOpenF] = useState<Record<number, boolean>>({});
   const focusOpen = useRef<number | null>(null);
   // máy cảm ứng không có bàn phím: không gợi ý phím tắt
   const [touch] = useState(() => typeof window.matchMedia === 'function' && window.matchMedia('(hover: none)').matches);
+  // máy tính đủ chỗ: ba ý mở sẵn như một trang giấy; điện thoại gập bớt cho gọn
+  const rong = !useMedia(MOBILE_Q);
   const refs = useRef<Array<HTMLTextAreaElement | null>>([]);
   const moodsRef = useRef<HTMLDivElement>(null);
   const focusMore = useRef(false);
@@ -65,7 +71,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
     for (const t of refs.current) {
       if (!t) continue;
       t.style.height = 'auto';
-      t.style.height = `${Math.max(t.scrollHeight + 2, t.rows === 3 ? 92 : 64)}px`;
+      t.style.height = `${t.scrollHeight}px`;
     }
   });
 
@@ -117,6 +123,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         ? 'Đã khép lại hôm nay. Nghỉ ngơi nhé!'
         : `Đã lưu trang ${label}`;
     saveEntry(e, msg);
+    if (isToday && !entry) anMung(1);
     // giữ nháp ở cả hôm nay lẫn ngày đã qua để Hoàn tác không làm mất chữ; ngày đã qua thì về trang ký ức
     if (!isToday) onLeave();
   };
@@ -199,10 +206,13 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         placeholder={PH[i]}
         onChange={(e) => setAnswer(i, e.target.value)}
         onKeyDown={onFieldKey(i)}
-        onFocus={() => setFocus(i)}
+        onFocus={() => {
+          setFocus(i);
+          setGoiY(i);
+        }}
         onBlur={() => setFocus((f) => (f === i ? null : f))}
       />
-      {CHIPS[i].length > 0 && focus === i && (
+      {CHIPS[i].length > 0 && goiY === i && (
         <div className="nkChips" role="group" aria-label={`Gợi ý cho ${LABELS[i]}`}>
           {CHIPS[i].map((t) => {
             const on = draft.answers[i].toLowerCase().includes(t.toLowerCase());
@@ -226,8 +236,8 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
     </div>
   );
 
-  /** ô 1, 2 chỉ hiện khi đã mở hoặc đã có chữ */
-  const shownF = (i: number) => openF[i] || Boolean(draft.answers[i].trim());
+  /** ô 1, 2 trên điện thoại chỉ hiện khi đã mở hoặc đã có chữ */
+  const shownF = (i: number) => rong || openF[i] || Boolean(draft.answers[i].trim());
   const openField = (i: number) => {
     focusOpen.current = i;
     setOpenF((o) => ({ ...o, [i]: true }));
@@ -264,7 +274,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
             aria-checked={draft.mood === i}
             aria-label={m.name}
             title={m.name}
-            style={{ '--mc': `var(--m${i})` } as CSSProperties}
+            style={{ '--mc': m.color } as CSSProperties}
             onClick={() => update({ mood: i })}
           >
             <Face mood={i} />
@@ -284,7 +294,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         {shownF(2) &&
           field(
             2,
-            isToday ? (
+            isToday && (sent || draft.answers[2].trim()) ? (
               <button type="button" className="nkCal" aria-pressed={Boolean(sent)} onClick={toCal}>
                 <Glyph d={CAL} size={16} />
                 {calLabel}

@@ -4,7 +4,7 @@
  * Mục chọn = nền nhạt trung tính. Màu dữ liệu: thang 5 màu dịu của tâm trạng, màu nhãn lấy từ dữ liệu. */
 
 .v2pg{--ink:#f6efe6;--soft:#e6dcee;--dim:#cdc3da;--hair:#ffffff22;--fill:#ffffff14;--sel:#ffffff20;
-  --m0:#8497c4;--m1:#a08fc4;--m2:#bdb2a6;--m3:#86b8a4;--m4:#e3bf86;
+  --m0:#7fa4db;--m1:#b29ed9;--m2:#d6c79c;--m3:#7ce3b0;--m4:#ffd27a;
   flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:22px clamp(20px,4vw,48px) 90px;color:var(--ink);font:400 16px/1.4 var(--sans);scrollbar-width:thin;scrollbar-color:#ffffff30 transparent}
 .v2in{width:100%;max-width:1160px;margin:0 auto}
 .v2pg :is(h1,h2,h3,p,ul,li){margin:0;padding:0}
