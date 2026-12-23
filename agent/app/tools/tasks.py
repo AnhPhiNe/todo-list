@@ -194,7 +194,7 @@ def place_args(ctx: Ctx, t: Task, day: str, start: int, changes: dict[str, Any])
         args["set_duration"] = changes["duration"]
     if edits := {k: changes[k] for k in PLACE_EDITS if k in changes}:
         args |= {"edits": edits, "edit_note": edit_note(ctx, edits)}  # edit_note: app hiện nguyên trên dòng thẻ
-        args["original"] = {k: v for k, v in _original(t).items() if k in edits or (k == "due_time" and "due" in edits)}
+        args["original"] = {k: v for k, v in _original(ctx, t).items() if k in edits or (k == "due_time" and "due" in edits)}
     return args
 
 
@@ -257,7 +257,7 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
     """Xếp việc chưa có giờ, hoặc dời việc đã có giờ sang ngày giờ khác, kèm đổi độ dài nếu người dùng nói."""
     t = ctx.task(a.task_id)
     if not t:
-        return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
+        return tool_error("NOT_FOUND", ctx.missing_task(a.task_id))
     if t.status == "done":
         return tool_error("TOOL_REJECTED", "Việc đã xong, không xếp lại.", retry=False)
     if a.task_id in moved_ids(ctx):
@@ -333,7 +333,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     if late:
         args["after_due"] = a.due  # giao diện để trống ô chọn, như xếp hay dời việc sau hạn
     broke = breaks_rule(ctx, a.date, a.start, duration, args.get("label_id")) if a.date and a.start is not None else ""
-    if a.date and a.start is None and (off := memory.day_off(ctx.snap.memories, a.date, args.get("label_id"))):
+    if a.date and a.start is None and (off := memory.day_off(ctx.memories, a.date, args.get("label_id"))):
         broke = off.text  # thêm việc vào ngày nghỉ đã nhớ, dù chưa có giờ
     if broke:
         args["breaks_rule"] = broke
@@ -354,7 +354,7 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
 def propose_complete(ctx: Ctx, a: ProposeCompleteArgs) -> dict[str, Any]:
     t = ctx.task(a.task_id)
     if not t:
-        return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}.")
+        return tool_error("NOT_FOUND", ctx.missing_task(a.task_id))
     if t.status == "done":
         return unchanged("Việc đã xong rồi.")
     if a.task_id in moved_ids(ctx):
@@ -460,7 +460,7 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
     tid = a.get("task_id")
     t = ctx.task(tid if isinstance(tid, str) else "")
     if not t:
-        return f"Không có việc id {tid}. Dùng get_tasks để tìm id.", None
+        return ctx.missing_task(str(tid)), None
     if t.status == "done" and a.get("discard") != "task":
         return Reason("Việc đã xong, không sửa.", "TOOL_REJECTED", retry=False), t
     if t.id in moved_ids(ctx):
@@ -471,6 +471,8 @@ def update_task_error(ctx: Ctx, a: dict[str, Any]) -> tuple[str | None, Task | N
         return None, t
     if err := _edit_error(ctx, a):
         return err, t
+    if a.get("remind_before") == -1 and t.repeat_series_id and t.id not in ctx.task_index:
+        return "Buổi này đang nhắc theo cả chuỗi, chưa tắt riêng được: đặt số phút nhắc khác cho buổi, hoặc đổi nhắc của cả chuỗi.", t
     timed = t.status == "scheduled" and t.date and t.start is not None
     if a.get("clear_time") is True and (a.get("status") is not None or not timed or t.repeat_series_id):
         return "Chỉ bỏ giờ, giữ ngày cho việc có giờ, không lặp và không đổi trạng thái cùng lúc.", t
@@ -494,8 +496,8 @@ def update_flags(ctx: Ctx, a: dict[str, Any], t: Task) -> dict[str, Any]:
         return {"long_duration": dur} if dur and dur > LONG_DURATION else {}
     # giờ bắt đầu không đổi (có thể đã qua nếu việc đang diễn ra): chỉ xét phần trùng và tải ngày
     flags: dict[str, Any] = {}
-    due = a.get("due", t.due)
-    due_time = t.due_time if due == t.due else None
+    after = edited_task(t, a)  # đổi hạn giữ giờ hạn cũ, như app
+    due, due_time = after.due, after.due_time
     if dur > t.duration and past_deadline(t.date, t.start, dur, due, due_time):
         flags["after_due"] = due
         if due_time is not None:
@@ -518,8 +520,12 @@ def update_flags(ctx: Ctx, a: dict[str, Any], t: Task) -> dict[str, Any]:
 _ORIGINAL_KEYS = ("status", "date", "start", "duration", "due", "due_time", "title", "label_id", "urgent", "remind_before")
 
 
-def _original(t: Task) -> dict[str, Any]:
-    return {k: getattr(t, k) for k in _ORIGINAL_KEYS}
+def _original(ctx: Ctx, t: Task) -> dict[str, Any]:
+    now = {k: getattr(t, k) for k in _ORIGINAL_KEYS}
+    if t.repeat_series_id and t.id not in ctx.task_index:
+        # app tạo bản ghi cho buổi lặp mà không chép nhắc của chuỗi vào (occurrence ở src/store/repeat.ts)
+        now["remind_before"] = None
+    return now
 
 
 def change_parts(ctx: Ctx, args: dict[str, Any]) -> list[str]:
@@ -544,14 +550,15 @@ def propose_update_task(ctx: Ctx, a: ProposeUpdateTaskArgs) -> dict[str, Any]:
     """Đề xuất sửa việc đã có; chỉ giữ những trường thật sự đổi. Việc vừa được xếp hay dời trong lượt thì gộp vào đề xuất đó."""
     t = ctx.task(a.task_id)
     if not t:
-        return tool_error("NOT_FOUND", f"Không có việc id {a.task_id}. Dùng get_tasks để tìm id.")
+        return tool_error("NOT_FOUND", ctx.missing_task(a.task_id))
     given = a.model_dump()
     prior = ctx.earlier
     if prior and prior.type in ("schedule", "move"):
         p = prior.args
         changes = real_changes(t, place_changes(p) | {k: given[k] for k in ("duration", *PLACE_EDITS) if given[k] is not None})
         if changes == place_changes(p):
-            return unchanged(f"Phần sửa này không khác gì so với việc hiện tại; {prior.id} vẫn giữ nguyên.")
+            same = f"Phần sửa này không khác gì so với việc hiện tại; {prior.id} vẫn giữ nguyên."
+            return unchanged(same, kept_draft=prior.id)
         out = place_task(
             ctx,
             t,
@@ -621,7 +628,7 @@ def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
             args["breaks_rule"] = broke
     flags = update_flags(ctx, args, t)
     args |= flags | peer
-    args["original"] = _original(t)
+    args["original"] = _original(ctx, t)
     risk = (
         "medium"
         if broke or flags.get("conflicts") or any(k in args for k in ("status", "due", "title", "clear_time", "discard"))

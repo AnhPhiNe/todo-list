@@ -9,9 +9,20 @@ from pydantic import BaseModel, Field
 from ..defaults import DEFAULT_EARLIEST, LONG_DURATION
 from ..scheduling import DAY_END, GRID_END, GRID_START, TIME_STEP, fmt_clock
 from ..schemas import IsoDate
-from ..timeparse import PERIODS, Period, Span, WhenError, long_label, relative_label, resolve_day, resolve_span, short_label
+from ..timeparse import (
+    PERIODS,
+    Period,
+    Span,
+    WhenError,
+    long_label,
+    relative_label,
+    resolve_day,
+    resolve_span,
+    short_label,
+    week_range,
+)
 from .base import CLOCK_DESC, PERIOD_FIELD_DESC, Clock, Ctx, tool_error
-from .common import off_hours
+from .common import MIDNIGHT_START, off_hours, passed_period_note
 
 
 class ResolveWhenArgs(BaseModel):
@@ -55,8 +66,16 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
     try:
         if a.span:
             first = None
-            if a.span == "days" and (a.days_ahead is not None or a.date or a.weekday is not None or a.day_of_month):
+            points = any(x is not None for x in (a.days_ahead, a.date, a.weekday, a.day_of_month))
+            if points and a.span != "days":
+                raise WhenError(
+                    f"span {a.span} tính từ weeks_ahead, không đi cùng một ngày cụ thể. Muốn N ngày kể từ một ngày thì dùng span=days "
+                    "với n_days và ngày đó; chỉ một ngày thì bỏ span."
+                )
+            if points:
                 first = _day_from(ctx, a).day
+            elif a.span == "days" and a.weeks_ahead:
+                first = week_range(ctx.today, a.weeks_ahead)[0]
             sp = resolve_span(ctx.today, a.span, weeks_ahead=a.weeks_ahead, n_days=a.n_days, start=first)
             out |= {
                 "date_from": sp.start.isoformat(),
@@ -72,7 +91,7 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
         end = a.end
         if start is not None:
             if start >= 1440:
-                raise WhenError("Giờ bắt đầu 24:00 là nửa đêm, ngoài lưới Lịch (0:00–24:00). Nói rõ với người dùng.")
+                raise WhenError(MIDNIGHT_START)
             out["start"] = fmt_clock(start)
             out["start_min"] = start
             if start % TIME_STEP:
@@ -107,6 +126,11 @@ def resolve_when_tool(ctx: Ctx, a: ResolveWhenArgs) -> dict[str, Any]:
             notes.append("Đã có giờ cụ thể nên không áp khung buổi.")
         else:
             out["window"] = [fmt_clock(PERIODS[a.period][0]), fmt_clock(PERIODS[a.period][1])]
+    if out.get("date") == ctx.snap.today:
+        if start is not None and start < ctx.snap.now_minutes:
+            notes.append(f"{fmt_clock(start)} hôm nay đã qua (bây giờ {fmt_clock(ctx.snap.now_minutes)}): không xếp vào giờ này được.")
+        elif start is None and a.period and PERIODS[a.period][1] <= ctx.snap.now_minutes:
+            notes.append(passed_period_note(ctx, PERIODS[a.period]))
     if not out:
         return tool_error("INVALID_ARGUMENT", "Chưa có gì để tính: điền ngày (weekday, days_ahead, day_of_month, date), span, hoặc giờ.")
     if notes:

@@ -145,7 +145,10 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
   const label = newLabelOf(o) ? `nhãn mới “${newLabelOf(o)}”` : '';
   const join = (...parts: string[]) => parts.map((x) => x.replace(/^ · /, '')).filter(Boolean).join(' · ');
   if (o.type === 'add_series' && name && weekdaysOf(o).length) {
-    return { title: name, sub: join(seriesRuleText(o), untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', remindText(o), inGroup?.label ? '' : label) };
+    // chuỗi bắt đầu xa hôm nay hay có buổi bị bỏ vì trùng thì nói ra: nhìn thứ và giờ không đoán được
+    const first = typeof o.args.first_date === 'string' && o.args.first_date > addDays(today(), 7) ? `từ ${shortDate(o.args.first_date)}` : '';
+    const skipped = Array.isArray(o.args.skipped) && o.args.skipped.length ? `bỏ ${o.args.skipped.length} buổi trùng giờ` : '';
+    return { title: name, sub: join(seriesRuleText(o), first, untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', skipped, remindText(o), inGroup?.label ? '' : label) };
   }
   if (!name || o.type === 'forget' || isSeriesOp(o) || o.type === 'update_task' || o.type === 'complete' || peerIdsOf(o).length) return { title: o.preview, sub: '' };
   const from = typeof a.original_date === 'string' ? dayName(a.original_date) : '';

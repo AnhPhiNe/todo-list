@@ -101,13 +101,15 @@ def sunday_note(today: date) -> str:
     )
 
 
-def _sunday_weekday_note(d: date) -> str:
+def _sunday_weekday_note(d: date, weeks_ahead: int) -> str:
     """Kèm kết quả weekday + weeks_ahead tính vào Chủ nhật: chỉ câu có chữ "tuần sau" mới mơ hồ, câu chỉ nói thứ thì không."""
-    return (
-        f"Hôm nay là Chủ nhật: câu người dùng có chữ 'tuần sau' / 'tuần tới' kèm thứ này thì là {short_label(d)} "
-        f"hay {short_label(d + timedelta(days=7))}, hỏi lại và nêu cả hai ngày. Câu chỉ nói thứ, không nói tuần, thì là lần gần nhất, "
-        "không hỏi."
+    first = d - timedelta(weeks=weeks_ahead - 1)
+    note = (
+        f"Hôm nay là Chủ nhật: câu người dùng có chữ 'tuần sau' / 'tuần tới' kèm thứ này thì là {short_label(first)} "
+        f"hay {short_label(first + timedelta(days=7))}, hỏi lại và nêu cả hai ngày. Câu chỉ nói thứ, không nói tuần, thì là lần gần "
+        "nhất, không hỏi."
     )
+    return note + (f" Câu nói 'tuần sau nữa' thì là {short_label(d)}." if weeks_ahead == 2 else "")
 
 
 class WhenError(ValueError):
@@ -189,8 +191,8 @@ def resolve_day(
                 notes.append(
                     f"{WEEKDAY_LONG[weekday]} {name} ({short_label(d)}) ĐÃ QUA. Lần tới là {short_label(nxt)}; hỏi lại nếu không chắc."
                 )
-            if today.weekday() == 6 and weeks_ahead >= 1 and weekday != 6:
-                notes.append(_sunday_weekday_note(d))
+            if today.weekday() == 6 and weeks_ahead in (1, 2) and weekday != 6:
+                notes.append(_sunday_weekday_note(d, weeks_ahead))
     elif days_ahead is not None:
         if not -MAX_DAYS_AHEAD <= days_ahead <= MAX_DAYS_AHEAD:
             raise WhenError(f"days_ahead từ -{MAX_DAYS_AHEAD} đến {MAX_DAYS_AHEAD}.")
@@ -207,10 +209,11 @@ def resolve_day(
             years = [today.year, today.year + 1]
             cands = [date(y, month, day_of_month) for y in years if day_of_month <= calendar.monthrange(y, month)[1]]
             if not cands:
-                raise WhenError(f"Tháng {month} không có ngày {day_of_month}.")
+                raise WhenError(f"Tháng {month} năm {years[0]} và {years[1]} không có ngày {day_of_month}: nói rõ và hỏi muốn ngày nào.")
             d = next((c for c in cands if c >= today), cands[-1])
             if d.year != today.year:
-                notes.append(f"Ngày {day_of_month}/{month} năm nay đã qua: lấy năm {d.year}.")
+                had = day_of_month <= calendar.monthrange(today.year, month)[1]
+                notes.append(f"Ngày {day_of_month}/{month} năm nay {'đã qua' if had else 'không có'}: lấy năm {d.year}.")
         else:
             y, mo = today.year, today.month
             if month_offset is not None:

@@ -1,9 +1,9 @@
 import type { AgentOp } from './agentClient';
-import { applyOps, dueAfter, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
+import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
 import { ceil15 } from './schedule';
 import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
-import { recurrenceConflicts } from '../store/repeat';
-import { DAY_CODES, type AppData } from '../store/types';
+import { recurrenceConflicts, repeatDates } from '../store/repeat';
+import { DAY_CODES, memoryRuleSchema, type AppData } from '../store/types';
 import { useAssistant, type Proposal } from '../store/assistant';
 import { useStore } from '../store/store';
 import { initialChoice } from '../components/agent/proposalParts';
@@ -48,6 +48,29 @@ const labelAfter = (task: { labelId: string } | undefined, a: AgentOp['args']): 
 
 const FLAGS = ['conflicts', 'conflicts_all', 'after_due', 'deadline_minute', 'breaks_rule', 'outside_window', 'off_hours', 'over_capacity', 'long_duration'];
 
+/** Các ngày mà chuỗi mới (chưa áp) trùng giờ việc khác. */
+function clashingDates(world: AppData, a: AgentOp['args'], start: number, duration: number): IsoDate[] {
+  const { first_date: firstDate, until, weekdays, every_weeks: weeks, monthly, month_day: monthDay } = a;
+  if (typeof firstDate !== 'string' || typeof until !== 'string' || !Array.isArray(weekdays)) return [];
+  const shape = monthly === true ? { monthDay: int(monthDay) ?? Number(firstDate.slice(8)) } : { interval: int(weeks) ?? 1 };
+  const pattern = { cadence: 'weekly' as const, firstDate, until, weekdays: weekdays as number[], skipped: [], ...shape };
+  return repeatDates(pattern, firstDate, until).filter((day) => recurrenceConflicts(world, day, start, duration).length).slice(0, 512);
+}
+
+/** Điều nhớ mới trên cùng thẻ mà khung giờ này trái (máy chủ gắn incompatible_with theo giờ cũ). */
+function clashingRules(data: AppData, ops: readonly AgentOp[], op: AgentOp): string[] {
+  const { date, start } = op.args;
+  if (typeof date !== 'string' || typeof start !== 'number') return [];
+  const label = labelAfter(data.tasks.find((t) => t.id === op.args.task_id), op.args);
+  return ops.filter((o) => {
+    const rule = o.type === 'remember' ? memoryRuleSchema.safeParse(o.args.rule) : null;
+    const scope = memoryScope(o.args);
+    if (!rule?.success || !scope) return false;
+    const memory = { id: o.id, text: o.id, kind: 'rule' as const, rule: rule.data, createdAt: '', ...scope };
+    return brokenRule({ ...data, memories: [memory] }, date, start, start + (durationOf(op) ?? 0), label) !== undefined;
+  }).map((o) => o.id);
+}
+
 /** Đề xuất với khung giờ mới, cờ cảnh báo tính lại theo lịch hiện tại. */
 export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[], slot: Slot): AgentOp {
   const a: AgentOp['args'] = { ...op.args };
@@ -55,7 +78,11 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const duration = slot.end - slot.start;
   a.start = slot.start;
   a.user_specified = true;
-  if (op.type === 'add_series') return { ...op, args: { ...a, duration } };
+  if (op.type === 'add_series') {
+    // các buổi bỏ vì trùng tính theo giờ cũ: tính lại theo giờ mới
+    if (Array.isArray(a.skipped)) a.skipped = clashingDates(withOthers(data, others), a, slot.start, duration);
+    return { ...op, args: { ...a, duration } };
+  }
   const date = slot.date ?? String(op.args.date);
   a.date = date;
   delete a.set_duration;
@@ -72,7 +99,7 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   }
   const rule = brokenRule(data, date, slot.start, slot.end, labelAfter(task, a));
   if (rule) a.breaks_rule = rule;
-  const load = prospectiveLoad(data, date, duration, a.task_id);
+  const load = prospectiveLoad(withOthers(data, others), date, duration, a.task_id);
   if (load > 600) a.over_capacity = load;
   // giữ phần đầu câu (tên việc, dấu hiệu phân biệt việc trùng tên), chỉ thay ngày giờ
   const cut = Math.max(op.preview.lastIndexOf(' vào '), op.preview.lastIndexOf(' sang '));
@@ -127,6 +154,35 @@ export const othersOf = (p: Proposal, op: AgentOp): AgentOp[] => {
   return p.ops.filter((o) => o.id !== op.id && chosen.has(o.id));
 };
 
+/**
+ * Thay vài mục trên thẻ. Dấu dữ liệu đã xem (contexts) tính lại cho các mục đó; mục nào có việc đã đổi từ lúc Trợ lý đọc thì giữ
+ * dấu cũ, để lúc duyệt vẫn bị phát hiện.
+ */
+function replaceOps(p: Proposal, data: AppData, changed: ReadonlyMap<string, AgentOp>): Pick<Proposal, 'ops' | 'contexts'> {
+  const contexts = { ...p.contexts };
+  for (const o of p.ops) {
+    const next = changed.get(o.id);
+    if (next && contexts[o.id] !== undefined && contexts[o.id] === reviewContext(data, o)) contexts[o.id] = reviewContext(data, next);
+  }
+  return { ops: p.ops.map((o) => changed.get(o.id) ?? o), ...(p.contexts ? { contexts } : {}) };
+}
+
+/**
+ * Mục vừa đổi giờ, và các mục cùng ngày có cờ "ngày bận hơn 10 giờ" không còn đúng. Tính cả mục đang bỏ trống như máy chủ: người
+ * dùng tích thêm sau đó thì cờ vẫn đủ.
+ */
+function reloaded(p: Proposal, data: AppData, next: AgentOp, days: ReadonlySet<unknown>): Map<string, AgentOp> {
+  const ops = p.ops.filter((o) => !p.superseded?.[o.id]).map((o) => (o.id === next.id ? next : o));
+  return new Map([[next.id, next], ...ops.flatMap((o): Array<[string, AgentOp]> => {
+    const { date, over_capacity: was, ...rest } = o.args;
+    const minutes = durationOf(o);
+    if (!isPlace(o) || typeof date !== 'string' || !days.has(date) || int(o.args.start) === undefined || !minutes) return [];
+    const load = prospectiveLoad(withOthers(data, ops.filter((x) => x.id !== o.id)), date, minutes, o.args.task_id);
+    const now = load > 600 ? load : undefined;
+    return now === was ? [] : [[o.id, { ...o, args: { ...rest, date, ...(now ? { over_capacity: now } : {}) } }]];
+  })]);
+}
+
 /** Đổi giờ một mục. Trả câu báo nếu giờ không dùng được; trùng giờ thì mục chuyển lên phần cần chọn. */
 export function editSlot(msgId: number, opId: string, slot: Slot): string | null {
   const p = useAssistant.getState().msgs.find((m) => m.id === msgId)?.proposal;
@@ -134,15 +190,17 @@ export function editSlot(msgId: number, opId: string, slot: Slot): string | null
   if (!p || !op || p.state !== 'pending') return null;
   const data = useStore.getState().data;
   const next = withSlot(data, op, othersOf(p, op), slot);
+  if (isPlace(next)) {
+    const rules = clashingRules(data, p.ops, next);
+    delete next.args.incompatible_with;
+    if (rules.length) next.args.incompatible_with = rules;
+  }
   const issue = slotIssue(data, next);
   if (issue) return issue;
-  const known = p.contexts?.[opId];
   const clash = Array.isArray(next.args.conflicts);
   patchProposal(msgId, (x) => ({
     ...x,
-    ops: x.ops.map((o) => (o.id === opId ? next : o)),
-    // việc đã đổi từ lúc Trợ lý đọc thì giữ dấu cũ, để lúc duyệt vẫn bị phát hiện
-    ...(known !== undefined && known === reviewContext(data, op) ? { contexts: { ...x.contexts, [opId]: reviewContext(data, next) } } : {}),
+    ...replaceOps(x, data, reloaded(x, data, next, new Set([op.args.date, next.args.date]))),
     picked: clash ? without(chosenOf(x), [opId]) : add(chosenOf(x), [opId]),
     settled: without(x.settled ?? [], [opId]),
   }));
@@ -159,9 +217,11 @@ export function keepClash(msgId: number, opId: string): void {
     const hit = isPlace(op) ? othersOf(p, op).filter((o) => isPlace(o) && o.args.date === op.args.date
       && Number(o.args.start) < e && s < Number(o.args.start) + (durationOf(o) ?? 0)).map((o) => o.id) : [];
     const mark = { title: String(op.args.title ?? '') };
+    const marked = p.ops.filter((o) => hit.includes(o.id))
+      .map((o): [string, AgentOp] => [o.id, { ...o, args: { ...o.args, conflicts: [...(Array.isArray(o.args.conflicts) ? o.args.conflicts : []), mark] } }]);
     return {
       ...p,
-      ops: p.ops.map((o) => (hit.includes(o.id) ? { ...o, args: { ...o.args, conflicts: [...(Array.isArray(o.args.conflicts) ? o.args.conflicts : []), mark] } } : o)),
+      ...replaceOps(p, useStore.getState().data, new Map(marked)),
       picked: add(chosenOf(p), [opId]),
       settled: add(p.settled ?? [], [opId, ...hit]),
     };

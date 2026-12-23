@@ -14,7 +14,8 @@ from .schemas import Task
 
 GRID_START = 0  # 00:00, đầu lưới Lịch
 GRID_END = 1440  # 24:00, cuối lưới Lịch: giờ người dùng tự chọn được tới đây (khớp slotError của src/lib/agentOps.ts)
-FALLBACK_WINDOWS = ((DAY_END, GRID_END), (360, GRID_END), (GRID_START, GRID_END))
+EARLY_MORNING = 360  # trước 6:00 Trợ lý không tự chọn giờ; chỉ dùng khi chính người dùng nói giờ khuya
+FALLBACK_WINDOWS = ((DAY_END, GRID_END), (EARLY_MORNING, GRID_END))
 SNAP = 15
 TIME_STEP = 5
 

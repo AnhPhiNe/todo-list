@@ -146,6 +146,8 @@ def test_them_viec_co_nhac_rieng_va_sua_nhac():
     r = run_tool(ctx, "propose_update_task", {"task_id": "t1", "remind_before": -1})
     assert r["ok"], r
     assert ctx.ops[0].args["remind_before"] == -1 and "cài đặt chung" in r["preview"]
+    back = run_tool(ctx, "propose_update_task", {"task_id": "t1", "remind_before": 15})  # về đúng như cũ: bỏ bản nháp
+    assert back["removed"] == ["op1"] and not ctx.ops
     assert "error" in run_tool(ctx, "propose_update_task", {"task_id": "t1", "remind_before": 15})  # không đổi gì
     assert "error" in run_tool(ctx, "propose_update_task", {"task_id": "t1", "remind_before": 2000})
     assert run_tool(ctx, "get_tasks", {"query": "nop bao cao"})["tasks"][0]["remind_before"] == 15

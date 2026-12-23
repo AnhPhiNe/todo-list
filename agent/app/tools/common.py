@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, timedelta
 from typing import Any
 
@@ -29,7 +30,7 @@ from ..timeparse import (
     WEEKDAY_LONG,
     Period,
 )
-from .base import MAX_LABEL_NAME, Ctx, Reason, norm
+from .base import MAX_LABEL_NAME, Ctx, Reason, norm, valid_date
 
 # ------------------------------------------------------------------ tiện ích
 
@@ -119,11 +120,44 @@ def edited_task(t: Task, a: dict[str, Any]) -> Task:
     return t.model_copy(update=new)
 
 
-def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
+def session_key(ctx: Ctx, task_id: Any) -> tuple[str, str] | None:
+    """(id chuỗi, ngày gốc) của một buổi lặp, có bản ghi hay chưa; None nếu là việc thường."""
+    if not isinstance(task_id, str):
+        return None
+    if t := ctx.task_index.get(task_id):
+        return (t.repeat_series_id, t.repeat_on) if t.repeat_series_id and t.repeat_on else None
+    sid, _, day = task_id.rpartition(":")
+    return (sid, day) if ctx.series(sid) and valid_date(day) else None
+
+
+def _own_change(op: Op) -> bool:
+    """Đề xuất làm một buổi lặp rời chỗ theo mẫu của chuỗi, nên đổi mẫu chuỗi không kéo buổi đó theo."""
+    a = op.args
+    return op.type in ("schedule", "move") or (
+        op.type == "update_task" and any(a.get(k) is not None for k in ("discard", "status", "duration", "clear_time"))
+    )
+
+
+def _original_day(op: Op, day: str) -> str:
+    """Ngày gốc của buổi mà đề xuất chuỗi đặt vào ngày này (dời nhánh chuỗi thì mọi buổi lệch cùng số ngày)."""
+    a = op.args
+    if op.type != "move_series" or a.get("monthly"):
+        return day
+    shift = date.fromisoformat(a["first_date"]) - date.fromisoformat(a["source_date"])
+    return (date.fromisoformat(day) - shift).isoformat()
+
+
+def _pending_events(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     """Khối mà các đề xuất đang chờ sẽ chiếm, để không đề xuất trùng nhau."""
     out: list[Ev] = []
+    # buổi được sửa riêng (hay đang xét, ignore_id) không theo lịch mới của chuỗi, dù đề xuất nào được gọi trước
+    alone: set[tuple[str, str] | None] = set()
+    if any(op.type in ("move_series", "reschedule_series", "update_series") for op in ctx.ops):
+        alone = {session_key(ctx, op.args.get("task_id")) for op in ctx.ops if _own_change(op)} | {session_key(ctx, ignore_id)}
     for op in ctx.ops:
         a = op.args
+        if alone and (a.get("source_series_id") or a.get("series_id"), _original_day(op, day)) in alone and op.type.endswith("_series"):
+            continue
         if op.type in SERIES_OPS:
             if (
                 a["first_date"] <= day
@@ -133,7 +167,8 @@ def _pending_events(ctx: Ctx, day: str) -> list[Ev]:
             ):
                 out.append(Ev(op.id, a["title"], day, a["start"], a["duration"], False))
         elif op.type in ("schedule", "move", "add_task") and a.get("date") == day and a.get("start") is not None:
-            out.append(Ev(a.get("task_id") or op.id, a.get("title", ""), day, a["start"], placed_minutes(a), False))
+            title = place_changes(a).get("title") or a.get("title", "")
+            out.append(Ev(a.get("task_id") or op.id, title, day, a["start"], placed_minutes(a), False))
         elif op.type == "update_series":
             s = ctx.series(a.get("series_id"))
             if s and not a.get("stop") and not a.get("skip_dates") and s.start is not None and update_occurs(ctx, a, s, day):
@@ -166,8 +201,16 @@ def _op_occurs(a: dict[str, Any], d: date) -> bool:
 
 
 def follows_template(t: Task, s: TaskSeries) -> bool:
-    """Bản ghi của buổi lặp còn đúng mẫu chuỗi (chưa dời, chưa đổi giờ, chưa xong): đổi lịch chuỗi thì nó đi theo lịch mới."""
-    return t.status == "scheduled" and t.date == t.repeat_on and t.start == s.start
+    """Bản ghi của buổi lặp còn đúng mẫu chuỗi (chưa sửa gì, chưa xong): đổi lịch chuỗi thì nó đi theo lịch mới. So đủ mọi trường
+    như followsSeriesTemplate ở src/store/repeat.ts: buổi chỉ đổi độ dài, tên hay hạn cũng là buổi đã sửa riêng."""
+    return (
+        t.status == "scheduled"
+        and t.date == t.repeat_on
+        and (t.start, t.duration, t.title, t.label_id) == (s.start, s.duration, s.title, s.label_id)
+        and t.due is None
+        and not t.urgent
+        and t.remind_before in (None, s.remind_before)
+    )
 
 
 def new_until(a: dict[str, Any], s: TaskSeries) -> str | None:
@@ -189,9 +232,14 @@ def update_occurs(ctx: Ctx, a: dict[str, Any], s: TaskSeries, day: str) -> bool:
 
 
 def _follows_rescheduled(ctx: Ctx, t: Task) -> bool:
-    cut = ctx.rescheduled_from(t.repeat_series_id) if t.repeat_series_id and t.repeat_on else None
-    s = next((x for x in ctx.snap.task_series if x.id == t.repeat_series_id), None) if cut else None
-    return bool(cut and s and t.repeat_on and t.repeat_on >= cut and follows_template(t, s))
+    """Bản ghi buổi lặp nhường chỗ cũ vì đề xuất đổi lịch, dời, sửa hay dừng chuỗi. Dừng chuỗi bỏ cả buổi đã sửa riêng chưa xong
+    (khớp stopSeriesFrom của app); các đề xuất kia giữ buổi đã sửa riêng."""
+    if not t.repeat_on or (op := ctx.series_draft(t.repeat_series_id, t.repeat_on)) is None or op.args.get("skip_dates"):
+        return False
+    if op.args.get("stop"):
+        return t.status != "done"
+    s = ctx.series(t.repeat_series_id)
+    return bool(s and follows_template(t, s)) or op.args.get("task_id") == t.id
 
 
 def _skip_frees(ctx: Ctx, t: Task) -> bool:
@@ -233,8 +281,12 @@ def busy_events(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     }
     moved |= discarded_ids(ctx)
     moved |= {t.id for t in ctx.snap.tasks if t.date == day and (_follows_rescheduled(ctx, t) or _skip_frees(ctx, t))}
-    base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
-    return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
+    # việc vừa được đề xuất đổi tên: app so chỗ trùng theo tên lúc áp, tức tên mới
+    renamed = {op.args["task_id"]: op.args["title"] for op in ctx.ops if op.type == "update_task" and op.args.get("title")}
+    base = [
+        replace(e, title=renamed[e.id]) if e.id in renamed else e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id
+    ]
+    return base + [e for e in _pending_events(ctx, day, ignore_id) if e.id != ignore_id]
 
 
 def _merge(intervals: list[tuple[int, int]]) -> list[tuple[int, int]]:
@@ -265,7 +317,7 @@ def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
 
 def search_busy(ctx: Ctx, day: str, ignore_id: str | None = None, label_id: str | None = None) -> list[Ev]:
     """Như busy_events, cộng các khoảng bị luật đã nhớ chặn. Chỉ dùng để TÌM giờ, không dùng để tính tải ngày."""
-    extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.snap.memories, day, label_id)]
+    extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.search_memories, day, label_id)]
     return sorted(busy_events(ctx, day, ignore_id) + extra_busy(ctx, day) + extra, key=lambda e: (e.start, -e.duration))
 
 
@@ -285,12 +337,28 @@ BREAKS_RULE_NOTE = (
 
 
 def breaks_rule(ctx: Ctx, day: str, start: int, duration: int, label_id: str | None = None) -> str:
-    m = memory.violation(ctx.snap.memories, day, start, duration, label_id)
+    m = memory.violation(ctx.memories, day, start, duration, label_id)
     return m.text if m else ""
 
 
 def earliest_today(ctx: Ctx, day: str) -> int:
-    return max(GRID_START, ctx.snap.now_minutes) if day == ctx.snap.today else GRID_START
+    """Giờ bắt đầu sớm nhất còn đặt được, theo bước của Lịch (bây giờ 14:32 thì là 14:35)."""
+    return max(GRID_START, -(-ctx.snap.now_minutes // TIME_STEP) * TIME_STEP) if day == ctx.snap.today else GRID_START
+
+
+def passed_period_note(ctx: Ctx, window: tuple[int, int]) -> str:
+    """Buổi người dùng nói đã hết trong hôm nay. Mã không tự đổi sang giờ khác: nói rõ rồi để người dùng chọn."""
+    now = fmt_clock(ctx.snap.now_minutes)
+    return (
+        f"Buổi này hôm nay ({fmt_clock(window[0])}–{fmt_clock(window[1])}) đã qua, bây giờ {now}. Nói rõ điều đó; từ {now} tới 24:00 còn "
+        "chỗ trống nào thì xem find_free_slots với earliest là bây giờ, rồi hỏi người dùng muốn khuya nay hay ngày khác."
+    )
+
+
+MIDNIGHT_START = (
+    "Bắt đầu lúc 24:00 (12 giờ đêm) là 00:00 của NGÀY HÔM SAU: gọi lại với ngày hôm sau, start '00:00', và nói rõ ngày đó. "
+    "24:00 chỉ dùng làm giờ kết thúc."
+)
 
 
 def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None) -> tuple[str | None, list[dict], int | None]:
@@ -319,6 +387,8 @@ def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | 
             [],
             None,
         )
+    if start >= GRID_END:
+        return MIDNIGHT_START, [], None
     if start + duration > GRID_END:
         return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng.", [], None
     conflicts = [
@@ -474,7 +544,9 @@ def existing_candidates(ctx: Ctx, title: str) -> list[Task]:
     matches = []
     gone = discarded_ids(ctx)
     for task in ctx.snap.tasks:
-        if task.id in gone or task.status == "done" or (task.status == "scheduled" and task.date and task.date < ctx.snap.today):
+        if task.id in gone or task.status == "done" or ctx.removed_by(task):
+            continue
+        if task.status == "scheduled" and task.date and task.date < ctx.snap.today:
             continue
         if norm(task.title) == key:
             matches.append(task)

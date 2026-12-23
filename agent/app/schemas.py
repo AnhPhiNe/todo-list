@@ -284,6 +284,17 @@ class ChatTurn(BaseModel):
     # App bản v26–v28 còn gửi `pending` (bản ghi câu hỏi chờ xác nhận): trường lạ, pydantic bỏ qua.
 
 
+def _mend(v: Any) -> Any:
+    """Thay nửa emoji lẻ (chữ bị cắt giữa chừng ở app bản cũ) bằng ký tự thay thế: Pydantic và UTF-8 không nhận ký tự đó."""
+    if isinstance(v, str):
+        return v if v.isascii() else v.encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+    if isinstance(v, list):
+        return [_mend(x) for x in v]
+    if isinstance(v, dict):
+        return {_mend(k): _mend(x) for k, x in v.items()}
+    return v
+
+
 class ChatRequest(BaseModel):
     request_id: UUID | None = None
     message: str = Field(min_length=1, max_length=4000)  # khớp MAX_MESSAGE của src/lib/agentClient.ts
@@ -291,6 +302,11 @@ class ChatRequest(BaseModel):
     snapshot: Snapshot
     # App bản cũ (trước v29.3) còn gửi kèm ảnh: chỉ nhận để từ chối rõ ràng trước khi giữ chỗ lượt; không bao giờ tới mô hình.
     image: SkipJsonSchema[Any] = Field(None, exclude=True)
+
+    @model_validator(mode="before")
+    @classmethod
+    def _whole_characters(cls, v: Any) -> Any:
+        return _mend(v)
 
     @field_validator("message")
     @classmethod

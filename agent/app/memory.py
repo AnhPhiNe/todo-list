@@ -36,7 +36,10 @@ def rule_error(r: Rule) -> str | None:
     if r.type == "no_before" and r.start is None:
         return "no_before cần start (phút từ 0h)"
     if r.type == "busy" and (r.start is None or r.end is None or r.start >= r.end):
-        return "busy cần start < end"
+        return (
+            "busy cần start < end trong một ngày; bận qua nửa đêm thì gọi hai lần: từ start tới 24:00 cho các thứ đó, và từ 00:00 tới end "
+            "cho các thứ HÔM SAU, text mỗi luật ghi đúng giờ của nó"
+        )
     return None
 
 

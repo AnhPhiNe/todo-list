@@ -18,6 +18,7 @@ from .tools import (
     duplicate_draft,
     edited_task,
     forget_error,
+    gone_memory_ids,
     is_int,
     is_timed,
     label_args,
@@ -29,6 +30,7 @@ from .tools import (
     real_changes,
     remember_error,
     run_tool,
+    session_key,
     slot_flags,
     twin_flags,
     update_flags,
@@ -37,6 +39,7 @@ from .tools import (
 )
 
 OP_TYPES = frozenset(get_args(OpType))
+SESSION_OPS = ("schedule", "move", "complete", "update_task")
 # các khoảng (ngày, giờ bắt đầu, thời lượng) mỗi đề xuất chiếm, để so với luật mới đang chờ duyệt
 Slots = dict[str, set[tuple[str, int, int]]]
 
@@ -66,7 +69,7 @@ NO_EFFECT = "duyệt xong không có gì thay đổi"
 
 def _check_series(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
     """Chuỗi lặp: chạy lại đúng công cụ đã soạn đề xuất trên ảnh chụp sạch."""
-    trial = Ctx(snap=ctx.snap, ops=list(ctx.ops), reviewed_slots=slots.setdefault(op.id, set()))
+    trial = Ctx(snap=ctx.snap, ops=list(ctx.ops), forgotten=ctx.forgotten, reviewed_slots=slots.setdefault(op.id, set()))
     name = f"propose_{op.type}"
     # đề xuất còn mang cờ hiển thị và giá trị gốc: chỉ chạy lại các trường đầu vào của công cụ
     result = run_tool(trial, name, {key: value for key, value in op.args.items() if key in BY_NAME[name].args.model_fields})
@@ -179,17 +182,17 @@ def _check(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
     return _Checked(op, forget_error(ctx, op.args.get("memory_id", ""), ctx.ops))
 
 
-def _flag_placed(snap: Snapshot, c: _Checked, slots: Slots) -> Op:
+def _flag_placed(memories: list[Memory], c: _Checked, slots: Slots) -> Op:
     """Gắn cờ sau hạn và trái điều đã nhớ cho đề xuất đặt một việc vào ngày giờ."""
     op, t, a = c.op, c.task, c.op.args
     day, start = a.get("date"), a.get("start")
     broken = None
     if day and start is not None:
         slots[op.id] = {(day, start, placed_minutes(a))}
-        broken = memory.violation(snap.memories, day, start, placed_minutes(a), t.label_id if t else a.get("label_id"))
+        broken = memory.violation(memories, day, start, placed_minutes(a), t.label_id if t else a.get("label_id"))
     elif day:
         slots[op.id] = {(day, 0, 0)}
-        broken = memory.day_off(snap.memories, day, a.get("label_id"))
+        broken = memory.day_off(memories, day, a.get("label_id"))
     if op.type == "add_task":
         due = a.get("due") if (a.get("due") and day and day > a["due"]) else None
     else:
@@ -206,18 +209,33 @@ def _flag_placed(snap: Snapshot, c: _Checked, slots: Slots) -> Op:
     return op.model_copy(update={"args": args, "risk": "medium" if risky else op.risk})
 
 
-def _flag_updated(snap: Snapshot, c: _Checked, t: Task, slots: Slots) -> Op:
+def _flag_updated(memories: list[Memory], c: _Checked, t: Task, slots: Slots) -> Op:
     """Gắn cờ trái điều đã nhớ khi đổi thời lượng một việc đang có giờ."""
     op, a = c.op, c.op.args
     broken = None
     keeps_slot = not a.get("clear_time") and a.get("status") not in ("later", "inbox")
     if t.status == "scheduled" and t.date and t.start is not None and a.get("duration") is not None and keeps_slot:
         slots[op.id] = {(t.date, t.start, a["duration"])}
-        broken = memory.violation(snap.memories, t.date, t.start, a["duration"], a.get("label_id") or t.label_id)
+        broken = memory.violation(memories, t.date, t.start, a["duration"], a.get("label_id") or t.label_id)
     args = {k: v for k, v in a.items() if k not in FLAG_KEYS} | c.flags
     if broken:
         args["breaks_rule"] = broken.text
     return op.model_copy(update={"args": args, "risk": "medium" if broken or c.flags.get("conflicts") else op.risk})
+
+
+def _sessions_before_series(ctx: Ctx, ops: list[Op]) -> list[Op]:
+    """ "Đổi cả chuỗi sang 19h, riêng thứ 4 này nghỉ": đề xuất cho một buổi đứng trước đề xuất đổi chính chuỗi đó. App tách chuỗi khi
+    đổi mẫu nên id của buổi cũ mất; sửa buổi trước thì buổi thành ngoại lệ và được giữ. Thứ tự các mục khác không đổi."""
+    out = list(ops)
+    for op in ops:
+        if op.type not in ("move_series", "reschedule_series", "update_series"):
+            continue
+        sid = op.args.get("source_series_id") or op.args.get("series_id")
+        sessions = [i for i, o in enumerate(out) if o.type in SESSION_OPS and (session_key(ctx, o.args.get("task_id")) or ("",))[0] == sid]
+        at = out.index(op)
+        if sessions and sessions[-1] > at:
+            out.insert(sessions[-1], out.pop(at))
+    return out
 
 
 def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op], list[str]]:
@@ -228,21 +246,30 @@ def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op]
     long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi mô hình đánh dấu
     user_specified (người dùng nói rõ giờ đó, kể cả "30 phút nữa"); còn lại vẫn là lỗi. Mã không đọc câu chữ để đoán điều này.
     """
-    ctx = Ctx(snap=snap)
+    ctx = Ctx(snap=snap, forgotten=gone_memory_ids(ops))
     notes: list[str] = []
     seen: set[str] = set()
-    for op in ops[:MAX_OPS]:
-        c = _check(ctx, op, seen, slots)
-        if c.err:
-            notes.append(f"Bỏ đề xuất “{c.op.preview}”: {c.err}")
-            continue
-        if c.task_id:
-            seen.add(c.task_id)
-        if op.type in ("schedule", "move", "add_task"):
-            c.op = _flag_placed(snap, c, slots)
-        elif op.type == "update_task" and c.task:
-            c.op = _flag_updated(snap, c, c.task, slots)
-        ctx.ops.append(c.op)
+    waiting = _sessions_before_series(ctx, ops[:MAX_OPS])
+    while waiting:
+        # Đổi ý về một bản nháp thì bản thay đứng cuối danh sách, sau đề xuất dựa vào chỗ nó nhường ra. Mục chưa đặt được thì
+        # xét lại sau khi các mục khác đã vào chỗ; app áp theo đúng thứ tự trả ra ở đây.
+        blocked: list[tuple[Op, str]] = []
+        for op in waiting:
+            c = _check(ctx, op, seen, slots)
+            if c.err:
+                blocked.append((op, f"Bỏ đề xuất “{c.op.preview}”: {c.err}"))
+                continue
+            if c.task_id:
+                seen.add(c.task_id)
+            if op.type in ("schedule", "move", "add_task"):
+                c.op = _flag_placed(ctx.memories, c, slots)
+            elif op.type == "update_task" and c.task:
+                c.op = _flag_updated(ctx.memories, c, c.task, slots)
+            ctx.ops.append(c.op)
+        if len(blocked) == len(waiting):
+            notes += [note for _, note in blocked]
+            break
+        waiting = [op for op, _ in blocked]
     if len(ops) > MAX_OPS:
         notes.append(f"Chỉ giữ {MAX_OPS} đề xuất đầu tiên.")
     return list(ctx.ops), notes

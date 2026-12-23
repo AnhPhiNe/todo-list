@@ -14,7 +14,8 @@ from .base import Ctx
 
 
 class ReviewArgs(BaseModel):
-    """Nhìn lại: số liệu tập trung (tổng, trung bình, nhãn, số ngày đạt mục tiêu), thói quen (tuần này, chuỗi, tỉ lệ 30 ngày)
+    """Nhìn lại: số liệu tập trung của N ngày gần nhất tính cả hôm nay (tổng, trung bình, nhãn, số ngày đạt mục tiêu), riêng
+    this_week_minutes và last_week_minutes là tuần này, tuần trước tính từ thứ 2; thói quen (tuần này, chuỗi, tỉ lệ 30 ngày)
     và mục tiêu (tiến độ, chặng hiện tại). Cùng cách tính với các trang của app. Giờ vàng đã có trong bối cảnh."""
 
     days: Literal[7, 30] = Field(7, description="số ngày nhìn lại cho phần tập trung")
@@ -54,11 +55,15 @@ def _focus_stats(ctx: Ctx, days: int) -> dict[str, Any]:
         for m in range(f.start, min(f.start + f.minutes, 1440)):
             per_hour[m // 60] += 1
     total = sum(per_day.values())
+    monday = ctx.today - timedelta(days=ctx.today.weekday())
+    in_week = lambda mon: sum(f.minutes for f in ctx.snap.focus if mon <= date.fromisoformat(f.date) <= min(ctx.today, mon + timedelta(6)))  # noqa: E731
     goal = ctx.snap.settings.focus_goal_minutes
     peak = max(range(24), key=lambda h: per_hour[h]) if total else None
     return {
         "days": days,
         "total_minutes": total,
+        "this_week_minutes": in_week(monday),
+        "last_week_minutes": in_week(monday - timedelta(days=7)),
         "avg_minutes_per_day": round(total / days),
         "goal_minutes_per_day": goal,
         "days_hit_goal": sum(1 for v in per_day.values() if v >= goal),

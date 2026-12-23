@@ -1,4 +1,5 @@
 import { foldVi } from './fold';
+import { cutText } from './text';
 import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
 import { seriesOccursOn } from '../store/repeat';
@@ -61,7 +62,8 @@ const MAX_AGENT_SERIES = 128;
 
 /** Khóa so tên việc: bỏ dấu, chữ thường, dấu câu thành khoảng trắng. Không gộp từ đồng nghĩa (khớp norm ở agent/app/tools/base.py). */
 export function taskNameKey(value: string): string {
-  return foldVi(value).replace(/[^a-z0-9]+/g, ' ').trim();
+  // tên chỉ có emoji hay chữ không phải Latin: so đúng nguyên văn, không coi mọi tên như vậy là một
+  return foldVi(value).replace(/[^a-z0-9]+/g, ' ').trim() || value.trim();
 }
 
 function capTasksForAgent(tasks: Task[], days: ReadonlySet<IsoDate>, today: IsoDate, message: string, memories: AppData['memories']): Task[] {
@@ -120,7 +122,7 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   const tasks = d.tasks;
   // `moves` là số đếm riêng của app; ghi chú, liên kết, bước nhỏ và ghim thì máy chủ không dùng: không gửi
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(
-    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: rest.title.slice(0, MAX_TASK_TITLE) }),
+    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: cutText(rest.title, MAX_TASK_TITLE) }),
   );
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES).map(withPeriod);

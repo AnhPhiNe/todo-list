@@ -124,6 +124,7 @@ def _memories_json(snap: Snapshot) -> str:
             if getattr(m, field):
                 item[field] = getattr(m, field)
         if m.id in valid and m.rule:
-            item["rule"] = m.rule.model_dump(exclude_none=True)
+            clocks = {k: fmt_clock(v) for k in ("start", "end") if (v := getattr(m.rule, k)) is not None}
+            item["rule"] = m.rule.model_dump(exclude_none=True) | clocks
         out.append(item)
     return json.dumps(out, ensure_ascii=False)

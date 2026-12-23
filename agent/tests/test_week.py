@@ -82,7 +82,7 @@ def test_viec_de_sau_duoc_xep_khi_goi_dich_danh(snap):
 def test_id_sai_va_viec_da_xong(snap):
     _, r = plan(snap, task_ids=["khong-co", "t22", "t4"])
     assert [p["id"] for p in r["placed"]] == ["t4"]
-    assert any("không có" in n for n in r["notes"]) and any("đã xong" in n for n in r["notes"])
+    assert any("Không có việc id khong-co" in n for n in r["notes"]) and any("đã xong" in n for n in r["notes"])
 
 
 def test_tre_mot_tieng_sap_lai_chieu_nay(snap):

@@ -498,11 +498,12 @@ async def _run(
             # Trợ lý chỉ hỏi lại cho rõ thì cũng chưa làm được gì cho họ, nên hoàn như vậy.
             nothing_yet = bool(state.values.get("unfinished")) or asks_back(final_text(state.values.get("messages", [])))
             refund = nothing_yet and not state.values.get("ops")
-            updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            with anyio.CancelScope(shield=True):
+                updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            settled = True
+            quota_ms += 1000 * (time.perf_counter() - settle_start)
             if refund and updated:
                 yield _sse("quota", updated.to_dict())
-            quota_ms += 1000 * (time.perf_counter() - settle_start)
-            settled = True
         ms = stream.elapsed_ms()
         pending = bool(state.next) and stream.proposal is not None
         settled_micros = cost if ticket else None
@@ -538,8 +539,10 @@ async def _run(
             usage.add(stream.plan_tokens)
         completed = True
         if ticket and not settled:
+            # mất kết nối đúng lúc đang hoàn lượt thì việc hoàn vẫn phải chạy xong
+            with anyio.CancelScope(shield=True):
+                updated = await _settle_unfinished(ticket, meter, server_fault=True)
             settled = True
-            updated = await _settle_unfinished(ticket, meter, server_fault=True)
             if updated:
                 yield _sse("quota", updated.to_dict())
         yield _sse("error", _error_event(e, thread_id))

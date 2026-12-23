@@ -66,13 +66,18 @@ async def test_buoc_kiem_cuoi_bo_de_xuat_thi_noi_them_vao_cau_tra_loi(snap, monk
         return (ops[:1] if keep else []), ["Bỏ đề xuất “x”: lỗi"]
 
     monkeypatch.setattr(graph, "guard_ops", dropping)
-    model = ScriptedModel(xep_t1_script())
+    first, *rest = xep_t1_script()
+    also = AIMessage("", tool_calls=[call("propose_add_task", {"title": "Gọi mẹ", "duration": 15})])
+    model = ScriptedModel([first, also, *rest])
     g = build_graph(model)
     cfg = {"configurable": {"thread_id": f"drop-{keep}"}}
     await g.ainvoke(start(snap), cfg)
     st = await g.aget_state(cfg)
     replies = [m for m in st.values["messages"] if isinstance(m, AIMessage) and not m.tool_calls]
-    note = graph.DROPPED_SOME_TEXT if keep else graph.DROPPED_ALL_TEXT
+    text = graph.DROPPED_SOME_TEXT if keep else graph.DROPPED_ALL_TEXT
+    note = text.partition("{names}")[2]
+    # nêu tên đúng các mục bị bỏ: câu trả lời của mô hình vẫn đang nói tới chúng
+    assert "Xếp “Sửa lỗi" in replies[0].content and ("Gọi mẹ" in replies[0].content) == (not keep)
     assert len(replies) == 1 and replies[0].content.endswith(note) and replies[0].content.startswith("Mình đề xuất xếp")
     assert len(st.values["ops"]) == (1 if keep else 0) and (st.next == ("approve",)) == keep
 
