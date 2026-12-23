@@ -392,8 +392,6 @@ interface Batch {
   readonly makeId: () => string;
   /** việc đã thêm (tên, ngày, giờ) để không thêm hai bản giống hệt */
   readonly added: Set<string>;
-  /** đã xóa một việc hay bỏ một buổi: mỗi lần duyệt chỉ một */
-  discarded: boolean;
 }
 
 /** Áp một đề xuất: trả dữ liệu mới, hoặc lý do không áp được. */
@@ -526,8 +524,7 @@ function applyDiscard(b: Batch, a: Args, available: Task[], t: Task): Applied {
   const day = t.repeatOn;
   const inScope = a.discard === 'task' ? !t.repeatSeriesId
     : a.discard === 'occurrence' && series && day && a.source_series_id === series.id && a.source_date === day;
-  if (a.clear_time === true || !inScope || b.discarded) return 'phạm vi xóa hoặc bỏ buổi không hợp lệ';
-  b.discarded = true;
+  if (a.clear_time === true || !inScope) return 'phạm vi xóa hoặc bỏ buổi không hợp lệ';
   const tasks = available.filter((item) => item.id !== t.id);
   if (!series || !day) return { ...b.data, tasks };
   const taskSeries = b.data.taskSeries?.map((item) => (item.id === series.id ? { ...item, skipped: [...new Set([...item.skipped, day])] } : item));
@@ -705,7 +702,7 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
 ): { data: AppData; results: OpResult[] } {
   const conflict = selectionConflict(ops, new Set(ops.map(op => op.id)), d.labels);
   if (conflict) return { data: d, results: ops.map(op => ({ op, ok: false, reason: conflict })) };
-  const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set(), discarded: false };
+  const b: Batch = { before: d, data: { ...d }, today, currentMinute, checkReviewedLoad, makeId, added: new Set() };
   const results = ops.map((op): OpResult => {
     const next = applyOne(b, op);
     if (typeof next === 'string') return { op, ok: false, reason: next };

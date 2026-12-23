@@ -1780,6 +1780,7 @@
   "supportsNewLabel": true,
   "supportsMemoryScope": true,
   "supportsPlaceEdits": true,
+  "supportsMultiDiscard": true,
   "views": {
     "unscheduledIds": [
       "t1",

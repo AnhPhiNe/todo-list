@@ -24,7 +24,7 @@ describe('áp đề xuất của Trợ lý', () => {
     expect(applyOps(updated, [suggestion], TODAY, id).results[0].ok).toBe(false);
   });
 
-  it('chỉ xóa một việc thường trong cùng lượt duyệt', () => {
+  it('xóa được nhiều việc thường trong cùng lượt duyệt', () => {
     const data = seedData(TODAY);
     const proposals = ['t20', 't21'].map((taskId) => {
       const task = data.tasks.find((item) => item.id === taskId)!;
@@ -33,9 +33,8 @@ describe('áp đề xuất của Trợ lý', () => {
       } });
     });
     const result = applyOps(data, proposals, TODAY, id);
-    expect(result.results.map((item) => item.ok)).toEqual([true, false]);
-    expect(result.data.tasks.some((item) => item.id === 't20')).toBe(false);
-    expect(result.data.tasks.some((item) => item.id === 't21')).toBe(true);
+    expect(result.results.map((item) => item.ok)).toEqual([true, true]);
+    expect(result.data.tasks).toEqual(data.tasks.filter((item) => item.id !== 't20' && item.id !== 't21'));
   });
 
   it('xếp, thêm, đánh dấu xong trong một lần', () => {

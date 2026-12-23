@@ -241,6 +241,8 @@ class Snapshot(Camel):
     # app áp được đề xuất xếp hay dời kèm sửa việc (set_duration, edits) và bỏ giờ kèm sửa. App cũ bỏ qua các trường này: thẻ
     # được duyệt mà độ dài, hạn, nhãn vẫn như cũ, nên không gộp cho app cũ.
     supports_place_edits: bool = False
+    # app áp được nhiều đề xuất xóa việc / bỏ buổi trong một lần duyệt (app cũ chỉ nhận một)
+    supports_multi_discard: bool = False
     # app cũ không gửi: công cụ tự tính theo cùng công thức (bản dự phòng)
     views: Views | None = None
 

@@ -175,10 +175,59 @@ def test_guard_khong_tin_phan_sua_la(snap):
         assert not kept and notes
 
 
-def test_xoa_hai_viec_noi_ro_viec_chua_xoa(snap):
+def test_app_cu_chi_xoa_mot_viec_va_noi_ro_viec_chua_xoa(snap):
+    snap.supports_multi_discard = False
     cx, out = run(snap, upd("t5", discard="task"), upd("t6", discard="task"))
     assert out[1]["error_code"] == "DUPLICATE" and "“Đặt lịch khám răng” CHƯA được xóa" in out[1]["error"] and not out[1]["retryable"]
     assert len(cx.ops) == 1
+
+
+# ------------------------------------------------------------------ xóa nhiều việc
+
+
+def test_xoa_nhieu_viec_lan_voi_thao_tac_khac(snap):
+    add = ("propose_add_task", {"title": "Mua sữa", "duration": 30})
+    cx, out = run(snap, upd("t5", discard="task"), MOVE, upd("t6", discard="task"), add, upd("t120", discard="task"))
+    assert all(r.get("ok") for r in out), out
+    assert [o.args.get("task_id") for o in cx.ops if o.args.get("discard")] == ["t5", "t6", "t120"]
+    kept, notes = guard_ops(snap, cx.ops)
+    assert not notes and len(kept) == 5
+
+
+def test_xoa_mot_ten_khong_co_van_xoa_duoc_viec_kia(snap):
+    cx, out = run(snap, upd("khong-co", discard="task"), upd("t6", discard="task"))
+    assert out[0]["error_code"] == "NOT_FOUND" and out[1]["ok"] and len(cx.ops) == 1
+
+
+def test_xoa_hai_lan_cung_viec_chi_mot_de_xuat(snap):
+    cx, out = run(snap, upd("t5", discard="task"), upd("t5", discard="task"))
+    assert len(cx.ops) == 1 and not guard_ops(snap, cx.ops)[1]
+
+
+def test_xoa_nhieu_buoi_lap_va_viec_thuong(snap):
+    snap.task_series.append(
+        TaskSeries(id="y", title="Yoga", label_id="sk", duration=60, start=1080, first_date="2026-11-02", cadence="weekly", weekdays=[2])
+    )
+    calls = [upd("y:2026-11-25", discard="occurrence"), upd("y:2026-12-02", discard="occurrence"), upd("t5", discard="task")]
+    cx, out = run(snap, *calls)
+    assert all(r.get("ok") for r in out), out
+    assert [o.args.get("source_date") for o in cx.ops] == ["2026-11-25", "2026-12-02", None] and not guard_ops(snap, cx.ops)[1]
+    # xóa buổi lặp như một việc thường thì bị từ chối: phải nói rõ là một buổi
+    assert "error" in run(snap, upd("y:2026-11-25", discard="task"))[1][0]
+
+
+def test_xoa_viec_thi_gio_cua_no_trong(snap):
+    at = {"task_id": "t30", "date": "2026-11-26", "start": "14:00"}  # đúng giờ buổi thuyết trình
+    assert run(snap, ("propose_schedule", at))[1][0]["error_code"] == "TIME_CONFLICT"
+    cx, out = run(snap, upd("t23", discard="task"), ("propose_schedule", at))
+    assert out[1]["ok"] and "conflicts" not in out[1] and not guard_ops(snap, cx.ops)[1]
+
+
+def test_xoa_viec_cu_roi_them_viec_cung_ten(snap):
+    add = ("propose_add_task", {"title": "Đi chợ", "duration": 30, "date": "2026-11-24", "start": "09:00"})
+    assert "error" in run(snap, add)[1][0]
+    cx, out = run(snap, upd("t27", discard="task"), add)
+    assert out[1]["ok"] and not guard_ops(snap, cx.ops)[1]
 
 
 # ------------------------------------------------------------------ kế hoạch tuần

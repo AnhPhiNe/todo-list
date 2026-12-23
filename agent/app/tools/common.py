@@ -215,6 +215,11 @@ def day_events(ctx: Ctx, day: str) -> list[Ev]:
     return events_of(day_tasks(ctx, day), day)
 
 
+def discarded_ids(ctx: Ctx) -> set[str]:
+    """Việc (hay buổi lặp) đang có đề xuất xóa trong lượt."""
+    return {op.args["task_id"] for op in ctx.ops if op.type == "update_task" and op.args.get("discard")}
+
+
 def busy_events(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
     # chỉ việc được xếp, dời, đổi thời lượng hay gỡ khỏi lịch mới rời khối cũ; việc đánh dấu xong vẫn chiếm chỗ
     moved = {
@@ -226,6 +231,7 @@ def busy_events(ctx: Ctx, day: str, ignore_id: str | None = None) -> list[Ev]:
             and (op.args.get("status") in ("later", "inbox") or op.args.get("duration") is not None or op.args.get("clear_time"))
         )
     }
+    moved |= discarded_ids(ctx)
     moved |= {t.id for t in ctx.snap.tasks if t.date == day and (_follows_rescheduled(ctx, t) or _skip_frees(ctx, t))}
     base = [e for e in day_events(ctx, day) if e.id not in moved and e.id != ignore_id]
     return base + [e for e in _pending_events(ctx, day) if e.id != ignore_id]
@@ -463,11 +469,12 @@ def duplicate_draft(ctx: Ctx, title: str, day: str | None, start: int | None) ->
 
 def existing_candidates(ctx: Ctx, title: str) -> list[Task]:
     """Việc chưa xong trùng hệt tên (bỏ dấu, hoa thường) với việc định thêm. Tên gần giống thì để mô hình phân định qua
-    get_tasks; thẻ vẫn ghi rõ "Thêm"."""
+    get_tasks; thẻ vẫn ghi rõ "Thêm". Việc đang được đề xuất xóa trong lượt thì không tính ("xóa họp cũ, thêm họp mới")."""
     key = norm(title)
     matches = []
+    gone = discarded_ids(ctx)
     for task in ctx.snap.tasks:
-        if task.status == "done" or (task.status == "scheduled" and task.date and task.date < ctx.snap.today):
+        if task.id in gone or task.status == "done" or (task.status == "scheduled" and task.date and task.date < ctx.snap.today):
             continue
         if norm(task.title) == key:
             matches.append(task)

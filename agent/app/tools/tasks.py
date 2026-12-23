@@ -101,7 +101,8 @@ class ProposeCompleteArgs(BaseModel):
 class ProposeUpdateTaskArgs(BaseModel):
     """Sửa việc CÓ SẴN (thời lượng, hạn chót, nhãn, độ gấp, tên, Để sau / Hộp việc). Việc vừa được xếp hay dời trong lượt thì
     phần sửa gộp vào đề xuất đó, kiểm lại giờ theo độ dài và hạn mới.
-    clear_time bỏ giờ; discard xóa một việc hay bỏ một buổi chỉ khi người dùng yêu cầu rõ."""
+    clear_time bỏ giờ; discard xóa một việc hay bỏ một buổi chỉ khi người dùng yêu cầu rõ. Xóa nhiều việc được gọi tên: gọi một
+    lần cho mỗi việc."""
 
     task_id: str = Field(description=TASK_ID_DESC)
     duration: Duration | None = Field(None, description=DURATION_DESC)
@@ -381,10 +382,12 @@ def _removal_error(ctx: Ctx, a: dict[str, Any], t: Task) -> str | None:
         )
     if not action:
         return None
-    if other := next((op for op in ctx.ops if op.type == "update_task" and op.args.get("discard")), None):
+    # app cũ chỉ áp được một lần xóa mỗi lượt duyệt
+    other = next((op for op in ctx.ops if op.type == "update_task" and op.args.get("discard")), None)
+    if other and not ctx.snap.supports_multi_discard:
         return Reason(
-            f"Mỗi thẻ chỉ xóa được một việc hoặc bỏ một buổi lặp, thẻ này đã có {other.id} ({other.preview}). “{t.title}” CHƯA được "
-            "xóa: nói rõ với người dùng và mời họ nhắn tiếp sau khi duyệt thẻ này; đừng gọi lại trong lượt này.",
+            f"Bản Nhịp này mỗi thẻ chỉ xóa được một việc hoặc bỏ một buổi lặp, thẻ này đã có {other.id} ({other.preview}). "
+            f"“{t.title}” CHƯA được xóa: nói rõ với người dùng và mời họ nhắn tiếp sau khi duyệt thẻ này; đừng gọi lại trong lượt này.",
             "DUPLICATE",
         )
     if a.get("clear_time") or action not in ("task", "occurrence"):
