@@ -69,14 +69,10 @@
 .headless .gHead{display:none}
 
 .gScroll{max-height:max(460px,calc(100svh - 250px));overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff22 transparent}
-.fold{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;gap:6px;width:calc(100% - 56px);margin-left:56px;min-height:28px;padding:0 12px;border-radius:999px;font-size:12px;color:#a99fbb}
-.fold:before{content:'';position:absolute;inset:0 0 -16px}/* vùng bấm 44px: mở rộng vào phía lưới (không bị cắt ở mép vùng cuộn) */
-.fold.bottom:before{inset:-16px 0 0}
-.fold:hover{background:#ffffff0b;color:var(--ink)}
-.fold svg.i{width:14px;height:14px}
 .gBody{position:relative;display:grid;grid-template-columns:56px repeat(var(--n,7),minmax(0,1fr))}
 .gBody .gutter{position:relative}
 .gBody .gutter span{position:absolute;right:12px;transform:translateY(-50%);font-size:12px;color:#a99fbb;font-variant-numeric:tabular-nums}
+.gBody .gutter span:first-child{transform:translateY(2px)}
 .gBody .gutter .hide{display:none}
 .col{position:relative;border-left:1px solid var(--hair);background:repeating-linear-gradient(180deg,transparent 0 calc(var(--hour) - 1px),var(--hair) calc(var(--hour) - 1px) var(--hour));background-position:0 var(--off);touch-action:pan-y}
 .col.isToday{background-color:#ffe2bd06}
@@ -265,10 +261,14 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
   .pg-lich.mob .calBody{display:block;margin-top:6px}
   .pg-lich.mob .calGrid{padding:8px 6px 6px 0;border-radius:18px}
   .pg-lich.mob .gHead,.pg-lich.mob .gBody{grid-template-columns:42px repeat(var(--n),minmax(0,1fr))}
-  .pg-lich.mob .fold{width:calc(100% - 42px);margin-left:42px}
   .pg-lich.mob .gBody .gutter span{right:7px;font-size:11px}
   .pg-lich.mob .nowTag{right:3px;font-size:10px;padding:1px 4px}
-  .pg-lich.mob .gScroll{max-height:none;height:calc(100svh - 330px);min-height:320px}
+  /* khung giờ lấp vừa chỗ còn lại, dừng ngay trên thanh dưới (đã tính thanh hệ thống của Android), chỉ khung này cuộn */
+  .pg-lich.mob:not(.vm){padding-bottom:calc(max(8px,env(safe-area-inset-bottom)) + 70px)}
+  .pg-lich.mob:not(.vm) .calBody{flex:1 1 0;min-height:260px;display:flex;flex-direction:column;align-items:stretch}
+  .pg-lich.mob:not(.vm) .calGrid{flex:1;min-height:0;display:flex;flex-direction:column}
+  .pg-lich.mob:not(.vm) .calGrid>div{flex:1;min-height:0;display:flex;flex-direction:column}
+  .pg-lich.mob .gScroll{flex:1;min-height:0;max-height:none}
   .pg-lich.mob .n3 .ev{padding:5px 6px 4px 10px}
   .pg-lich.mob .n3 .ev b{font-size:12.5px}
   .calStatus{left:50%;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 66px + 6px);max-width:calc(100vw - 20px);width:calc(100vw - 20px)}
@@ -284,7 +284,7 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
   .mCell.isToday .mNum{width:28px;height:28px;margin:-3px 0 0;align-self:center}
   .mList{display:none}
   /* Tháng trên điện thoại: lưới co lại để bảng việc của ngày chọn luôn hiện trong màn */
-  .pg-lich.mob.vm{padding-bottom:84px}
+  .pg-lich.mob.vm{padding-bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
   .pg-lich.mob.vm .calBody{display:flex;flex-direction:column;align-items:stretch;flex:1 1 0;min-height:0}
   .pg-lich.mob.vm .calGrid{flex:1;min-height:0;display:flex;flex-direction:column;padding:6px 6px 4px}
   .pg-lich.mob.vm .gm{flex:1;min-height:0;display:flex;flex-direction:column}
@@ -563,3 +563,13 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 
 /* điện thoại: vừa chạm là khối sáng lên, biết là nắm được */
 @media (pointer:coarse){.pg-lich .ev:not(.done):active{filter:brightness(1.18)}}
+
+/* điện thoại: xem ngày khác thì có thêm chữ Hôm nay, cả hàng co lại để nút ba chấm không bị đẩy ra ngoài mép */
+@media (max-width:900px){
+  .pg-lich.mob .calTools{flex-wrap:nowrap;min-width:0}
+  .pg-lich.mob .calTools .u-tabs{min-width:0}
+  .pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .u-tab{padding:0 4px}
+  .pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .pillTxt{padding:0 6px;gap:5px}
+  .pg-lich.mob .calTools .lcMore{flex:none}
+}
+@media (max-width:340px){.pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .u-tab{padding:0 2px;font-size:13px}.pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .pillTxt{padding:0 3px;gap:3px;font-size:13.5px}.pg-lich.mob .calTools .lcMore{margin-right:-8px}}

@@ -8,10 +8,10 @@
         <item name="android:windowBackground">@color/nen</item>
     </style>
 
-    <!-- màn hình lúc mở app: logo trên nền trời đêm, rồi tới màn chờ có thuyền của Nhịp -->
+    <!-- màn hình lúc mở app: chỉ nền trời đêm, rồi tới cảnh mặt trời hoặc trăng của Nhịp -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/nen</item>
-        <item name="windowSplashScreenAnimatedIcon">@mipmap/ic_launcher_foreground</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/trong</item>
         <item name="postSplashScreenTheme">@style/AppTheme.NoActionBar</item>
     </style>
 </resources>

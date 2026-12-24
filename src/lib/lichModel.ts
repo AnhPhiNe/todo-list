@@ -13,9 +13,6 @@ export { CAP };
 export const WORK_FROM = 480;
 export const WORK_TO = 1320;
 export const FREE_MIN = 30;
-/** Mặc định lưới hiện 6:00 đến 23:00, hai đầu gập lại. */
-export const VIEW_FROM = 360;
-export const VIEW_TO = 1380;
 /** Chỉ xét việc bị lỡ trong chừng này ngày gần đây. */
 export const MISSED_DAYS = 7;
 

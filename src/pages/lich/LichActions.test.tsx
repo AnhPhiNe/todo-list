@@ -8,7 +8,7 @@ import type { Task } from '../../store/types';
 import { LichPage } from '../LichPage';
 
 /* Thao tác của trang Lịch: bảng Trùng giờ, thả việc lặp ra ngoài, đổi nhãn và xóa việc lặp, phím, bảng Dời…, kéo tạo việc.
- * Lưới trong jsdom: mọi getBoundingClientRect là 0, nên phút ở con trỏ y = 360 + y / 1.4 (mốc 6:00, 1.4 px mỗi phút ở chế độ Ngày). */
+ * Lưới trong jsdom: mọi getBoundingClientRect là 0, nên phút ở con trỏ y / 1.4 (mốc 0:00, 1.4 px mỗi phút ở chế độ Ngày). */
 
 class RO {
   observe() {}
@@ -19,7 +19,7 @@ const TOMORROW = () => addDays(today(), 1);
 const mk = (id: string, o: Partial<Task> = {}): Task => ({ id, title: id, labelId: 'hoc', duration: 60, status: 'scheduled', date: TOMORROW(), start: 600, createdAt: today(), ...o });
 const load = (tasks: Task[], taskSeries?: unknown[]) => useStore.setState({ data: { ...emptyData(), tasks, ...(taskSeries ? { taskSeries: taskSeries as never } : {}) }, history: [], toast: null });
 const tk = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id)!;
-const yOf = (minute: number) => (minute - 360) * 1.4;
+const yOf = (minute: number) => minute * 1.4;
 const renderLich = (url: string) => {
   Object.defineProperty(window, 'matchMedia', { writable: true, value: (q: string) => ({ matches: false, media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {}, onchange: null, dispatchEvent: () => false }) });
   return render(

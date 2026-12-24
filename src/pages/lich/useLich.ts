@@ -128,8 +128,6 @@ export function useLich() {
   useEffect(() => {
     if (linkedDay) setSelDay(linkedDay);
   }, [linkedDay, linkedTask]);
-  const [early, setEarly] = useState(false);
-  const [late, setLate] = useState(false);
   const [trayOpen, setTrayOpen] = useState(true);
   const [selId, setSelId] = useState<string | null>(null);
   const [sheet, setSheetState] = useState<LichSheet>(null);
@@ -233,8 +231,8 @@ export function useLich() {
 
   /* ---------- thay đổi ---------- */
   const act = useRef<(typeof actions) | null>(null);
-  const L = useRef({ data, td, now, view, selDay, mobile, days, early, late });
-  L.current = { data, td, now, view, selDay, mobile, days, early, late };
+  const L = useRef({ data, td, now, view, selDay, mobile, days });
+  L.current = { data, td, now, view, selDay, mobile, days };
 
   const setSheet = useCallback((s: LichSheet) => setSheetState(s), []);
   const whenText = (date: IsoDate, start: number) => `${date === todayFn() ? 'hôm nay' : WEEKDAY_SHORT[weekday(date)] + ' ' + Number(date.slice(8)) + '/' + Number(date.slice(5, 7))} ${fmtClock(start)}`;
@@ -532,7 +530,6 @@ export function useLich() {
       setView(v, L.current.view === 'm' && v !== 'm');
     },
     setSelDay,
-    toggleFold: (k: 'early' | 'late') => (k === 'early' ? setEarly((v) => !v) : setLate((v) => !v)),
     setTrayOpen,
     closeDraft,
     setDraftPreview,
@@ -551,9 +548,9 @@ export function useLich() {
   /* ---------- kéo thả ---------- */
   const scrollEl = useCallback(() => document.querySelector<HTMLElement>('.pg-lich .gScroll, .pg-lich .gm'), []);
   const compute = (item: DragItem, p: DragPoint): Pv | null => {
-    const { data: d, view: v, mobile: mb, early: er } = L.current;
+    const { data: d, view: v, mobile: mb } = L.current;
     const els = document.elementsFromPoint(p.x, p.y);
-    // trỏ vào dải thu gọn giờ sớm, giờ khuya ở hai đầu lưới thì tính là cột ngày ngay trên hoặc dưới nó, lấy giờ sát mép
+    // trỏ ra ngoài cột mà vẫn trong lưới thì tính là cột ngày gần nhất, lấy giờ sát mép
     const trongLuoi = els.some((e) => e.classList?.contains('gScroll'));
     const dung = els.find((e) => e.classList?.contains('col'));
     const col = (dung ??
@@ -569,12 +566,12 @@ export function useLich() {
     const base = { k: item.k, title, color, point: p, hit: [] as Ev[] };
     const minAt = (c: HTMLElement) => {
       const o = c.getBoundingClientRect();
-      return +(c.dataset.from ?? 360) + ((!dung && c === col ? Math.max(o.top, Math.min(o.bottom, p.y)) : p.y) - o.top) / +(c.dataset.ppm ?? 1.25);
+      return +(c.dataset.from ?? 0) + ((!dung && c === col ? Math.max(o.top, Math.min(o.bottom, p.y)) : p.y) - o.top) / +(c.dataset.ppm ?? 1.25);
     };
     const rectOf = (c: HTMLElement, start: number, duration: number) => {
       const r = c.getBoundingClientRect();
       const ppm = +(c.dataset.ppm ?? 1.25);
-      const from = +(c.dataset.from ?? 360);
+      const from = +(c.dataset.from ?? 0);
       return { left: r.left + 3, width: r.width - 6, top: r.top + (start - from) * ppm, height: Math.max(20, duration * ppm - 3) };
     };
     if (item.k === 'mv' || item.k === 'tr') {
@@ -611,7 +608,6 @@ export function useLich() {
     const cell = els.find((e) => (e as HTMLElement).dataset?.goday) as HTMLElement | undefined;
     void v;
     void mb;
-    void er;
     return { ...base, date: cell?.dataset.goday as IsoDate | undefined, start: task?.start, duration: task?.duration, hit: [] };
   };
 
@@ -696,7 +692,7 @@ export function useLich() {
   );
 
   return {
-    mobile, view, days, monthDays, selDay, td, now, data, early, late, trayOpen, selId, sheet, tray, missed, live, next,
+    mobile, view, days, monthDays, selDay, td, now, data, trayOpen, selId, sheet, tray, missed, live, next,
     pv, drag, begin, movedRef, newSlot, newInit, newPreview, closeDraft, setDraftPreview,
     evsOn, blockedOn, labelOf, tasksById, seriesIds, api, keyMove, linkedTask, sp, setSp,
     isRepeat: (t: Task | undefined) => isActiveRepeat(t, seriesIds),

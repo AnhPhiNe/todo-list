@@ -3,7 +3,7 @@ import { Icon } from '../../components/Icon';
 import { EvTip } from './EvTip';
 import { layoutLanesMin } from './lanes';
 import { CAP, type Ev } from '../../lib/calendar';
-import { dayLoad, VIEW_FROM, VIEW_TO } from '../../lib/lichModel';
+import { dayLoad } from '../../lib/lichModel';
 import { fmtClock, fmtDuration, fmtDurationShort, fromIso, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { ppmOf, type Lich } from './useLich';
 
@@ -82,15 +82,13 @@ function gopLan(all: Laid[]): { laid: Laid[]; gop: Array<{ start: number; end: n
 }
 
 function TimeGridBase({ L, liftId }: Props) {
-  const { view, mobile, days, early, late, td, now, selId, api, evsOn, labelOf, tasksById, begin, movedRef, tray, keyMove } = L;
+  const { view, mobile, days, td, now, selId, api, evsOn, labelOf, tasksById, begin, movedRef, tray, keyMove } = L;
   const k = ppmOf(view, mobile);
-  const a = early ? 0 : VIEW_FROM;
-  const b = late ? 1440 : VIEW_TO;
+  const a = 0;
+  const b = 1440;
   const H = (b - a) * k;
   const hours: number[] = [];
   for (let h = Math.ceil(a / 60); h < b / 60; h++) hours.push(h);
-  const hasEarly = days.some((d) => evsOn(d).some((e) => e.start < VIEW_FROM));
-  const hasLate = days.some((d) => evsOn(d).some((e) => e.start + e.duration > VIEW_TO));
   const showNow = days.includes(td) && now >= a && now <= b;
   const compactHead = mobile && (view === 'd' || view === '3');
 
@@ -161,10 +159,6 @@ function TimeGridBase({ L, liftId }: Props) {
             </p>
           </div>
         )}
-        <button type="button" className="fold top" aria-expanded={early} onClick={() => api.toggleFold('early')}>
-          <Icon name={early ? 'chevU' : 'chevD'} />
-          {early ? 'Gập 0:00–6:00' : `0:00–6:00${hasEarly ? ' · có việc' : ''} · mở`}
-        </button>
         <div className="gBody" style={{ height: H }}>
           <div className="gutter">
             {hours.map((h) => (
@@ -316,14 +310,10 @@ function TimeGridBase({ L, liftId }: Props) {
             );
           })}
         </div>
-        <button type="button" className="fold bottom" aria-expanded={late} onClick={() => api.toggleFold('late')}>
-          <Icon name={late ? 'chevD' : 'chevU'} />
-          {late ? 'Gập 23:00–24:00' : `23:00–24:00${hasLate ? ' · có việc' : ''} · mở`}
-        </button>
       </div>
     </div>
   );
 }
 
-const keys: Array<keyof Lich> = ['view', 'mobile', 'days', 'early', 'late', 'td', 'now', 'selId', 'evsOn', 'blockedOn', 'labelOf', 'tray', 'newPreview'];
+const keys: Array<keyof Lich> = ['view', 'mobile', 'days', 'td', 'now', 'selId', 'evsOn', 'blockedOn', 'labelOf', 'tray', 'newPreview'];
 export const TimeGrid = memo(TimeGridBase, (p, n) => p.liftId === n.liftId && keys.every((key) => p.L[key] === n.L[key]));

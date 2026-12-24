@@ -74,13 +74,11 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
       useStore.setState({ data, history: [] });
       useAssistant.getState().clear();
       const chatView = render(<MemoryRouter><AgentChat /></MemoryRouter>);
-      const checkCalendar = async (labels: RegExp[], openFolds = false) => {
+      const checkCalendar = async (labels: RegExp[]) => {
         chatView.unmount();
         await act(async () => { await useStore.persist.rehydrate(); });
         vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
         render(<MemoryRouter initialEntries={['/lich']}><LichPage /></MemoryRouter>);
-        // lưới gập 0:00–6:00 và 23:00–24:00; việc ở đó hiện dấu "có việc" và mở ra mới thấy
-        if (openFolds) for (const fold of screen.getAllByRole('button', { name: /có việc · mở/ })) fireEvent.click(fold);
         for (const label of labels) expect(screen.getAllByLabelText(label)).toHaveLength(1);
       };
       const ask = async (followUp?: string) => {
@@ -159,7 +157,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         expect(eventsOf(useStore.getState().data.tasks, day).map(e => [e.start,e.duration])).toEqual([[995,15],[1410,30]]);
         expect(eventsOf(useStore.getState().data.tasks, '2026-12-11').map(e => e.start)).toEqual([0]);
         await vi.waitFor(() => expect(decisions[0]?.filter(d => d.applied)).toHaveLength(3));
-        await checkCalendar([/^Giờ lẻ, 16:35 đến 16:50/, /^Cuối ngày, 23:30 đến 24:00/, /^Nửa đêm, 0?0:00 đến 0?0:30/], true);
+        await checkCalendar([/^Giờ lẻ, 16:35 đến 16:50/, /^Cuối ngày, 23:30 đến 24:00/, /^Nửa đêm, 0?0:00 đến 0?0:30/]);
         return;
       }
       if (['labelChanged','sameTitle','capacity'].includes(mode)) {

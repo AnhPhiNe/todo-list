@@ -43,8 +43,8 @@ public class MainActivity extends BridgeActivity {
     private volatile boolean trangHien = false;
 
     /**
-     * Màn logo của Android ở lại tới khi màn chờ của Nhịp đã vẽ ở bên dưới, rồi tan dần.
-     * Không giữ thì nó tắt lúc trang còn trống: logo, một nhịp nền trơn, rồi mới tới thuyền. Chờ tối đa 2,5 giây.
+     * Màn khởi động của Android (nền trơn, không logo) ở lại tới khi cảnh mở app của Nhịp đã vẽ ở bên dưới, rồi tan dần.
+     * Không giữ thì nó tắt lúc trang còn trống và màn hình chớp một nhịp. Chờ tối đa 2,5 giây.
      */
     private void manLogo() {
         SplashScreen man = SplashScreen.installSplashScreen(this);

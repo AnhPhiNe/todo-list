@@ -76,9 +76,9 @@ describe('Lịch (dùng chung)', () => {
     load([mk('a', { start: 480, duration: 60 }), mk('t', { title: 'Đọc chương 4', status: 'inbox', date: undefined, start: undefined, duration: 30 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    // chạm vào chỗ trống của cột lúc 9:00 (jsdom: top = 0, ppm 1.4, mốc 6:00 → y = 252)
+    // chạm vào chỗ trống của cột lúc 9:00 (jsdom: top = 0, ppm 1.4, mốc 0:00 → y = 756)
     const col = document.querySelector<HTMLElement>(`.col[data-day="${TOMORROW()}"]`)!;
-    fireEvent.click(col, { clientY: 253 });
+    fireEvent.click(col, { clientY: 757 });
     expect(document.querySelector('.free')).toBeNull();
     const dlg = screen.getByRole('dialog');
     await user.click(within(dlg).getByRole('button', { name: /Đọc chương 4/ }));
@@ -97,15 +97,14 @@ describe('Lịch (dùng chung)', () => {
     expect(useStore.getState().data.tasks.some((t) => t.date !== TOMORROW())).toBe(true);
   });
 
-  it('giờ khuya gập sẵn, mở ra khi bấm; việc 23:00 hiện nhãn có việc', async () => {
-    load([mk('n', { start: 1400, duration: 30 })]);
-    const user = userEvent.setup();
+  it('lưới luôn hiện đủ 0 đến 24 giờ, không có nút gập', () => {
+    load([mk('n', { title: 'Đọc khuya', start: 1400, duration: 30 }), mk('s', { title: 'Dậy sớm', start: 120, duration: 30 })]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    const late = screen.getByRole('button', { name: /23:00–24:00/ });
-    expect(late).toHaveAttribute('aria-expanded', 'false');
-    expect(late).toHaveTextContent('có việc');
-    await user.click(late);
-    expect(late).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('0:00')).toBeInTheDocument();
+    expect(screen.getByText('23:00')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Đọc khuya/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Dậy sớm/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /23:00–24:00|0:00–6:00/ })).not.toBeInTheDocument();
   });
 
   it('việc lặp: kéo hoặc phím hỏi phạm vi trước khi dời; Hủy giữ nguyên', async () => {
@@ -177,7 +176,7 @@ describe('Lịch (dùng chung)', () => {
     const y = addDays(today(), -1);
     load([mk('p', { date: y, start: 480, duration: 60 })]);
     renderLich(`/lich?v=d&date=${y}`);
-    fireEvent.click(document.querySelector<HTMLElement>(`.col[data-day="${y}"]`)!, { clientY: 253 });
+    fireEvent.click(document.querySelector<HTMLElement>(`.col[data-day="${y}"]`)!, { clientY: 757 });
     expect(screen.queryByText(/^Có /)).toBeNull();
     expect(screen.getByRole('dialog', { name: 'Thêm việc' })).toBeInTheDocument();
   });

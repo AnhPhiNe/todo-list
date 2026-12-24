@@ -297,7 +297,12 @@ export function LichView() {
     const id = requestAnimationFrame(() => {
       const box = document.querySelector<HTMLElement>('.pg-lich .gScroll');
       const n = document.querySelector<HTMLElement>('.pg-lich .nowLine') ?? document.querySelector<HTMLElement>('.pg-lich .ev:not(.done)');
-      if (!box || !n) return;
+      if (!box) return;
+      // ngày chưa có gì: mở từ khoảng 6 giờ sáng, muốn xem khuya thì vuốt lên
+      if (!n) {
+        box.scrollTop = box.scrollHeight * (5.75 / 24);
+        return;
+      }
       box.scrollTop = Math.max(0, n.getBoundingClientRect().top - box.getBoundingClientRect().top + box.scrollTop - box.clientHeight * 0.3);
     });
     scrolled.current = true;

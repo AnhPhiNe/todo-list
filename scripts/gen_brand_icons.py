@@ -79,23 +79,9 @@ def shortcut(kind: str) -> str:
     )
 
 
-def splash_html(w: int, h: int) -> str:
-    """Cả màn hình là hoàng hôn trên hồ, chữ N đứng giữa: khớp biểu tượng vừa chạm."""
-    unit = 200  # bề ngang màn hình bằng 200 đơn vị vẽ, chữ N chiếm một nửa
-    tall = unit * h / w
-    top = 46 - tall * 0.44  # chữ N hơi cao hơn giữa màn hình
-    svg = (
-        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="-50 {top} {unit} {tall}"><defs>'
-        + grad("t", [(0, "#1a1a4b"), (0.45, "#4a3478"), (0.8, "#a9557f"), (1, "#f6a878")], y1=top, y2=60)
-        + grad("n", [(0, "#40388a"), (0.4, "#1f2156"), (1, "#10133a")], y1=57, y2=top + tall)
-        + f'<clipPath id="w"><path d="{WATER}"/></clipPath></defs>'
-        + f'<rect x="-50" y="{top}" width="{unit}" height="{tall}" fill="url(#t)"/>'
-        + f'<rect x="-50" y="80" width="{unit}" height="{tall}" fill="url(#n)"/><path d="{WATER.replace("170", "81")}" fill="url(#n)"/>'
-        + LETTER
-        + '<text x="50" y="121" text-anchor="middle" font-family="Newsreader, Georgia, serif" font-size="27" fill="#fff6e8">Nhịp</text></svg>'
-    )
-    font = '<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,400&display=block" rel="stylesheet">'
-    return f'{font}<body style="margin:0"><div style="width:{w}px;height:{h}px">{svg}</div>'
+def splash(w: int, h: int, name: str) -> None:
+    """Ảnh khởi động iPhone: nền trời trơn, không logo, để vào thẳng cảnh mặt trời hoặc trăng. Cùng màu với màn khởi động Android."""
+    Image.new("RGB", (w, h), "#101A38").save(PUBLIC / name, optimize=True)
 
 
 def main() -> None:
@@ -130,7 +116,7 @@ def main() -> None:
         for kind in SHORTCUTS:
             icon(shortcut(kind), 96, f"shortcuts/{kind}-96.png")
         for w, h in SPLASH:
-            save(splash_html(w, h), w, h, f"splash/splash-{w}x{h}.png")
+            splash(w, h, f"splash/splash-{w}x{h}.png")
         browser.close()
 
 
