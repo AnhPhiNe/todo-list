@@ -22,6 +22,7 @@ from app.budget import (
     provider_error_code,
     provider_out_of_funds,
     step_reserve_micros,
+    turn_micros,
     used_micros,
 )
 from app.config import Settings
@@ -200,7 +201,7 @@ def _ticket(request_id: str = REQUEST_ID) -> TurnTicket:
 
 
 def _meter(ticket: TurnTicket) -> TurnMeter:
-    return TurnMeter(main._extender(ticket, step_reserve_micros(main.settings)))
+    return TurnMeter(main._extender(ticket), main.settings)
 
 
 async def _drain(gen) -> list[tuple[str, dict]]:
@@ -466,7 +467,7 @@ async def test_bi_tu_choi_thi_goi_lai_mot_lan_va_van_la_mot_buoc(monkeypatch, er
                 raise queue.pop(0)
             return AIMessage("xong", usage_metadata=U1)
 
-    async def extend() -> bool:
+    async def extend(_extra: int) -> bool:
         extended.append(1)
         return True
 
@@ -555,7 +556,8 @@ async def test_error_at_step_three_charges_measured_steps_plus_one_worst_case(pr
     assert next(d for ev, d in events if ev == "error")["code"] == "agent_error"
     # Trước đây sổ ghi 3 * STEP; giờ chỉ bước 3 (đã gửi, chưa đo) bị tính mức xấu nhất.
     assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2 + STEP, "refund": True, "model_calls": 3, "usage": USAGE_2}]
-    assert ledger.extends == [(REQUEST_ID, STEP)] * 3  # mỗi bước xin sẵn dự trù cho bước sau
+    # bước đã đo chỉ giữ chi phí thật, không cộng dồn mức xấu nhất
+    assert [extra for _, extra in ledger.extends] == [STEP, MEASURED_1, MEASURED_2 - MEASURED_1]
     # Lỗi phía máy chủ: client nhận số lượt đã hoàn.
     assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
 
@@ -676,7 +678,7 @@ async def test_next_step_budget_is_requested_while_the_model_is_still_thinking()
     """Lời xin mất 0,2 giây chạy cùng lúc với bước đang chạy 0,2 giây: bước sau không phải chờ thêm."""
     asked = 0
 
-    async def slow_extend() -> bool:
+    async def slow_extend(_extra: int) -> bool:
         nonlocal asked
         asked += 1
         await asyncio.sleep(0.2)
@@ -692,7 +694,7 @@ async def test_next_step_budget_is_requested_while_the_model_is_still_thinking()
 
 
 async def test_unused_rejection_does_not_mark_the_turn_as_stopped():
-    async def no() -> bool:
+    async def no(_extra: int) -> bool:
         return False
 
     meter = TurnMeter(no)
@@ -730,3 +732,36 @@ async def test_answer_is_sent_before_settling_and_settling_survives_a_disconnect
             break
     await gen.aclose()  # người dùng đóng app ngay khi thấy câu trả lời: sổ vẫn phải khép
     assert done == ["settled"]
+
+
+async def test_luot_dai_khong_cong_don_muc_xau_nhat_va_khong_vuot_khoan_da_giu(priced):
+    """Mười bước đều đo được: giữ khoảng hai bước chứ không phải mười một, và luôn đủ cho mức xấu nhất của bước đang chạy."""
+    held = STEP  # reserve_turn giữ sẵn một bước
+
+    async def extend(extra: int) -> bool:
+        nonlocal held
+        held += extra
+        return True
+
+    meter = TurnMeter(extend, priced)
+    for _ in range(10):
+        assert await meter.before_model_call()
+        await asyncio.sleep(0)
+        assert held >= turn_micros(priced, meter)
+        meter.record_result(AIMessage("x", usage_metadata=U1))
+    await meter.close()
+    assert held <= 2 * STEP + 9 * MEASURED_1
+
+
+async def test_bi_tu_choi_xin_them_thi_khong_tinh_la_da_giu(priced):
+    asked: list[int] = []
+
+    async def extend(extra: int) -> bool:
+        asked.append(extra)
+        return len(asked) > 1
+
+    meter = TurnMeter(extend, priced)
+    assert await meter.before_model_call()
+    await asyncio.sleep(0)
+    assert not await meter.before_model_call()
+    assert asked == [STEP] and meter._held == STEP

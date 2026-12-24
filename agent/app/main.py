@@ -260,6 +260,7 @@ def build_agent_graph(model: Any) -> Any:
         MeteredModel(model),
         max_steps=settings.max_steps,
         max_input_bytes=settings.max_model_input_bytes,
+        max_output_tokens=settings.max_model_output_tokens,
     )
 
 
@@ -702,7 +703,7 @@ async def chat(request: Request, body: ChatRequest):
         "decisions": None,
         "deadline": time.monotonic() + MODEL_DEADLINE_S,
     }
-    meter = TurnMeter(_extender(ticket, step_micros) if ticket else None)
+    meter = TurnMeter(_extender(ticket), settings) if ticket else TurnMeter()
     entered: list[bool] = [False]
 
     async def _cleanup_unstarted() -> None:
@@ -727,11 +728,11 @@ async def chat(request: Request, body: ChatRequest):
     )
 
 
-def _extender(ticket: TurnTicket, step_micros: int) -> Callable[[], Awaitable[bool]]:
-    """Gia hạn dự trù thêm một bước cho lượt; tra `extend_turn` lúc gọi để kiểm thử thay được."""
+def _extender(ticket: TurnTicket) -> Callable[[int], Awaitable[bool]]:
+    """Gia hạn dự trù cho lượt; tra `extend_turn` lúc gọi để kiểm thử thay được."""
 
-    async def extend() -> bool:
-        return await extend_turn(ticket, step_micros, settings)
+    async def extend(extra_micros: int) -> bool:
+        return await extend_turn(ticket, extra_micros, settings)
 
     return extend
 

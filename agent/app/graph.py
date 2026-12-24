@@ -22,7 +22,7 @@ from langgraph.types import interrupt
 from .budget import BUDGET_STOP_TEXT, provider_out_of_funds
 from .guard import guard_ops
 from .history import pending_cards, text_of
-from .messages import bound_schemas, compact_history, prompt_messages
+from .messages import DEFAULT_REASONING_CAP, bound_schemas, compact_history, prompt_messages
 from .schemas import Op, Snapshot
 from .tools import (
     Ctx,
@@ -174,6 +174,7 @@ def build_graph(
     max_steps: int = 10,
     checkpointer: Any | None = None,
     max_input_bytes: int = 128_000,
+    max_output_tokens: int = DEFAULT_REASONING_CAP,
     ablate: str | None = None,
 ):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
@@ -191,7 +192,7 @@ def build_graph(
         snap = view(state)
         if ablate != "context":
             turn = compact_history(turn)
-        msgs = prompt_messages(snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes)
+        msgs = prompt_messages(snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes, reasoning_cap=max_output_tokens)
         steps, deadline = state.get("steps", 0) + 1, state.get("deadline")
         left = None if deadline is None else max(0.0, deadline - time.monotonic())
         if steps > 1 and (steps >= max_steps or (left is not None and left < WRAP_UP_S)):

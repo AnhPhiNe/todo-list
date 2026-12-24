@@ -68,7 +68,8 @@ def _ceil(cost: Decimal) -> int:
 
 def step_reserve_micros(settings: Settings) -> int:
     """Dự trù cho một bước model theo trường hợp xấu nhất: đầu vào tối đa tính theo giá cao nhất (chưa đệm hoặc ghi đệm),
-    đầu ra tối đa. Đầu vào bị chặn theo byte (`max_model_input_bytes`, mỗi token ít nhất một byte)."""
+    đầu ra tối đa. Đầu vào bị chặn theo byte (`max_model_input_bytes`, mỗi token ít nhất một byte;
+    suy luận mã hóa tính theo số token tối đa của một lần trả lời)."""
     if settings.agent_fake:
         return 0
     price_in, _, price_out = _prices(settings)
@@ -109,12 +110,17 @@ class TurnMeter:
 
     Từ lần thứ hai, phải có `extend` đồng ý mới gọi model. Lời xin được gửi sẵn khi bước trước bắt đầu (`_ahead`); lượt kết thúc
     mà không cần tới thì khoản thừa tự trả lại lúc đối soát, và lời từ chối không dùng tới thì không tính là dừng
-    vì ngân sách. `model_calls` gồm cả bước đang chạy dở;
+    vì ngân sách. Mỗi lần chỉ xin phần còn thiếu để đủ: chi phí thật của các bước đã đo, cộng mức xấu nhất cho mỗi bước chưa đo
+    và cho bước kế tiếp. Bước đã đo xong vì thế không còn giữ mức xấu nhất, nhiều người hỏi cùng lúc ít chạm trần oan.
+    `model_calls` gồm cả bước đang chạy dở;
     `measured_calls` chỉ gồm các bước đã trả kết quả kèm số token.
     """
 
-    def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None) -> None:
+    def __init__(self, extend: Callable[[int], Awaitable[bool]] | None = None, settings: Settings | None = None) -> None:
+        """`extend` nhận số micro-USD cần xin thêm. Lượt đã giữ sẵn một bước lúc nhận (`reserve_turn`)."""
         self._extend = extend
+        self._settings = settings
+        self._held = step_reserve_micros(settings) if settings else 0
         self._ahead: asyncio.Task[bool] | None = None
         self.model_seconds = self.quota_seconds = 0.0
         self.model_calls = 0
@@ -122,20 +128,31 @@ class TurnMeter:
         self.usage = UsageBreakdown()
         self.budget_stopped = False
 
+    def _need_with_next_step(self) -> int:
+        return turn_micros(self._settings, self) + step_reserve_micros(self._settings) if self._settings else 0
+
+    async def _hold(self, need: int) -> bool:
+        assert self._extend is not None
+        # vẫn hỏi sổ khi không thiếu đồng nào: chủ dự án có thể vừa tắt AI hoặc lượt đã hết hạn
+        if not await self._extend(max(0, need - self._held)):
+            return False
+        self._held = max(self._held, need)
+        return True
+
     async def before_model_call(self) -> bool:
         if self.budget_stopped:
             return False
         if self.model_calls and self._extend is not None:
             start = time.perf_counter()
             ahead, self._ahead = self._ahead, None
-            extended = await (ahead if ahead is not None else self._extend())
+            extended = await (ahead if ahead is not None else self._hold(self._need_with_next_step()))
             self.quota_seconds += time.perf_counter() - start
             if not extended:
                 self.budget_stopped = True
                 return False
         self.model_calls += 1
         if self._extend is not None:
-            self._ahead = asyncio.ensure_future(self._extend())
+            self._ahead = asyncio.ensure_future(self._hold(self._need_with_next_step()))
         return True
 
     async def close(self) -> None:

@@ -201,9 +201,9 @@ def _incomplete_calendar_error(ctx: Ctx, name: str, args: Any) -> dict[str, Any]
     missing = ctx.snap.incomplete_calendar_dates
     if not (ctx.snap.incomplete_calendar or missing):
         return None
-    if name in ("get_calendar", "get_week_load", "propose_week_plan"):
+    if name in ("get_calendar", "get_week_load", "propose_week_plan") or (name == "find_free_slots" and args.date_to):
         try:
-            start = date.fromisoformat(args.date_from)
+            start = date.fromisoformat(args.date if name == "find_free_slots" else args.date_from)
             length = args.days if name == "get_week_load" else (date.fromisoformat(args.date_to) - start).days + 1
             days = [(start + timedelta(days=i)).isoformat() for i in range(min(14, length))]
         except ValueError:

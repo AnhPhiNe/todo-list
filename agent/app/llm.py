@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import contextlib
+import json
 from typing import Any
 
 import httpx
 from langchain_core.messages import AIMessage
 
 from .config import Settings
+from .messages import reasoning_excess
 from .prompts import PROMPT_CACHE_KEY
 
 
@@ -23,8 +26,14 @@ def make_model(
     if bounded:
 
         async def check_payload(request: httpx.Request) -> None:
-            # Đầu vào bị chặn theo byte, khớp dự trù chi phí một bước (budget.step_reserve_micros).
-            if len(await request.aread()) > settings.max_model_input_bytes:
+            # Đầu vào bị chặn theo byte, khớp dự trù chi phí một bước (budget.step_reserve_micros). Suy luận mã hóa tính theo
+            # số token tối đa của nó, cùng cách đếm với messages._fit_messages.
+            body = await request.aread()
+            over = len(body) - settings.max_model_input_bytes
+            if over > 0:
+                with contextlib.suppress(ValueError, AttributeError):
+                    over -= reasoning_excess(json.loads(body).get("input"), settings.max_model_output_tokens)
+            if over > 0:
                 raise ValueError("input_too_large")
 
         limits = {

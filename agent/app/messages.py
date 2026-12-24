@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from functools import partial
 from typing import Any
 
 from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, SystemMessage, ToolMessage
@@ -27,9 +28,36 @@ def _json_bytes(value: Any) -> int:
     return len(json.dumps(value, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
 
 
-def _msg_bytes(message: AnyMessage) -> int:
+# Phần suy luận gửi lại ở dạng mã hóa nặng hơn nhiều số token thật bị tính tiền (đo gpt-6-luna: khoảng 17 byte mỗi token,
+# chia thành nhiều khối chừng 9 KB). Mọi khối của một lần trả lời cộng lại không bao giờ quá trần đầu ra; phần vượt mức đó
+# không tính vào trần đầu vào.
+DEFAULT_REASONING_CAP = 8000
+
+
+def _is_reasoning(block: Any) -> bool:
+    return isinstance(block, dict) and block.get("type") == "reasoning"
+
+
+def reasoning_excess(items: Any, cap: int) -> int:
+    """Số byte suy luận mã hóa vượt quá số token tối đa mà mỗi lần trả lời có thể chứa.
+
+    `items` là nội dung một câu trả lời, hoặc cả danh sách `input` gửi đi: ở đó các lần trả lời cách nhau bằng kết quả
+    công cụ hay câu người dùng, còn suy luận và lời gọi liền nhau thuộc cùng một lần."""
+    if not isinstance(items, list):
+        return 0
+    excess = run = 0
+    for item in [*items, None]:
+        if _is_reasoning(item):
+            run += len(item.get("encrypted_content") or "")
+        elif not (isinstance(item, dict) and item.get("type") == "function_call"):
+            excess += max(0, run - cap)
+            run = 0
+    return excess
+
+
+def _msg_bytes(message: AnyMessage, cap: int = DEFAULT_REASONING_CAP) -> int:
     # kết quả công cụ và tham số lời gọi nằm trong yêu cầu dưới dạng chuỗi JSON
-    size = _json_bytes(message.content) + 128
+    size = _json_bytes(message.content) - reasoning_excess(message.content, cap) + 128
     for call in getattr(message, "tool_calls", []) or []:
         size += _json_bytes({"name": call["name"], "call_id": call["id"], "arguments": json.dumps(call["args"], ensure_ascii=False)}) + 64
     return size
@@ -69,17 +97,26 @@ def _compact_tool_msg(message: ToolMessage, budget: int = 0) -> ToolMessage:
     return best
 
 
+def _drop_reasoning(message: AIMessage) -> AIMessage:
+    """Bỏ khối suy luận. Nhà cung cấp đòi lời gọi có mã phải đi kèm khối suy luận của nó, nên bỏ luôn mã đó (giữ call_id)."""
+    blocks = [{k: v for k, v in b.items() if k != "id"} if isinstance(b, dict) else b for b in message.content if not _is_reasoning(b)]
+    return message.model_copy(update={"content": blocks})
+
+
 def _fit_messages(
     sys_msg: SystemMessage,
     msgs: list[AnyMessage],
     max_input_bytes: int,
     *,
     overhead_bytes: int = _BASE_REQUEST_BYTES,
+    reasoning_cap: int = DEFAULT_REASONING_CAP,
 ) -> list[AnyMessage]:
-    """Bỏ bớt lịch sử cho vừa trần byte đầu vào: lượt cũ trước, rồi rút gọn kết quả công cụ, rồi vòng công cụ cũ."""
+    """Bỏ bớt cho vừa trần đầu vào: lượt cũ, suy luận của bước cũ, kết quả công cụ, vòng công cụ cũ, cuối cùng mới tới
+    suy luận của bước mới nhất. Dữ liệu lịch đã tra quý hơn suy luận cũ nên được giữ lâu hơn."""
+    size_of = partial(_msg_bytes, cap=reasoning_cap)
     out = list(msgs)
-    limit = max_input_bytes - overhead_bytes - _msg_bytes(sys_msg)
-    size = sum(map(_msg_bytes, out))
+    limit = max_input_bytes - overhead_bytes - size_of(sys_msg)
+    size = sum(map(size_of, out))
     if size <= limit:
         return out
 
@@ -88,8 +125,22 @@ def _fit_messages(
         next_human = next((i for i, msg in enumerate(out) if i and isinstance(msg, HumanMessage)), None)
         if next_human is None:
             break
-        size -= sum(map(_msg_bytes, out[:next_human]))
+        size -= sum(map(size_of, out[:next_human]))
         del out[:next_human]
+
+    def shed_reasoning(indexes: list[int]) -> None:
+        nonlocal size
+        for i in indexes:
+            if size <= limit:
+                return
+            msg = out[i]
+            if isinstance(msg, AIMessage) and isinstance(msg.content, list) and any(map(_is_reasoning, msg.content)):
+                slim = _drop_reasoning(msg)
+                size += size_of(slim) - size_of(msg)
+                out[i] = slim
+
+    rounds = [i for i, msg in enumerate(out) if isinstance(msg, AIMessage)]
+    shed_reasoning(rounds[:-1])
 
     tail = len(out)
     while tail and isinstance(out[tail - 1], ToolMessage):
@@ -99,11 +150,11 @@ def _fit_messages(
             break
         if not isinstance(msg, ToolMessage):
             continue
-        old_size = _msg_bytes(msg)
+        old_size = size_of(msg)
         # ưu tiên giữ kết quả mới nhất; phần được phép là chỗ còn lại sau mọi tin nhắn khác
         allowance = max(0, limit - (size - old_size)) if i >= tail else 0
         compact = _compact_tool_msg(msg, allowance)
-        saved = old_size - _msg_bytes(compact)
+        saved = old_size - size_of(compact)
         if saved > 0:
             out[i] = compact
             size -= saved
@@ -116,8 +167,9 @@ def _fit_messages(
             end += 1
         if end == len(out):
             break
-        size -= sum(map(_msg_bytes, out[1:end]))
+        size -= sum(map(size_of, out[1:end]))
         del out[1:end]
+    shed_reasoning([i for i, msg in enumerate(out) if isinstance(msg, AIMessage)])
     return out
 
 
@@ -147,6 +199,7 @@ def prompt_messages(
     max_steps: int = DEFAULT_MAX_STEPS,
     max_input_bytes: int = 128_000,
     extra_bytes: int = 0,
+    reasoning_cap: int = DEFAULT_REASONING_CAP,
 ) -> list[AnyMessage]:
     """Danh sách message gửi mô hình, xếp để tiền tố trúng đệm prompt của OpenAI (đệm theo tiền tố chính xác).
 
@@ -170,7 +223,8 @@ def prompt_messages(
         ]
     )
     ctx_msg = SystemMessage(context_prompt(snap))
-    out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=_BASE_REQUEST_BYTES + extra_bytes + _msg_bytes(ctx_msg))
+    overhead = _BASE_REQUEST_BYTES + extra_bytes + _msg_bytes(ctx_msg)
+    out = _fit_messages(sys_msg, list(messages), max_input_bytes, overhead_bytes=overhead, reasoning_cap=reasoning_cap)
     at = next((i for i in range(len(out) - 1, -1, -1) if isinstance(out[i], HumanMessage)), len(out))
     return [sys_msg, *out[:at], ctx_msg, *out[at:]]
 

@@ -80,12 +80,19 @@ class GetCalendarArgs(BaseModel):
     date_to: str = Field(description="YYYY-MM-DD, cách date_from tối đa 13 ngày")
 
 
+MAX_SLOT_DAYS = 14
+
+
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày, đã né việc, luật đã nhớ và các đề xuất của lượt này. Dùng cho việc mới
-    hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng propose_week_plan."""
+    """Tìm giờ trống trong một ngày, hoặc mọi ngày từ date tới date_to trong một lần gọi; đã né việc, luật đã nhớ và các đề xuất
+    của lượt này. Dùng cho việc mới hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng
+    propose_week_plan."""
 
     label_id: str | None = Field(None, description="nhãn của việc cần xếp: luật đã nhớ theo nhãn được áp")
     date: str = Field(description="YYYY-MM-DD")
+    date_to: str | None = Field(
+        None, description=f"ngày cuối YYYY-MM-DD khi xem nhiều ngày, tối đa {MAX_SLOT_DAYS} ngày; duration khi đó là của việc ngắn nhất"
+    )
     duration: Duration = Field(description=DURATION_DESC)
     period: Period | None = Field(None, description=PERIOD_FIELD_DESC)
     earliest: Clock | None = Field(None, description=f"{CLOCK_DESC}; sớm nhất {fmt_clock(GRID_START)}")
@@ -340,8 +347,39 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
     return {"days": days}
 
 
+def _free_slots_by_day(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
+    """Khoảng trống của từng ngày trong khung thường (hay buổi, khung người dùng nói), để ghép nhiều việc mới một lần."""
+    try:
+        first, last = date.fromisoformat(a.date), date.fromisoformat(a.date_to or a.date)
+    except ValueError:
+        return tool_error("INVALID_ARGUMENT", "Ngày không hợp lệ, dùng YYYY-MM-DD.")
+    if last < first or last < ctx.today:
+        return tool_error("INVALID_ARGUMENT", "date_to phải từ date trở đi và chưa qua.")
+    if (last - first).days >= MAX_SLOT_DAYS:
+        return tool_error("INVALID_ARGUMENT", f"Tối đa {MAX_SLOT_DAYS} ngày mỗi lần gọi.")
+    window = (
+        {}
+        if a.period
+        else {
+            "earliest": DEFAULT_EARLIEST if a.earliest is None else a.earliest,
+            "latest": DAY_END if a.latest is None else a.latest,
+        }
+    )
+    days = []
+    for i in range((last - first).days + 1):
+        d = (first + timedelta(days=i)).isoformat()
+        if d < ctx.snap.today:
+            continue
+        found = find_free_slots_tool(ctx, a.model_copy(update={"date": d, "date_to": None, **window}))
+        day = {"date": d, "day": found["day"], "free_slots": [f"{s['from']}–{s['to']}" for s in found["free_slots"]]}
+        days.append(day | {k: found[k] for k in ("note", "memory_rules_applied", "day_off") if found.get(k)})
+    return {"days": days}
+
+
 def find_free_slots_tool(ctx: Ctx, a: FindFreeSlotsArgs) -> dict[str, Any]:
-    """Giờ trống của một ngày, kèm vài giờ gợi ý theo giờ ưu tiên và giờ vàng."""
+    """Giờ trống của một ngày, kèm vài giờ gợi ý theo giờ ưu tiên và giờ vàng. Có date_to thì trả khoảng trống từng ngày."""
+    if a.date_to and a.date_to != a.date:
+        return _free_slots_by_day(ctx, a)
     try:
         d = date.fromisoformat(a.date)
     except ValueError:

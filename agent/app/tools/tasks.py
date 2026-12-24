@@ -288,9 +288,10 @@ def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
 
 # Không chặn: bản nháp vẫn còn, mô hình đọc câu người dùng rồi tự quyết việc nào được nói tới.
 SIMILAR_NOTE = (
-    "Đã có việc tên gần giống. Câu không nói 'thêm', 'tạo' hay 'việc mới' (chỉ nói làm việc đó lúc nào) là nói về việc đã có: "
-    "withdraw_pending {op} rồi propose_schedule với id của nó, giữ thời lượng của nó trừ khi họ nói khác. Họ nói thêm việc, hoặc rõ là "
-    "việc khác, thì giữ nguyên bản nháp, không hỏi."
+    "Đã có việc tên gần giống; so nghĩa hai việc. CÙNG một việc chỉ gọi khác tên hay gọi tắt, và họ không nói thêm việc mới: "
+    "withdraw_pending {op} rồi propose_schedule với id của nó, giữ thời lượng của nó trừ khi họ nói khác. Hai việc KHÁC nhau "
+    "(chuẩn bị, hẹn hay mua đồ cho một việc khác với chính việc đó) hoặc không chắc: giữ nguyên bản nháp, không hỏi, "
+    "nhắc một câu rằng đang có việc gần giống, kèm tên."
 )
 
 

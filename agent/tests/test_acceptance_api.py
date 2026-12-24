@@ -113,3 +113,4 @@ def test_main_builds_the_graph_with_the_flags_production_needs(monkeypatch):
     main.build_agent_graph(ScriptedModel([]))
     assert "require_final_plan" not in seen and "require_intent" not in seen
     assert seen["max_steps"] == main.settings.max_steps and seen["max_input_bytes"] == main.settings.max_model_input_bytes
+    assert seen["max_output_tokens"] == main.settings.max_model_output_tokens
