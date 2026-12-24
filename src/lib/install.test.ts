@@ -47,6 +47,10 @@ describe('installOffer', () => {
     expect(installOffer({ ...BASE, ios: true })).toBe('ios');
     expect(installOffer({ ...BASE, canPrompt: true })).toBe('prompt');
     expect(installOffer(BASE)).toBe('none');
+    // Android: tải app, kể cả khi trình duyệt cho cài kiểu web; trong Threads thì vẫn nhắc mở trình duyệt trước
+    expect(installOffer({ ...BASE, apk: true, canPrompt: true })).toBe('apk');
+    expect(installOffer({ ...BASE, apk: true, inApp: true })).toBe('inapp');
+    expect(installOffer({ ...BASE, apk: true, standalone: true })).toBe('none');
   });
 });
 

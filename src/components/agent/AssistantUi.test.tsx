@@ -171,8 +171,8 @@ describe('Màn Bật Trợ lý', () => {
     expect(container.querySelector('.tro-me')).toHaveTextContent('Mai 9h nộp hồ sơ, tối học guitar 1 tiếng');
     fireEvent.click(screen.getByRole('button', { name: 'Ghi nhớ' }));
     expect(container.querySelector('.tro-me')).toHaveTextContent('Từ giờ đừng xếp việc sau 21h');
-    expect(screen.getByText('Bạn duyệt thì lịch mới đổi')).toBeInTheDocument();
-    expect(screen.getByText('Miễn phí 3 lượt mỗi ngày')).toBeInTheDocument();
+    expect(screen.getByText(/Bạn đồng ý thì lịch mới đổi/)).toBeInTheDocument();
+    expect(screen.getByText(/Miễn phí 3 lượt mỗi ngày/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Bật Trợ lý' })).toBeInTheDocument();
     const details = container.querySelector('details') as HTMLDetailsElement;
     expect(details.open).toBe(false);

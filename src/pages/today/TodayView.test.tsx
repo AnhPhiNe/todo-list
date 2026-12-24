@@ -127,14 +127,14 @@ describe('Hôm nay (điện thoại) · Khép lại hôm nay gọn', () => {
 });
 
 describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
-  it('bấm Xong: việc kế tiếp nổi lên, thanh "Xong · tên việc  Hoàn tác" thay thông báo, chặn chạm lặp, Hoàn tác trả lại', () => {
+  it('bấm Xong: việc kế tiếp nổi lên, thanh "tên việc, Đã xong, Hoàn tác" thay thông báo, chặn chạm lặp, Hoàn tác trả lại', () => {
     load({ tasks: [task({ id: 'a', title: 'Việc một', start: 880, duration: 60 }), task({ id: 'b', title: 'Việc hai', start: 1000 })] });
     mount();
     fireEvent.click(screen.getByRole('button', { name: /^Xong$/ }));
     expect(data().tasks.find((t) => t.id === 'a')?.status).toBe('done');
     expect(useStore.getState().toast).toBeNull();
     const bar = screen.getByRole('status');
-    expect(bar).toHaveTextContent('Xong·Việc một');
+    expect(bar).toHaveTextContent('Việc mộtĐã xong');
     expect(screen.getByRole('button', { name: 'Sửa việc Việc hai' })).toBeInTheDocument();
     // nút Xong của việc mới nằm đúng chỗ ngón tay: chạm lặp trong 0,7 giây bị bỏ qua
     fireEvent.click(screen.getAllByRole('button', { name: /^Xong$/ })[0]);

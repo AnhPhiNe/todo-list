@@ -1,5 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Icon } from '../Icon';
 import { GoogleMark } from '../AuthModal';
 import { FREE_DAILY_TURNS, useAuth } from '../../store/auth';
 import { InAppBrowserNotice } from '../InAppBrowserNotice';
@@ -49,16 +48,11 @@ function GioiThieu({ nut, phu }: { nut: ReactNode; phu?: ReactNode }) {
       </div>
       <div className="tro-gt-cuoi">
         {nut}
-        <ul>
-          <li>
-            <Icon name="check" size={18} />
-            Bạn duyệt thì lịch mới đổi
-          </li>
-          <li>
-            <Icon name="check" size={18} />
-            Miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày
-          </li>
-        </ul>
+        <p>
+          Miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày.
+          <br />
+          Bạn đồng ý thì lịch mới đổi.
+        </p>
         {phu}
       </div>
     </div>

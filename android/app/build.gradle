@@ -40,8 +40,8 @@ android {
     buildTypes {
         release {
             if (tepKhoa.exists()) signingConfig signingConfigs.release
-            minifyEnabled true
-            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+            // không rút gọn mã: bản phát hành chạy đúng phần Android đã thử trên máy thật
+            minifyEnabled false
         }
     }
 }

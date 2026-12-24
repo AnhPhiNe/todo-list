@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HuyHieu, HuyHieuTen } from '../../components/hang/HuyHieu';
+import { GoogleMark } from '../../components/AuthModal';
 import { Icon } from '../../components/Icon';
+import { HANG } from '../../lib/hang';
 import { BANG, conNgay, conVuot, diem, type HangBang, type LoaiBang } from '../../lib/xepHang';
 import { useAuth } from '../../store/auth';
 import { useStore } from '../../store/store';
@@ -111,9 +113,24 @@ export function XepHangPage() {
           </div>
           <div ref={ds} className="xh-ds" id="xh-ds" role="tabpanel" aria-labelledby={`xh-t-${loai}`}>
             {!vao ? (
-              <Trong ten="Xem ai đang học chăm nhất" chu="Đăng nhập để xem bảng. Bạn chỉ có tên trên bảng khi tự bấm Tham gia.">
-                <Button onClick={openAuth}>Đăng nhập</Button>
-              </Trong>
+              <div className="xh-moi">
+                <b>Xem ai đang học chăm nhất</b>
+                <p>Học càng nhiều, hạng càng cao.</p>
+                <ol aria-label="Tám hạng, từ thấp tới cao">
+                  {HANG.map((h, k) => (
+                    <li key={h.ten}>
+                      <HuyHieu b={k} co={64} />
+                      {h.ten}
+                      <small>{h.gio ? `${h.gio.toLocaleString('vi-VN')} giờ` : 'Bắt đầu'}</small>
+                    </li>
+                  ))}
+                </ol>
+                <Button onClick={openAuth}>
+                  <GoogleMark />
+                  Đăng nhập để xem bảng
+                </Button>
+                <small>Tên bạn chỉ hiện khi bạn bấm Tham gia.</small>
+              </div>
             ) : tai === 'chuaMo' ? (
               <Trong ten="Bảng xếp hạng chưa mở" chu="Phần này đang được chuẩn bị. Bạn quay lại sau nhé." />
             ) : !b ? (

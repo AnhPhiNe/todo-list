@@ -10,7 +10,7 @@ import { join } from 'node:path';
 const [ra, kieu] = process.argv.slice(2);
 const vaoApk = kieu === '--app';
 // chỉ trình duyệt mới cần
-const THUA = ['splash', 'screenshots', 'shortcuts', 'og-image.jpg', 'robots.txt', 'sw.js', 'asset-manifest.json', 'manifest.webmanifest'];
+const THUA = ['splash', 'screenshots', 'shortcuts', 'og-image.jpg', 'robots.txt', 'sw.js', 'asset-manifest.json', 'manifest.webmanifest', '.well-known', 'tai'];
 
 const js = readdirSync(join(ra, 'assets')).filter((f) => f.endsWith('.js')).map((f) => readFileSync(join(ra, 'assets', f), 'utf8')).join('');
 const thieu = [

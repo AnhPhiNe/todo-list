@@ -143,31 +143,50 @@ export function StatsPage() {
   );
 }
 
+/** Cột mẫu cho màn chưa có dữ liệu: T2 tới CN, phút tập trung. */
+const MAU_TUAN = [['T2', 50], ['T3', 80], ['T4', 35], ['T5', 95], ['T6', 60], ['T7', 25], ['CN', 45]] as const;
+
+/** Chưa có dữ liệu: nói ngắn phải làm gì, bên cạnh là hình mẫu để biết trang này sẽ cho xem gì. */
 function Empty() {
   return (
     <div className="vEmpty">
-      <h2>Chưa có gì để nhìn lại</h2>
-      <p>Khi bạn xong một việc hoặc bắt đầu một phiên tập trung, mọi thứ sẽ hiện ở đây. Chưa có gì cũng không sao, cứ bắt đầu từ việc nhỏ nhất.</p>
-      <ul className="vRows">
-        <li>
-          <Link className="vRow" to="/hop-viec">
-            <span className="tx">
-              <b>Mở Hộp việc</b>
-              <small>Ghi những việc cần làm</small>
-            </span>
-            {IC.next}
+      <div>
+        <h2>Chưa có gì để nhìn lại</h2>
+        <p>Xong một việc hoặc học một phiên là có ngay.</p>
+        <div className="vEmpty-nut">
+          <Link className="u-btn u-btn--primary" to="/tap-trung">
+            Học 25 phút
           </Link>
-        </li>
-        <li>
-          <Link className="vRow" to="/tap-trung">
-            <span className="tx">
-              <b>Bắt đầu một phiên tập trung</b>
-              <small>25 phút là đủ để khởi động</small>
-            </span>
-            {IC.next}
+          <Link className="u-btn vEmpty-phu" to="/hop-viec">
+            Mở Hộp việc
           </Link>
-        </li>
-      </ul>
+        </div>
+      </div>
+      <figure aria-label="Hình mẫu: một tuần trông thế nào khi đã có dữ liệu">
+        <figcaption>Ví dụ một tuần của bạn</figcaption>
+        <dl>
+          <div>
+            <dt>Tập trung</dt>
+            <dd>6g30</dd>
+          </div>
+          <div>
+            <dt>Việc xong</dt>
+            <dd>14</dd>
+          </div>
+          <div>
+            <dt>Thói quen</dt>
+            <dd>9/12</dd>
+          </div>
+        </dl>
+        <ol aria-hidden="true">
+          {MAU_TUAN.map(([thu, phut], i) => (
+            <li key={thu} style={{ animationDelay: `${i * 60}ms` }}>
+              <i style={{ height: `${phut}%` }} />
+              {thu}
+            </li>
+          ))}
+        </ol>
+      </figure>
     </div>
   );
 }

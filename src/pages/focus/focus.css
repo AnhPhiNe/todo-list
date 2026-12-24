@@ -57,12 +57,20 @@
 .fcv-tiles .t:disabled{opacity:.55;cursor:default}
 
 /* đáy màn: đang chạy thì hàng nút, còn lại là Âm thanh nền, Tùy chọn và Hôm nay */
-.fcv-mini{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px;margin-top:auto}
+.fcv-day{display:flex;flex-flow:row-reverse wrap;align-items:center;justify-content:center;gap:0 26px;width:100%;margin-top:auto}
+.fcv-mini{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}
+/* việc sắp tới: một chạm là chọn việc đó cho phiên */
+.fcv-ke{display:flex;align-items:center;gap:8px;max-width:min(100%,520px);min-height:44px;margin-top:4px;padding:0 8px;border:0;background:none;color:#fff;font:16px var(--sans);text-shadow:inherit;cursor:pointer}
+.fcv-ke b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.fcv-ke span{flex:none;font-variant-numeric:tabular-nums}
+.fcv-ke .i{flex:none;width:16px;height:16px}
+.fcv-ke:hover{color:var(--acc)}
+.fcv-ke:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
 .fcv-tiles .t.them{justify-content:center;min-width:48px;padding:0 12px}
 .fcv-tiles .t svg{width:18px;height:18px}
 .fcv-trow.go .i{opacity:1}
 .fcv-trow.go:disabled{opacity:.5;cursor:default}
-.fcv-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 28px;width:100%;font-size:15.5px}
+.fcv-info{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:0 26px;font-size:15.5px}
 .fcv-info .ln{display:flex;align-items:center;gap:10px;min-height:44px;max-width:320px;padding:0;border:0;background:none;color:#fff;font:inherit;text-decoration:none;text-shadow:inherit;cursor:pointer}
 .fcv-info .ln .k{flex:none}
 .fcv-info .ln .v{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -77,7 +85,7 @@
 .sess .num{font-variant-numeric:tabular-nums}
 .sess-empty{margin:0;padding:8px 0;font-size:15px}
 /* đang chạy: chỉ còn việc, giờ và hàng nút */
-.fcv.act:not(.end,.grace,.over) :is(.fcv-info,.fcv-phase){display:none}
+.fcv.act:not(.end,.grace,.over) :is(.fcv-day,.fcv-phase){display:none}
 .fcv.act.brk:not(.end) .fcv-phase{display:block}
 /* nội dung bảng nhỏ (BangNho): Tùy chọn, Ghi nhanh, Các phiên hôm nay */
 .fcv-trow{display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:6px 0;border:0;border-radius:0;background:none;color:var(--ink);font:inherit;text-align:left;cursor:pointer}
@@ -163,10 +171,6 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
   .fcv-bot{margin-top:4px}
   .fcv-dur{margin-bottom:4px;gap:2px}
   .fcv .fcv-big{min-height:48px}
-  /* màn thấp: nút phụ lên cùng hàng với Bắt đầu, nhường chỗ cho thuyền và đèn */
-  .fcv:not(.act,.end) .fcv-bot{flex-flow:row wrap;justify-content:center;align-content:flex-start;gap:4px 10px}
-  .fcv:not(.act,.end) .fcv-bot>*{flex:none;width:100%}
-  .fcv:not(.act,.end) .fcv-bot>:is(.fcv-ctl,.fcv-mini){width:auto;margin-top:0}
 }
 @media (max-width:900px){
   .fcv{padding:4px 16px calc(92px + env(safe-area-inset-bottom))}
@@ -182,11 +186,11 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
   .fcv-seg button{min-width:50px}
   .fcv .fcv-big{min-width:170px}
   .fcv.end .fcv-ctl{margin-top:auto;gap:2px 8px}
-  .fcv.end :is(.fcv-mini,.fcv-info){display:none}
+  .fcv.end .fcv-day{display:none}
   .fcv-tiles{gap:0;flex-wrap:nowrap}
   .fcv-tiles .t{gap:6px;padding:0 9px;font-size:15px}
   .fcv-tiles .t:not(.them) svg{width:16px;height:16px}
-  .fcv-info .ln.nx{display:none}
+  .fcv-day{flex-direction:column}
   .fcv-snd{left:0;right:0;bottom:calc(84px + env(safe-area-inset-bottom));justify-content:center}
   .fcv-snd input{display:none}
   .fcv.idle .fcv-snd{display:none}
@@ -224,11 +228,6 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 .fcv-ket .u-sheet-h{justify-content:center;text-align:center}
 .fcv-ket .u-sheet-h>button{position:absolute;top:10px;right:10px;background:#0a0a2066;border-radius:12px}
 .fcv-ket:not(.sua)::before{content:'';position:absolute;z-index:-1;inset:0 0 auto;height:132px;border-radius:inherit;background:var(--ket-anh) 50% 60%/cover;-webkit-mask:linear-gradient(#000 55%,#0000);mask:linear-gradient(#000 55%,#0000)}
-:root{--ket-anh:url(/canh/sunset-900.webp)}
-:root[data-canh=dawn]{--ket-anh:url(/canh/dawn-900.webp)}
-:root[data-canh=day]{--ket-anh:url(/canh/day-900.webp)}
-:root[data-canh=rain]{--ket-anh:url(/canh/rain-900.webp)}
-:root[data-canh=night]{--ket-anh:url(/canh/night-900.webp)}
 .fcv-ket .u-sheet-b{align-items:center;gap:12px;font-size:16px;line-height:1.5}
 .fcv-ket p{margin:0;text-wrap:balance}
 .fcv-ket .suag{position:relative;padding:0 2px;border:0;background:none;color:var(--acc);font:600 16px var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
@@ -299,7 +298,7 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 /* điện thoại đang chạy giờ: chữ ở trời, thuyền giữa hồ, nút ở đáy trong tầm ngón cái */
 @media (max-width:900px){
   .fcv.act:not(.end) .fcv-ctl{margin-top:auto;max-width:400px}
-  .fcv.act:not(.end) .fcv-mini{margin-top:0}
+  .fcv.act:not(.end) .fcv-day{margin-top:0}
   /* hết giờ, đếm thêm: chỉ giữ việc cần chọn; Hôm nay và Hạng xem ở hộp hết phiên */
   .fcv:is(.grace,.over):not(.end) :is(.fcv-info,.fcv-amb){display:none}
   .fcv.act:not(.end) .fcv-big{width:100%}

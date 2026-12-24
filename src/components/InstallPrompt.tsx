@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
 import { NhipMark, NhipMarkShapes } from './NhipMark';
 import {
+  APK_LINK,
   currentInstallEnv,
   dismissInstall,
   installOffer,
@@ -179,7 +180,7 @@ export function InstallGuideSheet({ open, onClose, onDone }: { open: boolean; on
  * Khác thẻ mời ở Hôm nay: không chờ lúc thích hợp, không tính "Để sau", và có cách cài tay khi trình duyệt
  * chưa cho hộp cài (Chrome vừa bị từ chối, Samsung Internet, Firefox...).
  */
-export type InstallHelpKind = 'prompt' | 'ios' | 'inapp' | 'manual';
+export type InstallHelpKind = 'prompt' | 'ios' | 'inapp' | 'manual' | 'apk';
 export function useInstallHelpKind(): InstallHelpKind | null {
   const deferred = useInstall((s) => s.deferred);
   const installed = useInstall((s) => s.installed);
@@ -187,6 +188,7 @@ export function useInstallHelpKind(): InstallHelpKind | null {
   if (env.standalone || installed) return null;
   if (env.inApp) return 'inapp';
   if (env.ios) return 'ios';
+  if (env.apk) return 'apk';
   return deferred ? 'prompt' : 'manual';
 }
 
@@ -204,6 +206,7 @@ export function InstallHelpSheet({ kind, onClose }: { kind: Exclude<InstallHelpK
   if (shown === 'ios') {
     return <InstallGuideSheet open={kind === 'ios'} onClose={onClose} onDone={() => { onClose(); dismissInstall(); }} />;
   }
+  if (shown === 'apk') return <TaiAppSheet open={kind === 'apk'} onClose={onClose} />;
   const inApp = shown === 'inapp';
   return createPortal(
     <BottomSheet open={kind === 'manual' || kind === 'inapp'} onClose={onClose} label="Cài Nhịp lên điện thoại">
@@ -257,6 +260,52 @@ export function InstallHelpSheet({ kind, onClose }: { kind: Exclude<InstallHelpK
   );
 }
 
+/** Tải app Android: ba bước và một nút. */
+function TaiAppSheet({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const guest = useAuth((s) => s.configured && !s.user);
+  const openAuth = useAuth((s) => s.openAuthModal);
+  return createPortal(
+    <BottomSheet open={open} onClose={onClose} label="Cài app Nhịp">
+      <div className="m-sheet-body inst-sheet">
+        <div className="m-sheet-head">
+          <h3>Cài app Nhịp</h3>
+          <button type="button" className="m-icon-btn" aria-label="Đóng hướng dẫn" onClick={onClose}>
+            <CloseGlyph />
+          </button>
+        </div>
+        {guest && (
+          <div className="inst-nhac" role="note">
+            <p>Bạn nên đăng nhập trước, để việc đang có ở đây đi theo sang app.</p>
+            <button type="button" onClick={() => { onClose(); openAuth(); }}>
+              Đăng nhập
+            </button>
+          </div>
+        )}
+        <ol className="inst-manual">
+          <li>
+            <b>Bấm Tải app</b>
+            <span>Khoảng 15 MB.</span>
+          </li>
+          <li>
+            <b>Mở tệp vừa tải</b>
+            <span>Máy hỏi có cho trình duyệt cài app không thì chọn Cho phép.</span>
+          </li>
+          <li>
+            <b>Mở Nhịp từ màn hình chính</b>
+            <span>Đăng nhập là thấy lại lịch và việc của bạn.</span>
+          </li>
+        </ol>
+        <div className="inst-sheet-act">
+          <a className="m-btn m-btn--primary" href={APK_LINK} download="Nhip.apk" onClick={dismissInstall}>
+            Tải app
+          </a>
+        </div>
+      </div>
+    </BottomSheet>,
+    document.body,
+  );
+}
+
 /** Có nên mời cài lúc này không, và mời theo cách nào. */
 export function useInstallInvite(busy: boolean) {
   const deferred = useInstall((s) => s.deferred);
@@ -292,7 +341,7 @@ export function MobileInstallCard({ busy }: { busy: boolean }) {
   }
 
   const install = async () => {
-    if (offer === 'ios') {
+    if (offer === 'ios' || offer === 'apk') {
       setGuideOpen(true);
       return;
     }
@@ -312,11 +361,11 @@ export function MobileInstallCard({ busy }: { busy: boolean }) {
           <NhipMark size={48} />
           <div className="inst-txt">
             <b>Cài Nhịp lên điện thoại</b>
-            <span>{offer === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa.' : 'Mở như app, không cần vào trình duyệt.'}</span>
+            <span>{offer === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa.' : offer === 'apk' ? 'Có widget và nhắc việc đúng giờ.' : 'Mở như app, không cần vào trình duyệt.'}</span>
           </div>
           <div className="inst-act">
             <button type="button" className="inst-go" onClick={() => void install()}>
-              {offer === 'ios' ? 'Xem cách cài' : 'Cài Nhịp'}
+              {offer === 'ios' ? 'Xem cách cài' : offer === 'apk' ? 'Tải app' : 'Cài Nhịp'}
             </button>
             <button type="button" className="inst-later" onClick={later}>
               Để sau
@@ -324,6 +373,7 @@ export function MobileInstallCard({ busy }: { busy: boolean }) {
           </div>
         </section>
       )}
+      {offer === 'apk' && <TaiAppSheet open={guideOpen} onClose={() => setGuideOpen(false)} />}
       {offer === 'ios' && (
         <InstallGuideSheet
           open={guideOpen}

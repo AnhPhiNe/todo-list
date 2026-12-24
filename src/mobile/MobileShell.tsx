@@ -212,7 +212,7 @@ export function MobileShell() {
             <NhipMark size={36} />
             <span>
               <b>Cài Nhịp lên điện thoại</b>
-              <small>{installKind === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa' : 'Mở nhanh từ màn hình chính'}</small>
+              <small>{installKind === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa' : installKind === 'apk' ? 'Có widget và nhắc việc đúng giờ' : 'Mở nhanh từ màn hình chính'}</small>
             </span>
             <Icon name="chevR" size={18} />
           </button>

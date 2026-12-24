@@ -11,7 +11,7 @@ import { cauHo, gioCanh } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
 import { focusUrl } from '../../lib/focus';
-import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays } from '../../lib/time';
+import { fmtClock, WEEKDAY_NAME, fromIso, weekday, addDays, fmtDayMonth } from '../../lib/time';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { fmtHm, isLate, isLive } from '../../lib/todayState';
@@ -21,7 +21,7 @@ import { useAuth } from '../../store/auth';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
-import { DoneBar } from './DoneBar';
+import { DoneBar, type LoaiBar } from './DoneBar';
 import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
@@ -116,7 +116,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
   const lockUntil = useRef(0);
   const [ghost, setGhost] = useState<string | null>(null);
   const [workIn, setWorkIn] = useState(false);
-  const [bar, setBar] = useState<{ key: number; lead: string; name: string; hlen: number } | null>(null);
+  const [bar, setBar] = useState<{ key: number; loai: LoaiBar; name: string; sub: string; hlen: number } | null>(null);
   const [closed, setClosed] = useState(false);
   const seq = useRef(0);
   const motion = level !== 'off' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -129,9 +129,9 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
     }, 520);
     return () => clearTimeout(id);
   }, [ghost, workIn]);
-  const showBar = (lead: string, name: string) => {
+  const showBar = (loai: LoaiBar, name: string, sub: string) => {
     useStore.getState().dismissToast();
-    setBar({ key: ++seq.current, lead, name, hlen: useStore.getState().history.length });
+    setBar({ key: ++seq.current, loai, name, sub, hlen: useStore.getState().history.length });
   };
   const undoBar = () => {
     const st = useStore.getState();
@@ -161,7 +161,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
       setPicked(null);
       patchTask(id, { status: 'done' }, 'Xong');
       haptic(14);
-      showBar('Xong', t.title);
+      showBar('xong', t.title, 'Đã xong');
       if (motion && snap) {
         setGhost(snap);
         setWorkIn(true);
@@ -177,7 +177,9 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
     // người dùng đã ghi giờ hay ngày thì giữ đúng như vậy; không thì tìm chỗ trống hôm nay
     const ngay = r.date ?? m.today;
     const at = r.start === undefined && ngay === m.today ? slotToday(st.data.tasks, m.today, m.now, r.duration ?? 30) : null;
-    if (st.addQuickTask(r, ngay, at ?? undefined)) showBar('Đã thêm', r.title);
+    const gio = r.start ?? at ?? undefined;
+    const luc = [ngay === m.today ? 'hôm nay' : ngay === addDays(m.today, 1) ? 'ngày mai' : fmtDayMonth(ngay), gio === undefined ? '' : fmtClock(gio)].filter(Boolean).join(', ');
+    if (st.addQuickTask(r, ngay, at ?? undefined)) showBar('them', r.title, `Đã thêm vào ${luc}`);
   };
   const planToday = () => {
     const st = useStore.getState();
@@ -188,7 +190,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
       return;
     }
     st.change(`Đã xếp ${plan.placed} việc vào hôm nay`, (d) => ({ ...d, tasks: d.tasks.map((t) => (plan.patches.has(t.id) ? { ...t, ...plan.patches.get(t.id) } : t)) }));
-    showBar('Đã xếp', `${plan.placed} việc vào hôm nay${plan.left ? `, ${plan.left} chưa vừa` : ''}`);
+    showBar('them', `Đã xếp ${plan.placed} việc`, plan.left ? `Vào hôm nay, còn ${plan.left} việc chưa vừa` : 'Vào hôm nay');
   };
 
   const openList = (filter: DayFilter = 'all') => {
@@ -373,7 +375,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
             {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}
-            {bar && <DoneBar lead={bar.lead} name={bar.name} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />}
+            {bar && <DoneBar loai={bar.loai} name={bar.name} sub={bar.sub} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />}
           </div>
         </section>
 

@@ -407,7 +407,7 @@ export function FocusView() {
   const stTxt = !run
     ? work === 10 && !custom
       ? 'Chỉ 10 phút thôi. Hết giờ Nhịp hỏi bạn làm tiếp hay nghỉ.'
-      : `Làm ${work} phút${brk > 0 ? `, nghỉ ${brk} phút` : ', không nghỉ'}.`
+      : ''
     : ended
       ? isBrk
         ? `Nghỉ đủ rồi. Làm tiếp ${run.work} phút nhé?`
@@ -624,9 +624,19 @@ export function FocusView() {
               ))}
             </div>
           )}
-          <p className="fcv-st" aria-live="polite">
-            {stTxt}
-          </p>
+          {stTxt && (
+            <p className="fcv-st" aria-live="polite">
+              {stTxt}
+            </p>
+          )}
+          {!run && !stTxt && next && !pick.title && (
+            <button type="button" className="fcv-ke" aria-label={`Tập trung việc tiếp theo: ${next.title}`} onClick={() => pickNext(next)}>
+              <span className="k">Sắp tới</span>
+              <b>{next.title}</b>
+              <span>{fmtClock(next.start as number)}</span>
+              <Icon name="chevR" />
+            </button>
+          )}
         </div>
 
         <div className="fcv-bot">
@@ -731,6 +741,7 @@ export function FocusView() {
             )}
           </div>
 
+          <div className="fcv-day">
           {!dangChay && <div className="fcv-mini">
             {run && (inGrace || overtime) && bangGhi(
               <Button variant="text">
@@ -785,36 +796,19 @@ export function FocusView() {
               )}
             </BangNho>
             {coHang && (
-              <button type="button" className="ln hg" aria-haspopup="dialog" onClick={() => setHangMo(true)}>
+              <button type="button" className="ln hg" aria-haspopup="dialog" title={hang.moi ? undefined : conBaoNhieu(hang)} onClick={() => setHangMo(true)}>
                 <HuyHieu b={hang.b} co={44} />
                 {hang.moi ? (
                   <span className="v">Xem hạng mới: {HANG[hang.b].ten}</span>
                 ) : (
-                  <>
-                    <span className="k">
-                      {HANG[hang.b].ten} <Sao n={hang.sao} />
-                    </span>
-                    <span className="v">{conBaoNhieu(hang)}</span>
-                  </>
+                  <span className="k">
+                    {HANG[hang.b].ten} <Sao n={hang.sao} />
+                  </span>
                 )}
                 <Icon name="chevR" />
               </button>
             )}
-            {next ? (
-              <button type="button" className="ln nx" aria-label={`Tập trung việc tiếp theo: ${next.title}`} aria-disabled={active} onClick={() => pickNext(next)}>
-                <span className="k">Tiếp theo</span>
-                <span className="v">{next.title}</span>
-                <span className="r">{fmtClock(next.start as number)}</span>
-                <Icon name="chevR" />
-              </button>
-            ) : (
-              <Link className="ln nx" to="/lich">
-                <span className="k">Tiếp theo</span>
-                <span className="v">Lịch đã trống</span>
-                <span className="r">Xếp việc</span>
-                <Icon name="chevR" />
-              </Link>
-            )}
+          </div>
           </div>
         </div>
       </div>

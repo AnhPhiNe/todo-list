@@ -215,3 +215,9 @@
 :root [data-ten]::after{content:attr(data-ten);position:absolute;left:8px;bottom:2px;max-width:calc(100% - 16px);overflow:hidden;font:600 15px/1.35 var(--sans);color:#fff;text-overflow:ellipsis;white-space:nowrap;pointer-events:none}
 :root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){display:block!important;width:15px!important;height:15px!important;margin:0!important;fill:none!important;stroke:#1c2350!important;color:#1c2350!important;stroke-width:3!important}
 :root :is(.tf-cols,.lc-labs,.s3 .dtl,.tmLabs,.tm-exp--labels,.lc-chips)>button{animation:none!important;transition:none!important}
+/* ảnh cảnh đang dùng, phủ mép trên hộp hết phiên và khung Trợ lý */
+:root{--ket-anh:url(/canh/sunset-900.webp)}
+:root[data-canh=dawn]{--ket-anh:url(/canh/dawn-900.webp)}
+:root[data-canh=day]{--ket-anh:url(/canh/day-900.webp)}
+:root[data-canh=rain]{--ket-anh:url(/canh/rain-900.webp)}
+:root[data-canh=night]{--ket-anh:url(/canh/night-900.webp)}

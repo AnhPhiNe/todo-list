@@ -155,7 +155,7 @@ describe.each([
     open(view());
     expect(screen.getByText('Chưa có gì để nhìn lại')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Mở Hộp việc/ })).toHaveAttribute('href', '/hop-viec');
-    expect(screen.getByRole('link', { name: /Bắt đầu một phiên tập trung/ })).toHaveAttribute('href', '/tap-trung');
+    expect(screen.getByRole('link', { name: 'Học 25 phút' })).toHaveAttribute('href', '/tap-trung');
     expect(screen.getByRole('button', { name: 'Kỳ trước' })).toBeDisabled();
   });
 });

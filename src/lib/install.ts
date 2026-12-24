@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import ban from '../../android/ban.json';
 import type { Task } from '../store/types';
 import { isIos, isStandalone } from './notify';
 import { isInAppBrowser } from './supabase';
@@ -84,7 +85,10 @@ export function recordFirstSeen(day: IsoDate = todayIso()): IsoDate {
   return day;
 }
 
-export type InstallOffer = 'none' | 'prompt' | 'ios' | 'inapp';
+/** Link tải app Android; trống thì trang web mời cài kiểu trình duyệt như cũ. */
+export const APK_LINK = ban.tai;
+
+export type InstallOffer = 'none' | 'prompt' | 'ios' | 'inapp' | 'apk';
 
 export interface InstallEnv {
   standalone: boolean;
@@ -92,6 +96,8 @@ export interface InstallEnv {
   ios: boolean;
   canPrompt: boolean;
   installed: boolean;
+  /** máy Android và đã có app để tải */
+  apk?: boolean;
 }
 
 /** Máy này mời cài theo cách nào (chưa xét thời điểm). */
@@ -99,6 +105,7 @@ export function installOffer(env: InstallEnv): InstallOffer {
   if (env.standalone || env.installed) return 'none';
   if (env.inApp) return 'inapp';
   if (env.ios) return 'ios';
+  if (env.apk) return 'apk';
   if (env.canPrompt) return 'prompt';
   return 'none';
 }
@@ -111,6 +118,7 @@ export function currentInstallEnv(): InstallEnv {
     ios: isIos(),
     canPrompt: Boolean(deferred),
     installed,
+    apk: Boolean(APK_LINK) && /Android/i.test(navigator.userAgent),
   };
 }
 

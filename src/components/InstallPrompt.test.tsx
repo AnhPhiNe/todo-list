@@ -6,6 +6,8 @@ import { InstallHelpSheet, MobileInstallCard, RailInstallCard } from './InstallP
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
 const CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
+/** Chrome trên máy không phải Android: vẫn cài kiểu trình duyệt */
+const CHROMEOS = 'Mozilla/5.0 (X11; CrOS x86_64 14541.0.0) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
 const THREADS = `${IPHONE} Barcelona 330.0.0`;
 
 function useUa(ua: string) {
@@ -38,7 +40,7 @@ describe('MobileInstallCard', () => {
   });
 
   it('Chrome có sự kiện cài: nút Cài Nhịp gọi prompt()', () => {
-    useUa(CHROME);
+    useUa(CHROMEOS);
     const prompt = vi.fn(() => Promise.resolve());
     const e = Object.assign(new Event('beforeinstallprompt'), { prompt, userChoice: Promise.resolve({ outcome: 'dismissed' as const }) });
     useInstall.setState({ deferred: e as BeforeInstallPromptEvent });
@@ -47,8 +49,15 @@ describe('MobileInstallCard', () => {
     expect(prompt).toHaveBeenCalledOnce();
   });
 
-  it('Chrome chưa có sự kiện cài thì không hiện gì', () => {
+  it('Android: nút Tải app mở hướng dẫn, không gọi hộp cài của trình duyệt', () => {
     useUa(CHROME);
+    render(<MobileInstallCard busy={false} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Tải app' }));
+    expect(screen.getByRole('link', { name: 'Tải app' })).toBeTruthy();
+  });
+
+  it('Chrome chưa có sự kiện cài thì không hiện gì', () => {
+    useUa(CHROMEOS);
     const { container } = render(<MobileInstallCard busy={false} />);
     expect(container).toBeEmptyDOMElement();
   });
@@ -121,5 +130,13 @@ describe('InstallHelpSheet (Menu > Cài Nhịp)', () => {
     const sheet = screen.getByRole('dialog', { name: 'Cài Nhịp lên điện thoại' });
     expect(sheet).toHaveTextContent('Mở Nhịp bằng Safari hoặc Chrome');
     expect(within(sheet).getByRole('button', { name: 'Sao chép link' })).toBeInTheDocument();
+  });
+});
+
+describe('tải app Android', () => {
+  it('có link tải và ba bước', () => {
+    render(<InstallHelpSheet kind="apk" onClose={() => {}} />);
+    expect(screen.getAllByRole('link', { name: 'Tải app' })[0]).toHaveAttribute('href', 'https://nhip.io.vn/tai/Nhip.apk');
+    expect(screen.getAllByText('Mở tệp vừa tải').length).toBeGreaterThan(0);
   });
 });

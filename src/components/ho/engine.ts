@@ -104,6 +104,8 @@ interface Bong {
   i: number;
   data: HoTask;
   xa: boolean;
+  /** đang rơi từ trên cao xuống: chưa có bóng nước, chưa hiện giờ và tên */
+  roi?: { y: number; s: number; tilt: number; tren: boolean };
   /** đang trôi đi sau khi xong */
   di: number;
   bo: boolean;
@@ -263,6 +265,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const nGan = min(GAN, thuong.length);
     const den = (o: Bong, x: number, y: number, s: number, tilt = 0) => {
       tw(o, 'x', x, d);
+      if (o.roi) return void Object.assign(o.roi, { y, s, tilt }); // đang rơi: chỉ đổi chỗ đáp
       tw(o, 'y', y, d);
       tw(o, 's', s, d);
       tw(o, 'tilt', tilt, d);
@@ -332,7 +335,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const thap = VH < 700;
     const k = opts.khe();
     if (xong && !k?.giua) return nar() ? [0.5, 0.735, 0.17] : [0.5, 0.73, 0.17];
-    const to = xong ? 0.2 : nar() ? 0.24 : 0.27;
+    const to = xong ? 0.2 : nar() ? 0.24 : 0.34;
     if (!k) return [0.5, thap ? 0.77 : 0.81, to * 0.85];
     // cao nhất là thuyền: từ đỉnh buồm tới mặt nước khoảng 0,8 lần cỡ; chừa 24px mỗi đầu cho thoáng
     const { y: goc, h } = oTranh(VW, VH);
@@ -400,6 +403,36 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     } else if (t.bo !== cu.bo) xepTT(0.9);
   };
 
+  /** Thả một chiếc mới xuống hồ: hiện ra trên cao, rơi nhanh dần, chạm nước thì chìm nhẹ, bập bềnh rồi yên. */
+  const tha = (o: Bong, dich: { y: number; s: number; tilt: number }, tre: number) => {
+    const ROI = 0.72;
+    const r = { ...dich, tren: true };
+    o.roi = r;
+    o.y = dich.y - (nar() ? 0.24 : 0.36);
+    o.s = dich.s;
+    o.tilt = -0.16;
+    tw(o, 'al', 1, 0.22, tre);
+    tw(o, 'y', dich.y, ROI, tre, (t) => t * t);
+    tw(o, 's', dich.s, 0);
+    tw(o, 'tilt', 0.05, ROI, tre);
+    const sauRoi = (d: number, f: () => void) => sauDo(tre + ROI + d, () => { if (!o.bo && o.roi === r) f(); });
+    // chìm xuống một chút rồi nổi lên, mỗi nhịp nhẹ dần
+    sauRoi(0, () => {
+      r.tren = false;
+      gon(o.x, o.y);
+      tw(o, 'y', r.y + 0.1 * r.s, 0.2, 0, ra);
+      tw(o, 'tilt', -0.05, 0.3);
+    });
+    sauRoi(0.2, () => { tw(o, 'y', r.y - 0.035 * r.s, 0.42); gon(o.x, o.y); });
+    sauRoi(0.62, () => {
+      o.roi = undefined;
+      tw(o, 'y', r.y, 0.5);
+      tw(o, 's', r.s, 0.5);
+      tw(o, 'tilt', r.tilt, 0.8);
+      gon(o.x, o.y);
+    });
+  };
+
   const nhan = (f: HoFeed | null) => {
     nhaDich = f && !f.tt ? sangNha(f.tasks.filter((t) => t.done).length, f.tasks.length) : [1, 1, 1];
     if (!ready) nha = nhaDich;
@@ -411,6 +444,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         }
       lanDau = true;
       nhanTT(f.tt);
+      veNgay(); // hồ đang đứng yên (mức Đứng yên, đang mở bảng) cũng phải thấy chiếc đèn mới
       return;
     }
     tt = null;
@@ -447,6 +481,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       if (t.done && !xongTruoc && !lanDau) {
         // vừa xong: sáng bừng, gợn sóng, rồi trôi về phía ánh trăng
         vuaXong = true;
+        o.roi = undefined;
         const k = f.tasks.filter((q) => q.done).length - 1;
         const [a, y, s] = XA[k % XA.length]!;
         o.di = T + 4.6;
@@ -486,17 +521,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         for (const o of them) o.al = tinh() ? 1 : 0;
         xep(cho ? 3 : 2.4);
         for (const [j, o] of them.entries()) {
-          // đèn mới chạm nước từ phía bờ gần
-          const dich = { x: o.tw.x?.b ?? o.x, y: o.tw.y?.b ?? o.y, s: o.tw.s?.b ?? o.s };
+          const dich = { x: o.tw.x?.b ?? o.x, y: o.tw.y?.b ?? o.y, s: o.tw.s?.b ?? o.s, tilt: o.tw.tilt?.b ?? o.tilt };
           const hien = o.tw.al ? o.tw.al.b : o.al;
           o.x = dich.x;
           delete o.tw.x;
-          o.y = min(0.86, dich.y + 0.05);
-          o.s = dich.s * 1.1;
-          tw(o, 'al', hien, 0.6, j * 0.15);
-          tw(o, 'y', dich.y, 1.5, j * 0.15, ra);
-          tw(o, 's', dich.s, 1.5, j * 0.15, ra);
-          if (hien) sauDo(0.6 + j * 0.15, () => gon(o.x, o.y));
+          if (tinh() || o.xa || !hien) continue;
+          tha(o, dich, 0.1 + min(j, 6) * 0.22);
         }
       };
       if (cho) sauDo(cho, lam);
@@ -888,7 +918,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         xaHon.y = min(xaHon.y, y - s * 0.5);
       }
       const w = max(48, s * 0.86);
-      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && o.al > 0.5, di: !!o.tw.x && abs(o.tw.x.b - o.x) > 0.006 });
+      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && !o.roi?.tren && o.al > 0.5, di: !!o.tw.x && abs(o.tw.x.b - o.x) > 0.006 });
     }
     // nhãn đứng giữa cụm, ngay trên chiếc cao nhất
     daXong.x /= veXong || 1;

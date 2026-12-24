@@ -118,3 +118,4 @@
 .inst-manual b { font-size: 16px; font-weight: 700; line-height: 1.3; }
 .inst-manual b::before { content: counter(instm) '. '; color: var(--acc); }
 .inst-manual span { font-size: 14.5px; line-height: 1.45; color: #ece5f3; }
+.inst-sheet-act a.m-btn{display:grid;place-items:center;text-decoration:none}

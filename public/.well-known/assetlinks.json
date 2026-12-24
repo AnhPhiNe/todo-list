@@ -1,0 +1,14 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "vn.io.nhip.app",
+      "sha256_cert_fingerprints": [
+        "98:51:98:20:53:A7:AE:6E:9F:29:3C:EE:CD:01:B6:E5:09:66:86:38:7B:FE:0C:DC:90:57:BB:FB:EA:46:52:95"
+      ]
+    }
+  }
+]
