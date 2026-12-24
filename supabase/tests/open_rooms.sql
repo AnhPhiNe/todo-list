@@ -51,7 +51,7 @@ begin
   if (select count(distinct m ->> 'name') from jsonb_array_elements(s -> 'members') m) <> 8 then raise exception 'duplicate names'; end if;
   -- không lộ gì ngoài những ô đã hứa
   if exists (select 1 from jsonb_array_elements(s -> 'members') m, jsonb_object_keys(m) k
-              where k not in ('id', 'name', 'me', 'state', 'ends_at', 'session_at', 'rank', 'stars', 'cheered')) then raise exception 'extra field'; end if;
+              where k not in ('id', 'name', 'me', 'state', 'ends_at', 'session_at', 'rank', 'stars', 'photo', 'cheered')) then raise exception 'extra field'; end if;
   if s::text like '%64000000-%' then raise exception 'account id leaked'; end if;
   if public.open_room_count() <> 0 then raise exception 'count idle'; end if;
 end;

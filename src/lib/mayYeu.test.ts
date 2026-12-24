@@ -3,6 +3,7 @@ import { chonTay, docMay, ganMayYeu, haBac, mucThat, useMay } from './mayYeu';
 
 beforeEach(() => {
   localStorage.clear();
+  sessionStorage.clear();
   useMay.setState({ bac: 0, ep: false });
 });
 
@@ -15,9 +16,11 @@ describe('máy yếu', () => {
     expect(docMay()).toEqual({ bac: 2, ep: false });
   });
 
-  it('sau ba ngày thì đo lại từ đầu', () => {
+  it('đóng app mở lại thì về đầy đủ, mức tự hạ của bản cũ cũng bỏ', () => {
+    localStorage.setItem('nhip-may', JSON.stringify({ bac: 2, ep: false, den: Date.now() + 864e5 }));
     haBac(2);
-    expect(docMay(Date.now() + 4 * 864e5)).toEqual({ bac: 0, ep: false });
+    sessionStorage.clear();
+    expect(docMay()).toEqual({ bac: 0, ep: false });
   });
 
   it('người dùng tự bật lại thì không hạ nữa', () => {
@@ -25,6 +28,8 @@ describe('máy yếu', () => {
     chonTay('full');
     expect(useMay.getState().bac).toBe(0);
     expect(haBac(2)).toBe(false);
+    sessionStorage.clear();
+    expect(docMay()).toEqual({ bac: 0, ep: true });
   });
 
   it('mức đang chạy là mức nhẹ hơn giữa ý người dùng và sức máy', () => {
@@ -35,7 +40,7 @@ describe('máy yếu', () => {
   });
 
   it('dữ liệu nhớ bị hỏng thì coi như chưa biết', () => {
-    localStorage.setItem('nhip-may', '{hỏng');
+    sessionStorage.setItem('nhip-may-bac', '{hỏng');
     expect(docMay()).toEqual({ bac: 0, ep: false });
   });
 

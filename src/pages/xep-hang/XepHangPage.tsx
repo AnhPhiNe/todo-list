@@ -17,10 +17,10 @@ const TAI_LAI_MS = 2 * 60_000;
 type Hop = { k: 'ten' } | { k: 'luat' } | { k: 'duyet' } | { k: 'nguoi'; r: HangBang } | null;
 
 const gio = (luc: number) => new Date(luc).toLocaleTimeString('vi', { hour: 'numeric', minute: '2-digit' });
-/** Khung hạng; người ẩn hạng thì chỉ có chữ cái đầu của tên. */
-export const Khung = ({ r, co }: { r: Pick<HangBang, 'rank' | 'name'>; co: number }) => (
+/** Ảnh trong khung hạng; không có ảnh thì là huy hiệu, ẩn cả hạng thì chữ cái đầu của tên. */
+export const Khung = ({ r, co }: { r: Pick<HangBang, 'rank' | 'name' | 'photo'>; co: number }) => (
   <span className="xh-kh" style={{ width: co, height: co }}>
-    {r.rank === null ? <HuyHieuTen ten={r.name.replace(/\d+/g, '').trim() || r.name} b={null} /> : <HuyHieu b={r.rank} co={co} />}
+    {r.photo || r.rank === null ? <HuyHieuTen ten={r.name.replace(/\d+/g, '').trim() || r.name} b={r.rank} anh={r.photo} /> : <HuyHieu b={r.rank} co={co} />}
   </span>
 );
 

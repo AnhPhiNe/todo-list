@@ -52,6 +52,57 @@ describe('trang phòng học', () => {
     expect(loadRun()).toBeNull();
   });
 
+  it('gõ mã 6 số thì ra lời mời của phòng; sai hoặc sai nhiều lần thì nói rõ', async () => {
+    datMayPhong(phongGia(4));
+    mo('/phong');
+    await screen.findByRole('dialog', { name: 'Bạn muốn học với ai?' });
+    go('Có mã phòng của bạn bè?', '111 111');
+    expect(await screen.findByText(/Không có phòng nào dùng mã này/)).toBeInTheDocument();
+    go('Có mã phòng của bạn bè?', '000000');
+    expect(await screen.findByText(/Đợi 10 phút/)).toBeInTheDocument();
+    go('Có mã phòng của bạn bè?', '482 915');
+    expect(await screen.findByRole('dialog', { name: 'Minh Anh mời bạn vào phòng “Ôn thi cuối kỳ”' })).toBeInTheDocument();
+  });
+
+  it('mời bạn bằng mã, và ảnh Google của bạn hiện trong phòng', async () => {
+    const may = phongGia(1);
+    datMayPhong(may);
+    await vaoPhong(MA, 'Minh');
+    may.doiPhong((p) => { p.ban[0]!.photo = 'https://lh3.googleusercontent.com/a/x=s96-c'; });
+    await taiPhong();
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Mời bạn' }));
+    expect(screen.getByRole('img', { name: 'Mã phòng 4 8 2 9 1 5' })).toBeInTheDocument();
+    const anh = document.querySelector('.phg-ng .hg-ten s img')!;
+    expect(anh).toHaveAttribute('src', 'https://lh3.googleusercontent.com/a/x=s256-c');
+    fireEvent.error(anh);
+    expect(document.querySelector('.phg-ng .hg-ten s img')).toBeNull();
+  });
+
+  it('bạn vào phòng thì có báo; người có sẵn lúc mở trang thì không', async () => {
+    const may = phongGia(1);
+    datMayPhong(may);
+    await vaoPhong(MA, 'Minh');
+    useStore.setState({ toast: null });
+    mo('/phong');
+    await screen.findByRole('button', { name: 'Bắt đầu' });
+    await taiPhong();
+    expect(useStore.getState().toast).toBeNull();
+    may.doiPhong((p) => p.ban.push({ ...p.ban[0]!, id: 'ban-moi', name: 'Khoa' }));
+    await waitFor(() => expect(useStore.getState().toast?.message).toBe('Khoa vừa vào phòng.'));
+  });
+
+  it('ngồi bàn mình xem toàn màn hình, Esc để thu nhỏ', async () => {
+    datMayPhong(phongGia(1));
+    await vaoPhong(MA, 'Minh');
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Bắt đầu' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Toàn màn hình' }));
+    expect(screen.getByRole('button', { name: 'Thu nhỏ' })).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('button', { name: 'Toàn màn hình' })).toBeInTheDocument();
+  });
+
   it('vào bằng link, cổ vũ một bạn đang học', async () => {
     datMayPhong(phongGia(4));
     mo(`/phong/${MA}`);

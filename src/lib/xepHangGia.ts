@@ -6,7 +6,7 @@ import { gonTen, loiTen, type LoaiBang } from './xepHang';
  * Máy chủ xếp hạng giả, chỉ có ở bản chạy thử và test. Cùng dạng dữ liệu với leaderboard.sql.
  * kieu: chua | co | top | it (7 người) | mot (chỉ mình bạn) | vang (đầu tuần) | doi (tên bị báo) | cam | admin
  */
-interface Nguoi { id: string; name: string; rank: number | null; focus: number; days: number; me?: boolean; reported?: boolean }
+interface Nguoi { id: string; name: string; rank: number | null; focus: number; days: number; photo?: string; me?: boolean; reported?: boolean }
 
 const TEN = ['Sao Khuya', 'Gia Hân', 'Đèn Nhỏ', 'Mây Trôi', 'Minh Khôi', 'Trăng Non', 'Thảo Vy', 'Gió Sớm', 'Đá Cuội', 'Hoàng Long', 'Lá Phong', 'Sóng Êm', 'Ngọc Mai', 'Mưa Rào', 'Bảo Trân', 'Hải Đăng', 'Quả Thông', 'Thu Hà', 'Hạt Mưa', 'Đức Anh', 'Cầu Gỗ', 'Tuấn Kiệt', 'Nguyễn Hữu Đức'];
 const PHUT = [2520, 2415, 2290, 2105, 1980, 1935, 1850, 1790, 1725, 1680];

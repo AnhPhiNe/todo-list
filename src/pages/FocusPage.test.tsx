@@ -91,7 +91,7 @@ describe('Trang Tập trung', () => {
     fireEvent.click(chimeRow);
     expect(chimeRow).toHaveAttribute('aria-checked', 'false');
     expect(loadPrefs().chime).toBe(false);
-    expect(screen.getByRole('switch', { name: /Không gian yên tĩnh/ })).toHaveAttribute('aria-checked', 'false');
+    expect(screen.getByRole('switch', { name: /Toàn màn hình/ })).toHaveAttribute('aria-checked', 'false');
   });
 
   it('lưu Tự nghỉ sau 10 giây, hết giờ có 10s chờ rồi chuyển sang Đang flow đếm dư', () => {
@@ -177,10 +177,10 @@ describe('Trang Tập trung', () => {
     expect(screen.getByText('Nộp bảng chấm công', { selector: '.fcv-task .nm span' })).toBeInTheDocument();
   });
 
-  it('Không gian yên tĩnh bật từ Tùy chọn và thoát bằng Esc', () => {
+  it('Toàn màn hình bật từ Tùy chọn và thoát bằng Esc', () => {
     mount();
     fireEvent.click(screen.getByRole('button', { name: /Tùy chọn/ }));
-    fireEvent.click(screen.getByRole('switch', { name: /Không gian yên tĩnh/ }));
+    fireEvent.click(screen.getByRole('switch', { name: /Toàn màn hình/ }));
     expect(document.body.classList.contains('nhip-zen')).toBe(true);
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(document.body.classList.contains('nhip-zen')).toBe(false);

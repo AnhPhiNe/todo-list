@@ -45,6 +45,7 @@ import { useClock } from '../../lib/useClock';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { captureTask, chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, loadRun, sauPhien, savePrefs, stopRun } from '../../store/focus';
+import { useToan } from '../../ui/toanManHinh';
 import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
 import { useCoPhong } from '../../store/daMo';
 import { usePhong } from '../../store/phong';
@@ -141,7 +142,7 @@ export function FocusView() {
   const [pick, setPick] = useState<Pick>({ title: '', labelId: '' });
   const [pickOpen, setPickOpen] = useState(false);
   const [chimeOn, setChimeOn] = useState(prefs.chime);
-  const [zen, setZen] = useState(false);
+  const [zen, datZen] = useToan();
   const [cap, setCap] = useState('');
   const [capOpen, setCapOpen] = useState(false);
   const [optsOpen, setOptsOpen] = useState(false);
@@ -470,23 +471,13 @@ export function FocusView() {
   const amName = am.prefs.key ? AM_LIST.find((a) => a.key === am.prefs.key)?.ten : '';
   const amSuggest = amOpen ? amForScene() : null;
 
-  /* không gian yên tĩnh */
+  /* toàn màn hình: chỉ còn đồng hồ và cảnh hồ */
   useEffect(() => {
     document.body.classList.add('nhip-focus-pg');
     return () => document.body.classList.remove('nhip-focus-pg', 'nhip-zen');
   }, []);
   useEffect(() => {
     document.body.classList.toggle('nhip-zen', zen);
-  }, [zen]);
-  useEffect(() => {
-    if (!zen) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
-      if (document.querySelector('[aria-modal="true"]')) return;
-      setZen(false);
-    };
-    document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
   }, [zen]);
 
   const pickNext = (t: Task) => {
@@ -590,7 +581,7 @@ export function FocusView() {
               )}
               <TickRow icon="bell" text="Chuông báo khi xong phiên" sub="Cả phiên làm và phiên nghỉ" on={chimeOn} onToggle={toggleChime} />
               <TickRow icon="later" text="Tự nghỉ sau 10 giây" sub="Hết giờ làm thì tự chuyển sang nghỉ" on={autoBreak} onToggle={toggleAutoBreak} />
-              {!dangChay && <TickRow icon="eye" text="Không gian yên tĩnh" sub="Ẩn thanh bên, Esc để thoát" on={zen} onToggle={() => { setOptsOpen(false); setZen((z) => !z); }} />}
+              <TickRow icon="expand" text="Toàn màn hình" sub="Chỉ còn đồng hồ và cảnh hồ" on={zen} onToggle={() => { setOptsOpen(false); datZen(!zen); }} />
     </BangNho>
   );
 

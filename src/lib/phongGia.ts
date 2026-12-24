@@ -5,7 +5,7 @@ import { PHONG_TOI_DA } from './phong';
  * Máy chủ phòng giả, chỉ có ở bản chạy thử và test: mở app với ?phongthu=1 (hoặc =8 cho đủ người, =0 để tắt).
  * Bốn người bạn giả, cùng luật và cùng dạng dữ liệu với study_rooms.sql.
  */
-interface Nguoi { id: string; name: string; owner?: boolean; state: string; ends_at: string | null; session_at: string | null; today: number; week: number; rank: number | null; stars: number | null; cheered: boolean }
+interface Nguoi { id: string; name: string; owner?: boolean; state: string; ends_at: string | null; session_at: string | null; today: number; week: number; rank: number | null; stars: number | null; cheered: boolean; photo?: string }
 
 const phut = (n: number) => new Date(Date.now() + n * 60000).toISOString();
 const BAN: Array<[string, number, number, number, number, number]> = [
@@ -37,6 +37,9 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
   const bao = () => nghe.forEach((f) => f());
   const nguoiMoi = (name: string): Nguoi => ({ id: 'toi', name, state: 'idle', ends_at: null, session_at: null, today: 0, week: 0, rank: null, stars: null, cheered: false });
   const ma = () => Array.from({ length: 12 }, () => '0123456789abcdef'[Math.floor(Math.random() * 16)]).join('');
+  const pin = () => String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
+  let maSo = '482915';
+  let hienAnh = true;
   const m = {
     mang: true,
     /** một người lạ vừa cổ vũ mình */
@@ -85,11 +88,18 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
           l.cheered = true;
           return ok('ok');
         case 'study_room_state':
-          return ok(phong && toi && { id: 'phong-thu', name: phong.name, code: phong.code, owner: phong.owner, now: phut(0), cheers: phong.cheers, members: [{ ...toi, me: true, owner: phong.owner }, ...phong.ban.map((x, i) => ({ ...x, me: false, owner: !phong!.owner && i === 0 }))] });
+          return ok(phong && toi && { id: 'phong-thu', name: phong.name, code: phong.code, pin: maSo, owner: phong.owner, now: phut(0), cheers: phong.cheers, members: [{ ...toi, me: true, owner: phong.owner }, ...phong.ban.map((x, i) => ({ ...x, me: false, owner: !phong!.owner && i === 0 }))] });
         case 'study_room_create':
           phong = { name: String(t.p_name), code: ma(), owner: true, ban: [], cheers: [] };
           toi = nguoiMoi(String(t.p_my_name));
           return ok('ok');
+        case 'photo_shown':
+          return ok(hienAnh);
+        case 'set_photo_shown':
+          hienAnh = t.p_shown === true;
+          return ok('ok');
+        case 'study_room_by_pin':
+          return ok(t.p_pin === '000000' ? { status: 'wait' } : t.p_pin === '111111' ? { status: 'broken' } : { status: 'ok', code: 'abcdef123456' });
         case 'study_room_peek': {
           const c = String(t.p_code);
           if (phong?.code === c) return ok({ status: 'member', name: phong.name });
@@ -113,12 +123,14 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
         case 'study_room_new_link':
           if (!phong?.owner) return ok('not_owner');
           phong.code = ma();
+          maSo = pin();
           return ok('ok');
         case 'study_room_kick':
           if (!phong?.owner) return ok('not_owner');
           if (!b) return ok('gone');
           phong.ban = phong.ban.filter((x) => x !== b);
           phong.code = ma();
+          maSo = pin();
           return ok('ok');
         case 'study_room_cheer':
           if (!b) return ok('gone');

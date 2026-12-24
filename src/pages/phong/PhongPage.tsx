@@ -2,9 +2,9 @@ import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
-import { MA_MO, TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong } from '../../lib/phong';
+import { MA_MO, TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong, laPin } from '../../lib/phong';
 import { useAuth } from '../../store/auth';
-import { dungDuocPhong, nhoLinkCho, taiPhong, taoPhong, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
+import { dungDuocPhong, nhoLinkCho, taiPhong, taoPhong, timMa, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
 import { demMo } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
@@ -54,7 +54,7 @@ export function PhongPage() {
     if (!vao)
       return (
         <Hop title={mo ? 'Học cùng mọi người' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve}>
-          <p>{mo ? 'Đăng nhập để có chỗ ngồi. Người khác không thấy tên thật của bạn.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
+          <p>{mo ? 'Đăng nhập để có chỗ ngồi. Mọi người thấy ảnh Google của bạn, không thấy tên thật.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
           <div className="nut">
             <Button onClick={() => { if (mo || laMaPhong(code)) nhoLinkCho(code!); openAuth(); }}>Đăng nhập</Button>
             <Button variant="quiet" onClick={ve}>
@@ -121,13 +121,14 @@ function ChonHoc({ onVe, onMo }: { onVe: () => void; onMo: () => void }) {
       <div className="phg-hai">
         <button type="button" className="chinh" onClick={onMo}>
           <b>Vào học ngay</b>
-          <span>{so >= DU_DONG ? `${so} người đang học. ` : 'Ngồi cùng những người đang học. '}Không chat, không hiện tên thật.</span>
+          <span>{so >= DU_DONG ? `${so} người đang học. ` : 'Ngồi cùng những người đang học. '}Không chat. Họ thấy ảnh Google của bạn, không thấy tên thật.</span>
         </button>
         <button type="button" onClick={() => setTao(true)}>
           <b>Tạo phòng cho bạn bè</b>
-          <span>Chỉ ai có link mới vào được.</span>
+          <span>Chỉ ai có mã hoặc link mới vào được.</span>
         </button>
       </div>
+      <NhapMa />
       <div className="chu">
         <Button variant="text" onClick={onVe}>
           Để sau
@@ -177,7 +178,7 @@ function TaoPhong({ onVe, onLui }: { onVe: () => void; onLui?: () => void }) {
   return (
     <Hop title="Tạo phòng học" onClose={onVe}>
       <form className="phg-form" onSubmit={gui}>
-        <p>Rủ tối đa 7 người bạn vào học cùng. Chỉ ai có link mời mới vào được.</p>
+        <p>Rủ tối đa 7 người bạn vào học cùng. Chỉ ai có mã phòng hoặc link mời mới vào được.</p>
         <label>
           Tên phòng
           <input value={phong} onChange={(e) => setPhong(e.target.value)} maxLength={TEN_PHONG_MAX} required placeholder="Ví dụ: Ôn thi cuối kỳ" autoComplete="off" autoFocus />
@@ -192,9 +193,65 @@ function TaoPhong({ onVe, onLui }: { onVe: () => void; onLui?: () => void }) {
             {onLui ? 'Quay lại' : 'Để sau'}
           </Button>
         </div>
-        <small>Bạn có link mời? Mở link đó là vào được phòng, không cần tạo.</small>
+        <small>Bạn bè chỉ thấy tên này, ảnh Google, hạng và số phút bạn học.</small>
       </form>
+      {!onLui && <NhapMa />}
     </Hop>
+  );
+}
+
+const LOI_MA: Record<string, string> = {
+  broken: 'Không có phòng nào dùng mã này. Bạn xem lại 6 số nhé.',
+  wait: 'Bạn nhập sai nhiều lần rồi. Đợi 10 phút rồi thử lại nhé.',
+  chuaMo: 'Chưa nhập mã được lúc này. Bạn mở link mời nhé.',
+};
+/** Gõ mã 6 số để vào phòng; đủ 6 số là tự tìm, dán cả "482 915" cũng được. */
+export function NhapMa({ focus }: { focus?: boolean }) {
+  const navigate = useNavigate();
+  const [ma, setMa] = useState('');
+  const [dang, setDang] = useState(false);
+  const [loi, setLoi] = useState('');
+  const tim = async (pin: string) => {
+    if (dang) return;
+    if (!laPin(pin)) return setLoi('Mã phòng có đủ 6 số.');
+    setDang(true);
+    const r = await timMa(pin);
+    setDang(false);
+    if (r.status === 'ok') navigate(`/phong/${r.code}`);
+    else setLoi(LOI_MA[r.status] ?? LOI_MANG);
+  };
+  return (
+    <form
+      className="phg-ma"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void tim(ma);
+      }}
+    >
+      <label htmlFor="phg-ma">Có mã phòng của bạn bè?</label>
+      <div>
+        <input
+          id="phg-ma"
+          value={ma}
+          onChange={(e) => {
+            const v = e.target.value.replace(/\D/g, '').slice(0, 6);
+            setMa(v);
+            setLoi('');
+            if (v.length === 6 && v !== ma) void tim(v);
+          }}
+          inputMode="numeric"
+          autoComplete="off"
+          placeholder="Nhập 6 số"
+          autoFocus={focus}
+          aria-invalid={!!loi}
+          aria-describedby={loi ? 'phg-ma-loi' : undefined}
+        />
+        <Button type="submit" variant="quiet" className="nen" disabled={dang}>
+          {dang ? 'Đang tìm…' : 'Vào phòng'}
+        </Button>
+      </div>
+      {loi && <p role="alert" id="phg-ma-loi" className="loi">{loi}</p>}
+    </form>
   );
 }
 
@@ -252,7 +309,7 @@ function LinkMoi({ code, onVe, onTao }: { code: string; onVe: () => void; onTao:
   if (xem.status === 'broken')
     return (
       <Hop title="Link này không còn dùng được" onClose={onVe}>
-        <p>Phòng đã đóng hoặc link đã đổi. Bạn nhờ bạn bè gửi link mới nhé.</p>
+        <p>Phòng đã đóng hoặc link đã đổi. Bạn nhờ bạn bè gửi mã hoặc link mới nhé.</p>
         <div className="nut">
           <Button onClick={onVe}>Về trang Tập trung</Button>
         </div>
@@ -283,7 +340,7 @@ function LinkMoi({ code, onVe, onTao }: { code: string; onVe: () => void; onTao:
           {xem.count} người trong phòng, {xem.studying ? `${xem.studying} người đang học` : 'chưa ai học lúc này'}.
         </p>
         <OTen ten={ten} onTen={setTen} focus={!ten} />
-        <small>Mọi người chỉ thấy tên này, hạng và số phút bạn học. Tên việc và nhật ký của bạn không ai thấy.</small>
+        <small>Mọi người chỉ thấy tên này, ảnh Google, hạng và số phút bạn học. Tên việc và nhật ký của bạn không ai thấy.</small>
         {xem.myRoom && <p className="chuy">Mỗi người ở một phòng. Vào phòng này thì bạn rời phòng “{xem.myRoom}”.</p>}
         {loi && <p role="alert" className="loi">{loi}</p>}
         <div className="nut">

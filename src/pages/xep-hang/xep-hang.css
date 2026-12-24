@@ -32,7 +32,9 @@
 .xh-kh{display:grid;place-items:center;flex:none}
 .xh-kh>img{width:100%;height:100%;object-fit:contain}
 .xh-kh>.hg-ten{width:100%;height:100%}
-.xh-kh>.hg-ten s{width:62cqw;height:62cqw;font-size:31cqw}
+.xh-kh>.hg-ten>img{width:98cqw;height:98cqw}
+.xh-kh>.hg-ten:has(>img) s{width:61cqw;height:61cqw}
+.xh-kh>.hg-ten:not(:has(>img)) s{width:62cqw;height:62cqw;font-size:31cqw}
 /* dòng của mình */
 .xh-cho-toi{position:sticky;z-index:2;top:6px;bottom:0;margin:4px 0}
 .xh-dg.toi{min-height:84px;padding-block:8px;background:var(--tam2)}

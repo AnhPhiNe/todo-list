@@ -65,6 +65,11 @@ export function flowPing(): void {
   playNotes([587.33], 0.06, 0, 0.75, 1000);
 }
 
+/** Chuông cửa rất nhỏ, hai nốt thấp dần: có bạn vừa vào phòng học. */
+export function doorbell(): void {
+  playNotes([783.99, 587.33], 0.07, 0.2, 0.9, 1500);
+}
+
 /** Dọn mọi âm thanh khi rời trang. */
 export function stopAllAudio(): void {
   closeChime();

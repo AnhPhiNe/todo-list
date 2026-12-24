@@ -7,21 +7,23 @@ import type { Canh } from '../../lib/canh';
 import { copyText } from '../../lib/clipboard';
 import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak } from '../../lib/focus';
 import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
-import { CO_VU, MA_MO, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
+import { CO_VU, MA_MO, chuPin, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, keTen, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
 import { duongQr, maQr, QR_CO } from '../../lib/qr';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, stopRun } from '../../store/focus';
-import { coVu, doiLink, moiRa, nghePhong, roiPhong, taiPhong, usePhong } from '../../store/phong';
+import { chuongPhong, coVu, datChuongPhong, doiLink, moiRa, nghePhong, roiPhong, taiPhong, usePhong } from '../../store/phong';
 import { coVuMo, demMo, useMo } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
 import { Button } from '../../ui/Button';
+import { doorbell } from '../focus/audio';
 import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
 import { CanhPhong } from './CanhPhong';
 import { tanRa, useTruot } from '../../ui/truot';
-import { Hop } from './PhongPage';
+import { useLang, useToan } from '../../ui/toanManHinh';
+import { Hop, NhapMa } from './PhongPage';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
@@ -50,11 +52,24 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const cuaBan = usePhong();
   const cuaMo = useMo();
   const { tai, sang } = mo ? cuaMo : cuaBan;
+  const vua = cuaBan.vua;
+  const vuaCu = useRef(vua);
+  // bạn vừa vào phòng: chuông cửa nhỏ và một dòng báo. Phòng mở người lạ ra vào liên tục nên không báo.
+  useEffect(() => {
+    if (mo || vua === vuaCu.current) return;
+    vuaCu.current = vua;
+    if (!vua) return;
+    say(`${keTen(vua.ten)} vừa vào phòng.`);
+    if (chuongPhong()) {
+      doorbell();
+      navigator.vibrate?.(60);
+    }
+  }, [vua, mo, say]);
   const mang = useSyncExternalStore(ngheMang, coMang) && tai !== 'loi';
 
   const [phut, setPhut] = useState(() => (PHUT.includes(loadPrefs().work) ? loadPrefs().work : 25));
   const [pick, setPick] = useState<Pick>(TRONG);
-  const [bang, setBang] = useState<'viec' | 'moi' | 'ra' | 'hang' | null>(null);
+  const [bang, setBang] = useState<'viec' | 'moi' | 'ra' | 'hang' | 'ma' | null>(null);
   const [xem, setXem] = useState<string | null>(null);
   const [hoi, setHoi] = useState<CauHoi | null>(null);
   const [canhHang, setCanhHang] = useState<number | null>(null);
@@ -92,6 +107,17 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   useEffect(() => {
     if (!active) setXaBan(false);
   }, [active]);
+
+  /* ngồi bàn mình thì xem toàn màn hình được; để yên một lúc thì chỉ còn đồng hồ và cảnh */
+  const [toan, datToan] = useToan();
+  const lang = useLang(toan && hoc && !them && !bang && !xem);
+  useEffect(() => {
+    if (toan && !taiBan) datToan(false);
+  }, [toan, taiBan, datToan]);
+  useEffect(() => {
+    document.body.classList.toggle('phg-lang', lang);
+    return () => document.body.classList.remove('phg-lang');
+  }, [lang]);
 
   const batDau = (m = phut, p: Pick = pick) => {
     chotKet();
@@ -148,6 +174,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         ? mo ? 'Bạn là người đầu tiên lúc này' : `Còn ${PHONG_TOI_DA - 1} chỗ trống`
         : soHoc ? `${soHoc} trong ${phong.members.length} người đang học` : 'Chưa ai học, bạn mở màn nhé';
   const nguoi = phong.members.find((m) => m.id === xem);
+  const toi = phong.members.find((m) => m.me);
 
   // phòng mở không giữ chỗ nên ra là ra luôn, không cần hỏi lại
   const roi = () => tanRa(document.querySelector('.phg'), () => navigate('/tap-trung'));
@@ -177,7 +204,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
           <>
             {/* một mình thì nút Mời bạn nằm ngay ghế trống trên bàn */}
             {!active && !mo && !motMinh && (
-              <Button variant="quiet" className="nen" onClick={() => setBang('moi')}>
+              <Button variant="quiet" className="nen phg-moib" onClick={() => setBang('moi')}>
+                <Icon name="moi" />
                 Mời bạn
               </Button>
             )}
@@ -189,9 +217,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         )}
         {!active && coHang && (
           <button type="button" className="phg-hang" aria-haspopup="dialog" onClick={() => setBang('hang')}>
-            <HuyHieuTen ten={phong.members.find((m) => m.me)?.name ?? 'Bạn'} b={hang.b} />
+            <HuyHieuTen ten={toi?.name ?? 'Bạn'} b={hang.b} anh={toi?.photo} />
             <span>
-              Hạng {HANG[hang.b].ten} <Sao n={hang.sao} />
+              <b>
+                Hạng {HANG[hang.b].ten} <Sao n={hang.sao} />
+              </b>
+              <i>
+                <i style={{ width: `${hang.toiHang ? ((hang.f * 3) % 1) * 100 : 100}%` }} />
+              </i>
               <small>{conBaoNhieu(hang)}</small>
             </span>
             <Icon name="chevR" />
@@ -253,17 +286,26 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                       Dừng
                     </Button>
                   )}
+                  {hoc && !them && taiBan && (
+                    <Button variant="quiet" className="nen phg-toan" onClick={() => datToan(!toan)}>
+                      <Icon name={toan ? 'shrink' : 'expand'} />
+                      {toan ? 'Thu nhỏ' : 'Toàn màn hình'}
+                    </Button>
+                  )}
                 </>
               )}
             </div>
           </>
         ) : (
           <>
-            <div className="phg-nut">
-              <Button variant="quiet" className="nen phg-chon" aria-haspopup="dialog" onClick={() => setBang('viec')}>
-                <span>{pick.title || 'Chọn việc'}</span>
+            <div className="phg-thanh">
+              <button type="button" className="phg-chon" aria-haspopup="dialog" onClick={() => setBang('viec')}>
+                <span>
+                  <small>Việc sẽ học</small>
+                  <b>{pick.title || 'Chọn việc'}</b>
+                </span>
                 <Icon name="chevR" />
-              </Button>
+              </button>
               <div className="phg-phut" role="radiogroup" aria-label="Học bao lâu">
                 {PHUT.map((p) => (
                   <button key={p} type="button" role="radio" aria-checked={p === phut} onClick={() => setPhut(p)}>
@@ -272,6 +314,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                 ))}
               </div>
               <Button onClick={() => batDau()}>
+                <Icon name="play" />
                 Bắt đầu
               </Button>
             </div>
@@ -291,14 +334,19 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
           <div className="nut">
             <Button onClick={roi}>Về Tập trung</Button>
           </div>
-          <SangMo />
+          <SangMo onMa={() => setBang('ma')} coMa={!!phong.pin} />
           <RoiHan phong={phong} onHoi={setHoi} />
+        </Hop>
+      )}
+      {!hoi && bang === 'ma' && (
+        <Hop title="Vào phòng khác" onClose={() => setBang(null)}>
+          <NhapMa focus />
         </Hop>
       )}
       {!hoi && nguoi && (
         <Hop title={nguoi.me ? `${nguoi.name} (bạn)` : nguoi.name} onClose={() => setXem(null)}>
           <NenHang b={nguoi.rank ?? 0} />
-          <HuyHieuTen ten={nguoi.name} b={nguoi.rank} lon />
+          <HuyHieuTen ten={nguoi.name} b={nguoi.rank} anh={nguoi.photo} lon />
           <p className="ten" aria-hidden="true">{nguoi.name}</p>
           {nguoi.rank !== null && (
             <p className="hangm">
@@ -306,7 +354,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
             </p>
           )}
           {mo ? (
-            nguoi.me && <p className="kin">Tên app đặt cho bạn, không ai thấy tên thật.</p>
+            nguoi.me && <p className="kin">Mọi người thấy ảnh và tên app đặt này, không thấy tên thật.</p>
           ) : (
           <dl>
             <div>
@@ -337,11 +385,11 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
               }}
             />
           )}
-          {!nguoi.me && phong.owner && <NutHoi onHoi={setHoi} c={{ ten: `Mời ${nguoi.name} ra khỏi phòng`, hoi: `${nguoi.name} sẽ rời phòng, và link mời đổi sang link mới.`, dongY: 'Mời ra', lam: async () => {
+          {!nguoi.me && phong.owner && <NutHoi onHoi={setHoi} c={{ ten: `Mời ${nguoi.name} ra khỏi phòng`, hoi: `${nguoi.name} sẽ rời phòng, mã phòng và link mời cũ sẽ đổi.`, dongY: 'Mời ra', lam: async () => {
             const r = await moiRa(nguoi.id);
             if (r === 'loi') return say(HONG_MANG);
             setXem(null);
-            say(`Đã mời ${nguoi.name} ra. Link mời cũ không dùng được nữa.`);
+            say(`Đã mời ${nguoi.name} ra. Mã và link cũ không dùng được nữa.`);
           } }} />}
         </Hop>
       )}
@@ -416,7 +464,7 @@ const NutHoi = ({ c, onHoi }: { c: CauHoi; onHoi: (c: CauHoi) => void }) => (
 );
 
 /** Ra khỏi phòng bạn bè để ngồi phòng mở một lúc; chỗ trong phòng bạn bè vẫn giữ. */
-function SangMo() {
+function SangMo({ coMa, onMa }: { coMa: boolean; onMa: () => void }) {
   const navigate = useNavigate();
   const [co, setCo] = useState(false);
   useEffect(() => {
@@ -426,11 +474,18 @@ function SangMo() {
       bo = true;
     };
   }, []);
-  return co ? (
+  return co || coMa ? (
     <div className="chu">
-      <Button variant="text" onClick={() => navigate(`/phong/${MA_MO}`)}>
-        Sang học cùng mọi người
-      </Button>
+      {coMa && (
+        <Button variant="text" onClick={onMa}>
+          Nhập mã phòng khác
+        </Button>
+      )}
+      {co && (
+        <Button variant="text" onClick={() => navigate(`/phong/${MA_MO}`)}>
+          Sang học cùng mọi người
+        </Button>
+      )}
     </div>
   ) : null;
 }
@@ -444,7 +499,7 @@ function RoiHan({ phong, onHoi }: { phong: Phong; onHoi: (c: CauHoi) => void }) 
       onHoi={onHoi}
       c={{
         ten: 'Rời hẳn phòng',
-        hoi: phong.members.length === 1 ? 'Phòng chỉ có mình bạn nên sẽ đóng luôn.' : `Muốn vào lại thì cần link mời.${ke ? ` ${ke.name} sẽ làm chủ phòng.` : ''}`,
+        hoi: phong.members.length === 1 ? 'Phòng chỉ có mình bạn nên sẽ đóng luôn.' : `Muốn vào lại thì cần mã phòng hoặc link mời.${ke ? ` ${ke.name} sẽ làm chủ phòng.` : ''}`,
         dongY: 'Rời hẳn',
         lam: async () => {
         const ten = phong.name;
@@ -460,58 +515,82 @@ function RoiHan({ phong, onHoi }: { phong: Phong; onHoi: (c: CauHoi) => void }) 
 function MoiBan({ phong, onDong, onHoi }: { phong: Phong; onDong: () => void; onHoi: (c: CauHoi) => void }) {
   const say = useStore((s) => s.say);
   const link = linkPhong(phong.code);
-  const [chep, setChep] = useState(false);
+  const [chep, setChep] = useState<'ma' | 'link' | null>(null);
   const qr = useMemo(() => maQr(link), [link]);
-  const loi = `Vào phòng “${phong.name}” học cùng mình nhé`;
+  const loi = `Vào phòng “${phong.name}” học cùng mình nhé${phong.pin ? `. Mã phòng: ${chuPin(phong.pin)}` : ''}`;
   const chia = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
   const day = phong.members.length >= PHONG_TOI_DA;
-  const saoChep = async () => {
-    const ok = await copyText(link);
-    setChep(ok);
-    if (!ok) say('Chưa chép được. Bạn nhấn giữ link để chép nhé.');
+  const saoChep = async (gi: 'ma' | 'link') => {
+    const ok = await copyText(gi === 'ma' ? phong.pin! : link);
+    setChep(ok ? gi : null);
+    if (!ok) say('Chưa chép được. Bạn thử lại nhé.');
   };
   return (
     <Hop title="Mời bạn vào phòng" onClose={onDong}>
-      <p>{day ? 'Phòng đang đủ 8 người. Khi có người rời đi thì link này mới vào được.' : `Ai mở link hoặc quét mã là vào được. Còn ${PHONG_TOI_DA - phong.members.length} chỗ.`}</p>
-      <div className="phg-link">
-        <span>{link.replace(/^https?:\/\//, '')}</span>
+      {phong.pin && (
+        <p className="phg-pin" role="img" aria-label={`Mã phòng ${[...phong.pin].join(' ')}`}>
+          {[...phong.pin].map((so, i) => (
+            <b key={i}>{so}</b>
+          ))}
+        </p>
+      )}
+      <div className={phong.pin ? 'nut doi' : 'nut'}>
+        {phong.pin && <Button onClick={() => void saoChep('ma')}>{chep === 'ma' ? 'Đã chép' : 'Chép mã'}</Button>}
         {chia ? (
-          <Button variant="text" onClick={() => void saoChep()}>
-            {chep ? 'Đã chép' : 'Chép'}
+          <Button variant={phong.pin ? 'quiet' : 'primary'} onClick={() => void navigator.share({ text: loi, url: link }).catch(() => undefined)}>
+            Gửi link
           </Button>
         ) : (
-          <Button onClick={() => void saoChep()}>{chep ? 'Đã chép' : 'Chép link'}</Button>
+          <Button variant={phong.pin ? 'quiet' : 'primary'} onClick={() => void saoChep('link')}>
+            {chep === 'link' ? 'Đã chép' : 'Chép link'}
+          </Button>
         )}
       </div>
-      {chia && (
-        <div className="nut">
-          <Button onClick={() => void navigator.share({ text: loi, url: link }).catch(() => undefined)}>Gửi link cho bạn</Button>
-        </div>
-      )}
       {qr && (
         <div className="phg-qr">
           <svg viewBox={`-3 -3 ${QR_CO + 6} ${QR_CO + 6}`} shapeRendering="crispEdges" role="img" aria-label="Mã QR để vào phòng">
             <path fill="#1c2350" d={duongQr(qr)} />
           </svg>
-          <p>
-            <b>Ngồi cạnh nhau?</b> Mở camera điện thoại, quét mã này là vào phòng.
-          </p>
+          <p>{day ? 'Phòng đủ 8 người rồi' : `Hoặc quét để vào. Còn ${PHONG_TOI_DA - phong.members.length} chỗ.`}</p>
         </div>
       )}
+      <ChuongCua />
       {phong.owner && (
         <NutHoi
           onHoi={onHoi}
           c={{
-            ten: 'Đổi link mời',
-            hoi: 'Link và mã QR cũ sẽ không vào được nữa. Người đang trong phòng không bị ảnh hưởng.',
-            dongY: 'Đổi link',
+            ten: phong.pin ? 'Đổi mã và link mời' : 'Đổi link mời',
+            hoi: 'Mã phòng, link và mã QR cũ sẽ không vào được nữa. Người đang trong phòng không bị ảnh hưởng.',
+            dongY: 'Đổi',
             lam: async () => {
             const r = await doiLink();
-            say(r === 'ok' ? 'Đã đổi link mời.' : HONG_MANG);
+            say(r === 'ok' ? 'Đã đổi mã và link mời.' : HONG_MANG);
             },
           }}
         />
       )}
     </Hop>
+  );
+}
+
+/** Bật tắt chuông cửa, nằm trong hộp Mời bạn. Bật thì nghe thử luôn. */
+function ChuongCua() {
+  const [bat, setBat] = useState(chuongPhong);
+  return (
+    <button
+      type="button"
+      role="switch"
+      aria-checked={bat}
+      className="fcv-trow phg-chuong"
+      onClick={() => {
+        datChuongPhong(!bat);
+        setBat(!bat);
+        if (!bat) doorbell();
+      }}
+    >
+      <Icon name="bell" />
+      <span className="tx">Chuông khi có người vào</span>
+      <b className="sw" aria-hidden="true" />
+    </button>
   );
 }

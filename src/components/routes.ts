@@ -24,5 +24,9 @@ export const ROUTES: RouteDef[] = [
   { key: 'journal', path: '/nhat-ky', label: 'Nhật ký', icon: 'journal', group: 'Nhìn lại', hint: 'Khép lại ngày trong 1 phút' },
 ];
 
-/** Ba nhóm trên thanh bên (không có tên nhóm, chỉ có khoảng cách). Trợ lý nằm ở chân thanh bên. */
-export const GROUPS = ['Hằng ngày', 'Phát triển', 'Nhìn lại'] as const;
+/** Các nhóm trên thanh bên. Nhóm đầu là việc trong ngày nên không cần tên. */
+export const RAIL_GROUPS: { ten?: string; keys: string[] }[] = [
+  { keys: ['today', 'inbox', 'cal', 'ai'] },
+  { ten: 'Học tập', keys: ['focus', 'room', 'rank'] },
+  { ten: 'Tiến bộ', keys: ['goal', 'habit', 'stats', 'journal'] },
+];

@@ -50,10 +50,13 @@ export const Sao = ({ n }: { n: number }) => (
   </span>
 );
 
-/** Chữ cái tên trong khung của hạng; `b` null (ẩn hạng) thì chỉ còn chữ cái. */
-export const HuyHieuTen = ({ ten, b, lon }: { ten: string; b: number | null; lon?: boolean }) => (
-  <span className={'hg-ten' + (lon ? ' lon' : '')} aria-hidden="true">
-    <s>{chuDau(ten)}</s>
-    {b !== null && HANG[b] && <img src={`/ranks/avatars/${HANG[b].anh}.webp`} alt="" />}
-  </span>
-);
+/** Ảnh Google (hoặc chữ cái tên khi không có ảnh, ảnh không tải được) trong khung của hạng; `b` null (ẩn hạng) thì không có khung. */
+export function HuyHieuTen({ ten, b, lon, anh }: { ten: string; b: number | null; lon?: boolean; anh?: string }) {
+  const [hong, setHong] = useState('');
+  return (
+    <span className={'hg-ten' + (lon ? ' lon' : '')} aria-hidden="true">
+      <s>{anh && anh !== hong ? <img src={anh.replace(/=s\d+(-c)?$/, '=s256-c')} alt="" referrerPolicy="no-referrer" onError={() => setHong(anh)} /> : chuDau(ten)}</s>
+      {b !== null && HANG[b] && <img src={`/ranks/avatars/${HANG[b].anh}.webp`} alt="" />}
+    </span>
+  );
+}

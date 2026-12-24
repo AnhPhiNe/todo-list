@@ -7,4 +7,5 @@
 .hg-ten.lon{width:250px;height:250px}
 .hg-ten>*{grid-area:1/1}
 .hg-ten s{display:grid;place-items:center;width:52cqw;height:52cqw;border-radius:50%;background:linear-gradient(#ffe2bf,#f0b57c);color:#1c2350;font:700 27cqw/1 var(--sans);text-decoration:none;text-shadow:none}
-.hg-ten img{width:84cqw;height:84cqw;object-fit:contain}
+.hg-ten>img{width:84cqw;height:84cqw;object-fit:contain}
+.hg-ten s img{width:100%;height:100%;border-radius:50%;object-fit:cover}

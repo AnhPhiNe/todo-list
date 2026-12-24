@@ -1,3 +1,4 @@
+import { anhGoogle } from './phong';
 import type { FocusSession } from '../store/types';
 import { PHIEN_TOI_THIEU, SAMPLE_FOCUS_ID } from './hang';
 import { addDays, type IsoDate } from './time';
@@ -27,6 +28,8 @@ export interface HangBang {
   name: string;
   /** hạng 0 đến 7; null là người đó ẩn hạng */
   rank: number | null;
+  /** ảnh Google; người tắt ảnh hoặc không có thì trống */
+  photo?: string;
   /** phút (Tập trung) hoặc số ngày (Đều đặn) */
   score: number;
   minutes: number;
@@ -75,6 +78,7 @@ export function docBang(raw: unknown, now = Date.now()): Bang | null {
       n: so(r.n),
       name: chu(r.name),
       rank: typeof r.rank === 'number' ? r.rank : null,
+      photo: anhGoogle(r.photo),
       score: so(r.score),
       minutes: so(r.minutes),
       me: r.me === true,

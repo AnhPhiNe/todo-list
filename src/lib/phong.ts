@@ -24,6 +24,8 @@ export interface ThanhVien {
   week: number;
   rank: number | null;
   stars: number | null;
+  /** ảnh Google; người tắt ảnh hoặc không có thì trống */
+  photo?: string;
   /** mình đã cổ vũ phiên này của người đó */
   cheered: boolean;
 }
@@ -32,6 +34,8 @@ export interface Phong {
   id: string;
   name: string;
   code: string;
+  /** mã 6 số để gõ tay; máy chủ cũ thì chưa có */
+  pin?: string;
   owner: boolean;
   members: ThanhVien[];
   /** tên những người đã cổ vũ phiên gần nhất của mình */
@@ -41,6 +45,12 @@ export interface Phong {
   /** đồng hồ máy chủ trừ đồng hồ máy này, mili giây */
   lech: number;
 }
+
+/** Chỉ nhận ảnh từ máy chủ ảnh của Google. */
+export const anhGoogle = (v: unknown): string | undefined => (typeof v === 'string' && v.startsWith('https://lh3.googleusercontent.com/') ? v : undefined);
+export const laPin = (v: string): boolean => /^\d{6}$/.test(v);
+/** "482915" thành "482 915" cho dễ đọc */
+export const chuPin = (v: string): string => `${v.slice(0, 3)} ${v.slice(3)}`;
 
 const so = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const chu = (v: unknown): string => (typeof v === 'string' ? v : '');
@@ -59,6 +69,7 @@ export function docPhong(raw: unknown, now = Date.now()): Phong | null {
     id: chu(o.id),
     name: chu(o.name),
     code: chu(o.code),
+    pin: laPin(chu(o.pin)) ? chu(o.pin) : undefined,
     owner: o.owner === true,
     lech,
     cheers: Array.isArray(o.cheers) ? o.cheers.filter((c): c is string => typeof c === 'string') : [],
@@ -74,6 +85,7 @@ export function docPhong(raw: unknown, now = Date.now()): Phong | null {
       week: so(m.week),
       rank: typeof m.rank === 'number' ? m.rank : null,
       stars: typeof m.stars === 'number' ? m.stars : null,
+      photo: anhGoogle(m.photo),
       cheered: m.cheered === true,
     })),
   };

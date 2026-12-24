@@ -1145,7 +1145,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let tre = 0;
   let lucGian = 0;
   let nhipMan = 99;
-  /** đo tốc độ thật theo từng đợt 1,5 giây; hai đợt liền không theo kịp thì xin hạ bậc */
+  /** đo tốc độ thật theo từng đợt 1,5 giây. Mặc định là đầy đủ: phải chậm rõ năm đợt liền, sau khi đã tự giảm độ nét, mới xin hạ một bậc */
   const doTre = { n: 0, ms: 0, lien: 0 };
   const canNhe = (khoang: number) => {
     if (khoang > 700) return void (doTre.n = doTre.ms = 0); // vừa bị treo hoặc chuyển thẻ, không tính
@@ -1155,10 +1155,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const tb = doTre.ms / doTre.n;
     doTre.n = doTre.ms = 0;
     const nhe = level === 'light';
-    doTre.lien = tb > (nhe ? 58 : 36) ? doTre.lien + 1 : 0;
-    if (tb < 120 && doTre.lien < 2) return;
+    doTre.lien = tb > (nhe ? 100 : 48) ? doTre.lien + 1 : 0;
+    if (doTre.lien < 5) return;
     doTre.lien = 0;
-    const bac = nhe || tb > 90 ? 2 : 1;
+    const bac = nhe ? 2 : 1;
     kem = true;
     opts.onCham(bac);
   };
@@ -1192,7 +1192,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (!trinh) return;
     let dt = min(0.1, khoang / 1000);
     last = ms;
-    if (ready && !yen && T > 0.6) canNhe(khoang);
+    if (ready && !yen && T > 6) canNhe(khoang); // lúc mới mở app bận nhiều thứ, đo sẽ oan cho máy
     if (yen && ready) {
       const con = 1 - ss(900, 1400, ms - yen);
       if (con <= 0 && !doi && !bongs.some((o) => o.bo) && S.h === dich.h && S.rain === dich.rain) {

@@ -10,6 +10,7 @@ import { laApp } from '../lib/laApp';
 import { notifyOf } from '../lib/reminders';
 import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
+import { goi } from '../store/phong';
 import { useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
@@ -313,6 +314,7 @@ export function SettingsContent({
           <div className="st-t"><b>Hiện hạng tập trung</b><small>Huy hiệu và sao ở trang Tập trung, tính từ số giờ bạn đã tập trung.</small></div>
           <Switch on={hangBat(data)} label="Hiện hạng tập trung" onChange={() => batHang(!hangBat(data))} />
         </div>
+        {user && <AnhVoiMoiNguoi />}
       </>
     ),
     scene: (
@@ -561,6 +563,32 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
       <div ref={dialog} className="nmod settings-shell st-dlg" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Cài đặt">
         <SettingsContent variant="desktop" onClose={onClose} />
       </div>
+    </div>
+  );
+}
+
+/** Ảnh Google ở phòng học và bảng xếp hạng. Lưu ở máy chủ nên áp cho mọi thiết bị; máy chủ chưa có thì ẩn hàng này. */
+function AnhVoiMoiNguoi() {
+  const [bat, setBat] = useState<boolean | null>(null);
+  const say = useStore((s) => s.say);
+  useEffect(() => {
+    let bo = false;
+    void goi('photo_shown').then(({ data }) => !bo && typeof data === 'boolean' && setBat(data));
+    return () => {
+      bo = true;
+    };
+  }, []);
+  if (bat === null) return null;
+  const doi = async () => {
+    setBat(!bat);
+    if ((await goi('set_photo_shown', { p_shown: !bat })).data === 'ok') return;
+    setBat(bat);
+    say('Chưa lưu được. Bạn kiểm tra mạng rồi thử lại nhé.');
+  };
+  return (
+    <div className="st-row">
+      <div className="st-t"><b>Hiện ảnh của tôi với mọi người</b><small>Ảnh Google ở phòng học và bảng xếp hạng. Tắt thì chỉ còn huy hiệu hoặc chữ cái.</small></div>
+      <Switch on={bat} label="Hiện ảnh của tôi với mọi người" onChange={() => void doi()} />
     </div>
   );
 }

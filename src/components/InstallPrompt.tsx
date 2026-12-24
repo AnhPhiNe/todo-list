@@ -1,5 +1,6 @@
 import { useId, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { Icon } from './Icon';
 import { NhipMark, NhipMarkShapes } from './NhipMark';
 import {
   currentInstallEnv,
@@ -340,7 +341,7 @@ export function MobileInstallCard({ busy }: { busy: boolean }) {
   );
 }
 
-/** Bản gọn ở thanh bên (máy tính): chỉ hiện khi trình duyệt cho cài (Chrome/Edge). */
+/** Một hàng ở chân thanh bên (máy tính): chỉ hiện khi trình duyệt cho cài (Chrome/Edge). */
 export function RailInstallCard({ busy }: { busy: boolean }) {
   const { offer, show } = useInstallInvite(busy);
   const say = useStore((s) => s.say);
@@ -350,23 +351,23 @@ export function RailInstallCard({ busy }: { busy: boolean }) {
     if (result === 'accepted') say('Đã cài Nhịp. Lần sau mở từ Desktop hoặc thanh tác vụ nhé.');
   };
   return (
-    <section className="rail-install" aria-label="Cài Nhịp lên máy">
-      <div className="rail-install-head">
-        <NhipMark size={32} />
-        <b>Cài Nhịp lên máy</b>
-      </div>
-      <span>Mở trong cửa sổ riêng, nhanh như app.</span>
-      <div className="rail-install-act">
-        <button type="button" className="rail-install-go" onClick={() => void install()}>
-          Cài Nhịp
-        </button>
-        <button type="button" className="rail-install-later" onClick={() => {
+    <div className="rail-install">
+      <button type="button" className="nv" title="Mở Nhịp trong cửa sổ riêng, như một app" onClick={() => void install()}>
+        <Icon name="install" />
+        <span className="nv-t">Cài Nhịp lên máy</span>
+      </button>
+      <button
+        type="button"
+        className="rail-install-x"
+        aria-label="Ẩn lời mời cài Nhịp"
+        title="Ẩn"
+        onClick={() => {
           snoozeInstall();
           say('Khi cần, mở menu tài khoản để cài Nhịp nhé.');
-        }}>
-          Để sau
-        </button>
-      </div>
-    </section>
+        }}
+      >
+        <Icon name="x" size={16} />
+      </button>
+    </div>
   );
 }

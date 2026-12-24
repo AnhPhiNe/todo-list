@@ -49,9 +49,11 @@ interface PhongState {
   phong: Phong | null;
   /** tăng một mỗi khi có người vừa cổ vũ mình */
   sang: number;
+  /** bạn vừa vào phòng, mỗi lần một vật mới */
+  vua: { ten: string[] } | null;
   gia: boolean;
 }
-export const usePhong = create<PhongState>(() => ({ tai: 'chua', phong: null, sang: 0, gia: false }));
+export const usePhong = create<PhongState>(() => ({ tai: 'chua', phong: null, sang: 0, vua: null, gia: false }));
 
 const NHO_KEY = 'nhip-phong';
 const GUI_KEY = 'nhip-phong-phien';
@@ -74,7 +76,7 @@ const ghi = (k: string, v: unknown) => {
 /** Đổi tài khoản hoặc đăng xuất: quên phòng của người trước. */
 export function quenPhong(): void {
   guiCuoi = '';
-  usePhong.setState({ tai: 'chua', phong: null, sang: 0 });
+  usePhong.setState({ tai: 'chua', phong: null, sang: 0, vua: null });
 }
 
 export const dungDuocPhong = (): boolean => !!may && (usePhong.getState().gia || !!useAuth.getState().user);
@@ -92,6 +94,11 @@ export async function goi(ham: string, thamSo?: Record<string, unknown>): Promis
     return { data: null, loi: 'loi' };
   }
 }
+
+const CHUONG_KEY = 'nhip-phong-chuong';
+/** Chuông khi có bạn vào phòng, mặc định bật; nhớ trên máy này. */
+export const chuongPhong = (): boolean => doc<boolean>(CHUONG_KEY) !== false;
+export const datChuongPhong = (bat: boolean): void => ghi(CHUONG_KEY, bat ? null : false);
 
 let luot = 0;
 /** Có khi đang nghe phòng: hẹn tải lại, gộp với các tín hiệu tới cùng lúc. */
@@ -112,9 +119,12 @@ export async function taiPhong(): Promise<void> {
   const phong = docPhong(data);
   const cu = usePhong.getState().phong ?? doc<Phong>(NHO_KEY);
   const toi = phong?.members.find((m) => m.me);
+  // chỉ so với phòng vừa thấy trong lần mở này, kẻo mở app ra là chuông reo cho người vào từ hôm qua
+  const truoc = usePhong.getState().phong;
+  const moi = phong && truoc?.id === phong.id ? phong.members.filter((m) => !m.me && !truoc.members.some((t) => t.id === m.id)).map((m) => m.name) : [];
   const them = !!phong && !!cu && cu.id === phong.id && phong.cheers.length > cu.cheers.length && !!toi && dangHoc(toi, Date.now());
   ghi(NHO_KEY, phong);
-  usePhong.setState((s) => ({ tai: 'xong', phong, sang: s.sang + (them ? 1 : 0) }));
+  usePhong.setState((s) => ({ tai: 'xong', phong, sang: s.sang + (them ? 1 : 0), vua: moi.length ? { ten: moi } : s.vua }));
   // chủ phòng mời ra (hoặc rời ở máy khác): nói rõ, không để phòng tự dưng biến mất
   if (cu && !phong && !tuRoi) useStore.getState().say(`Bạn không còn ở phòng “${cu.name}”. Muốn vào lại thì nhờ chủ phòng gửi link mới.`);
 }
@@ -148,6 +158,13 @@ export async function roiPhong(): Promise<KetQua> {
 export const doiLink = (): Promise<KetQua> => lam('study_room_new_link');
 export const moiRa = (id: string): Promise<KetQua> => lam('study_room_kick', { p_member: id });
 export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_room_cheer', { p_member: id, p_phrase: cau });
+
+/** Mã 6 số thành mã trong link. `broken`: không có phòng này; `wait`: nhập sai nhiều quá, phải đợi. */
+export async function timMa(pin: string): Promise<{ status: 'ok' | 'broken' | 'wait' | 'loi' | 'chuaMo'; code: string }> {
+  const { data, loi } = await goi('study_room_by_pin', { p_pin: pin });
+  const o = (data ?? {}) as Record<string, unknown>;
+  return { status: loi ?? (o.status === 'ok' || o.status === 'wait' ? o.status : 'broken'), code: String(o.code ?? '') };
+}
 
 export interface XemPhong {
   status: 'ok' | 'full' | 'broken' | 'member' | 'loi' | 'chuaMo';

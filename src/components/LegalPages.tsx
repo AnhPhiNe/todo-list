@@ -100,15 +100,15 @@ export function PrivacyPolicyPage() {
           </p>
         </Muc>
 
-        <Muc hoi="Học cùng bạn thì người khác thấy gì?" dap="Tên bạn đặt, hạng và giờ học. Không thấy tên việc, lịch hay email.">
+        <Muc hoi="Học cùng bạn thì người khác thấy gì?" dap="Tên bạn đặt, ảnh Google, hạng và giờ học. Không thấy tên việc, lịch hay email.">
           <p>
-            <b>Trong phòng bạn bè:</b> mọi người thấy tên bạn tự đặt cho phòng, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ, còn bao lâu, số phút học hôm nay và tuần này. Không ai thấy tên việc, lịch, Nhật ký, email hay ảnh đại diện của bạn.
+            <b>Trong phòng bạn bè:</b> mọi người thấy tên bạn tự đặt cho phòng, ảnh đại diện Google của bạn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ, còn bao lâu, số phút học hôm nay và tuần này. Không ai thấy tên việc, lịch, Nhật ký hay email của bạn.
           </p>
           <p>
-            Người có link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
+            Người có mã phòng hoặc link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi mã và link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
           </p>
           <p>
-            <b>Khi bấm "Vào học ngay":</b> bạn ngồi cùng người dùng Nhịp khác. Họ chỉ thấy một tên do app đặt và đổi mỗi lần vào, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
+            <b>Khi bấm "Vào học ngay":</b> bạn ngồi cùng người dùng Nhịp khác. Họ thấy ảnh đại diện Google của bạn, một tên do app đặt và đổi mỗi lần vào, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
           </p>
         </Muc>
 
@@ -117,7 +117,7 @@ export function PrivacyPolicyPage() {
             <b>Hạng và sao</b> được tính ngay trên máy từ số phút bạn đã tập trung. Chỉ mình bạn thấy, trừ khi bạn vào phòng học hoặc tham gia bảng xếp hạng. Khi đăng nhập, hạng cao nhất và lựa chọn ẩn hạng được lưu cùng phần Cài đặt. Thẻ khoe hạng chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
           </p>
           <p>
-            <b>Khi tham gia bảng</b>, Nhịp gửi thời điểm và số phút các phiên tập trung trong 4 tuần gần đây và các phiên về sau. Người dùng đã đăng nhập thấy tên bạn đặt cho bảng, khung hạng (nếu bạn không ẩn), thứ hạng và điểm. Không ai thấy tên việc, email hay ảnh đại diện của bạn.
+            <b>Khi tham gia bảng</b>, Nhịp gửi thời điểm và số phút các phiên tập trung trong 4 tuần gần đây và các phiên về sau. Người dùng đã đăng nhập thấy tên bạn đặt cho bảng, ảnh đại diện Google của bạn, khung hạng (nếu bạn không ẩn), thứ hạng và điểm. Không ai thấy tên việc hay email của bạn. Không muốn hiện ảnh thì tắt trong Cài đặt.
           </p>
           <p>
             Khi bạn báo một tên, Nhịp lưu tài khoản đã báo để tránh báo trùng và không cho người bị báo biết là ai. Rời bảng hoặc xóa tài khoản là tên và các phiên đã gửi bị xóa ngay.

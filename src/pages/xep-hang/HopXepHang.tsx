@@ -78,7 +78,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
         <dl className="rieng">
           <div>
             <dt>Mọi người thấy</dt>
-            <dd>Tên này, hạng và điểm</dd>
+            <dd>Tên này, ảnh Google, hạng và điểm</dd>
           </div>
           {moi && (
             <div>

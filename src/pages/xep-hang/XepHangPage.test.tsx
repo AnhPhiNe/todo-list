@@ -6,7 +6,7 @@ import { today } from '../../lib/time';
 import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
 import { datMayBang, guiPhien, roiBang, taiToi, thamGia, useXepHang, type GoiBang } from '../../store/xepHang';
-import { XepHangPage } from './XepHangPage';
+import { Khung, XepHangPage } from './XepHangPage';
 
 const phien = (id: string, minutes: number) => ({ id, date: today(), start: 0, minutes, title: 'Việc bí mật', labelId: 'canhan' });
 /** Máy chủ giả có ghi lại các lần gọi. */
@@ -104,5 +104,14 @@ describe('bảng xếp hạng', () => {
     datMayBang(async () => ({ data: null, error: { code: 'PGRST202' } }));
     mo();
     expect(await screen.findByText('Bảng xếp hạng chưa mở')).toBeTruthy();
+  });
+});
+
+describe('ảnh trên bảng', () => {
+  it('có ảnh thì ảnh nằm trong khung hạng; không có thì là huy hiệu', () => {
+    const { container, rerender } = render(<Khung r={{ name: 'Lan', rank: 3, photo: 'https://lh3.googleusercontent.com/a/x=s96-c' }} co={52} />);
+    expect(container.querySelector('.hg-ten s img')).toHaveAttribute('src', 'https://lh3.googleusercontent.com/a/x=s256-c');
+    rerender(<Khung r={{ name: 'Lan', rank: 3 }} co={52} />);
+    expect(container.querySelector('.hg-ten')).toBeNull();
   });
 });

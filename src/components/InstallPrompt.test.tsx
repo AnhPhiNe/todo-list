@@ -108,7 +108,7 @@ describe('RailInstallCard', () => {
     const e = Object.assign(new Event('beforeinstallprompt'), { prompt: vi.fn(), userChoice: Promise.resolve({ outcome: 'accepted' as const }) });
     useInstall.setState({ deferred: e as unknown as BeforeInstallPromptEvent });
     rerender(<RailInstallCard busy={false} />);
-    expect(screen.getByRole('button', { name: 'Cài Nhịp' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Cài Nhịp lên máy' })).toBeInTheDocument();
   });
 });
 

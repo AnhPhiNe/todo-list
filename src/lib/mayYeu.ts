@@ -3,23 +3,22 @@ import { useStore } from '../store/store';
 import type { Settings } from '../store/types';
 import { hieuUngCuaSettings, type HieuUng } from './canh';
 
-/* Máy yếu: bộ vẽ hồ tự đo tốc độ, không theo kịp thì hạ từng bậc.
+/* Mặc định luôn là đầy đủ. Chỉ khi bộ vẽ hồ đo thấy máy không theo kịp trong nhiều giây thì mới hạ từng bậc.
  * 0: đầy đủ. 1: nhẹ (ít hình hơn, độ nét vừa phải). 2: hồ đứng yên, tắt các chuyển động lặp.
- * Nhớ trên máy này vài ngày rồi đo lại, vì máy chậm có khi chỉ do đang mở nhiều thứ. Người dùng tự bật "đầy đủ" thì tôn trọng, không hạ nữa. */
+ * Mức tự hạ chỉ nhớ tới khi đóng app, lần mở sau lại bắt đầu từ đầy đủ. Người dùng tự bật thì nhớ hẳn và không hạ nữa. */
 export type Bac = 0 | 1 | 2;
-const KEY = 'nhip-may';
-const HAN = 3 * 864e5;
+const KEY_BAC = 'nhip-may-bac';
+const KEY_EP = 'nhip-may-ep';
 
 interface May { bac: Bac; ep: boolean }
 
-export function docMay(luc = Date.now()): May {
+export function docMay(): May {
   try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? 'null') as { bac?: unknown; ep?: unknown; den?: unknown } | null;
-    if (v && typeof v.den === 'number' && v.den > luc) return { bac: v.bac === 1 || v.bac === 2 ? v.bac : 0, ep: v.ep === true };
+    const bac = Number(sessionStorage.getItem(KEY_BAC));
+    return { bac: bac === 1 || bac === 2 ? bac : 0, ep: localStorage.getItem(KEY_EP) === '1' };
   } catch {
-    /* kho trên máy bị chặn: coi như chưa biết */
+    return { bac: 0, ep: false }; // kho trên máy bị chặn: coi như chưa biết
   }
-  return { bac: 0, ep: false };
 }
 
 export const useMay = create<May>(() => docMay());
@@ -27,7 +26,10 @@ export const useMay = create<May>(() => docMay());
 function ghi(m: May) {
   useMay.setState(m);
   try {
-    localStorage.setItem(KEY, JSON.stringify({ ...m, den: Date.now() + HAN }));
+    localStorage.removeItem('nhip-may'); // bản trước nhớ mức tự hạ tới 3 ngày
+    sessionStorage.setItem(KEY_BAC, String(m.bac));
+    if (m.ep) localStorage.setItem(KEY_EP, '1');
+    else localStorage.removeItem(KEY_EP);
   } catch {
     /* không nhớ được thì lần sau đo lại */
   }
