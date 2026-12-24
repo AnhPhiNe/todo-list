@@ -15,7 +15,8 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npx tsc -b
-      - run: npx vitest run
+      # tests/integration cần Python của Trợ lý nên chạy ở phần agent bên dưới
+      - run: npx vitest run --exclude "tests/integration/**"
       - run: npm run build
 
   agent:
