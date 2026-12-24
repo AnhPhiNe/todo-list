@@ -120,7 +120,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         if (mode === 'overnight') {
           const row = screen.getAllByRole('checkbox')[0]!;
           expect(row).not.toBeChecked();
-          expect(screen.getByRole('button',{ name: 'Chưa chọn mục nào' })).toBeDisabled();
+          expect(screen.getByRole('button',{ name: 'Tích mục muốn duyệt' })).toBeDisabled();
           fireEvent.click(row);
         }
         fireEvent.click(screen.getByRole('button',{ name: /^Duyệt/ }));

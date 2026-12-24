@@ -1,4 +1,4 @@
-import { approveLabel, dayLabel, groupPickable, hasNewerProposal, initialChoice, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
+import { approveLabel, clashText, dayLabel, groupPickable, hasNewerProposal, initialChoice, keepLabel, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
 import { addDays, today } from '../../lib/time';
 import type { AgentOp } from '../../lib/agentClient';
 
@@ -45,7 +45,7 @@ describe('proposalParts', () => {
     const p = { threadId: 't', ops: [plain, { ...plain, id: 'b' }], version: 'v', state: 'pending' as const, superseded: { a: 'đã thay' } };
     expect([...initialChoice(p)]).toEqual(['b']);
     expect(approveLabel(1)).toBe('Duyệt 1 mục');
-    expect(approveLabel(0)).toBe('Chưa chọn mục nào');
+    expect(approveLabel(0)).toBe('Tích mục muốn duyệt');
   });
   it('mục việc ghi ngày giờ đang có; đánh dấu xong thì nguyên câu của máy chủ', () => {
     const dated = { id: 's', type: 'schedule', risk: 'low', preview: 'Xếp “Tập gym”',
@@ -69,7 +69,7 @@ describe('proposalParts', () => {
     const r = { id: 'r', type: 'remember', risk: 'low', preview: 'x', args: { text: 'Thích buổi sáng' } } as AgentOp;
     const skip = { ...op({ title: 'Tập gym' }), id: 'k' };
     expect(resultSummary({ threadId: 't', version: 'v', state: 'applied', ops: [a, b, r, skip], results: [a, b, r].map((o) => ({ op: o, ok: true })) }))
-      .toEqual({ heading: 'Đã thêm 2 việc vào lịch', lines: ['Đã nhớ thêm 1 điều.', 'Không thêm: “Tập gym”.'], day: '2026-11-23' });
+      .toEqual({ heading: 'Đã thêm 2 việc vào lịch', lines: ['Đã nhớ thêm 1 điều.', 'Không chọn: “Tập gym”.'], day: '2026-11-23' });
   });
 });
 
@@ -115,5 +115,39 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     const night = typed('add_task', { title: 'Việc đêm', off_hours: 'sớm' });
     const ops = [plain, night].map((o, i) => ({ ...o, id: String(i) }));
     expect(groupPickable({ threadId: 't', version: 'v', state: 'pending', ops }, ops)).toEqual([ops[0]]);
+  });
+});
+
+describe('câu chữ trên thẻ khớp với việc sẽ làm', () => {
+  const day = (i: number) => `2027-03-${String(i + 1).padStart(2, '0')}`;
+  const op = (type: AgentOp['type'], args: Record<string, unknown>, preview = 'x'): AgentOp => ({ id: 'o', type, risk: 'low', preview, args });
+  const hits = (n: number, title = 'Đi ngủ') => Array.from({ length: n }, (_, i) => ({ date: day(i), title, time: '22:30–22:45' }));
+  const read = { title: 'Đọc sách', first_date: day(0), until: day(27), weekdays: [0, 1, 2, 3, 4, 5, 6], start: 1345, duration: 30 };
+
+  it('chuỗi trùng giờ nói đủ số buổi, kể cả khi danh sách bị cắt', () => {
+    expect(clashText(op('add_series', { ...read, conflicts: hits(28) }))).toBe('Trùng với Đi ngủ (22:30) ở cả 28 buổi.');
+    expect(clashText(op('add_series', { ...read, conflicts: hits(5) }))).toBe('Trùng với Đi ngủ (22:30) ở 5 trong 28 buổi.');
+    const two = { conflicts: [...hits(5), ...hits(5, 'Uống thuốc')], conflicts_all: true };
+    expect(clashText(op('add_series', { ...read, ...two, conflict_counts: [{ title: 'Đi ngủ', count: 68 }, { title: 'Uống thuốc', count: 68 }] })))
+      .toBe('Trùng giờ với Đi ngủ (68 buổi), Uống thuốc (68 buổi).');
+    // máy chủ chưa quét hết: không nói số chắc chắn
+    expect(clashText(op('add_series', { ...read, ...two }))).toBe('Trùng giờ với Đi ngủ (ít nhất 5 buổi), Uống thuốc (ít nhất 5 buổi).');
+  });
+
+  it('nút giữ dùng đúng động từ; nút duyệt nói cần làm gì', () => {
+    expect(keepLabel(op('add_series', read))).toBe('Giữ 22:25');
+    expect(keepLabel(op('move_series', { start: 600 }))).toBe('Vẫn dời');
+    expect(keepLabel(op('reschedule_series', { start: 600 }))).toBe('Vẫn đổi');
+    expect(keepLabel(op('update_task', { duration: 120 }))).toBe('Vẫn đổi');
+    expect(keepLabel(op('add_task', { start: 600 }))).toBe('Giữ 10:00');
+    expect(approveLabel(0, 1)).toBe('Xử lý mục trùng');
+  });
+
+  it('đổi lịch cả chuỗi: một dòng ngắn, ngày kiểu Việt Nam', () => {
+    const o = op('reschedule_series', { title: 'Yoga', from_date: day(0), until: day(27), weekdays: [1, 3], start: 1140, duration: 60, source_weekdays: [0, 2], source_start: 1080 }, 'Đổi lịch chuỗi từ 2027-03-01 …');
+    const { title, sub } = rowText(o);
+    expect(title).toBe('Đổi lịch “Yoga”');
+    expect(sub).toMatch(/^T3, T5 · từ 1\/3.* · trước là T2, T4 18:00 · đến 28\/3/);
+    expect(sub).not.toMatch(/\d{4}-\d{2}/);
   });
 });

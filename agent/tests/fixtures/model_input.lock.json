@@ -1807,7 +1807,7 @@
      "Đề 4 19:00–20:00: 1 buổi, từ T3 24/11",
      "Ăn tối với Mai 18:30–20:00: 1 buổi, từ T5 26/11"
     ],
-    "note": "Người dùng chưa nói ngày kết thúc: chuỗi lặp đến 15/2/2027 (mặc định 12 tuần). Nói rõ trong câu trả lời là lặp đến ngày này và họ đổi được. Đề xuất trùng giờ (conflicts): giao diện để trống ô chọn, người dùng tự tích nếu vẫn muốn. Nói rõ trùng với việc nào và gợi ý một giờ trống nếu có; không tự đổi giờ người dùng đã nói.",
+    "note": "Người dùng chưa nói ngày kết thúc: chuỗi lặp đến 15/2/2027 (mặc định 12 tuần). Nói rõ trong câu trả lời là lặp đến ngày này và họ đổi được. Đề xuất trùng giờ (conflicts): thẻ có nút để người dùng vẫn giữ hay bỏ, và nút dời sang giờ trống khi có. Chuỗi lặp thì quyết một lần cho cả chuỗi, không chọn từng buổi. Nói ngắn trùng với việc nào rồi hỏi họ muốn dời hay giữ; gợi ý giờ cho chuỗi thì chỉ nêu giờ trống ở mọi buổi. Không tự đổi giờ người dùng đã nói.",
     "until": "2027-02-15"
    }
   },

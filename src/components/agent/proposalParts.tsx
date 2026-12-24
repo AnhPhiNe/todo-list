@@ -1,6 +1,7 @@
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, addDays, fmtClock, fmtDate, fmtDateShort, fmtDuration, today, weekday } from '../../lib/time';
+import { MAX_SESSIONS, newSeriesDates } from '../../lib/seriesOp';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
 
@@ -121,6 +122,7 @@ export function seriesRuleText(o: AgentOp): string {
     ? (typeof a.month_day === 'number' ? a.month_day : Number(a.first_date.slice(8, 10)))
     : undefined;
   const interval = typeof a.every_weeks === 'number' ? a.every_weeks : 1;
+  if (monthDay === undefined && interval <= 1 && weekdaysOf(o).length === 7) return 'mỗi ngày';
   if (monthDay === undefined && interval <= 1) return weekdaysOf(o).map((d) => WEEKDAY_SHORT[d]).join(', ');
   return repeatSummary({ cadence: 'weekly', weekdays: weekdaysOf(o), interval, monthDay });
 }
@@ -143,6 +145,32 @@ function twinDetail(o: AgentOp, name: string): string {
   return parts.filter((x) => !/^\d+ phút$/.test(x)).join(' · ');
 }
 
+const iso = (v: unknown): string => (typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
+
+/** Dời hay đổi lịch cả chuỗi: "Đổi lịch “Yoga”" và "T2, T4 · từ 28/12 · trước là T2, T4 18:00". Rỗng nếu máy chủ không gửi đủ. */
+function changedSeriesText(o: AgentOp, end: boolean): { title: string; sub: string } | null {
+  const a = o.args;
+  if ((o.type !== 'move_series' && o.type !== 'reschedule_series') || typeof a.title !== 'string' || !a.title || !weekdaysOf(o).length) return null;
+  const move = o.type === 'move_series';
+  const from = iso(move ? a.source_date : a.from_date);
+  const oldRule = move
+    ? iso(a.original_date) && WEEKDAY_SHORT[weekday(iso(a.original_date))]
+    : Array.isArray(a.source_weekdays) ? seriesRuleText({ ...o, args: { weekdays: a.source_weekdays, every_weeks: a.source_every_weeks } }) : '';
+  const oldStart = move ? a.original_start : a.source_start;
+  const old = [a.source_month_day ? '' : oldRule, typeof oldStart === 'number' ? fmtClock(oldStart) : ''].filter(Boolean).join(' ');
+  const now = `${seriesRuleText(o)} ${fmtClock(startOf(o))}`;
+  const merged = o.preview.includes('gộp vào buổi đã có');
+  const parts = [
+    seriesRuleText(o),
+    from && `từ ${shortDate(from)}`,
+    merged ? 'gộp vào buổi đã có' : '',
+    old && old !== now ? `trước là ${old}` : '',
+    end && untilOf(o) ? `đến ${shortDate(untilOf(o))}` : '',
+    remindText(o).replace(/^ · /, '') || (a.remind_before === -1 ? 'nhắc theo cài đặt chung' : ''),
+  ];
+  return { title: `${move ? 'Dời' : 'Đổi lịch'} “${a.title}”`, sub: parts.filter(Boolean).join(' · ') };
+}
+
 /** Tên và dòng phụ của một mục. Khi sửa hay đánh dấu xong thì dùng nguyên câu máy chủ viết để nhận ra đúng việc. */
 export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): { title: string; sub: string } {
   const a = o.args;
@@ -160,6 +188,8 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
     const skipped = Array.isArray(o.args.skipped) && o.args.skipped.length ? `bỏ ${o.args.skipped.length} buổi trùng giờ` : '';
     return { title: name, sub: join(seriesRuleText(o), first, untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', skipped, remindText(o), inGroup?.label ? '' : label) };
   }
+  const changed = changedSeriesText(o, !inGroup?.end);
+  if (changed) return changed;
   if (!name || o.type === 'forget' || isSeriesOp(o) || o.type === 'update_task' || o.type === 'complete') return { title: o.preview, sub: '' };
   const twin = twinDetail(o, name);
   if (peerIdsOf(o).length && !twin) return { title: o.preview, sub: '' };
@@ -173,26 +203,66 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
   return { title: name, sub: join(startOf(o) >= 0 ? remindText(o) : '', label) };
 }
 
-/** Vì sao mục này để trống sẵn hay cần để ý; mỗi lý do một câu ngắn. */
-export function reasonsOf(o: AgentOp): string[] {
+/** Vì sao mục này để trống sẵn hay cần để ý; mỗi lý do một câu ngắn. `asking`: dòng đang có ô trống chờ người dùng tích. */
+export function reasonsOf(o: AgentOp, asking = true): string[] {
   const a = o.args;
   const out: string[] = [];
   const due = afterDue(o);
   if (due) out.push(`Sau hạn chót ${dayName(due)}${typeof a.deadline_minute === 'number' ? ` ${fmtClock(a.deadline_minute)}` : ''}.`);
   if (breaksRule(o)) out.push(`Trái điều đã nhớ: ${breaksRule(o)}.`);
-  if (conflictsOf(o).length) out.push(conflictText(conflictsOf(o)));
+  if (conflictsOf(o).length) out.push(clashText(o));
   if (typeof a.outside_window === 'string' && a.outside_window) out.push(`Ngoài khung ${a.outside_window} bạn đã nói.`);
-  if (isTwinPick(o)) out.push(`Còn ${peerIdsOf(o).length} việc hoặc buổi khác cùng tên. Đúng việc này thì tích.`);
+  if (isTwinPick(o)) out.push(`Còn ${peerIdsOf(o).length} việc hoặc buổi khác cùng tên.${asking ? ' Đúng việc này thì tích.' : ' Xem kỹ có đúng việc này không.'}`);
   if (a.incompatible_with) out.push('Trái với một luật trong cùng thẻ này.');
   if (isRuleMemory(o)) out.push('Áp cho mọi lần xếp sau.');
   if (Array.isArray(a.over_capacity) && a.over_capacity.length) out.push(`${a.over_capacity.length} ngày sẽ bận hơn 10 giờ.`);
   else if (typeof a.over_capacity === 'number') out.push(`Ngày này sẽ bận khoảng ${hoursText(a.over_capacity)}.`);
-  const own = a.user_specified === true || o.type === 'add_series'; // giờ người dùng tự nói thì không nhắc sớm, muộn
+  const own = a.user_specified === true || isSeriesOp(o); // giờ người dùng tự nói thì không nhắc sớm, muộn
   if (a.off_hours === 'muộn' && !own) out.push('Giờ này khá muộn.');
   if (a.off_hours === 'sớm' && !own) out.push('Giờ này khá sớm.');
   if (typeof a.long_duration === 'number') out.push(`Dài ${hoursText(a.long_duration)}.`);
   return out;
 }
+
+/**
+ * Câu báo trùng giờ của một mục. Chuỗi trùng một việc lặp thì nói rõ bao nhiêu buổi: "Trùng với Đi ngủ (22:30) ở cả 84 buổi."
+ * Danh sách máy chủ gửi có thể bị cắt: dùng conflict_counts (số đếm đủ) khi có, không có thì nói "ít nhất".
+ */
+export function clashText(o: AgentOp): string {
+  const clash = conflictsOf(o);
+  const dated = clash.filter((c) => c.date);
+  if (dated.length <= 2) return conflictText(clash);
+  const full = Array.isArray(o.args.conflict_counts)
+    ? o.args.conflict_counts.filter((c): c is { title: string; count: number } => Boolean(c) && typeof c.title === 'string' && Number.isInteger(c.count))
+    : [];
+  const byTitle = new Map<string, number>();
+  if (full.length) full.forEach((c) => byTitle.set(c.title, c.count));
+  else dated.forEach((c) => byTitle.set(c.title, (byTitle.get(c.title) ?? 0) + 1));
+  const least = !full.length && o.args.conflicts_all === true ? 'ít nhất ' : '';
+  const all = o.type === 'add_series' ? newSeriesDates(o.args).length : 0;
+  const top = [...byTitle].sort((x, y) => y[1] - x[1]);
+  if (top.length === 1) {
+    const [title, n] = top[0]!;
+    const times = new Set(dated.map((c) => c.time?.split('–')[0] ?? ''));
+    const at = times.size === 1 && [...times][0] ? ` (${[...times][0]})` : '';
+    const often = least || !all || all >= MAX_SESSIONS || n > all ? `${least}${n} buổi` : n === all ? `cả ${n} buổi` : `${n} trong ${all} buổi`;
+    return `Trùng với ${title}${at} ở ${often}.`;
+  }
+  const named = top.slice(0, 2).map(([t, n]) => `${t} (${least}${n} buổi)`).join(', ') + (top.length > 2 ? `, và ${top.length - 2} việc khác` : '');
+  return `Trùng giờ với ${named}.`;
+}
+
+/** Nút đồng ý dù trùng giờ, đúng với việc mục này làm. */
+export const keepLabel = (o: AgentOp): string =>
+  o.type === 'move_series' ? 'Vẫn dời'
+    : (isSeriesOp(o) && o.type !== 'add_series') || startOf(o) < 0 ? 'Vẫn đổi'
+      : `Giữ ${fmtClock(startOf(o))}`;
+
+/** Mục trùng giờ người dùng chưa quyết: đứng riêng ở đầu thẻ. */
+export const openClashes = (p: Proposal): AgentOp[] => p.ops.filter((o) => conflictsOf(o).length > 0 && !goneReason(p, o) && !p.settled?.includes(o.id));
+
+/** Chữ thay cho dòng phụ khi mục bị bỏ tích. */
+export const leftText = (o: AgentOp): string => (o.type === 'add_task' || o.type === 'add_series' || o.type === 'schedule' ? 'Không thêm' : 'Giữ nguyên');
 
 /** "Trùng giờ với Họp nhóm 10:00–11:00" hoặc, với chuỗi lặp, "Trùng 3 buổi: T2 30/11 Họp phụ huynh, …". */
 export function conflictText(clash: Conflict[]): string {
@@ -216,8 +286,9 @@ export function hasNewerProposal(msgs: readonly Msg[], m: Msg): boolean {
   return m.proposal?.state === 'pending' && msgs.some((x) => x.id > m.id && x.proposal);
 }
 
-/** Nhãn nút duyệt nói rõ số mục; chưa tích mục nào thì nút tắt và nói lý do. */
-export const approveLabel = (chosen: number): string => (chosen ? `Duyệt ${chosen} mục` : 'Chưa chọn mục nào');
+/** Nhãn nút duyệt nói rõ số mục; chưa tích mục nào thì nút tắt và nói cần làm gì trước. */
+export const approveLabel = (chosen: number, clashes = 0): string =>
+  chosen ? `Duyệt ${chosen} mục` : clashes ? 'Xử lý mục trùng' : 'Tích mục muốn duyệt';
 
 /** Tóm tắt sau khi duyệt: "Đã thêm 3 việc vào lịch", "Đã nhớ thêm 1 điều", những mục không thêm kèm lý do. */
 export function resultSummary(p: Proposal): { heading: string; lines: string[]; day: string } {
@@ -230,6 +301,7 @@ export function resultSummary(p: Proposal): { heading: string; lines: string[]; 
   const remembered = memory.length ? (memory.every((o) => o.type === 'remember') ? `Đã nhớ thêm ${memory.length} điều` : `Đã đổi ${memory.length} điều ghi nhớ`) : '';
   const heading = !ok.length ? 'Chưa thay đổi được gì'
     : !plan.length ? remembered
+      : plan.every((o) => o.type === 'add_series') ? `Đã thêm ${plan.length} lịch lặp`
       : added.length === plan.length ? `Đã thêm ${plan.length} việc vào lịch`
         : boxed.length === plan.length ? `Đã thêm ${plan.length} việc vào Hộp việc`
           : moved.length === plan.length ? `Đã dời ${plan.length} việc`
@@ -238,7 +310,7 @@ export function resultSummary(p: Proposal): { heading: string; lines: string[]; 
   for (const r of p.results ?? []) if (!r.ok) lines.push(`Chưa làm được “${rowText(r.op).title}”: ${r.reason ?? ''}.`);
   const done = new Set((p.results ?? []).map((r) => r.op.id));
   const left = p.ops.filter((o) => !done.has(o.id) && !goneReason(p, o)).map((o) => `“${rowText(o).title}”`);
-  if (left.length) lines.push(`Không thêm: ${left.slice(0, 3).join(', ')}${left.length > 3 ? ` và ${left.length - 3} mục khác` : ''}.`);
+  if (left.length) lines.push(`Không chọn: ${left.slice(0, 3).join(', ')}${left.length > 3 ? ` và ${left.length - 3} mục khác` : ''}.`);
   return { heading, lines, day: plan.map((o) => dateOf(o) || (typeof o.args.first_date === 'string' ? o.args.first_date : '')).filter(Boolean).sort()[0] ?? '' };
 }
 

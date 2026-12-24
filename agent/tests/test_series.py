@@ -67,3 +67,23 @@ def test_series_proposals_require_capable_client_and_nonempty_period():
     ctx.snap.supports_series = False
     assert "error" in run_tool(ctx, "propose_add_series", create_args())
     assert not ctx.ops
+
+
+def test_long_clash_list_keeps_full_counts_for_the_card():
+    """Danh sách chỗ trùng cắt ở 100 dòng: thẻ vẫn phải ghi đúng số buổi của từng việc, và guard tính lại số này."""
+    snap = recurring_snapshot()
+    snap.task_series = [
+        TaskSeries(id=sid, title=title, label_id="canhan", first_date="2026-11-01", cadence="daily", start=start, duration=15)
+        for sid, title, start in (("s1", "Đi ngủ", 1350), ("s2", "Uống thuốc", 1365))
+    ]
+    ctx = Ctx(snap)
+    call = {"title": "Đọc sách", "weekdays": list(range(7)), "start": "22:15", "duration": 60}
+    assert run_tool(ctx, "propose_add_series", call)["ok"]
+    kept, _ = guard_ops(snap, ctx.ops)
+    args = kept[0].args
+    assert len(args["conflicts"]) == 100 and args["conflicts_all"] is True
+    assert args["conflict_counts"] == [{"title": "Đi ngủ", "count": 84}, {"title": "Uống thuốc", "count": 84}]
+    # chuỗi quá dài để quét từng buổi: không có số đếm đủ thì không ghi số
+    long = Ctx(snap)
+    assert run_tool(long, "propose_add_series", call | {"until": "2029-11-22"})["ok"]
+    assert "conflict_counts" not in long.ops[0].args and long.ops[0].args["conflicts_all"] is True

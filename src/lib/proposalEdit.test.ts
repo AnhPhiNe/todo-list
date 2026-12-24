@@ -15,8 +15,8 @@ const sched = (id: string, start: number, extra: Record<string, unknown> = {}): 
   id: `op-${id}`, type: 'schedule', risk: 'low', preview: `Xếp “${id}” vào T2`, args: { task_id: id, title: id, date: day, start, duration: 60, ...extra },
 });
 
-function show(tasks: Task[], ops: AgentOp[]) {
-  const data = { ...emptyData(), tasks };
+function show(tasks: Task[], ops: AgentOp[], extra: Partial<ReturnType<typeof emptyData>> = {}) {
+  const data = { ...emptyData(), tasks, ...extra };
   useStore.setState({ data, history: [], toast: null });
   useAssistant.setState({
     busy: false,
@@ -117,4 +117,50 @@ describe('sau khi quyết', () => {
     pickOps(1, ['op-a'], true);
     expect(chosenOf(p()).size).toBe(1);
   });
+});
+
+describe('lịch lặp mới trên thẻ', () => {
+  const every = [0, 1, 2, 3, 4, 5, 6];
+  const last = addDays(day, 27);
+  const gym = (start: number, extra: Record<string, unknown> = {}): AgentOp => ({
+    id: 'chuoi', type: 'add_series', risk: 'low', preview: 'Tạo chuỗi', args: { title: 'Đọc sách', first_date: day, until: last, weekdays: every, start, duration: 30, ...extra },
+  });
+  const sleep = { id: 'ngu', title: 'Đi ngủ', labelId: 'canhan', firstDate: today(), cadence: 'daily' as const, skipped: [], start: 1350, duration: 15 };
+  const put = (op: AgentOp, extra: Partial<ReturnType<typeof emptyData>> = {}, tasks: Task[] = []) => {
+    show(tasks, [op], { taskSeries: [sleep], ...extra });
+  };
+  const data = () => useStore.getState().data;
+
+  it('gợi ý giờ mọi buổi đều trống, bấm dời là áp được', () => {
+    const op = gym(1345, { conflicts: [{ date: day, title: 'Đi ngủ', time: '22:30–22:45' }], conflicts_all: true });
+    // một buổi giữa chuỗi vướng 21:00–22:00 nên không được gợi ý 21:30
+    put(op, {}, [task('hop', { status: 'scheduled', date: addDays(day, 9), start: 1260 })]);
+    const free = nextFree(data(), op, []);
+    expect(free).toBe(1230);
+    expect(editSlot(1, 'chuoi', { start: free!, end: free! + 30 })).toBeNull();
+    expect(p().ops[0]!.args.conflicts).toBeUndefined();
+    approve();
+    expect(p().results?.[0]?.ok).toBe(true);
+    expect(data().taskSeries?.find((s) => s.title === 'Đọc sách')?.start).toBe(1230);
+  });
+
+  it('đổi giờ sang chỗ trái điều đã nhớ thì vẫn báo; không gợi ý giờ trái luật', () => {
+    const memories = [{ id: 'm', text: 'Không xếp việc sau 21:00', kind: 'rule' as const, rule: { type: 'no_after' as const, end: 1260 }, createdAt: '' }];
+    put(gym(1345), { memories });
+    expect(nextFree(data(), p().ops[0]!, [])).toBe(1230);
+    expect(editSlot(1, 'chuoi', { start: 1290, end: 1320 })).toBeNull();
+    expect(p().ops[0]!.args.breaks_rule).toBe('Không xếp việc sau 21:00');
+    editSlot(1, 'chuoi', { start: 1200, end: 1230 });
+    expect(p().ops[0]!.args.breaks_rule).toBeUndefined();
+  });
+
+  it('không giờ nào trống ở mọi buổi thì không gợi ý', () => {
+    put(gym(1345), {}, [task('kin', { status: 'scheduled', date: addDays(day, 3), start: 480, duration: 840 })]);
+    expect(nextFree(data(), p().ops[0]!, [])).toBeNull();
+  });
+});
+
+it('việc một lần: phía sau hết chỗ thì gợi ý giờ trống phía trước', () => {
+  show([task('ngu', { status: 'scheduled', date: day, start: 1290, duration: 90 })], [sched('a', 1300)]);
+  expect(nextFree(useStore.getState().data, p().ops[0]!, [])).toBe(1230);
 });

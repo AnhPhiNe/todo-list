@@ -403,7 +403,7 @@ def _review_series(
             ctx.reviewed_slots.add((iso, start, duration))
         rule = rule or breaks_rule(ctx, iso, start, duration, args.get("label_id") or args.get("source_label_id"))
 
-    for k in (*FLAG_KEYS, "conflicts_all", "skipped"):
+    for k in (*FLAG_KEYS, "conflicts_all", "conflict_counts", "skipped"):
         args.pop(k, None)
     if args.get("skip_conflicts") and conflicts:
         args["skipped"] = sorted({c["date"] for c in conflicts})
@@ -413,10 +413,7 @@ def _review_series(
         return tool_error("INVALID_ARGUMENT", "Không có buổi nào trong khoảng ngày đã chọn.")
     if rule:
         args["breaks_rule"] = rule
-    if conflicts:
-        args["conflicts"] = conflicts[:MAX_LISTED_CONFLICTS]
-        if len(conflicts) > MAX_LISTED_CONFLICTS or end == date.max or (end - first).days > FULL_SCAN_DAYS:
-            args["conflicts_all"] = True  # danh sách không đủ mọi buổi: app cho phép mọi buổi trùng của đề xuất này
+    args |= _conflict_args(conflicts, end == date.max or (end - first).days > FULL_SCAN_DAYS)
     if over_dates:
         args["over_capacity"] = over_dates
     if odd := off_hours(start, duration):
@@ -433,6 +430,23 @@ def _review_series(
     if shift_note:
         out["first_date"] = args["first_date"]
         out["note"] = (shift_note + " " + out.get("note", "")).strip()
+    return out
+
+
+def _conflict_args(conflicts: list[dict[str, str]], partial: bool) -> dict[str, Any]:
+    """Chỗ trùng gắn vào đề xuất. Danh sách dài thì cắt, kèm số buổi đếm đủ theo từng việc (conflict_counts) để thẻ không ghi
+    thiếu; partial: mã chưa quét mọi buổi nên không có số đếm đủ. conflicts_all: app cho phép mọi buổi trùng của đề xuất này."""
+    if not conflicts:
+        return {}
+    cut = len(conflicts) > MAX_LISTED_CONFLICTS
+    out: dict[str, Any] = {"conflicts": conflicts[:MAX_LISTED_CONFLICTS]}
+    if cut or partial:
+        out["conflicts_all"] = True
+    if cut and not partial:
+        days: dict[str, set[str]] = {}
+        for c in conflicts:
+            days.setdefault(c["title"], set()).add(c["date"])
+        out["conflict_counts"] = [{"title": title, "count": len(found)} for title, found in days.items()][:20]
     return out
 
 
@@ -734,7 +748,7 @@ def _has_past(s: TaskSeries, frm: str) -> bool:
 
 
 def _update_conflicts(ctx: Ctx, args: dict[str, Any], s: TaskSeries) -> tuple[list[dict[str, str]], bool, str]:
-    """Buổi dài ra, hay buổi thêm vào khi dời ngày kết thúc ra sau, trùng giờ việc khác: (chỗ trùng, danh sách chưa đủ mọi buổi,
+    """Buổi dài ra, hay buổi thêm vào khi dời ngày kết thúc ra sau, trùng giờ việc khác: (chỗ trùng, chưa quét hết mọi buổi,
     điều đã nhớ bị trái)."""
     assert s.start is not None
     dur, frm = args.get("duration") or s.duration, date.fromisoformat(args["from_date"])
@@ -758,7 +772,7 @@ def _update_conflicts(ctx: Ctx, args: dict[str, Any], s: TaskSeries) -> tuple[li
         if ctx.reviewed_slots is not None:
             ctx.reviewed_slots.add((iso, s.start, dur))
         rule = rule or breaks_rule(ctx, iso, s.start, dur, args.get("label_id") or s.label_id)
-    return out, bool(out) and (len(out) > MAX_LISTED_CONFLICTS or last < end), rule
+    return out, last < end, rule
 
 
 # ------------------------------------------------------------------ nghỉ các buổi của chuỗi (lễ, Tết, tuần nghỉ)
@@ -1018,9 +1032,7 @@ def propose_update_series(ctx: Ctx, a: UpdateSeriesArgs) -> dict[str, Any]:
     if (args.get("duration", 0) > source.duration or later_end) and source.start is not None:
         conflicts, partial, rule = _update_conflicts(ctx, args, source)
         if conflicts:
-            args["conflicts"] = conflicts[:MAX_LISTED_CONFLICTS]
-            if partial:
-                args["conflicts_all"] = True  # danh sách không đủ mọi buổi: app cho phép mọi buổi trùng của đề xuất này
+            args |= _conflict_args(conflicts, partial)
             flags["conflicts"] = _conflict_groups(conflicts)
         if rule:
             args["breaks_rule"] = rule

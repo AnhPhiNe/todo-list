@@ -639,7 +639,7 @@ def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
 
     parts: list[str] = []
     if clear_time:
-        parts.append(f"bỏ giờ {fmt_clock(t.start)}, giữ ngày {day_label(t.date, ctx.today)}")
+        parts.append(f"bỏ giờ {fmt_clock(t.start)}, giữ ngày làm ({day_label(t.date, ctx.today)})")
     if "status" in args:
         parts.append("chuyển sang Để sau" if args["status"] == "later" else "đưa về Hộp việc")
     parts += change_parts(ctx, args)
@@ -647,7 +647,7 @@ def _update_task(ctx: Ctx, t: Task, given: dict[str, Any]) -> dict[str, Any]:
     peer = peer_args(ctx, t)
     name = f"“{t.title}”{task_detail(ctx, t, peer.get('peer_ids'))}"
     if discard:
-        preview = f"{'Bỏ qua buổi' if discard == 'occurrence' else 'Xóa'} {name}"
+        preview = f"{'Bỏ buổi' if discard == 'occurrence' else 'Xóa'} {name}"
     elif len(parts) == 1 and "status" in args:
         preview = f"Chuyển {name} sang Để sau" if args["status"] == "later" else f"Đưa {name} về Hộp việc"
     else:

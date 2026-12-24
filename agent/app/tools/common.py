@@ -488,8 +488,9 @@ OFF_HOURS_NOTE = (
     "giờ này thì đề xuất đúng như nói, nhắc nhẹ, không hỏi lại."
 )
 CONFLICT_NOTE = (
-    "Đề xuất trùng giờ (conflicts): giao diện để trống ô chọn, người dùng tự tích nếu vẫn muốn. "
-    "Nói rõ trùng với việc nào và gợi ý một giờ trống nếu có; không tự đổi giờ người dùng đã nói."
+    "Đề xuất trùng giờ (conflicts): thẻ có nút để người dùng vẫn giữ hay bỏ, và nút dời sang giờ trống khi có. Chuỗi lặp thì quyết "
+    "một lần cho cả chuỗi, không chọn từng buổi. Nói ngắn trùng với việc nào rồi hỏi họ muốn dời hay giữ; gợi ý giờ cho chuỗi thì chỉ "
+    "nêu giờ trống ở mọi buổi. Không tự đổi giờ người dùng đã nói."
 )
 OVER_NOTE = f"Ngày này sẽ bận hơn {HARD_DAY_CAP // 60} giờ (over_capacity, phút): nhắc nhẹ, không hỏi chặn."
 LONG_NOTE = f"Thời lượng trên {LONG_DURATION // 60} giờ (long_duration): giao diện nhắc người dùng kiểm lại; không hỏi chặn."

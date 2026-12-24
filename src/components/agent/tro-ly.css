@@ -76,9 +76,9 @@ span.tro-time{display:grid;align-content:center;background:none}
 .tro-clash{padding:13px 0 8px}
 .tro-clash+.tro-clash{border-top:1px solid var(--hair)}
 .tro-clash p{font-size:15px}
-.tro-clash>div:last-child{display:flex;gap:6px;margin-top:9px}
-.tro-clash>div:last-child button{flex:1;padding:0 8px;border-radius:12px;font-size:15px}
-.tro-clash>div:last-child .u-btn--primary{flex:1.5}
+.tro-clash>div:last-child{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
+.tro-clash>div:last-child button{flex:1 0 auto;padding:0 8px;border-radius:12px;font-size:15px}
+.tro-clash>div:last-child .u-btn--primary{flex-grow:1.5}
 .tro-clash .tro-link{background:#ffffff14;color:var(--ink)}
 .tro-edit{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:4px 10px 14px 0;animation:troIn .2s both}
 .tro-edit :is(input,select){box-sizing:border-box;height:44px;border:0;border-radius:11px;background:#ffffff1f;color:var(--ink);font:500 16px var(--sans);padding:0 10px}

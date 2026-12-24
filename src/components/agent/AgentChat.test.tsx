@@ -102,7 +102,7 @@ describe('AgentChat & ProposalCard', () => {
     render(<AgentChat />);
     const rows = () => ops.map((o) => screen.getByRole('checkbox', { name: new RegExp(o.args.source_title as string) }).getAttribute('aria-checked'));
     expect(rows()).toEqual(['false', 'false', 'false', 'false']);
-    expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tích mục muốn duyệt' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Chọn cả 4 mục' }));
     expect(rows()).toEqual(['true', 'true', 'true', 'true']);
   });

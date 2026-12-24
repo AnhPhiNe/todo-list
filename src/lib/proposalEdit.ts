@@ -2,8 +2,9 @@ import type { AgentOp } from './agentClient';
 import { needsOf, onlySatisfied, withNeeds } from './proposalLinks';
 import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
 import { ceil15 } from './schedule';
-import { fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
-import { recurrenceConflicts, repeatDates } from '../store/repeat';
+import { addDays, fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
+import { blocksOn, newSeriesDates } from './seriesOp';
+import { recurrenceConflicts } from '../store/repeat';
 import { DAY_CODES, memoryRuleSchema, type AppData } from '../store/types';
 import { useAssistant, type Proposal } from '../store/assistant';
 import { useStore } from '../store/store';
@@ -47,15 +48,13 @@ const withOthers = (data: AppData, others: readonly AgentOp[]): AppData =>
 const labelAfter = (task: { labelId: string } | undefined, a: AgentOp['args']): string | undefined =>
   [placeEdits(a).label_id, task?.labelId, a.label_id].find((x): x is string => typeof x === 'string');
 
-const FLAGS = ['conflicts', 'conflicts_all', 'after_due', 'deadline_minute', 'breaks_rule', 'outside_window', 'off_hours', 'over_capacity', 'long_duration'];
+const FLAGS = ['conflicts', 'conflicts_all', 'conflict_counts', 'after_due', 'deadline_minute', 'breaks_rule', 'outside_window', 'off_hours', 'over_capacity', 'long_duration'];
 
 /** Các ngày mà chuỗi mới (chưa áp) trùng giờ việc khác. */
 function clashingDates(world: AppData, a: AgentOp['args'], start: number, duration: number): IsoDate[] {
-  const { first_date: firstDate, until, weekdays, every_weeks: weeks, monthly, month_day: monthDay } = a;
-  if (typeof firstDate !== 'string' || typeof until !== 'string' || !Array.isArray(weekdays)) return [];
-  const shape = monthly === true ? { monthDay: int(monthDay) ?? Number(firstDate.slice(8)) } : { interval: int(weeks) ?? 1 };
-  const pattern = { cadence: 'weekly' as const, firstDate, until, weekdays: weekdays as number[], skipped: [], ...shape };
-  return repeatDates(pattern, firstDate, until).filter((day) => recurrenceConflicts(world, day, start, duration).length).slice(0, 512);
+  const dates = newSeriesDates(a);
+  const taken = blocksOn(world, dates);
+  return dates.filter((day) => taken.get(day)!.some((b) => b.start < start + duration && start < b.end));
 }
 
 /** Điều nhớ mới trên cùng thẻ mà khung giờ này trái (máy chủ gắn incompatible_with theo giờ cũ). */
@@ -72,6 +71,16 @@ function clashingRules(data: AppData, ops: readonly AgentOp[], op: AgentOp): str
   }).map((o) => o.id);
 }
 
+/** Chuỗi mới hằng tuần bắt đầu hôm nay: lùi ngày đầu sang mai không làm lệch mẫu lặp. */
+const movesToTomorrow = (a: AgentOp['args']): boolean => a.first_date === today() && a.monthly !== true && (int(a.every_weeks) ?? 1) === 1;
+
+const firstBrokenRule = (data: AppData, a: AgentOp['args'], dates: readonly IsoDate[], start: number, end: number): string | undefined => {
+  for (const d of data.memories.length ? dates : []) {
+    const rule = brokenRule(data, d, start, end, labelAfter(undefined, a));
+    if (rule) return rule;
+  }
+};
+
 /** Đề xuất với khung giờ mới, cờ cảnh báo tính lại theo lịch hiện tại. */
 export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[], slot: Slot): AgentOp {
   const a: AgentOp['args'] = { ...op.args };
@@ -81,7 +90,17 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   a.user_specified = true;
   if (op.type === 'add_series') {
     // các buổi bỏ vì trùng tính theo giờ cũ: tính lại theo giờ mới
-    if (Array.isArray(a.skipped)) a.skipped = clashingDates(withOthers(data, others), a, slot.start, duration);
+    const world = withOthers(data, others);
+    // chuỗi hằng tuần bắt đầu hôm nay mà giờ mới đã qua: tính từ mai, như Trợ lý
+    if (movesToTomorrow(a) && slot.start < nowMinutes()) a.first_date = addDays(today(), 1);
+    if (Array.isArray(a.skipped)) a.skipped = clashingDates(world, a, slot.start, duration);
+    const skipped = Array.isArray(a.skipped) ? a.skipped : [];
+    const dates = newSeriesDates(a).filter((d) => !skipped.includes(d));
+    const rule = firstBrokenRule(data, a, dates, slot.start, slot.end);
+    if (rule) a.breaks_rule = rule;
+    const taken = blocksOn(world, dates);
+    const busy = dates.filter((d) => taken.get(d)!.reduce((sum, b) => sum + b.end - b.start, duration) > 600);
+    if (busy.length) a.over_capacity = busy;
     return { ...op, args: { ...a, duration } };
   }
   const date = slot.date ?? String(op.args.date);
@@ -119,18 +138,43 @@ export function slotIssue(data: AppData, op: AgentOp): string | null {
   return r.reason.charAt(0).toUpperCase() + r.reason.slice(1) + '.';
 }
 
-/** Giờ trống gần nhất sau giờ bị trùng, trong cùng ngày, xong trước 22:00 và không trái điều đã nhớ. */
+const EARLIEST = 8 * 60;
+const LATEST = 22 * 60;
+
+/** Giờ gần giờ bị trùng nhất mà mọi buổi của chuỗi mới đều trống, trong 8:00–22:00 và không trái điều đã nhớ. */
+function nextFreeSeries(data: AppData, op: AgentOp, others: readonly AgentOp[], duration: number): number | null {
+  const wantedStart = Number(op.args.start);
+  const dates = newSeriesDates(op.args);
+  if (!dates.length || dates[0]! < today()) return null;
+  const busy = [...blocksOn(withOthers(data, others), dates).values()].flat();
+  const from = dates[0] === today() && !movesToTomorrow(op.args) ? Math.max(EARLIEST, nowMinutes() + 5) : EARLIEST;
+  const starts: number[] = [];
+  for (let s = ceil15(from); s + duration <= LATEST; s += 15) {
+    if (!busy.some((b) => b.start < s + duration && s < b.end)) starts.push(s);
+  }
+  return starts.sort((x, y) => Math.abs(x - wantedStart) - Math.abs(y - wantedStart))
+    .find((s) => !firstBrokenRule(data, op.args, dates, s, s + duration)) ?? null;
+}
+
+/**
+ * Giờ trống để gợi ý dời khi trùng giờ, xong trước 22:00 và không trái điều đã nhớ. Việc một lần: gần nhất sau giờ bị trùng trong
+ * cùng ngày, hết thì lùi về trước (từ 8:00). Chuỗi mới: giờ mọi buổi đều trống.
+ */
 export function nextFree(data: AppData, op: AgentOp, others: readonly AgentOp[]): number | null {
   const duration = durationOf(op);
+  if (op.type === 'add_series') return duration === undefined || int(op.args.start) === undefined ? null : nextFreeSeries(data, op, others, duration);
   const date = op.args.date;
   if (!isPlace(op) || typeof date !== 'string' || duration === undefined || date < today()) return null;
   const world = withOthers(data, others);
   const id = typeof op.args.task_id === 'string' ? op.args.task_id : undefined;
   const task = data.tasks.find((t) => t.id === id);
-  const from = Math.max(Number(op.args.start) + 1, date === today() ? nowMinutes() + 5 : 0);
-  for (let s = ceil15(from); s + duration <= 22 * 60; s += 15) {
-    if (!recurrenceConflicts(world, date, s, duration, id).length && !brokenRule(data, date, s, s + duration, labelAfter(task, op.args))) return s;
-  }
+  const soonest = date === today() ? nowMinutes() + 5 : 0;
+  const ok = (s: number) => !recurrenceConflicts(world, date, s, duration, id).length
+    && !brokenRule(data, date, s, s + duration, labelAfter(task, op.args));
+  const start = Number(op.args.start);
+  for (let s = ceil15(Math.max(start + 1, soonest)); s + duration <= LATEST; s += 15) if (ok(s)) return s;
+  const first = ceil15(Math.max(EARLIEST, soonest));
+  for (let s = Math.floor(Math.min(start - 1, LATEST - duration) / 15) * 15; s >= first; s -= 15) if (ok(s)) return s;
   return null;
 }
 

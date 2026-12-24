@@ -56,7 +56,7 @@ describe('Thẻ đề xuất mobile', () => {
     render(<AgentChat variant="sheet" />);
     const checkbox = screen.getByRole('checkbox', { name: /Bỏ giờ, giữ ngày/ });
     expect(checkbox).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tích mục muốn duyệt' })).toBeDisabled();
     fireEvent.click(checkbox);
     expect(checkbox).toHaveAttribute('aria-checked', 'true');
     expect(useStore.getState().data.tasks.find((item) => item.id === task.id)?.start).toBe(task.start);
@@ -75,7 +75,7 @@ describe('Thẻ đề xuất mobile', () => {
     expect(screen.getByText('Trái điều đã nhớ: Không xếp sau 21:00.')).toBeInTheDocument();
     // chưa chọn gì thì nút tắt và nói rõ lý do
     fireEvent.click(boxes[0]);
-    expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Tích mục muốn duyệt' })).toBeDisabled();
   });
 
   it('duyệt xong thì thẻ thu gọn: số việc đã thêm và lý do của mục không áp được', () => {
@@ -109,7 +109,7 @@ describe('Thẻ đề xuất mobile', () => {
     render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
     expect(screen.getAllByText('Có đề xuất mới hơn ở bên dưới.')).toHaveLength(1);
     // mỗi thẻ còn chờ có đúng một cặp nút duyệt
-    expect(screen.getAllByRole('button', { name: 'Bỏ qua' })).toHaveLength(2);
+    expect(screen.getAllByRole('button', { name: /^Bỏ qua/ })).toHaveLength(2);
     // duyệt thẻ cũ trước, rồi thẻ mới: "Soạn bài" chỉ được tạo một lần
     decideProposal(useAssistant.getState().msgs[0], new Set(['o1']));
     decideProposal(useAssistant.getState().msgs[1], new Set(['n1', 'n2']));

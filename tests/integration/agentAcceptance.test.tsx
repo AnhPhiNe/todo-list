@@ -103,7 +103,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
       expect(failedSteps()).toHaveLength(0);
       expect(run.reply().proposal?.ops).toMatchObject([{ type: 'schedule', args: { task_id: 'gm1', peer_ids: ['gm2'] } }]);
       expect(rows()[0]).not.toBeChecked();
-      expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Tích mục muốn duyệt' })).toBeDisabled();
       expect(tasks().map(t => t.status)).toEqual(['inbox', 'inbox']);
       expect(useStore.getState().history).toHaveLength(0);
     }));
@@ -154,7 +154,7 @@ describe.skipIf(!existsSync(python))('Production acceptance: hand-written model 
       const [row] = rows();
       expect(row).not.toBeChecked();
       expect(row.closest('li')?.textContent).toContain('chặn 21:00–24:00 mọi ngày');
-      expect(screen.getByRole('button', { name: 'Chưa chọn mục nào' })).toBeDisabled();
+      expect(screen.getByRole('button', { name: 'Tích mục muốn duyệt' })).toBeDisabled();
       expect(useStore.getState().data.memories).toHaveLength(0);
       fireEvent.click(row);
       await approve(run);
