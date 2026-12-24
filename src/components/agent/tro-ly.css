@@ -83,15 +83,19 @@ span.tro-time{display:grid;align-content:center;background:none}
 .tro-doi i{padding:0 6px;font-style:normal;font-weight:600;color:var(--acc)}
 .tro-doi strong{font-weight:600;font-variant-numeric:tabular-nums}
 .tro-ghi{padding:8px 16px 0!important;font-size:14px;color:var(--dim)}
-.tro-chon{grid-column:1/-1;max-width:420px;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-right:8px}
+.tro-chon{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-right:8px}
 .tro-chon p{flex-basis:100%;font-size:15px;color:var(--soft)}
 .tro-chon button{flex:1 0 auto;min-height:46px;padding:0 10px}
 .tro-chon .u-btn--primary{flex-grow:1.5}
-.tro-hoi{display:grid;gap:4px;padding:6px 16px 4px}
+.tro-hoi{container-type:inline-size;display:grid;gap:4px;padding:6px 16px 4px}
 .tro-hoi p{font-size:16px}
-.tro-hoi>div{max-width:420px;display:grid;gap:8px;margin-top:12px}
+.tro-hoi>div{display:grid;gap:8px;margin-top:12px}
 .tro-hoi>div .u-btn{min-height:54px;padding:7px 14px;font-size:16px;line-height:1.3}
 .tro-hoi>div .u-btn small{display:block;font-size:14px;font-weight:500;opacity:.8}
+/* thẻ rộng (trang Trợ lý trên máy tính): ba câu trả lời nằm một hàng, vừa khít thẻ */
+@container (min-width:520px){.tro-hoi>div{grid-template-columns:1fr 1fr max-content;align-items:center}.tro-hoi>div:not(:has(.u-btn--primary)){grid-template-columns:1fr max-content}.tro-hoi>div .tro-link{padding:0 16px}}
+.tro-group{container-type:inline-size}
+@container (min-width:520px){.tro-chon{grid-column:2/-1}.tro-chon button,.tro-chon .u-btn--primary{flex:none;padding:0 20px}}
 .tro-edit{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:4px 10px 14px 0;animation:troIn .2s both}
 .tro-edit :is(input,select){box-sizing:border-box;height:44px;border:0;border-radius:11px;background:#ffffff1f;color:var(--ink);font:500 16px var(--sans);padding:0 10px}
 .tro-edit input{width:74px;text-align:center;font-variant-numeric:tabular-nums}
