@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { banDangHoc, chuDau, chuTrangThai, dangHoc, docPhong, gioCuaToi, keTen, trangThaiPhien, type ThanhVien } from '../lib/phong';
+import { banDangHoc, tenGon, chuDau, chuTrangThai, dangHoc, docPhong, gioCuaToi, keTen, trangThaiPhien, type ThanhVien } from '../lib/phong';
 import { pauseRun, startRun } from '../lib/focus';
 import { phongGia } from '../lib/phongGia';
 import { saveRun } from './focus';
@@ -41,6 +41,9 @@ describe('đọc phòng', () => {
   });
   it('chữ cái và cách kể tên', () => {
     expect(chuDau('Nguyễn Minh Ánh')).toBe('Á');
+    expect(tenGon('Nguyễn Hoàng Bảo Trân', ['Nguyễn Hoàng Bảo Trân', 'Khoa'])).toBe('Bảo Trân');
+    expect(tenGon('Nguyễn Hoàng Bảo Trân', ['Nguyễn Hoàng Bảo Trân', 'Lê Thị Bảo Trân'])).toBe('Nguyễn Hoàng Bảo Trân');
+    expect(tenGon('Minh Anh', ['Minh Anh'])).toBe('Minh Anh');
     expect(keTen(['An'])).toBe('An');
     expect(keTen(['An', 'Khoa'])).toBe('An và Khoa');
     expect(keTen(['An', 'Khoa', 'Thảo'])).toBe('An và 2 người nữa');

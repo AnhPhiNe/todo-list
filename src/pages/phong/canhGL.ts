@@ -1,5 +1,8 @@
+import { ghiNhanVat, type NhanVat } from '../../lib/nhanVat';
+import { BAT_DEN, SANG, anhCua, catBan, chuoiDang, dichMa, khungCua, napAnh, nhipKhung, phanCua, taiAnh, taoBoVe, type Dang } from './nhanVatGL';
+
 /**
- * Bộ vẽ phòng học (WebGL2): căn phòng, đèn, hồ sau cửa sổ, thuyền, vịt thở, hơi trà, tất cả trong một khung vẽ.
+ * Bộ vẽ phòng học (WebGL2): căn phòng, nhân vật, đèn, hồ sau cửa sổ, thuyền, vịt thở, hơi trà, tất cả trong một khung vẽ.
  * Trước đây mỗi thứ là một tấm ảnh phủ kín màn chồng lên nhau nên card hình phải trộn lại cả chồng ở mỗi hình, dễ khựng.
  * Máy không vẽ được thì tranh tĩnh trong CanhPhong vẫn hiện.
  */
@@ -17,6 +20,15 @@ export interface GocNhin {
   /** chỗ đặt hồ trong tranh: x, y, rộng, cao, theo tỉ lệ */
   ho: readonly [number, number, number, number];
 }
+/** Một người ngồi sau bàn. */
+export interface NguoiVe {
+  id: string;
+  nv: NhanVat;
+  /** hàng bàn (điện thoại có hai hàng) và ghế 0 đến 7 */
+  h: 0 | 1;
+  g: number;
+  dang: Dang;
+}
 export interface VatBan {
   coc: readonly [number, number];
   den: readonly [number, number];
@@ -32,20 +44,28 @@ export interface CanhVe {
   ho: string;
   buoi: 'ngay' | 'chieu' | 'dem' | 'mua';
   dem: boolean;
-  /** mép dưới tan vào nền (điện thoại) */
+  /** mép dưới góc bàn tan vào nền (điện thoại) */
   mep: boolean;
-  phong: GocNhin;
+  phong: GocNhin & {
+    /** mặt bàn cắt rời, che trước nhân vật */
+    mat: string;
+    nguoi: readonly NguoiVe[];
+    /** hàng bàn thứ hai nằm thấp hơn ngần này (theo cảnh 1600x1000); 0 là chỉ một hàng */
+    cach: number;
+    /** số bóng đèn đang sáng trên dây */
+    bong: number;
+  };
   ban: GocNhin;
   vat: VatBan;
   taiBan: boolean;
-  /** ghế nào đang sáng đèn */
-  sang: readonly boolean[];
   hoc: boolean;
 }
 export interface VeCanh {
   dat(c: CanhVe): void;
-  /** đèn ghế `g` bừng lên; -1 là đèn trên bàn mình */
-  loe(g: number): void;
+  /** đèn của người này bừng lên; không có mã là đèn trên bàn mình */
+  loe(id?: string): void;
+  /** người này nảy lên một cái */
+  nay(id: string): void;
   /** đang mở hộp thì đứng yên cho nhẹ máy */
   nghi(v: boolean): void;
   huy(): void;
@@ -109,6 +129,14 @@ void main(){
 const FS_DEN = `#version 300 es
 precision highp float;in vec2 u;out vec4 o;uniform sampler2D a;uniform float k,s;void main(){o=vec4(min(texture(a,vec2(u.x,1.-u.y)).rgb*s,1.)*k,1);}`;
 
+/** Mặt bàn che trước nhân vật, cùng cách cộng ánh đèn với căn phòng nên không thấy vết ghép. */
+const VS_BAN = `#version 300 es
+in vec2 p;out vec2 v;out vec2 w;uniform vec4 khung;uniform vec2 tam,man;uniform float phong,cach;
+void main(){v=vec2(p.x,p.y);w=vec2(p.x,.54+p.y*.46);vec2 q=khung.xy+((w+vec2(0.,cach)-tam)*phong+tam)*khung.zw;gl_Position=vec4(q.x/man.x*2.-1.,1.-q.y/man.y*2.,0.,1.);}`;
+const FS_BAN = `#version 300 es
+precision highp float;in vec2 v,w;out vec4 o;uniform sampler2D a,sang;
+void main(){vec4 c=texture(a,v);if(c.a<.004)discard;vec3 k=1.-texture(sang,w).rgb*(1.-.85*smoothstep(.62,.95,c.r/c.a));o=vec4(c.a-(c.a-min(c.rgb,vec3(c.a)))*k,c.a);}`;
+
 const VS_HAT = `#version 300 es
 in vec4 h;out float a,l;uniform vec2 man;void main(){a=abs(h.w);l=step(h.w,0.);gl_Position=vec4(h.x/man.x*2.-1.,1.-h.y/man.y*2.,0,1);gl_PointSize=h.z;}`;
 const FS_HAT = `#version 300 es
@@ -132,37 +160,75 @@ const LOE = 3.2;
 const loeLuc = (f: number) => (f < 0.3 ? muot(f / 0.3) : f < 0.55 ? 1 - 0.45 * muot((f - 0.3) / 0.25) : 0.55 * (1 - muot((f - 0.55) / 0.45)));
 const MAU = { ngay: [1, 1, 1, 1], chieu: [0.74, 0.7, 0.62, 1.05], dem: [0.5, 0.5, 0.5, 0.8], mua: [0.72, 0.72, 0.72, 0.55] } as const;
 const HAT = 38;
+const BONG = 24;
+const DO_BONG = [0, 4, 7.5, 10.5, 13, 14.5, 15, 14.5, 13, 10.5, 7.5, 4];
+/** giữa ghế g, theo cảnh 1600x1000 */
+export const giuaGhe = (g: number): number => 273 + 164 * g;
+export const MEP_BAN = 636;
+const VAO = 0.6;
+const NAY = 0.5;
 
 interface Tam { tex: WebGLTexture | null }
 
+interface Bao { san: () => void; hong: () => void }
+interface Gui { cv: HTMLCanvasElement; e: VeCanh; dong: boolean; san: boolean; hong: boolean; bao: Bao; hen: number }
+let gui: Gui | null = null;
+/** Vào phòng là đổi từ màn mời sang phòng: giữ lại bộ vẽ cũ một lúc để màn sau dùng tiếp, khỏi dựng và nạp ảnh lại từ đầu. */
+export function muonCanh(o: HTMLElement, dong: boolean, bao: Bao): { e: VeCanh; tra: () => void } | null {
+  let g = gui as Gui | null;
+  gui = null;
+  if (g) window.clearTimeout(g.hen);
+  if (g && (g.dong !== dong || g.hong)) {
+    g.e.huy();
+    g = null;
+  }
+  if (g) {
+    g.bao = bao;
+    o.appendChild(g.cv);
+    if (g.san) bao.san();
+  } else {
+    // khung vẽ mới cho mỗi lần dựng: khung đã hủy thì không xin lại bộ vẽ được
+    const cv = o.appendChild(document.createElement('canvas'));
+    const m = { cv, dong, san: false, hong: false, bao, hen: 0 } as Gui;
+    const e = taoCanh(cv, dong, {
+      san: () => { m.san = true; m.bao.san(); },
+      hong: () => { m.hong = true; m.bao.hong(); },
+    });
+    if (!e) {
+      cv.remove();
+      return null;
+    }
+    m.e = e;
+    g = m;
+  }
+  const h = g;
+  return {
+    e: h.e,
+    tra: () => {
+      h.cv.remove();
+      h.bao = { san: () => undefined, hong: () => undefined };
+      gui?.e.huy();
+      gui = h;
+      h.hen = window.setTimeout(() => {
+        h.e.huy();
+        if (gui === h) gui = null;
+      }, 1500);
+    },
+  };
+}
+
 /** `dong`: hồ, vịt và hơi trà chuyển động liên tục; không thì chỉ vẽ khi có gì đổi. */
-export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => void; hong: () => void }): VeCanh | null {
+function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
   const ngoiYen = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
   const chay = dong && !ngoiYen;
   const gl = cv.getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
   if (!gl) return null;
-  const ma = (vs: string, fs: string, vao: string) => {
-    const P = gl.createProgram();
-    for (const [loai, m] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
-      const s = gl.createShader(loai)!;
-      gl.shaderSource(s, m);
-      gl.compileShader(s);
-      gl.attachShader(P, s);
-    }
-    gl.bindAttribLocation(P, 0, vao);
-    gl.linkProgram(P);
-    if (!gl.getProgramParameter(P, gl.LINK_STATUS)) return null;
-    const U: Record<string, WebGLUniformLocation | null> = {};
-    for (let i = 0; i < (gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS) as number); i++) {
-      const n = gl.getActiveUniform(P, i)!.name;
-      U[n] = gl.getUniformLocation(P, n);
-    }
-    return { P, U };
-  };
+  const ma = (vs: string, fs: string, vao: string) => dichMa(gl, vs, fs, vao);
   const chinh = ma(VS, FS, 'p');
   const den = ma(VS, FS_DEN, 'p');
   const hat = ma(VS_HAT, FS_HAT, 'h');
-  if (!chinh || !den || !hat) return null;
+  const matBan = ma(VS_BAN, FS_BAN, 'p');
+  if (!chinh || !den || !hat || !matBan) return null;
   const vao = (co: number, dl: AllowSharedBufferSource) => {
     const v = gl.createVertexArray();
     const b = gl.createBuffer();
@@ -174,11 +240,14 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     return { v, b };
   };
   const phu = vao(2, new Float32Array([-1, -1, 3, -1, -1, 3]));
-  const dlHat = new Float32Array(HAT * 4);
+  const vuong = vao(2, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]));
+  const dlHat = new Float32Array((HAT + BONG * 2) * 4);
   const diem = vao(4, dlHat);
   gl.enable(gl.BLEND);
   gl.useProgram(chinh.P);
   (['a', 'anh', 'sang', 'buom'] as const).forEach((n, i) => gl.uniform1i(chinh.U[n]!, i));
+  gl.useProgram(matBan.P);
+  (['a', 'sang'] as const).forEach((n, i) => gl.uniform1i(matBan.U[n]!, i));
 
   let bo = false;
   let xongLan1 = false;
@@ -198,33 +267,26 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
   /* ảnh: tải và giải nén ngoài luồng chính, nạp vào card hình mỗi khung hình một tấm */
   const kho = new Map<string, Tam>();
   let hang: Promise<unknown> = Promise.resolve();
+  let soNho = 0;
   const lay = (url: string): Tam => {
     const co = kho.get(url);
     if (co) return co;
     const t: Tam = { tex: null };
     kho.set(url, t);
-    const tai = fetch(url)
-      .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url))))
-      .then((b) => createImageBitmap(b, { premultiplyAlpha: 'premultiply' }));
+    const nho = url.startsWith('/phong/nv/');
+    const tai = taiAnh(url);
     tai.catch(() => undefined);
     hang = hang
       .then(() => tai)
-      .then((b) => new Promise<ImageBitmap>((xong) => {
+      // ảnh nhân vật nhỏ: ba tấm một khung hình
+      .then((b) => (nho && ++soNho % 3 ? b : new Promise<ImageBitmap>((xong) => {
         // thẻ ẩn thì không có khung hình, đừng chờ mãi
         const h = window.setTimeout(() => xong(b), 60);
         requestAnimationFrame(() => { window.clearTimeout(h); xong(b); });
-      }))
+      })))
       .then((b) => {
         if (bo) return;
-        t.tex = gl.createTexture();
-        gl.activeTexture(gl.TEXTURE0);
-        gl.bindTexture(gl.TEXTURE_2D, t.tex);
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, b);
-        b.close();
-        gl.generateMipmap(gl.TEXTURE_2D);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        t.tex = napAnh(gl, b, !nho);
         ve();
       })
       .catch(() => {
@@ -236,7 +298,8 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
   /* ánh đèn: mỗi góc nhìn một tấm */
   const taoAnh = () => ({ tex: gl.createTexture(), fbo: gl.createFramebuffer(), w: 0, h: 0, luc: [] as number[], loe: [] as number[], cu: '' });
   type Anh = ReturnType<typeof taoAnh>;
-  const anhPhong = taoAnh();
+  /** ánh đèn của hai hàng bàn */
+  const anhHang = [taoAnh(), taoAnh()] as const;
   const anhBan = taoAnh();
   /** đưa độ sáng từng đèn tới đích, vẽ lại nếu có đổi; trả về true khi vẫn còn đang đổi */
   const capDen = (A: Anh, g: GocNhin, dich: readonly boolean[], dt: number): boolean => {
@@ -286,6 +349,195 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     return con;
   };
 
+  /* nhân vật */
+  const boNv = taoBoVe(gl, (u) => lay(u).tex);
+  if (!boNv) return null;
+  interface DienVien {
+    nv: NhanVat;
+    khoa: string;
+    /** bộ đồ mới đang tải; tải xong mới thay */
+    moi: NhanVat | null;
+    h: 0 | 1;
+    g: number;
+    dich: Dang;
+    khung: string;
+    /** các bước còn phải đi */
+    buoc: string[];
+    /** đã chờ ở bước này bao lâu, ms; âm là còn đợi tới lượt */
+    cho: number;
+    den: boolean;
+    hien: boolean;
+    vao: number;
+    nay: number;
+    pha: number;
+    nhay: number;
+  }
+  const dv = new Map<string, DienVien>();
+  const du = (n: NhanVat, phan: 0 | 1) => anhCua(n, phan).reduce((ok, u) => !!lay(u).tex && ok, true);
+  const xepNguoi = (ds: readonly NguoiVe[]) => {
+    const con = new Set(ds.map((d) => d.id));
+    for (const k of dv.keys()) if (!con.has(k)) dv.delete(k);
+    let tre = 0;
+    ds.forEach((d, i) => {
+      const k = ghiNhanVat(d.nv);
+      const v = dv.get(d.id);
+      if (!v) {
+        dv.set(d.id, { nv: d.nv, khoa: k, moi: null, h: d.h, g: d.g, dich: d.dang, khung: khungCua(d.dang), buoc: [], cho: 0, den: d.dang === 'doc', hien: false, vao: ngoiYen ? 1 : 0, nay: 1, pha: i * 0.7, nhay: 0 });
+        return;
+      }
+      v.h = d.h;
+      v.g = d.g;
+      if (v.khoa !== k) {
+        v.khoa = k;
+        v.moi = d.nv;
+      }
+      if (v.dich === d.dang) return;
+      v.dich = d.dang;
+      v.nhay = 0;
+      if (d.dang !== 'doc') v.den = false;
+      if (ngoiYen) {
+        v.khung = khungCua(d.dang);
+        v.den = d.dang === 'doc';
+        v.buoc = [];
+        return;
+      }
+      v.buoc = chuoiDang(v.khung, d.dang, v.den);
+      // cả nhóm cùng bắt đầu thì lần lượt từng người
+      v.cho = -(tre++ * 190);
+    });
+  };
+  /** đi tiếp một nhịp; true là còn cử động dở */
+  const dienNguoi = (dt: number): boolean => {
+    let con = false;
+    for (const v of dv.values()) {
+      if (v.moi && du(v.moi, phanCua(v.khung))) {
+        v.nv = v.moi;
+        v.moi = null;
+        if (v.hien && !ngoiYen) v.nay = 0;
+      }
+      if (v.buoc.length) {
+        con = true;
+        v.cho += dt * 1000;
+        const thieu = v.buoc.some((k) => k !== BAT_DEN && phanCua(k) === 1) && !du(v.nv, 1);
+        if (thieu && v.cho < 1500) continue;
+        if (thieu) {
+          // mạng chậm: sang thẳng dáng cuối, đèn vẫn sáng đúng lúc
+          v.buoc = [];
+          v.khung = khungCua(v.dich);
+          v.den = v.dich === 'doc';
+          continue;
+        }
+        if (v.cho > 400 && !v.nhay) v.cho = Math.min(v.cho, 46);
+        while (v.buoc.length && v.cho >= 0) {
+          const k = v.buoc.shift()!;
+          if (k === BAT_DEN) v.den = true;
+          else v.khung = k;
+          v.cho -= nhipKhung(k);
+        }
+      } else if (chay && !nghi) {
+        // chớp mắt
+        if (v.nhay > 0) {
+          v.nhay -= dt;
+          if (v.nhay <= 0) v.khung = v.khung.replace(/0$/, '');
+        } else if ((v.khung === 'dung' || v.khung === 'doc') && Math.random() < dt * 0.21) {
+          v.khung += '0';
+          v.nhay = 0.12;
+        }
+      }
+      if (v.hien && v.vao < 1) v.vao = Math.min(1, v.vao + dt / VAO);
+      if (v.nay < 1) v.nay = Math.min(1, v.nay + dt / NAY);
+      if (v.vao < 1 || v.nay < 1 || (v.khung === 'vay' && !ngoiYen)) con = true;
+    }
+    return con;
+  };
+  /** co giãn của từng người: thở, vẫy tay thì nhún, mới tới thì trồi lên, nảy khi thay đồ */
+  const coNguoi = (v: DienVien): [number, number, number, number] => {
+    let [x, y, r, d] = [1, 1, 0, 0];
+    const song = (T: number) => 0.5 - 0.5 * Math.cos(((tNuoc + v.pha) * 2 * Math.PI) / T);
+    if (v.khung === 'vay' && !ngoiYen) {
+      const k = song(0.62);
+      d = -9 * k;
+      r = 0.035 * k;
+    } else if (chay) {
+      const k = song(v.dich === 'lim' ? 5.2 : 3.6);
+      x = 1 + 0.008 * k;
+      y = 1 + 0.022 * k;
+    }
+    if (v.nay < 1) {
+      const k = Math.sin(v.nay * Math.PI * 2) * (1 - v.nay);
+      x *= 1 + 0.07 * k;
+      y *= 1 - 0.1 * k;
+    }
+    if (v.vao < 1) {
+      const u = 1 - (1 - v.vao) ** 3;
+      d += 120 * (1 - u) - 8 * Math.sin(Math.PI * v.vao) * v.vao;
+    }
+    return [x, y, r, d];
+  };
+  const veNguoi = (phong: number) => {
+    const { khung, tam, cach, mat } = c!.phong;
+    const tMat = lay(mat).tex;
+    if (!tMat) return;
+    for (const h of cach ? ([0, 1] as const) : ([0] as const)) {
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+      for (const v of dv.values()) {
+        if (v.h !== h) continue;
+        const [x, y, r, d] = coNguoi(v);
+        const ok = boNv.ve(v.nv, {
+          khung: v.khung,
+          goc: [giuaGhe(v.g) - 118, MEP_BAN + h * cach - catBan(v.khung) * 236],
+          o: khung, tam, phong, man: [c!.W, c!.H], sang: SANG[c!.buoi], den: 0.62 * muot(anhHang[h].luc[v.g] ?? 0), co: [x, y, r, d],
+          mo: Math.min(1, v.vao * 3),
+        });
+        if (ok && !v.hien) {
+          v.hien = true;
+          ve();
+        }
+      }
+      gl.useProgram(matBan.P);
+      gl.bindVertexArray(vuong.v);
+      [tMat, anhHang[h].tex].forEach((x, i) => {
+        gl.activeTexture(gl.TEXTURE0 + i);
+        gl.bindTexture(gl.TEXTURE_2D, x);
+      });
+      const U = matBan.U;
+      gl.uniform4f(U.khung!, khung.left, khung.top, khung.width, khung.height);
+      gl.uniform2f(U.tam!, tam[0], tam[1]);
+      gl.uniform2f(U.man!, c!.W, c!.H);
+      gl.uniform1f(U.phong!, phong);
+      gl.uniform1f(U.cach!, (h * cach) / 1000);
+      gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
+    }
+  };
+  /** dây bóng đèn: mỗi giờ cả phòng học trong tuần sáng một bóng */
+  let soBong = -1;
+  let bongMoi = 1;
+  const veBong = (dpr: number, phong: number, dt: number): boolean => {
+    const { khung, tam, bong } = c!.phong;
+    const n = Math.min(BONG, bong);
+    if (soBong >= 0 && n > soBong && !ngoiYen) bongMoi = 0;
+    soBong = n;
+    bongMoi = Math.min(1, bongMoi + dt / 1.4);
+    if (!n) return false;
+    const u = (khung.width / 1600) * phong * dpr;
+    for (let i = 0; i < n; i++) {
+      const x = khung.left + (((342 + 38.35 * i) / 1600 - tam[0]) * phong + tam[0]) * khung.width;
+      const y = khung.top + (((258 + DO_BONG[i % 12]!) / 1000 - tam[1]) * phong + tam[1]) * khung.height;
+      const k = i === n - 1 && bongMoi < 1 ? Math.min(1, bongMoi * 3) * (1 + 1.2 * Math.sin(Math.PI * bongMoi)) : 1;
+      dlHat.set([x, y, Math.max(6, 38 * u * k), -0.34 * Math.min(1, k)], (HAT + i * 2) * 4);
+      dlHat.set([x, y, Math.max(3, 13 * u * k), Math.min(1, k)], (HAT + i * 2 + 1) * 4);
+    }
+    gl.useProgram(hat.P);
+    gl.bindVertexArray(diem.v);
+    gl.bindBuffer(gl.ARRAY_BUFFER, diem.b);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, dlHat);
+    gl.uniform2f(hat.U.man!, c!.W, c!.H);
+    gl.blendFunc(gl.ONE, gl.ONE);
+    gl.drawArrays(gl.POINTS, HAT, n * 2);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+    return bongMoi < 1;
+  };
+
   const veGoc = (g: GocNhin, A: Anh, mo: number, phong: number, laBan: boolean) => {
     const v = c!;
     const U = chinh.U;
@@ -304,6 +556,7 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     else gl.uniform4f(U.vit!, -9, -9, 0.1, 0.1);
     gl.uniform1f(U.tho!, chay ? 0.5 - 0.5 * Math.cos((tNuoc * 2 * Math.PI) / 5.2) : 0);
     gl.uniform1f(U.thuyen!, laBan ? 1 : 0);
+    gl.uniform1f(U.mep!, laBan && v.mep ? 1 : 0);
     gl.uniform4f(U.cho!, v.vat.thuyen[0] / 100, v.vat.thuyen[1] / 100, v.vat.thuyen[2] / 100, 0);
     gl.uniform1f(U.lac!, chay ? 0.5 - 0.5 * Math.cos((tNuoc * 2 * Math.PI) / 5) : 0);
     const [m1, m2, m3, m4] = MAU[v.buoi];
@@ -339,7 +592,7 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     gl.drawArrays(gl.POINTS, 0, HAT);
   };
 
-  const duAnh = () => !!c && [c.ho, c.phong.anh, c.ban.anh, '/ho/form-thuyen.webp'].map(lay).every((t) => t.tex);
+  const duAnh = () => !!c && [c.ho, c.phong.anh, c.phong.mat, c.ban.anh, '/ho/form-thuyen.webp'].map(lay).every((t) => t.tex);
   /** trả về true khi còn chuyển động dở, phải vẽ tiếp */
   const buoc = (dt: number): boolean => {
     if (!c || bo || gl.isContextLost() || !duAnh()) return false;
@@ -347,7 +600,12 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     goc = ngoiYen || !xongLan1 ? dich : goc + Math.max(-dt / CHUYEN, Math.min(dt / CHUYEN, dich - goc));
     if (chay) tNuoc += dt;
     let con = goc !== dich;
-    con = capDen(anhPhong, c.phong, c.sang, xongLan1 ? dt : 9) || con;
+    con = dienNguoi(dt) || con;
+    for (const h of c.phong.cach ? [0, 1] : [0]) {
+      const dich = Array<boolean>(8).fill(false);
+      for (const v of dv.values()) if (v.h === h && v.den) dich[v.g] = true;
+      con = capDen(anhHang[h]!, c.phong, dich, xongLan1 ? dt : 9) || con;
+    }
     con = capDen(anhBan, c.ban, [c.hoc], xongLan1 ? dt : 9) || con;
     // hơi trà đợi ngồi yên rồi mới bốc
     const dichHoi = c.hoc && goc === 1 && chay ? 1 : 0;
@@ -370,11 +628,16 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
     gl.uniform1f(chinh.U.t!, tNuoc);
     gl.uniform1f(chinh.U.mua!, c.buoi === 'mua' ? 1 : 0);
     gl.uniform1f(chinh.U.dem!, c.dem ? 1 : 0);
-    gl.uniform1f(chinh.U.mep!, c.mep ? 1 : 0);
     // đi tới bàn: cả phòng tiến lại gần, góc bàn hiện dần lên trên
     const di = c.taiBan ? em(goc) : 1 - em(1 - goc);
     const hien = c.taiBan ? muot((goc * CHUYEN) / 1.1) : 1 - muot(((1 - goc) * CHUYEN) / 1.1);
-    if (hien < 1) veGoc(c.phong, anhPhong, 1, 1 + 0.55 * di, false);
+    if (hien < 1) {
+      veGoc(c.phong, anhHang[0], 1, 1 + 0.55 * di, false);
+      con = veBong(dpr, 1 + 0.55 * di, dt) || con;
+      veNguoi(1 + 0.55 * di);
+      gl.useProgram(chinh.P);
+      gl.bindVertexArray(phu.v);
+    }
     if (hien > 0) veGoc(c.ban, anhBan, hien, 1 + 0.05 * di, true);
     if (hoi > 0.01) veHat(dpr, hoi);
     if (!xongLan1) {
@@ -419,13 +682,21 @@ export function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: { san: () => vo
   return {
     dat(m) {
       c = m;
+      xepNguoi(m.phong.nguoi);
       duAnh();
       ve();
     },
-    loe(g) {
+    loe(id) {
       if (ngoiYen) return;
-      if (g < 0) anhBan.loe[0] = 0;
-      else anhPhong.loe[g] = 0;
+      const v = id === undefined ? null : dv.get(id);
+      if (id === undefined) anhBan.loe[0] = 0;
+      else if (v) anhHang[v.h].loe[v.g] = 0;
+      ve();
+    },
+    nay(id) {
+      const v = dv.get(id);
+      if (!v || ngoiYen) return;
+      v.nay = 0;
       ve();
     },
     nghi(v) {

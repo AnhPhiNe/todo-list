@@ -9,12 +9,12 @@ import { docGio, HANG, hangBat, hangCua, PHIEN_TOI_THIEU, phutHang, viTri } from
 import { docQuyen, henNhac, Nhip, type PhienMay } from '../lib/nhacApp';
 import { datQuyenApp, notifyPermission } from '../lib/notify';
 import { duongTrongApp } from '../lib/linkApp';
-import { computeReminders, notifyOf } from '../lib/reminders';
 import { supabase } from '../lib/supabase';
 import { toIso, today } from '../lib/time';
 import { apDung, khoNay, nhan } from '../lib/viecNgoai';
 import { useAuth } from '../store/auth';
 import { loadRun, RUN_EVENT, RUN_KEY } from '../store/focus';
+import { khoaHen, moiNhac, usePhong } from '../store/phong';
 import { useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
 import { BaoApkMoi } from './BanApp';
@@ -33,7 +33,7 @@ async function xinMotLan(): Promise<void> {
 
 const henTatCa = (batNhac: boolean): Promise<void> => {
   const data = useStore.getState().data;
-  const list = batNhac ? computeReminders(data, new Date(), notifyOf(data)) : [];
+  const list = batNhac ? moiNhac() : [];
   return henNhac(list, (k) => {
     if (!batNhac) return false;
     if (k.taskId) return data.tasks.some((t) => t.id === k.taskId && t.status !== 'done');
@@ -81,6 +81,7 @@ export default function AppMay() {
   const settings = useStore((s) => s.data.settings);
   const focus = useStore((s) => s.data.focus);
   const notify = settings.notify;
+  const hen = usePhong(khoaHen);
   const taiKhoan = useAuth((s) => s.user?.id ?? null);
   const dangTai = useCloudLoading();
   const sanSang = useRef(false);
@@ -147,7 +148,7 @@ export default function AppMay() {
       window.clearTimeout(id);
       document.removeEventListener('visibilitychange', an);
     };
-  }, [batNhac, tasks, habits, series, notify]);
+  }, [batNhac, tasks, habits, series, notify, hen]);
 
   // đồng hồ trên màn hình khóa luôn chạy theo phiên; hết giờ thì báo, trừ khi người dùng đã tự tắt thông báo
   const baoHet = quyen === 'granted' && notify?.enabled !== false;

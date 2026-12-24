@@ -100,15 +100,15 @@ export function PrivacyPolicyPage() {
           </p>
         </Muc>
 
-        <Muc hoi="Học cùng bạn thì người khác thấy gì?" dap="Tên bạn đặt, ảnh Google, hạng và giờ học. Không thấy tên việc, lịch hay email.">
+        <Muc hoi="Học cùng bạn thì người khác thấy gì?" dap="Bạn bè thấy tên bạn đặt, ảnh Google, hạng và giờ học. Người lạ chỉ thấy biệt danh.">
           <p>
-            <b>Trong phòng bạn bè:</b> mọi người thấy tên bạn tự đặt cho phòng, ảnh đại diện Google của bạn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ, còn bao lâu, số phút học hôm nay và tuần này. Không ai thấy tên việc, lịch, Nhật ký hay email của bạn.
+            <b>Trong phòng bạn bè:</b> mọi người thấy tên bạn tự đặt cho phòng, ảnh đại diện Google của bạn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ, còn bao lâu, số phút học hôm nay và tuần này, nhân vật và đồ bạn chọn. Khi bạn rủ cả phòng hoặc hẹn giờ học, mọi người thấy ai rủ, ai vào cùng và giờ hẹn. Không ai thấy tên việc, lịch, Nhật ký hay email của bạn.
           </p>
           <p>
-            Người có mã phòng hoặc link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi mã và link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay.
+            Người có mã phòng hoặc link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi mã và link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay. Riêng nhân vật và đồ được giữ theo tài khoản để lần sau khỏi chọn lại, xóa tài khoản thì mất.
           </p>
           <p>
-            <b>Khi bấm "Vào học ngay":</b> bạn ngồi cùng người dùng Nhịp khác. Họ thấy ảnh đại diện Google của bạn, một tên do app đặt và đổi mỗi lần vào, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
+            <b>Trong "Học cùng mọi người" và các phòng ai cũng vào được:</b> bạn ngồi cùng người dùng Nhịp khác. Họ không thấy ảnh Google hay tên thật của bạn, chỉ thấy một biệt danh do app đặt và đổi mỗi lần vào, nhân vật bạn chọn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
           </p>
         </Muc>
 

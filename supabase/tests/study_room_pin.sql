@@ -51,7 +51,8 @@ begin
   perform pg_temp.la(1);
   if not public.photo_shown() then raise exception 'photo off by default'; end if;
   if public.open_room_join() <> 'ok' then raise exception 'open join'; end if;
-  if public.open_room_state() #>> '{members,0,photo}' is null then raise exception 'no photo in open room'; end if;
+  -- từ 20261225120000 phòng mở không còn ảnh Google
+  if public.open_room_state() #>> '{members,0,photo}' is not null then raise exception 'photo in open room'; end if;
   if public.leaderboard_join('Thuyền Xanh', null) <> 'ok' then raise exception 'board join'; end if;
   perform public.leaderboard_sync(jsonb_build_array(jsonb_build_object('id', 'faaaaaa1', 'from', now() - interval '26 minutes', 'to', now() - interval '1 minute', 'minutes', 25)), array[]::text[], null);
   s := public.leaderboard_state('steady');

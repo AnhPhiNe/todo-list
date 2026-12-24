@@ -1,6 +1,7 @@
 import type { AppData } from '../store/types';
 import { flowCapAt, isInGrace, isOvertime, isPaused, type FocusRun } from './focus';
 import { SAMPLE_FOCUS_ID, hangBat, hangCua } from './hang';
+import { docNhanVat, nhanVatSan, type NhanVat } from './nhanVat';
 import { addDays, startOfWeek, type IsoDate } from './time';
 
 export const PHONG_TOI_DA = 8;
@@ -10,6 +11,7 @@ export const TEN_TOI_MAX = 16;
 export const CO_VU = ['Cố lên!', 'Học tốt nhé', 'Giỏi quá!'] as const;
 
 export type TrangThai = 'idle' | 'study' | 'break';
+export const PHUT_PHONG = [25, 50, 90] as const;
 
 export interface ThanhVien {
   id: string;
@@ -28,6 +30,26 @@ export interface ThanhVien {
   photo?: string;
   /** mình đã cổ vũ phiên này của người đó */
   cheered: boolean;
+  /** con vật và đồ đang mặc; chưa chọn thì được phát sẵn một con */
+  nv: NhanVat;
+  /** máy chủ đã nhớ bộ này */
+  daChon: boolean;
+}
+
+/** Giờ hẹn học chung của phòng, giờ Việt Nam; ngày 0 là chủ nhật. */
+export interface HenPhong {
+  time: string;
+  days: number[];
+  minutes: number;
+}
+/** Một lời rủ cả phòng đang chờ hoặc vừa bắt đầu. */
+export interface LoiRu {
+  id: string;
+  by: string;
+  minutes: number;
+  /** lúc cả nhóm cùng bắt đầu, theo đồng hồ máy này */
+  luc: number;
+  joined: string[];
 }
 
 export interface Phong {
@@ -42,6 +64,12 @@ export interface Phong {
   cheers: string[];
   /** phòng mở: chỉ biết mấy người cổ vũ, không biết ai */
   soCoVu?: number;
+  /** phòng mở theo chủ đề (số thứ tự từ 1); phòng chung và phòng bạn bè thì không có */
+  chuDe?: number;
+  hen: HenPhong | null;
+  ru: LoiRu | null;
+  /** máy chủ đã có rủ cả phòng và hẹn giờ */
+  coRu: boolean;
   /** đồng hồ máy chủ trừ đồng hồ máy này, mili giây */
   lech: number;
 }
@@ -55,6 +83,52 @@ export const chuPin = (v: string): string => `${v.slice(0, 3)} ${v.slice(3)}`;
 const so = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const chu = (v: unknown): string => (typeof v === 'string' ? v : '');
 
+function docHen(v: unknown): HenPhong | null {
+  const o = v as { time?: unknown; days?: unknown; minutes?: unknown } | null;
+  if (!o || typeof o !== 'object' || !/^\d\d:\d\d$/.test(chu(o.time)) || !Array.isArray(o.days) || !so(o.minutes)) return null;
+  const days = o.days.filter((d): d is number => Number.isInteger(d) && d >= 0 && d <= 6);
+  return days.length ? { time: chu(o.time), days, minutes: so(o.minutes) } : null;
+}
+
+/** Phòng ai cũng vào được chỉ mang một trong các tên này; máy chủ giữ số thứ tự từ 1. */
+export const CHU_DE = ['Ôn thi', 'Ngoại ngữ', 'Lập trình', 'Làm bài tập', 'Đọc sách', 'Làm việc'] as const;
+export const tenChuDe = (v: unknown): string | undefined => CHU_DE[so(v) - 1];
+
+/** Một người nhìn qua ô cửa: chỉ có nhân vật và đang học hay không. */
+export interface KhuonMat {
+  nv: NhanVat;
+  hoc: boolean;
+}
+export interface PhongMoi {
+  id: string;
+  ten: string;
+  /** tên chủ phòng, khi chủ phòng đang ngồi trong đó */
+  chu: string;
+  cuaToi: boolean;
+  nguoi: KhuonMat[];
+}
+export interface DanhSachPhong {
+  dangHoc: number;
+  chung: KhuonMat[];
+  phong: PhongMoi[];
+  /** máy chủ đã có phòng theo chủ đề */
+  coChuDe: boolean;
+}
+export function docDanhSach(raw: unknown): DanhSachPhong | null {
+  const o = raw as Record<string, unknown> | null;
+  if (!o || typeof o !== 'object' || !Array.isArray(o.rooms)) return null;
+  const mat = (v: unknown): KhuonMat[] => (Array.isArray(v) ? (v as Record<string, unknown>[]).map((m) => ({ nv: docNhanVat(m.look) ?? nhanVatSan(chu(m.id)), hoc: m.study === true })) : []);
+  return {
+    coChuDe: true,
+    dangHoc: so(o.studying),
+    chung: mat(o.common),
+    phong: (o.rooms as Record<string, unknown>[]).flatMap((r) => {
+      const ten = tenChuDe(r.topic);
+      return ten && chu(r.id) ? [{ id: chu(r.id), ten, chu: chu(r.host), cuaToi: r.mine === true, nguoi: mat(r.faces) }] : [];
+    }),
+  };
+}
+
 /** Đọc kết quả study_room_state; đổi mốc giờ của máy chủ sang đồng hồ máy này để đếm lùi không lệch. */
 export function docPhong(raw: unknown, now = Date.now()): Phong | null {
   const o = raw as Record<string, unknown> | null;
@@ -65,7 +139,13 @@ export function docPhong(raw: unknown, now = Date.now()): Phong | null {
     const t = Date.parse(chu(v));
     return Number.isNaN(t) ? null : t - lech;
   };
+  const c = o.call as Record<string, unknown> | null | undefined;
+  const lucRu = c ? moc(c.starts_at) : null;
   return {
+    hen: docHen(o.plan),
+    ru: c && lucRu !== null && chu(c.id) && so(c.minutes) ? { id: chu(c.id), by: chu(c.by), minutes: so(c.minutes), luc: lucRu, joined: Array.isArray(c.joined) ? c.joined.map(chu) : [] } : null,
+    coRu: 'plan' in o,
+    chuDe: tenChuDe(o.topic) ? so(o.topic) : undefined,
     id: chu(o.id),
     name: chu(o.name),
     code: chu(o.code),
@@ -87,6 +167,8 @@ export function docPhong(raw: unknown, now = Date.now()): Phong | null {
       stars: typeof m.stars === 'number' ? m.stars : null,
       photo: anhGoogle(m.photo),
       cheered: m.cheered === true,
+      nv: docNhanVat(m.look) ?? nhanVatSan(chu(m.id)),
+      daChon: docNhanVat(m.look) !== null,
     })),
   };
 }
@@ -159,8 +241,15 @@ export function hangGui(data: Pick<AppData, 'focus' | 'settings'>): { rank: numb
 export const linkPhong = (code: string, goc = typeof location === 'undefined' ? '' : location.origin): string => `${goc}/phong/${code}`;
 /** /phong/mo là phòng mở, không phải mã mời */
 export const MA_MO = 'mo';
+/** /phong/chon là màn chọn phòng, kể cả khi đang có phòng bạn bè */
+export const MA_CHON = 'chon';
 export const laMaPhong = (v: string | undefined): v is string => !!v && /^[a-f0-9]{12}$/.test(v);
 
+/** Tên dài thì gọi bằng hai chữ cuối: "Nguyễn Hoàng Bảo Trân" là "Bảo Trân". Trùng với người khác trong phòng thì giữ cả tên. */
+export function tenGon(ten: string, ca: readonly string[]): string {
+  const gon = (t: string) => (t.length > 12 && t.trim().split(/\s+/).length > 2 ? t.trim().split(/\s+/).slice(-2).join(' ') : t);
+  return ca.filter((t) => gon(t) === gon(ten)).length > 1 ? ten : gon(ten);
+}
 /** "An", "An và Khoa", "An và 3 người nữa" */
 export function keTen(ten: readonly string[]): string {
   return ten.length > 2 ? `${ten[0]} và ${ten.length - 1} người nữa` : ten.join(' và ');
@@ -168,3 +257,7 @@ export function keTen(ten: readonly string[]): string {
 
 /** Chữ cái trong huy hiệu: chữ đầu của tên gọi (từ cuối). */
 export const chuDau = (ten: string): string => ([...(ten.trim().split(/\s+/).pop() ?? '')][0] ?? '?').toLocaleUpperCase('vi');
+
+/** Phòng nhớ trên máy có thể do bản cũ ghi: bù các ô mới. */
+export const buPhong = (p: Phong | null): Phong | null =>
+  p && { ...p, hen: p.hen ?? null, ru: null, coRu: p.coRu ?? false, members: p.members.map((m) => ({ ...m, nv: m.nv ?? nhanVatSan(m.id), daChon: m.daChon ?? false })) };

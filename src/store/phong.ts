@@ -1,6 +1,9 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
-import { dangHoc, docPhong, gioCuaToi, hangGui, trangThaiPhien, type GuiPhong, type Phong, type ThanhVien } from '../lib/phong';
+import { docNhanVat, ghiNhanVat, type NhanVat } from '../lib/nhanVat';
+import { buPhong, dangHoc, docPhong, gioCuaToi, hangGui, trangThaiPhien, type GuiPhong, type HenPhong, type Phong, type ThanhVien } from '../lib/phong';
+import { nhacHen } from '../lib/henPhong';
+import { computeReminders, notifyOf, type Reminder } from '../lib/reminders';
 import { today } from '../lib/time';
 import { useAuth } from './auth';
 import { loadRun } from './focus';
@@ -76,6 +79,9 @@ const ghi = (k: string, v: unknown) => {
 /** Đổi tài khoản hoặc đăng xuất: quên phòng của người trước. */
 export function quenPhong(): void {
   guiCuoi = '';
+  daDay = false;
+  window.clearTimeout(henDo);
+  useDo.setState({ cho: null });
   usePhong.setState({ tai: 'chua', phong: null, sang: 0, vua: null });
 }
 
@@ -113,11 +119,11 @@ export async function taiPhong(): Promise<void> {
   const { data, loi } = await goi('study_room_state');
   if (l !== luot || tk !== workspaceAccount()) return;
   if (loi) {
-    usePhong.setState((s) => ({ tai: loi, phong: loi === 'loi' ? (s.phong ?? doc<Phong>(NHO_KEY)) : null }));
+    usePhong.setState((s) => ({ tai: loi, phong: loi === 'loi' ? (s.phong ?? buPhong(doc<Phong>(NHO_KEY))) : null }));
     return;
   }
   const phong = docPhong(data);
-  const cu = usePhong.getState().phong ?? doc<Phong>(NHO_KEY);
+  const cu = usePhong.getState().phong ?? buPhong(doc<Phong>(NHO_KEY));
   const toi = phong?.members.find((m) => m.me);
   // chỉ so với phòng vừa thấy trong lần mở này, kẻo mở app ra là chuông reo cho người vào từ hôm qua
   const truoc = usePhong.getState().phong;
@@ -125,6 +131,7 @@ export async function taiPhong(): Promise<void> {
   const them = !!phong && !!cu && cu.id === phong.id && phong.cheers.length > cu.cheers.length && !!toi && dangHoc(toi, Date.now());
   ghi(NHO_KEY, phong);
   usePhong.setState((s) => ({ tai: 'xong', phong, sang: s.sang + (them ? 1 : 0), vua: moi.length ? { ten: moi } : s.vua }));
+  if (phong) dayDo(toi);
   // chủ phòng mời ra (hoặc rời ở máy khác): nói rõ, không để phòng tự dưng biến mất
   if (cu && !phong && !tuRoi) useStore.getState().say(`Bạn không còn ở phòng “${cu.name}”. Muốn vào lại thì nhờ chủ phòng gửi link mới.`);
 }
@@ -158,6 +165,55 @@ export async function roiPhong(): Promise<KetQua> {
 export const doiLink = (): Promise<KetQua> => lam('study_room_new_link');
 export const moiRa = (id: string): Promise<KetQua> => lam('study_room_kick', { p_member: id });
 export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_room_cheer', { p_member: id, p_phrase: cau });
+
+/* Bộ đồ: máy chủ giữ bản chính để đổi máy vẫn còn; máy này nhớ thêm một bản cho lúc chưa có máy chủ. */
+const DO_KEY = 'nhip-nhan-vat';
+/** vừa đổi mà máy chủ chưa nhận xong; hiện ngay cho người đổi thấy */
+export const useDo = create<{ cho: NhanVat | null }>(() => ({ cho: null }));
+/** Bộ đang hiện của mình: vừa chọn, rồi máy chủ, rồi máy này, rồi con phát sẵn. */
+export const nhanVatToi = (m: Pick<ThanhVien, 'nv' | 'daChon'>, cho: NhanVat | null): NhanVat => cho ?? (m.daChon ? m.nv : (docNhanVat(doc<string>(DO_KEY)) ?? m.nv));
+let henDo = 0;
+let lanDo = 0;
+export function doiDo(nv: NhanVat): void {
+  useDo.setState({ cho: nv });
+  ghi(DO_KEY, ghiNhanVat(nv));
+  // bấm thử nhiều món liền nhau thì chỉ gửi bộ cuối
+  window.clearTimeout(henDo);
+  henDo = window.setTimeout(() => void guiDo(nv), 900);
+}
+async function guiDo(nv: NhanVat): Promise<void> {
+  const l = ++lanDo;
+  const tk = workspaceAccount();
+  const { data } = await goi('set_room_look', { p_look: ghiNhanVat(nv) });
+  // máy chủ đã nhận: để trạng thái phòng mang bộ này về rồi mới thôi giữ
+  if (data !== 'ok' || tk !== workspaceAccount()) return;
+  if (usePhong.getState().phong) await taiPhong();
+  if (l === lanDo && useDo.getState().cho === nv) useDo.setState({ cho: null });
+}
+let daDay = false;
+/** Đã chọn đồ từ trước khi máy chủ biết nhớ: gửi lên một lần. */
+export function dayDo(toi: ThanhVien | undefined): void {
+  const nho = docNhanVat(doc<string>(DO_KEY));
+  if (!toi || toi.daChon || !nho || daDay || useDo.getState().cho) return;
+  daDay = true;
+  void guiDo(nho);
+}
+
+/** Lịch nhắc của app cộng giờ hẹn học của phòng, theo thứ tự thời gian. */
+export function moiNhac(tu = Date.now()): Reminder[] {
+  const { data } = useStore.getState();
+  const hen = nhacHen(usePhong.getState().phong, tu);
+  const ds = computeReminders(data, new Date(), notifyOf(data), tu);
+  return hen.length ? [...ds, ...hen].sort((a, b) => (a.fire_at < b.fire_at ? -1 : 1)) : ds;
+}
+/** Đổi khi giờ hẹn đổi: để nơi hẹn nhắc biết mà hẹn lại. */
+export const khoaHen = (s: PhongState): string => (s.phong?.hen ? JSON.stringify([s.phong.id, s.phong.name, s.phong.hen]) : '');
+
+/* Rủ cả phòng và hẹn giờ */
+export const ruCaPhong = (phut: number): Promise<KetQua> => lam('study_room_call', { p_minutes: phut });
+export const vaoCung = (id: string): Promise<KetQua> => lam('study_room_call_join', { p_call: id });
+export const ketRu = (id: string, batDau: boolean): Promise<KetQua> => lam('study_room_call_end', { p_call: id, p_go: batDau });
+export const datHen = (h: HenPhong | null): Promise<KetQua> => lam('study_room_plan', { p_time: h?.time ?? null, p_days: h?.days ?? null, p_minutes: h?.minutes ?? null });
 
 /** Mã 6 số thành mã trong link. `broken`: không có phòng này; `wait`: nhập sai nhiều quá, phải đợi. */
 export async function timMa(pin: string): Promise<{ status: 'ok' | 'broken' | 'wait' | 'loi' | 'chuaMo'; code: string }> {

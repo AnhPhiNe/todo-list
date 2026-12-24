@@ -6,12 +6,13 @@ import { laApp } from '../lib/laApp';
 import { notifyPermission, showLocalNotification, usePushState } from '../lib/notify';
 import { applyPwaUpdate, usePwa } from '../lib/pwa';
 import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from '../lib/push';
-import { computeReminders, dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
+import { dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
 import { focusUrl } from '../lib/focus';
 import { giuNhac } from '../lib/nhacDaBao';
 import { today } from '../lib/time';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
+import { khoaHen, moiNhac, usePhong } from '../store/phong';
 import { useStore } from '../store/store';
 
 /** Nhắc đến hạn muộn quá khoảng này thì thôi, không báo lại việc đã qua lâu. */
@@ -100,7 +101,7 @@ function LiveReminderItem({ item }: { item: Reminder }) {
   const cardRef = useRef<HTMLElement>(null);
 
   const kind = item.kind ?? (item.key.startsWith('digest:') ? 'digest' : item.key.startsWith('habit:') ? 'habit' : 'task');
-  const accent = item.labelColor ?? (kind === 'habit' ? '#7CE3B0' : kind === 'digest' ? '#FFD2A1' : '#FFB45C');
+  const accent = item.labelColor ?? (kind === 'habit' ? '#7CE3B0' : kind === 'digest' || kind === 'phong' ? '#FFD2A1' : '#FFB45C');
 
   useEffect(() => {
     if (paused) return;
@@ -195,6 +196,19 @@ function LiveReminderItem({ item }: { item: Reminder }) {
           </>
         )}
 
+        {kind === 'phong' && (
+          <button
+            type="button"
+            className="lrem-btn lrem-btn--primary"
+            onClick={() => {
+              dismiss(item.key);
+              navigate(item.url);
+            }}
+          >
+            Vào phòng
+          </button>
+        )}
+
         {kind === 'digest' && (
           <>
             <button
@@ -268,6 +282,7 @@ export function ReminderEngine() {
   const habits = useStore((s) => s.data.habits);
   const series = useStore((s) => s.data.taskSeries);
   const rawNotify = useStore((s) => s.data.settings.notify);
+  const hen = usePhong(khoaHen);
   const userId = useAuth((s) => s.user?.id ?? null);
   // đã kéo dữ liệu đám mây ít nhất một lần và không đang xung đột: dữ liệu trên máy đủ tin để thay lịch nhắc của tài khoản
   const cloudReady = useAuth((s) => s.lastSyncedAt !== null && s.syncState !== 'conflict');
@@ -324,10 +339,8 @@ export function ReminderEngine() {
       return;
     }
     const send = async () => {
-      const data = useStore.getState().data;
-      const now = new Date();
       // thông báo đẩy dùng chữ gọn "14:00 · Tên việc" như thông báo trên máy
-      const items = computeReminders(data, now, notifyOf(data)).map((r) => ({ ...r, ...notificationText(r) }));
+      const items = moiNhac().map((r) => ({ ...r, ...notificationText(r) }));
       const sig = JSON.stringify(items);
       if (sig === sentSig.current) return;
       if (await pushReminders(items)) sentSig.current = sig;
@@ -336,7 +349,7 @@ export function ReminderEngine() {
     const id = window.setTimeout(() => void send(), firstSync.current ? 0 : SYNC_DEBOUNCE_MS);
     firstSync.current = false;
     return () => window.clearTimeout(id);
-  }, [userId, enabled, cloudReady, tasks, habits, series, rawNotify]);
+  }, [userId, enabled, cloudReady, tasks, habits, series, rawNotify, hen]);
 
   // mức Online + mức A: hẹn giờ ngay trong phiên mở app
   useEffect(() => {
@@ -348,8 +361,7 @@ export function ReminderEngine() {
       window.clearTimeout(nhuong);
       const due: Reminder[] = [];
       const nowMs = Date.now();
-      const data = useStore.getState().data;
-      const list = computeReminders(data, new Date(nowMs), notifyOf(data), nowMs - LATE_WINDOW_MS);
+      const list = moiNhac(nowMs - LATE_WINDOW_MS);
       const isVisible = typeof document !== 'undefined' && document.visibilityState === 'visible';
       for (const r of dueReminders(list, nowMs, fired.current, LATE_WINDOW_MS)) {
         due.push(r);
@@ -361,7 +373,11 @@ export function ReminderEngine() {
             for (const r of due) {
               fired.current.add(r.key);
               if (!keys.has(r.key)) continue;
-              if (document.visibilityState === 'visible') useLiveReminders.getState().push(r);
+              if (document.visibilityState === 'visible') {
+                // đang ở trong phòng thì phòng tự mời, không báo chồng
+                if (r.kind === 'phong' && document.body.classList.contains('nhip-phong')) continue;
+                useLiveReminders.getState().push(r);
+              }
               if (perm === 'granted' && !pushActive) void showLocalNotification(noticePayloadForReminder(r, new Date().getHours()));
             }
           });
@@ -382,7 +398,7 @@ export function ReminderEngine() {
       window.clearTimeout(nhuong);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [enabled, perm, pushActive, tasks, habits, series, rawNotify]);
+  }, [enabled, perm, pushActive, tasks, habits, series, rawNotify, hen]);
 
   return <LiveReminderStack />;
 }

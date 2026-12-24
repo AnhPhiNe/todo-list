@@ -86,10 +86,12 @@ function tin(r: Reminder): TinNhac {
   return {
     ma: r.key,
     luc: Date.parse(r.fire_at),
-    loai: r.kind ?? 'task',
+    // máy chưa có loại riêng cho phòng: hiện như một việc, chạm vào là mở phòng
+    loai: r.kind === 'phong' ? 'task' : (r.kind ?? 'task'),
     ten: p.title,
     phu: p.body,
     url: p.url,
+    ...(r.kind === 'phong' ? { urlTapTrung: r.url } : {}),
     ...(p.actionUrls.focus ? { urlTapTrung: p.actionUrls.focus } : {}),
     ...(r.taskId ? { taskId: r.taskId } : {}),
     ...(r.habitId ? { habitId: r.habitId } : {}),

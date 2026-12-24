@@ -71,6 +71,12 @@ function makeExitGhost(backdrop: HTMLElement, surface: HTMLElement) {
   ghostBackdrop.classList.add('is-closing');
   ghostSurface.classList.remove('is-dragging');
   ghostSurface.classList.add('is-closing');
+  const canvases = [...surface.querySelectorAll('canvas')];
+  ghostSurface.querySelectorAll('canvas').forEach((el, i) => {
+    // hình đang khuất thì khỏi chép, kẻo máy yếu khựng đúng lúc bảng trượt xuống
+    const goc = canvases[i];
+    if (goc?.width && goc.checkVisibility?.({ visibilityProperty: true })) el.getContext('2d')?.drawImage(goc, 0, 0);
+  });
   for (const el of [ghostSurface, ...ghostSurface.querySelectorAll('*')]) el.removeAttribute('id');
   for (const attr of ['role', 'aria-modal', 'aria-label', 'tabindex']) ghostSurface.removeAttribute(attr);
   ghostSurface.setAttribute('aria-hidden', 'true');

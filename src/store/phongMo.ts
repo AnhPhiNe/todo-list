@@ -1,21 +1,25 @@
 import { create } from 'zustand';
-import { dangHoc, docPhong, hangGui, type Phong } from '../lib/phong';
-import { goi, trangThaiMay, type KetQua, type TaiPhong } from './phong';
+import { dangHoc, docDanhSach, docPhong, hangGui, tenChuDe, type DanhSachPhong, type Phong } from '../lib/phong';
+import { dayDo, goi, trangThaiMay, type KetQua, type TaiPhong } from './phong';
 import { useStore } from './store';
 
-/** Phòng mở "Vào học ngay": máy chủ tự xếp chỗ. Có chỗ khi đang mở trang, rời trang là trả chỗ. */
+/** Phòng có người lạ: phòng chung máy chủ tự xếp chỗ, hoặc một phòng theo chủ đề. Có chỗ khi đang mở trang, rời trang là trả chỗ. */
 interface MoState {
   tai: TaiPhong;
   phong: Phong | null;
   /** tăng một mỗi khi có người vừa cổ vũ mình */
   sang: number;
+  /** không ngồi được phòng đã chọn: hết chỗ, đã đóng, hoặc bị chủ phòng mời ra */
+  het: 'full' | 'gone' | 'out' | null;
 }
-const DAU: MoState = { tai: 'chua', phong: null, sang: 0 };
+const DAU: MoState = { tai: 'chua', phong: null, sang: 0, het: null };
 export const useMo = create<MoState>(() => DAU);
 
 export const TEN_MO = 'Học cùng mọi người';
 /** đang ngồi (hoặc đang xin chỗ); rời rồi thì kết quả về trễ bị bỏ */
 let o = false;
+/** phòng theo chủ đề đang muốn ngồi; null là phòng chung */
+let dich: string | null = null;
 let guiCuoi = '';
 /** Vào, rời, vào lại liền nhau thì chạy lần lượt, để lần rời không gỡ nhầm chỗ mới. */
 let hang: Promise<unknown> = Promise.resolve();
@@ -31,15 +35,45 @@ export async function demMo(): Promise<number | null> {
   return loi || typeof data !== 'number' ? null : data;
 }
 
-export function vaoMo(): Promise<void> {
+/** Các phòng để chọn. null: máy chủ chưa bật phòng mở. */
+export async function xemDanhSach(): Promise<DanhSachPhong | 'loi' | null> {
+  const { data, loi } = await goi('open_room_list');
+  if (!loi) return docDanhSach(data) ?? 'loi';
+  if (loi === 'loi') return 'loi';
+  const n = await demMo();
+  return n === null ? null : { dangHoc: n, chung: [], phong: [], coChuDe: false };
+}
+
+/** Mở phòng theo chủ đề; trả về mã phòng, hoặc null khi không gửi được. */
+export const moPhong = (chuDe: number): Promise<string | null> =>
+  lanLuot(async () => {
+    const { data, loi } = await goi('open_room_create', { p_topic: chuDe });
+    return loi || typeof data !== 'string' || data === 'invalid' ? null : data;
+  });
+
+/** Xin chỗ ở phòng đang muốn ngồi. */
+async function xin(): Promise<boolean> {
+  const { data, loi } = await (dich ? goi('open_room_sit', { p_room: dich }) : goi('open_room_join'));
+  if (!o) return false;
+  if (dich && (data === 'full' || data === 'gone' || data === 'out')) {
+    o = false;
+    useMo.setState({ ...DAU, het: data });
+    return false;
+  }
+  if (loi || data !== 'ok') {
+    useMo.setState({ tai: loi ?? 'loi' });
+    return false;
+  }
+  guiCuoi = '';
+  return true;
+}
+
+export function vaoMo(phong: string | null = null): Promise<void> {
   o = true;
+  dich = phong;
+  useMo.setState({ het: null });
   return lanLuot(async () => {
-    if (!o) return;
-    const { data, loi } = await goi('open_room_join');
-    if (!o) return;
-    if (loi || data !== 'ok') return useMo.setState({ tai: loi ?? 'loi' });
-    guiCuoi = '';
-    if (await tai()) await gui();
+    if (o && (await xin()) && (await tai())) await gui();
   });
 }
 
@@ -60,12 +94,14 @@ async function tai(): Promise<boolean> {
     useMo.setState({ tai: loi });
     return false;
   }
-  const p = docPhong(data && { ...(data as object), name: TEN_MO, code: '' });
+  const p = docPhong(data && { ...(data as object), name: tenChuDe((data as { topic?: unknown }).topic) ?? TEN_MO, code: '' });
   if (!p) return false;
-  const phong: Phong = { ...p, soCoVu: Number((data as { cheer_count?: unknown }).cheer_count) || 0 };
+  // với người lạ thì không bao giờ hiện ảnh Google, kể cả khi máy chủ còn gửi
+  const phong: Phong = { ...p, members: p.members.map((m) => ({ ...m, photo: undefined })), soCoVu: Number((data as { cheer_count?: unknown }).cheer_count) || 0 };
   const cu = useMo.getState().phong;
   const toi = phong.members.find((m) => m.me);
   const them = cu?.id === phong.id && phong.soCoVu! > (cu.soCoVu ?? 0) && !!toi && dangHoc(toi, Date.now());
+  dayDo(toi);
   useMo.setState((s) => ({ tai: 'xong', phong, sang: s.sang + (them ? 1 : 0) }));
   return true;
 }
@@ -99,11 +135,7 @@ export function capNhatMo(): Promise<void> {
     const co = await tai();
     if (co && (await gui()) !== 'mat') return;
     if (!o || (!co && useMo.getState().tai === 'chuaMo')) return;
-    const { data, loi } = await goi('open_room_join');
-    if (!o) return;
-    if (loi || data !== 'ok') return useMo.setState({ tai: loi ?? 'loi' });
-    guiCuoi = '';
-    if (await tai()) await gui();
+    if ((await xin()) && (await tai())) await gui();
   });
 }
 
@@ -115,6 +147,14 @@ export const guiMo = (): Promise<void> =>
 
 export async function coVuMo(id: string, cau: number): Promise<KetQua> {
   const { data, loi } = await goi('open_room_cheer', { p_member: id, p_phrase: cau });
+  if (loi) return loi;
+  await capNhatMo();
+  return typeof data === 'string' ? data : 'loi';
+}
+
+/** Chủ phòng theo chủ đề mời một người ra; người đó không vào lại phòng này được. */
+export async function moiRaMo(id: string): Promise<KetQua> {
+  const { data, loi } = await goi('open_room_kick', { p_member: id });
   if (loi) return loi;
   await capNhatMo();
   return typeof data === 'string' ? data : 'loi';

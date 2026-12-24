@@ -8,7 +8,8 @@ import { addDays, fmtClock, fmtDuration, fmtDurationShort, fromIso, parseClock, 
  * và đồng bộ lên máy chủ để đẩy khi đã đóng app (mức B).
  */
 
-export type ReminderKind = 'task' | 'habit' | 'digest';
+/** `phong`: tới giờ hẹn học của phòng (lib/henPhong.ts) */
+export type ReminderKind = 'task' | 'habit' | 'digest' | 'phong';
 
 export interface Reminder {
   /** khóa ổn định, trùng khóa thì máy chủ coi là cùng một nhắc */
@@ -331,6 +332,9 @@ export function noticePayloadForReminder(
       ],
       actionUrls: { today: '/hom-nay', calendar: '/lich' },
     };
+  }
+  if (kind === 'phong') {
+    return { ...text, url: r.url, tag: r.key, icon, actions: [{ action: 'phong', title: 'Vào phòng' }], actionUrls: { phong: r.url } };
   }
   const durLabel = r.duration && r.duration >= 5 ? `Tập trung ${fmtShortDur(r.duration)}` : 'Bắt đầu tập trung';
   return {

@@ -1,34 +1,41 @@
 import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { HuyHieuTen, Sao } from '../../components/hang/HuyHieu';
-import { NenHang } from '../../components/hang/NenHang';
 import { Icon } from '../../components/Icon';
 import type { Canh } from '../../lib/canh';
-import { copyText } from '../../lib/clipboard';
 import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak } from '../../lib/focus';
-import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
-import { CO_VU, MA_MO, chuPin, PHONG_TOI_DA, banDangHoc, chuTrangThai, dangHoc, keTen, linkPhong, soNguoiHoc, type Phong } from '../../lib/phong';
-import { duongQr, maQr, QR_CO } from '../../lib/qr';
+import { hangBat, hangCua } from '../../lib/hang';
+import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
+import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, stopRun } from '../../store/focus';
-import { chuongPhong, coVu, datChuongPhong, doiLink, moiRa, nghePhong, roiPhong, taiPhong, usePhong } from '../../store/phong';
-import { coVuMo, demMo, useMo } from '../../store/phongMo';
+import { chuongPhong, coVu, datHen, doiDo, ketRu, moiRa, nghePhong, nhanVatToi, ruCaPhong, taiPhong, useDo, usePhong, vaoCung } from '../../store/phong';
+import { coVuMo, moiRaMo, useMo } from '../../store/phongMo';
+import { workspaceKey } from '../../store/workspace';
 import { useStore } from '../../store/store';
 import { useFocusRun, usePhienVuaGhi } from '../../store/useFocusRun';
 import { Button } from '../../ui/Button';
 import { doorbell } from '../focus/audio';
 import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
-import { CanhPhong } from './CanhPhong';
+import { boCuc, choNgoi } from './boCuc';
+import { CanhPhong, type Bay } from './CanhPhong';
+import { HoiLai, type CauHoi } from './hoiLai';
+import { Hop } from './Hop';
+import { HopDo } from './HopDo';
+import { HopHen } from './HopHen';
+import { HopMoi } from './HopMoi';
+import { HopNguoi } from './HopNguoi';
+import { HopRa } from './HopRa';
+import { CungAi, TheDem, TheMoi } from './TheRu';
 import { tanRa, useTruot } from '../../ui/truot';
 import { useLang, useToan } from '../../ui/toanManHinh';
-import { Hop, NhapMa } from './PhongPage';
+import { NhapMa } from './PhongPage';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
 
-const PHUT = [25, 50, 90];
+const PHUT: readonly number[] = PHUT_PHONG;
 const TRONG: Pick = { title: '', labelId: '' };
 const HONG_MANG = 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.';
 
@@ -41,6 +48,10 @@ const ngheMang = (fn: () => void) => {
   };
 };
 const coMang = () => navigator.onLine;
+
+/** Lời rủ hoặc giờ hẹn đã xử lý xong (đã học, hoặc bấm Để sau): tải lại trang cũng không hỏi lại. */
+const RU_KEY = 'nhip-phong-ru';
+const docXong = () => localStorage.getItem(workspaceKey(RU_KEY)) ?? '';
 
 /** Bên trong phòng: dùng chung đồng hồ với trang Tập trung, nên phiên đang chạy đi theo ra vào phòng. */
 export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Canh; /** phòng mở: người lạ, không mời, rời trang là ra */ mo?: boolean }) {
@@ -69,12 +80,12 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
 
   const [phut, setPhut] = useState(() => (PHUT.includes(loadPrefs().work) ? loadPrefs().work : 25));
   const [pick, setPick] = useState<Pick>(TRONG);
-  const [bang, setBang] = useState<'viec' | 'moi' | 'ra' | 'hang' | 'ma' | null>(null);
+  const [bang, setBang] = useState<'viec' | 'moi' | 'ra' | 'hang' | 'ma' | 'do' | 'hen' | null>(null);
   const [xem, setXem] = useState<string | null>(null);
   const [hoi, setHoi] = useState<CauHoi | null>(null);
   const [canhHang, setCanhHang] = useState<number | null>(null);
-  const [xaBan, setXaBan] = useState(false);
-  const [sangBan, setSangBan] = useState({ id: '', n: 0 });
+  const [veBan, setVeBan] = useState(false);
+  const [bay, setBay] = useState<Bay | null>(null);
 
   // chỉ nghe phòng khi đang mở trang này; lỡ tín hiệu thì mỗi phút hỏi lại một lần
   useEffect(() => {
@@ -103,17 +114,17 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const hoc = active && !nghi && !dung && !cho;
   const left = run ? leftSeconds(run, now) : phut * 60;
   const frac = run ? 1 - fractionLeft(run, now) : 0;
-  const taiBan = active && !xaBan;
+  const taiBan = active && veBan;
   useEffect(() => {
-    if (!active) setXaBan(false);
+    if (!active) setVeBan(false);
   }, [active]);
 
   /* ngồi bàn mình thì xem toàn màn hình được; để yên một lúc thì chỉ còn đồng hồ và cảnh */
   const [toan, datToan] = useToan();
   const lang = useLang(toan && hoc && !them && !bang && !xem);
   useEffect(() => {
-    if (toan && !taiBan) datToan(false);
-  }, [toan, taiBan, datToan]);
+    if (toan && !active) datToan(false);
+  }, [toan, active, datToan]);
   useEffect(() => {
     document.body.classList.toggle('phg-lang', lang);
     return () => document.body.classList.remove('phg-lang');
@@ -121,8 +132,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
 
   const batDau = (m = phut, p: Pick = pick) => {
     chotKet();
-    setXaBan(false);
     commit(startRun({ phase: 'work', minutes: m, title: p.title, taskId: p.taskId, labelId: p.labelId || 'canhan', work: m, brk: suggestBreak(m) }, Date.now()));
+  };
+  /** Học chung: cả nhóm hết giờ cùng lúc, ai vào sau thì học ngắn hơn một chút. */
+  const batDauChung = (m: number, tu: number) => {
+    const bay_ = Date.now();
+    const end = tu + m * 60_000;
+    chotKet();
+    commit({ ...startRun({ phase: 'work', minutes: m, title: pick.title, taskId: pick.taskId, labelId: pick.labelId || 'canhan', work: m, brk: suggestBreak(m) }, bay_), end, total: Math.round((end - bay_) / 1000) });
   };
   const nghiNgay = () => {
     if (run) completeWorkToBreak(run, Date.now());
@@ -164,71 +181,137 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   /* người trong phòng */
   const tong = phong.members.reduce((a, m) => a + m.week, 0);
   const soHoc = soNguoiHoc(phong, luc);
-  const ban = banDangHoc(phong, luc);
+  const banHoc = phong.members.filter((m) => !m.me && dangHoc(m, luc));
+  const ban = banHoc.length;
   const motMinh = phong.members.length === 1;
   const dong = nghi
-    ? ban ? `${ban} người vẫn đang học` : 'Cả phòng đang nghỉ'
+    ? ban ? `${ban} người vẫn đang học` : 'Đang giờ nghỉ'
     : hoc
-      ? ban ? `${ban} người đang học cùng bạn` : 'Bạn là người đầu tiên thắp đèn'
+      ? ban ? `${ban + 1} trong ${phong.members.length} người đang học` : 'Bạn là người đầu tiên thắp đèn'
       : motMinh
         ? mo ? 'Bạn là người đầu tiên lúc này' : `Còn ${PHONG_TOI_DA - 1} chỗ trống`
         : soHoc ? `${soHoc} trong ${phong.members.length} người đang học` : 'Chưa ai học, bạn mở màn nhé';
-  const nguoi = phong.members.find((m) => m.id === xem);
+  const nguoi = phong.members.find((m) => m.id === xem && !m.me);
   const toi = phong.members.find((m) => m.me);
+  const choDo = useDo((s) => s.cho);
+  const nv = nhanVatToi(toi ?? phong.members[0]!, choDo);
+  const khoaNv = JSON.stringify(nv);
+  const members = useMemo(() => phong.members.map((m) => (m.me ? { ...m, nv: JSON.parse(khoaNv) as typeof nv } : m)), [phong.members, khoaNv]);
+
+  /* rủ cả phòng và giờ hẹn */
+  const [xong, setXong] = useState(docXong);
+  const danhXong = (id: string) => {
+    setXong(id);
+    try {
+      localStorage.setItem(workspaceKey(RU_KEY), id);
+    } catch {
+      /* không nhớ được thì tải lại trang sẽ hỏi lại */
+    }
+  };
+  const ru = phong.ru && phong.ru.id !== xong ? phong.ru : null;
+  const cuaToi = !!ru && ru.by === toi?.id;
+  const nguoiRu = ru && phong.members.find((m) => m.id === ru.by);
+  const daVao = !!ru && (cuaToi || ru.joined.includes(toi?.id ?? ''));
+  const ranh = !hoc && !cho && !them && !dung;
+  const chayChung = useRef(batDauChung);
+  chayChung.current = batDauChung;
+  useEffect(() => {
+    if (!ru || !daVao) return;
+    const { id, minutes, luc: tu } = ru;
+    const hen = window.setTimeout(() => {
+      danhXong(id);
+      // đang học dở phiên khác thì không đè lên
+      if (ranh) chayChung.current(minutes, tu);
+    }, Math.max(0, tu - Date.now()));
+    return () => window.clearTimeout(hen);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [ru?.id, ru?.luc, daVao, ranh]);
+  const henLuc = mo || active ? null : henVuaToi(phong.hen, luc);
+  const khoaHen = henLuc === null ? '' : `hen-${henLuc}`;
+  const toiHen = henLuc !== null && khoaHen !== xong;
+  const [dangRu, setDangRu] = useState(false);
+  const rucap = () => {
+    setDangRu(true);
+    void ruCaPhong(phut)
+      .then((r) => {
+        if (r === 'wait') say('Bạn vừa rủ xong. Đợi vài giây rồi rủ lại nhé.');
+        else if (r !== 'ok' && r !== 'busy') say(HONG_MANG);
+      })
+      .finally(() => setDangRu(false));
+  };
+  const vay = new Set(ru && ru.luc > luc && ranh ? [ru.by, ...ru.joined] : []);
+  const khach = ru ? phong.members.filter((m) => m.id !== ru.by && (ru.joined.includes(m.id) || !dangHoc(m, luc))).map((m) => ({ m: m.me ? { ...m, nv } : m, co: ru.joined.includes(m.id) })) : [];
+
+  // bạn vừa cổ vũ mình: máy bay giấy tới nơi thì đèn bừng lên. Đang học nên không hiện lời, hết phiên mới kể
+  const sangCu = useRef(sang);
+  useEffect(() => {
+    if (sang === sangCu.current) return;
+    sangCu.current = sang;
+    const gui = phong.members.find((m) => m.name === phong.cheers[phong.cheers.length - 1]);
+    if (toi) setBay({ tu: gui?.id, den: toi.id });
+  }, [sang, phong, toi]);
 
   // phòng mở không giữ chỗ nên ra là ra luôn, không cần hỏi lại
   const roi = () => tanRa(document.querySelector('.phg'), () => navigate('/tap-trung'));
   const raMo = () => {
+    // đang học thì về nơi có đồng hồ; chưa học thì về chọn phòng khác
+    if (!active) return navigate(`/phong/${MA_CHON}`);
     roi();
-    if (active) say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
+    say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
   };
   const dk = useRef<HTMLElement>(null);
-  useTruot(dk, active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
+  useTruot(dk, ranh && ru ? `ru-${daVao}` : toiHen ? 'hen' : active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
   const chuGio = them ? `+${fmtTimer(overtimeSeconds(run, now))}` : cho ? '00:00' : fmtTimer(left);
 
   return (
     <>
-      <CanhPhong canh={canh} members={phong.members} now={luc} goc={taiBan ? 'ban' : 'phong'} hoc={hoc} qua={nghi ? 1 : active ? frac : 0} sang={sang} sangBan={sangBan} moi={motMinh && !active && !mo} onNguoi={setXem} onMoi={() => setBang('moi')} />
+      <CanhPhong
+        canh={canh}
+        members={members}
+        now={luc}
+        goc={taiBan ? 'ban' : 'phong'}
+        hoc={hoc}
+        qua={nghi ? 1 : active ? frac : 0}
+        bong={Math.floor(tong / 60)}
+        vay={vay}
+        bay={bay}
+        moi={motMinh && !active && !mo}
+        chuToi={active && toi ? chuTrangThai(toi, luc) : 'Đổi nhân vật'}
+        doiDuoc={!active}
+        onNguoi={(id) => (id === toi?.id ? setBang('do') : setXem(id))}
+        onMoi={() => setBang('moi')}
+      />
 
-      <header className={'phg-dau' + (active && !taiBan && phong.name.length > 14 ? ' dai' : '')}>
+      <header className={'phg-dau' + (phong.name.length > (active ? 10 : 16) ? ' dai' : '')}>
         <div>
           <h1>{phong.name}</h1>
           <p aria-live="polite">{dong}</p>
         </div>
-        {active && (
-          <Button variant="quiet" className="nen" onClick={() => setXaBan((v) => !v)}>
+        {active ? (
+          <Button variant="quiet" className="phg-goc" onClick={() => setVeBan((v) => !v)}>
             {taiBan ? 'Nhìn cả phòng' : 'Về bàn mình'}
           </Button>
+        ) : (
+          !mo && (
+            <>
+              {phong.coRu && (
+                <Button variant="quiet" className={'phg-hen' + (phong.hen ? ' co' : '')} icon="clock" onClick={() => setBang('hen')}>
+                  {phong.hen ? `${phong.hen.time}, ${chuNgayHen(phong.hen.days)}` : 'Hẹn giờ học'}
+                </Button>
+              )}
+              {/* một mình thì nút Mời bạn nằm ngay ghế bên cạnh */}
+              {!motMinh && (
+                <Button variant="quiet" className="phg-moib" icon="moi" onClick={() => setBang('moi')}>
+                  Mời bạn
+                </Button>
+              )}
+            </>
+          )
         )}
         {!taiBan && (
-          <>
-            {/* một mình thì nút Mời bạn nằm ngay ghế trống trên bàn */}
-            {!active && !mo && !motMinh && (
-              <Button variant="quiet" className="nen phg-moib" onClick={() => setBang('moi')}>
-                <Icon name="moi" />
-                Mời bạn
-              </Button>
-            )}
-            <Button variant="quiet" className="nen phg-ra" onClick={() => (mo ? raMo() : setBang('ra'))}>
-              <Icon name="logout" />
-              Ra ngoài
-            </Button>
-          </>
-        )}
-        {!active && coHang && (
-          <button type="button" className="phg-hang" aria-haspopup="dialog" onClick={() => setBang('hang')}>
-            <HuyHieuTen ten={toi?.name ?? 'Bạn'} b={hang.b} anh={toi?.photo} />
-            <span>
-              <b>
-                Hạng {HANG[hang.b].ten} <Sao n={hang.sao} />
-              </b>
-              <i>
-                <i style={{ width: `${hang.toiHang ? ((hang.f * 3) % 1) * 100 : 100}%` }} />
-              </i>
-              <small>{conBaoNhieu(hang)}</small>
-            </span>
-            <Icon name="chevR" />
-          </button>
+          <Button variant="quiet" className="phg-ra" icon="logout" onClick={() => (mo ? raMo() : setBang('ra'))}>
+            Ra ngoài
+          </Button>
         )}
       </header>
 
@@ -238,8 +321,48 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         </p>
       )}
 
-      <section ref={dk} className={'phg-dk' + (active && !taiBan ? ' nho' : '')} aria-label="Phiên học của bạn">
-        {active || run?.ended ? (
+      <section ref={dk} className="phg-dk" aria-label="Phiên học của bạn">
+        {ru && ranh && daVao ? (
+          <TheDem
+            cuaToi={cuaToi}
+            ten={nguoiRu?.name ?? 'bạn'}
+            phut={ru.minutes}
+            luc={ru.luc}
+            khach={khach}
+            onThoi={() => {
+              danhXong(ru.id);
+              if (cuaToi) void ketRu(ru.id, false);
+            }}
+            onChay={() => void ketRu(ru.id, true).then((r) => r === 'loi' && say(HONG_MANG))}
+          />
+        ) : ru && ranh && nguoiRu ? (
+          <TheMoi
+            tieu={`${nguoiRu.name} rủ học ${ru.minutes} phút`}
+            phu={ru.luc > luc ? 'Chung đồng hồ, chung giờ nghỉ.' : 'Cả nhóm vừa bắt đầu, bạn vào vẫn kịp.'}
+            nut="Vào cùng"
+            nv={nguoiRu.nv}
+            onSau={() => danhXong(ru.id)}
+            onVao={async () => {
+              const r = await vaoCung(ru.id);
+              if (r === 'gone') {
+                danhXong(ru.id);
+                say(`${nguoiRu.name} vừa thôi rủ rồi.`);
+              } else if (r !== 'ok') say(HONG_MANG);
+            }}
+          />
+        ) : toiHen ? (
+          <TheMoi
+            tieu={`${phong.hen!.time} rồi, vào học thôi`}
+            phu={ban ? `${keTen(banHoc.map((m) => m.name))} đã ngồi vào bàn.` : `Cả phòng hẹn học ${phong.hen!.minutes} phút.`}
+            nut="Vào học"
+            nv={banHoc[0]?.nv ?? nv}
+            onSau={() => danhXong(khoaHen)}
+            onVao={() => {
+              danhXong(khoaHen);
+              batDauChung(phong.hen!.minutes, henLuc!);
+            }}
+          />
+        ) : active || run?.ended ? (
           <>
             <div className="phg-dong">
               <div className="phg-gio" role="timer">
@@ -247,28 +370,32 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
               </div>
               {hoc && !them && (
                 <div className="phg-vach" role="progressbar" aria-label="Đã học" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(frac * 100)}>
-                  <i style={{ width: `${frac * 100}%` }} />
+                  <i style={{ transform: `scaleX(${frac.toFixed(4)})` }} />
                 </div>
               )}
-              <p className="phg-viec">
-                {run?.ended
-                  ? run.phase === 'break' ? 'Hết giờ nghỉ, sẵn sàng thì học tiếp.' : 'Hết giờ.'
-                  : nghi
-                    ? 'Nhìn ra hồ cho đỡ mỏi mắt nhé.'
-                    : cho
-                      ? `Hết giờ, tự nghỉ sau ${graceSeconds(run!, now)} giây`
-                      : dung
-                        ? 'Đang tạm dừng'
-                        : them
-                          ? 'Đã hết giờ, đang đếm thêm'
-                          : run?.title || 'Tập trung tự do'}
-              </p>
+              {hoc && !them && !taiBan ? (
+                <CungAi ds={banHoc} dau="Học cùng" rong="Đang học một mình" viec={run?.title} />
+              ) : (
+                <p className="phg-viec">
+                  {run?.ended
+                    ? run.phase === 'break' ? 'Hết giờ nghỉ, sẵn sàng thì học tiếp.' : 'Hết giờ.'
+                    : nghi
+                      ? 'Nhìn ra hồ cho đỡ mỏi mắt nhé.'
+                      : cho
+                        ? `Hết giờ, tự nghỉ sau ${graceSeconds(run!, now)} giây`
+                        : dung
+                          ? 'Đang tạm dừng'
+                          : them
+                            ? 'Đã hết giờ, đang đếm thêm'
+                            : run?.title || 'Tập trung tự do'}
+                </p>
+              )}
             </div>
             <div className="phg-nut">
               {nghi || run?.ended ? (
                 <>
                   <Button onClick={() => hocTiep.lam()}>{hocTiep.chu}</Button>
-                  <Button variant="quiet" className="nen" onClick={thoi}>
+                  <Button variant="quiet" onClick={thoi}>
                     Thôi học
                   </Button>
                 </>
@@ -277,17 +404,17 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                   {dung && <Button onClick={() => commit(resumeRun(run!, Date.now()))}>Tiếp tục</Button>}
                   {(cho || them) && !isTryRun(run!) && <Button onClick={nghiNgay}>Nghỉ {run!.brk || suggestBreak(run!.work)} phút</Button>}
                   {cho && (
-                    <Button variant="quiet" className="nen" onClick={() => enterOvertime(run!, Date.now())}>
+                    <Button variant="quiet" onClick={() => enterOvertime(run!, Date.now())}>
                       Học thêm
                     </Button>
                   )}
                   {!cho && (
-                    <Button variant="quiet" className="nen" onClick={thoi}>
+                    <Button variant="quiet" onClick={thoi}>
                       Dừng
                     </Button>
                   )}
-                  {hoc && !them && taiBan && (
-                    <Button variant="quiet" className="nen phg-toan" onClick={() => datToan(!toan)}>
+                  {hoc && !them && (
+                    <Button variant="quiet" className="phg-toan" onClick={() => datToan(!toan)}>
                       <Icon name={toan ? 'shrink' : 'expand'} />
                       {toan ? 'Thu nhỏ' : 'Toàn màn hình'}
                     </Button>
@@ -298,100 +425,107 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
           </>
         ) : (
           <>
-            <div className="phg-thanh">
+            <div className={'phg-thanh' + (motMinh || !phong.coRu ? ' mot' : '')}>
               <button type="button" className="phg-chon" aria-haspopup="dialog" onClick={() => setBang('viec')}>
-                <span>
-                  <small>Việc sẽ học</small>
-                  <b>{pick.title || 'Chọn việc'}</b>
-                </span>
-                <Icon name="chevR" />
+                <Icon name="book" />
+                <small>Việc sẽ học</small>
+                <b>{pick.title || 'Chọn việc'}</b>
               </button>
-              <div className="phg-phut" role="radiogroup" aria-label="Học bao lâu">
+              <div className="phg-phut" role="radiogroup" aria-label="Học bao lâu" style={{ ['--i' as string]: PHUT.indexOf(phut) }}>
                 {PHUT.map((p) => (
                   <button key={p} type="button" role="radio" aria-checked={p === phut} onClick={() => setPhut(p)}>
                     <b>{p}</b> phút
                   </button>
                 ))}
               </div>
-              <Button onClick={() => batDau()}>
-                <Icon name="play" />
-                Bắt đầu
-              </Button>
+              {!motMinh && phong.coRu && !mo ? (
+                <>
+                  <Button variant="quiet" disabled={dangRu} onClick={rucap}>
+                    Rủ cả phòng
+                  </Button>
+                  <Button onClick={() => batDau()}>Học một mình</Button>
+                </>
+              ) : (
+                <Button onClick={() => batDau()}>Bắt đầu</Button>
+              )}
             </div>
-            {mo === motMinh && <p className="phg-tuan">
-              {mo ? 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.' : <>Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b></>}
-            </p>}
+            <p className="phg-tuan">
+              {mo ? (
+                motMinh && (phong.chuDe ? 'Bạn bắt đầu học thì phòng hiện trong danh sách cho người khác vào.' : 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.')
+              ) : tong >= 60 ? (
+                <>
+                  Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b>, sáng <b>{Math.min(24, Math.floor(tong / 60))} bóng đèn</b>
+                </>
+              ) : (
+                'Cả phòng học đủ 1 giờ là sáng bóng đèn đầu tiên.'
+              )}
+            </p>
           </>
         )}
       </section>
 
       <ChonViec open={bang === 'viec'} onClose={() => setBang(null)} data={data} td={td} chon={pick} ghiChu="Chỉ mình bạn thấy việc này." onChon={(p) => { setPick(p); setBang(null); }} />
       {hoi && <HoiLai c={hoi} onThoi={() => setHoi(null)} />}
-      {!hoi && bang === 'moi' && <MoiBan phong={phong} onHoi={setHoi} onDong={() => setBang(null)} />}
-      {!hoi && bang === 'ra' && (
-        <Hop title="Ra khỏi phòng?" onClose={() => setBang(null)}>
-          <p>{active ? 'Đồng hồ vẫn chạy ở trang Tập trung. ' : ''}Phòng vẫn ở đó, bạn vào lại lúc nào cũng được.</p>
-          <div className="nut">
-            <Button onClick={roi}>Về Tập trung</Button>
-          </div>
-          <SangMo onMa={() => setBang('ma')} coMa={!!phong.pin} />
-          <RoiHan phong={phong} onHoi={setHoi} />
-        </Hop>
-      )}
+      {!hoi && bang === 'moi' && <HopMoi phong={phong} onHoi={setHoi} onDong={() => setBang(null)} />}
+      {!hoi && bang === 'ra' && <HopRa phong={phong} nv={nv} hoc={active} onVe={roi} onMa={() => setBang('ma')} onHoi={setHoi} onDong={() => setBang(null)} />}
       {!hoi && bang === 'ma' && (
         <Hop title="Vào phòng khác" onClose={() => setBang(null)}>
           <NhapMa focus />
         </Hop>
       )}
+      {bang === 'do' && (
+        <HopDo
+          nv={nv}
+          onDoi={doiDo}
+          hang={coHang ? { b: hang.b, sao: hang.sao } : undefined}
+          onHang={() => setBang('hang')}
+          phu={mo ? `Ở đây mọi người gọi bạn là ${toi?.name}, không thấy tên thật hay ảnh của bạn.` : 'Bạn trong phòng thấy đúng bộ này.'}
+          onDong={() => setBang(null)}
+        />
+      )}
+      {bang === 'hen' && (
+        <HopHen
+          hen={phong.hen}
+          nv={nv}
+          onDong={() => setBang(null)}
+          onLuu={async (h) => {
+            if ((await datHen(h)) !== 'ok') return say(HONG_MANG);
+            setBang(null);
+            say(h ? `Đã hẹn cả phòng ${h.time}, ${chuNgayHen(h.days)}.` : 'Đã bỏ hẹn.');
+          }}
+        />
+      )}
       {!hoi && nguoi && (
-        <Hop title={nguoi.me ? `${nguoi.name} (bạn)` : nguoi.name} onClose={() => setXem(null)}>
-          <NenHang b={nguoi.rank ?? 0} />
-          <HuyHieuTen ten={nguoi.name} b={nguoi.rank} anh={nguoi.photo} lon />
-          <p className="ten" aria-hidden="true">{nguoi.name}</p>
-          {nguoi.rank !== null && (
-            <p className="hangm">
-              Hạng {HANG[nguoi.rank].ten} <Sao n={nguoi.stars ?? 1} />
-            </p>
-          )}
-          {mo ? (
-            nguoi.me && <p className="kin">Mọi người thấy ảnh và tên app đặt này, không thấy tên thật.</p>
-          ) : (
-          <dl>
-            <div>
-              <dt>Hôm nay</dt>
-              <dd>{fmtDuration(nguoi.today)}</dd>
-            </div>
-            <div>
-              <dt>Tuần này</dt>
-              <dd>{fmtDuration(nguoi.week)}</dd>
-            </div>
-          </dl>
-          )}
-          {(!nguoi.me || dangHoc(nguoi, luc)) && <p className="phg-tt">{dangHoc(nguoi, luc) ? `Đang học, ${chuTrangThai(nguoi, luc).replace('đang ', '')}` : chuTrangThai(nguoi, luc) === 'đang nghỉ' ? 'Đang nghỉ' : 'Chưa học lúc này'}</p>}
-          {!nguoi.me && dangHoc(nguoi, luc) && (
-            <CoVu
-              ten={nguoi.name}
-              da={nguoi.cheered}
-              gui={async (i) => {
-                const r = await (mo ? coVuMo : coVu)(nguoi.id, i + 1);
-                if (r === 'gone') {
-                  setXem(null);
-                  return say(`${nguoi.name} vừa ra khỏi phòng.`);
-                }
-                if (r !== 'ok') return say(r === 'not_studying' ? `${nguoi.name} vừa học xong rồi.` : HONG_MANG);
-                setXem(null);
-                setSangBan((s) => ({ id: nguoi.id, n: s.n + 1 }));
-                say(`Đã gửi “${CO_VU[i]}” tới ${nguoi.name}.`);
-              }}
-            />
-          )}
-          {!nguoi.me && phong.owner && <NutHoi onHoi={setHoi} c={{ ten: `Mời ${nguoi.name} ra khỏi phòng`, hoi: `${nguoi.name} sẽ rời phòng, mã phòng và link mời cũ sẽ đổi.`, dongY: 'Mời ra', lam: async () => {
-            const r = await moiRa(nguoi.id);
-            if (r === 'loi') return say(HONG_MANG);
+        <HopNguoi
+          m={nguoi}
+          luc={luc}
+          g={choNgoi(boCuc(window.innerWidth, window.innerHeight), Math.max(0, [toi, ...phong.members.filter((m) => !m.me)].findIndex((m) => m?.id === nguoi.id))).g}
+          mo={mo}
+          onDong={() => setXem(null)}
+          onHoi={setHoi}
+          gui={async (i) => {
+            const r = await (mo ? coVuMo : coVu)(nguoi.id, i + 1);
+            if (r === 'gone') {
+              setXem(null);
+              return say(`${nguoi.name} vừa ra khỏi phòng.`);
+            }
+            if (r !== 'ok') return say(r === 'not_studying' ? `${nguoi.name} vừa học xong rồi.` : HONG_MANG);
             setXem(null);
-            say(`Đã mời ${nguoi.name} ra. Mã và link cũ không dùng được nữa.`);
-          } }} />}
-        </Hop>
+            // ngồi ở bàn mình thì không thấy máy bay, nên nói bằng chữ
+            if (taiBan) say(`Đã gửi “${CO_VU[i]}” tới ${nguoi.name}.`);
+            setBay({ tu: toi?.id, den: nguoi.id, chu: CO_VU[i] });
+          }}
+          moiRa={
+            phong.owner
+              ? async () => {
+                  const r = await (mo ? moiRaMo : moiRa)(nguoi.id);
+                  if (r === 'loi') return say(HONG_MANG);
+                  setXem(null);
+                  say(`Đã mời ${nguoi.name} ra.${mo ? '' : ' Mã và link cũ không dùng được nữa.'}`);
+                }
+              : undefined
+          }
+        />
       )}
 
       {hopKet && (
@@ -414,183 +548,5 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         {bang === 'hang' && <TrangHang onDong={() => setBang(null)} />}
       </Suspense>
     </>
-  );
-}
-
-function CoVu({ ten, da, gui }: { ten: string; da: boolean; gui: (i: number) => Promise<void> }) {
-  const [dang, setDang] = useState(false);
-  if (da) return <p className="phg-ke">Bạn đã cổ vũ {ten} rồi.</p>;
-  return (
-    <div className="phg-ke">
-      <p>Cổ vũ {ten}</p>
-      <div className="covu3">
-        {CO_VU.map((c, i) => (
-          <Button key={c} variant="quiet" disabled={dang} onClick={() => { setDang(true); void gui(i).finally(() => setDang(false)); }}>
-            {c}
-          </Button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
-interface CauHoi {
-  ten: string;
-  hoi: string;
-  dongY: string;
-  lam: () => Promise<void>;
-}
-/** Việc khó lấy lại: hộp đang mở nhường chỗ cho đúng một câu hỏi, "Thôi" thì về lại hộp cũ. */
-function HoiLai({ c, onThoi }: { c: CauHoi; onThoi: () => void }) {
-  const [dang, setDang] = useState(false);
-  return (
-    <Hop title={`${c.ten}?`} onClose={onThoi}>
-      <p>{c.hoi}</p>
-      <div className="nut hoi">
-        <Button variant="quiet" disabled={dang} onClick={() => { setDang(true); void c.lam().finally(onThoi); }}>
-          {c.dongY}
-        </Button>
-        <Button onClick={onThoi}>Thôi</Button>
-      </div>
-    </Hop>
-  );
-}
-const NutHoi = ({ c, onHoi }: { c: CauHoi; onHoi: (c: CauHoi) => void }) => (
-  <div className="chu nguy">
-    <Button variant="text" onClick={() => onHoi(c)}>
-      {c.ten}
-    </Button>
-  </div>
-);
-
-/** Ra khỏi phòng bạn bè để ngồi phòng mở một lúc; chỗ trong phòng bạn bè vẫn giữ. */
-function SangMo({ coMa, onMa }: { coMa: boolean; onMa: () => void }) {
-  const navigate = useNavigate();
-  const [co, setCo] = useState(false);
-  useEffect(() => {
-    let bo = false;
-    void demMo().then((n) => !bo && setCo(n !== null));
-    return () => {
-      bo = true;
-    };
-  }, []);
-  return co || coMa ? (
-    <div className="chu">
-      {coMa && (
-        <Button variant="text" onClick={onMa}>
-          Nhập mã phòng khác
-        </Button>
-      )}
-      {co && (
-        <Button variant="text" onClick={() => navigate(`/phong/${MA_MO}`)}>
-          Sang học cùng mọi người
-        </Button>
-      )}
-    </div>
-  ) : null;
-}
-
-function RoiHan({ phong, onHoi }: { phong: Phong; onHoi: (c: CauHoi) => void }) {
-  const navigate = useNavigate();
-  const say = useStore((s) => s.say);
-  const ke = phong.owner ? phong.members.find((m) => !m.me) : undefined;
-  return (
-    <NutHoi
-      onHoi={onHoi}
-      c={{
-        ten: 'Rời hẳn phòng',
-        hoi: phong.members.length === 1 ? 'Phòng chỉ có mình bạn nên sẽ đóng luôn.' : `Muốn vào lại thì cần mã phòng hoặc link mời.${ke ? ` ${ke.name} sẽ làm chủ phòng.` : ''}`,
-        dongY: 'Rời hẳn',
-        lam: async () => {
-        const ten = phong.name;
-        if ((await roiPhong()) !== 'ok') return say(HONG_MANG);
-        navigate('/tap-trung');
-        say(`Bạn đã rời phòng “${ten}”.`);
-        },
-      }}
-    />
-  );
-}
-
-function MoiBan({ phong, onDong, onHoi }: { phong: Phong; onDong: () => void; onHoi: (c: CauHoi) => void }) {
-  const say = useStore((s) => s.say);
-  const link = linkPhong(phong.code);
-  const [chep, setChep] = useState<'ma' | 'link' | null>(null);
-  const qr = useMemo(() => maQr(link), [link]);
-  const loi = `Vào phòng “${phong.name}” học cùng mình nhé${phong.pin ? `. Mã phòng: ${chuPin(phong.pin)}` : ''}`;
-  const chia = typeof navigator.share === 'function' && window.matchMedia('(pointer: coarse)').matches;
-  const day = phong.members.length >= PHONG_TOI_DA;
-  const saoChep = async (gi: 'ma' | 'link') => {
-    const ok = await copyText(gi === 'ma' ? phong.pin! : link);
-    setChep(ok ? gi : null);
-    if (!ok) say('Chưa chép được. Bạn thử lại nhé.');
-  };
-  return (
-    <Hop title="Mời bạn vào phòng" onClose={onDong}>
-      {phong.pin && (
-        <p className="phg-pin" role="img" aria-label={`Mã phòng ${[...phong.pin].join(' ')}`}>
-          {[...phong.pin].map((so, i) => (
-            <b key={i}>{so}</b>
-          ))}
-        </p>
-      )}
-      <div className={phong.pin ? 'nut doi' : 'nut'}>
-        {phong.pin && <Button onClick={() => void saoChep('ma')}>{chep === 'ma' ? 'Đã chép' : 'Chép mã'}</Button>}
-        {chia ? (
-          <Button variant={phong.pin ? 'quiet' : 'primary'} onClick={() => void navigator.share({ text: loi, url: link }).catch(() => undefined)}>
-            Gửi link
-          </Button>
-        ) : (
-          <Button variant={phong.pin ? 'quiet' : 'primary'} onClick={() => void saoChep('link')}>
-            {chep === 'link' ? 'Đã chép' : 'Chép link'}
-          </Button>
-        )}
-      </div>
-      {qr && (
-        <div className="phg-qr">
-          <svg viewBox={`-3 -3 ${QR_CO + 6} ${QR_CO + 6}`} shapeRendering="crispEdges" role="img" aria-label="Mã QR để vào phòng">
-            <path fill="#1c2350" d={duongQr(qr)} />
-          </svg>
-          <p>{day ? 'Phòng đủ 8 người rồi' : `Hoặc quét để vào. Còn ${PHONG_TOI_DA - phong.members.length} chỗ.`}</p>
-        </div>
-      )}
-      <ChuongCua />
-      {phong.owner && (
-        <NutHoi
-          onHoi={onHoi}
-          c={{
-            ten: phong.pin ? 'Đổi mã và link mời' : 'Đổi link mời',
-            hoi: 'Mã phòng, link và mã QR cũ sẽ không vào được nữa. Người đang trong phòng không bị ảnh hưởng.',
-            dongY: 'Đổi',
-            lam: async () => {
-            const r = await doiLink();
-            say(r === 'ok' ? 'Đã đổi mã và link mời.' : HONG_MANG);
-            },
-          }}
-        />
-      )}
-    </Hop>
-  );
-}
-
-/** Bật tắt chuông cửa, nằm trong hộp Mời bạn. Bật thì nghe thử luôn. */
-function ChuongCua() {
-  const [bat, setBat] = useState(chuongPhong);
-  return (
-    <button
-      type="button"
-      role="switch"
-      aria-checked={bat}
-      className="fcv-trow phg-chuong"
-      onClick={() => {
-        datChuongPhong(!bat);
-        setBat(!bat);
-        if (!bat) doorbell();
-      }}
-    >
-      <Icon name="bell" />
-      <span className="tx">Chuông khi có người vào</span>
-      <b className="sw" aria-hidden="true" />
-    </button>
   );
 }

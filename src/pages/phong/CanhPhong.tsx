@@ -1,78 +1,90 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Icon } from '../../components/Icon';
 import { useAnyDialogOpen } from '../../components/useDialogFocus';
 import { HuyHieuTen } from '../../components/hang/HuyHieu';
 import type { Canh } from '../../lib/canh';
 import { useHieuUng } from '../../lib/mayYeu';
-import { chuNgan, chuTrangThai, dangHoc, type ThanhVien } from '../../lib/phong';
-import { taoCanh, type CanhVe, type VeCanh } from './canhGL';
+import { chuTrangThai, dangHoc, tenGon, type ThanhVien } from '../../lib/phong';
+import { boCuc, choNgoi, dauNguoi, type BoCuc } from './boCuc';
+import { giuaGhe, muonCanh, type CanhVe, type NguoiVe, type VeCanh } from './canhGL';
+import type { Dang } from './nhanVatGL';
+import { bayGiay } from './mayBay';
 
 type Kieu = 'rong' | 'cao';
-/** x, y (đáy) của tên từng ghế trên máy tính, theo tỉ lệ cảnh */
-const CHO_RONG = [0.098, 0.2128, 0.3277, 0.4426, 0.5574, 0.6723, 0.7872, 0.902].map((x) => [x, 0.7051] as const);
-/** điện thoại: tên nằm trên cuốn sách của từng người */
-const CHO_CAO = [[0.316, 0.82], [0.68, 0.82], [0.355, 0.703], [0.645, 0.703], [0.378, 0.627], [0.616, 0.627], [0.36, 0.568], [0.64, 0.568]] as const;
-/** thứ tự ngồi: mình trước, rồi người vào trước ngồi giữa bàn */
-const GHE_RONG = [3, 2, 5, 1, 6, 4, 0, 7];
-const GHE_CAO = [0, 1, 2, 3, 4, 5, 6, 7];
-/** hai chỗ mời bạn khi mới có một mình */
-const MOI = { rong: [2], cao: [1] } as const;
+/** Góc bàn của mình: hai tranh ngang và dọc */
 const KHUNG = { rong: { w: 1600, h: 1000 }, cao: { w: 900, h: 1700 } } as const;
 /** chỗ đặt tranh hồ sau khung cửa: x, y, rộng (theo cỡ cảnh gốc) */
-const TRANH = { rong: [230, -89, 1408], cao: [100, 270, 1033], bngang: [172, -285, 1632], bdoc: [-55, 178, 1359] } as const;
+const TRANH = { phong: [230, -89, 1408, 1600, 1000], bngang: [172, -285, 1632, 1600, 1000], bdoc: [-55, 178, 1359, 900, 1700] } as const;
 const VAT = {
-  rong: { coc: [0.6027, 0.6485], den: [0.3966, 0.5543], vit: [29.33, 70.64], rx: 5.72, ry: 12.33, thuyen: [15, 83, 39.4, 5.6], u: 0.42, tam: [0.44, 0.78] },
-  cao: { coc: [0.6883, 0.6376], den: [0.3677, 0.5439], vit: [18.85, 70.28], rx: 16.37, ry: 11.69, thuyen: [7, 90, 44.9, 13], u: 0.74, tam: [0.32, 0.88] },
+  rong: { coc: [0.6027, 0.6485], den: [0.3966, 0.5543], vit: [29.33, 70.64], rx: 5.72, ry: 12.33, thuyen: [15, 83, 39.4, 5.6], u: 0.42 },
+  cao: { coc: [0.6883, 0.6376], den: [0.3677, 0.5439], vit: [18.85, 70.28], rx: 16.37, ry: 11.69, thuyen: [7, 90, 44.9, 13], u: 0.74 },
 } as const;
-const PHONG: Record<Canh, CanhVe['buoi']> = { dawn: 'ngay', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua' };
+export const BUOI: Record<Canh, CanhVe['buoi']> = { dawn: 'ngay', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua' };
 
-/** Cảnh phủ kín màn, canh sao cho mặt bàn nằm trên cụm nút ở đáy. */
-export function khungPhong(W: number, H: number) {
+/** Góc bàn phủ kín màn, canh sao cho mặt bàn nằm trên cụm nút ở đáy. */
+function khungBan(W: number, H: number) {
   const kieu: Kieu = W / H > 1.05 ? 'rong' : 'cao';
   const K = KHUNG[kieu];
   const s = Math.max(W / K.w, H / K.h);
-  const w = K.w * s;
-  const h = K.h * s;
-  const top = (day: number, ban: number) => (kieu === 'rong' ? Math.min(0, Math.max(H - h, H - day - ban * h)) : Math.min(0, H - day - ban * h));
-  const o = { width: w, height: h, left: (W - w) / 2 };
-  return { kieu, phong: { ...o, top: top(190, kieu === 'rong' ? 0.775 : 0.885) }, ban: { ...o, top: top(196, kieu === 'rong' ? 0.76 : 0.75) } };
+  const [w, h] = [K.w * s, K.h * s];
+  const y = H - 196 - (kieu === 'rong' ? 0.76 : 0.75) * h;
+  return { kieu, khung: { width: w, height: h, left: (W - w) / 2, top: Math.min(0, kieu === 'rong' ? Math.max(H - h, y) : y) } };
 }
 
 const pt = (v: number) => `${v * 100}%`;
-function oTranhHo(k: keyof typeof TRANH, kieu: Kieu): CSSProperties {
-  const [x, y, w] = TRANH[k];
-  const K = KHUNG[kieu];
-  return { left: pt(x / K.w), top: pt(y / K.h), width: pt(w / K.w), height: pt((w * 0.625625) / K.h) };
-}
-
-const oHo = (k: keyof typeof TRANH, kieu: Kieu) => {
-  const [x, y, w] = TRANH[k];
-  const K = KHUNG[kieu];
-  return [x / K.w, y / K.h, w / K.w, (w * 0.625625) / K.h] as const;
+const oHo = (k: keyof typeof TRANH) => {
+  const [x, y, w, W, H] = TRANH[k];
+  return [x / W, y / H, w / W, (w * 0.625625) / H] as const;
+};
+const kieuHo = (k: keyof typeof TRANH): CSSProperties => {
+  const [x, y, w, h] = oHo(k);
+  return { left: pt(x), top: pt(y), width: pt(w), height: pt(h) };
 };
 const GHE = [0, 1, 2, 3, 4, 5, 6, 7];
+
+/** Máy bay giấy từ người này sang người kia; `chu` là lời ghi trên tờ giấy khi tới nơi. */
+export interface Bay {
+  tu?: string;
+  den: string;
+  chu?: string;
+}
 
 export interface CanhPhongProps {
   canh: Canh;
   members: ThanhVien[];
   now: number;
   /** nhìn từ bàn của mình hay nhìn cả phòng */
-  goc: 'ban' | 'phong';
+  goc?: 'ban' | 'phong';
   /** đèn của mình đang sáng (đang học) */
-  hoc: boolean;
+  hoc?: boolean;
   /** 0..1 thuyền ngoài cửa sổ đã đi tới đâu */
-  qua: number;
-  /** tăng một thì đèn của mình bừng sáng */
-  sang: number;
-  /** đèn của bạn vừa được cổ vũ */
-  sangBan: { id: string; n: number };
-  /** hiện hai ô mời bạn quanh bàn */
-  moi: boolean;
-  onNguoi: (id: string) => void;
-  onMoi: () => void;
+  qua?: number;
+  /** số bóng đèn sáng trên dây */
+  bong?: number;
+  /** những ai đang vẫy tay: rủ nhau, vừa vào cùng */
+  vay?: ReadonlySet<string>;
+  /** mỗi vật mới là một chuyến bay */
+  bay?: Bay | null;
+  /** hiện nút mời bạn ở ghế bên cạnh */
+  moi?: boolean;
+  /** dòng chữ dưới tên mình */
+  chuToi?: string;
+  /** chạm vào mình thì đổi nhân vật */
+  doiDuoc?: boolean;
+  onNguoi?: (id: string) => void;
+  onMoi?: () => void;
 }
 
-/** Bên trong căn nhà gỗ: cả phòng (tám đèn quanh bàn) và góc bàn của mình, chuyển qua lại như bước tới bàn. */
-export function CanhPhong({ canh, members, now, goc, hoc, qua, sang, sangBan, moi, onNguoi, onMoi }: CanhPhongProps) {
+const KHONG_AI: ReadonlySet<string> = new Set();
+const dangCua = (m: ThanhVien, now: number, vay: ReadonlySet<string>, hocToi: boolean): Dang => {
+  if (vay.has(m.id)) return 'vay';
+  if (m.me ? hocToi : dangHoc(m, now)) return 'doc';
+  if (m.state === 'break' && (m.het === null || m.het > now)) return 'nghi';
+  return m.me ? 'dung' : 'lim';
+};
+
+/** Bên trong căn nhà gỗ: cả phòng ngồi sau bàn, và góc bàn của mình; chuyển qua lại như bước tới bàn. */
+export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua = 0, bong = 0, vay = KHONG_AI, bay, moi, chuToi, doiDuoc, onNguoi, onMoi }: CanhPhongProps) {
   const khung = useRef<HTMLDivElement>(null);
   const [co, setCo] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }));
   useLayoutEffect(() => {
@@ -84,80 +96,97 @@ export function CanhPhong({ canh, members, now, goc, hoc, qua, sang, sangBan, mo
     ro.observe(e);
     return () => ro.disconnect();
   }, []);
-  const { kieu, phong, ban } = khungPhong(co.W || 1, co.H || 1);
+  const b: BoCuc = useMemo(() => boCuc(co.W || 1, co.H || 1), [co]);
+  const { kieu, khung: ban } = khungBan(co.W || 1, co.H || 1);
   const bk = kieu === 'rong' ? 'bngang' : 'bdoc';
-  const buoi = PHONG[canh];
+  const buoi = BUOI[canh];
   const ho = `/canh/${canh}-1600.webp`;
   const v = VAT[kieu];
+  const phong = { left: b.x, top: b.y, width: 1600 * b.s, height: 1000 * b.s };
 
   const taiBan = goc === 'ban';
-  const ghe = kieu === 'rong' ? GHE_RONG : GHE_CAO;
-  const cho = kieu === 'rong' ? CHO_RONG : CHO_CAO;
-  const ngoi = useMemo(() => [...members.filter((m) => m.me), ...members.filter((m) => !m.me)], [members]);
-  const den = (i: number) => `/phong/${kieu}-den${i}.webp`;
-  const sangGhe = GHE.map((g) => ngoi.some((m, i) => ghe[i] === g && (m.me ? hoc : dangHoc(m, now))));
+  const tenCa = members.map((m) => m.name);
+  const ngoi = useMemo(() => [...members.filter((m) => m.me), ...members.filter((m) => !m.me)].slice(0, 8), [members]);
+  const den = (g: number) => `/phong/rong-den${g}.webp`;
+  const nguoi: NguoiVe[] = ngoi.map((m, i) => ({ id: m.id, nv: m.nv, ...choNgoi(b, i), dang: dangCua(m, now, vay, hoc) }));
 
   /* cả căn phòng do card hình vẽ trong một khung; tranh tĩnh bên dưới chỉ để chờ, hoặc cho máy không vẽ được */
   const dong = useHieuUng() === 'full';
   const hopMo = useAnyDialogOpen();
   const oVe = useRef<HTMLDivElement>(null);
+  const oBay = useRef<HTMLDivElement>(null);
   const ve = useRef<VeCanh | null>(null);
   const [san, setSan] = useState(false);
   const [hong, setHong] = useState(false);
   const [tu, toi, ty, tw] = v.thuyen;
   const K = KHUNG[kieu];
+  const toiNgoi = choNgoi(b, 0);
   const canhVe: CanhVe = {
-    W: co.W, H: co.H, ho, buoi, dem: canh !== 'day' && canh !== 'dawn', mep: kieu === 'cao', taiBan, hoc, sang: sangGhe,
-    phong: { anh: `/phong/${kieu}-${buoi}.webp`, den: GHE.map(den), co: [K.w, K.h], khung: phong, tam: v.tam, ho: oHo(kieu, kieu) },
-    ban: { anh: `/phong/${bk}-${buoi}.webp`, den: [`/phong/${bk}-den0.webp`], co: [K.w, K.h], khung: ban, tam: [0.5, 0.78], ho: oHo(bk, kieu) },
+    W: co.W, H: co.H, ho, buoi, dem: canh !== 'day' && canh !== 'dawn', mep: kieu === 'cao', taiBan, hoc,
+    phong: {
+      anh: `/phong/rong-${buoi}.webp`, den: GHE.map(den), co: [1600, 1000], khung: phong, ho: oHo('phong'),
+      tam: [giuaGhe(toiNgoi.g) / 1600, (toiNgoi.h * b.cach + 620) / 1000],
+      mat: `/phong/ban-${buoi}.webp`, nguoi, cach: b.cach, bong,
+    },
+    ban: { anh: `/phong/${bk}-${buoi}.webp`, den: [`/phong/${bk}-den0.webp`], co: [K.w, K.h], khung: ban, tam: [0.5, 0.78], ho: oHo(bk) },
     vat: { coc: v.coc, den: v.den, vit: [v.vit[0], v.vit[1], v.rx, v.ry], thuyen: [tu + (toi - tu) * qua, ty, tw], u: v.u },
   };
   useEffect(() => {
     if (!oVe.current || hong) return;
-    // khung vẽ mới cho mỗi lần dựng: khung đã hủy thì không xin lại bộ vẽ được
-    const cv = oVe.current.appendChild(document.createElement('canvas'));
-    const e = taoCanh(cv, dong, { san: () => setSan(true), hong: () => setHong(true) });
-    if (!e) {
-      cv.remove();
-      return setHong(true);
-    }
-    ve.current = e;
+    const m = muonCanh(oVe.current, dong, { san: () => setSan(true), hong: () => setHong(true) });
+    if (!m) return setHong(true);
+    ve.current = m.e;
     return () => {
       ve.current = null;
       setSan(false);
-      e.huy();
-      cv.remove();
+      m.tra();
     };
   }, [dong, hong]);
   // mỗi giây trang vẽ lại một lần vì đồng hồ; chỉ báo cho bộ vẽ khi cảnh đổi thật
   const khoa = JSON.stringify(canhVe);
   useEffect(() => ve.current?.dat(JSON.parse(khoa) as CanhVe), [khoa, dong, hong]);
   useEffect(() => ve.current?.nghi(hopMo), [hopMo, dong, hong]);
-  const gheToi = ghe[0]!;
-  useEffect(() => {
-    if (!sang) return;
-    ve.current?.loe(gheToi);
-    ve.current?.loe(-1);
-  }, [sang, gheToi]);
-  const gheBan = ghe[ngoi.findIndex((m) => m.id === sangBan.id)] ?? 0;
-  const lanLoe = useRef(0);
-  useEffect(() => {
-    if (sangBan.n === lanLoe.current) return;
-    lanLoe.current = sangBan.n;
-    ve.current?.loe(gheBan);
-  }, [sangBan.n, gheBan]);
 
+  // máy bay giấy: chỉ bay một lần cho mỗi chuyến, dù bố cục đổi giữa chừng
+  const cho = useRef({ b, ngoi, taiBan });
+  cho.current = { b, ngoi, taiBan };
+  const bayCu = useRef(bay);
+  useEffect(() => {
+    if (!bay || bay === bayCu.current) return;
+    bayCu.current = bay;
+    const c = cho.current;
+    const viTri = (id?: string) => c.ngoi.findIndex((m) => m.id === id);
+    const den_ = viTri(bay.den);
+    const toiNoi = () => {
+      ve.current?.loe(bay.den);
+      ve.current?.nay(bay.den);
+      if (c.ngoi[den_]?.me) ve.current?.loe();
+    };
+    if (den_ < 0 || c.taiBan || !oBay.current) return toiNoi();
+    const tu_ = viTri(bay.tu);
+    const dich = dauNguoi(c.b, den_);
+    // không biết ai gửi (phòng mở) thì bay vào từ mép màn
+    const nguon = tu_ < 0 ? ([dich[0] < c.b.W / 2 ? c.b.W + 30 : -30, dich[1] - 90] as const) : dauNguoi(c.b, tu_);
+    void bayGiay(oBay.current, nguon, dich, c.b, bay.chu, toiNoi);
+  }, [bay]);
+
+  const rongTen = giuaGhe(1) - giuaGhe(0);
+  const caoTen = Math.max(44, 260 * b.s);
+  const oTen = (i: number, y: number): CSSProperties => {
+    const { h, g } = choNgoi(b, i);
+    return { left: b.x + giuaGhe(g) * b.s, top: b.y + (h * b.cach + y) * b.s };
+  };
   return (
-    <div ref={khung} className={`phg-canh ${kieu}${taiBan ? ' ngoi' : ''}`}>
+    <div ref={khung} className={`phg-canh${taiBan ? ' ngoi' : ''}`}>
       {!san && (
         <>
           <div className="phg-phong" style={phong} aria-hidden="true">
-            <img className="phg-ho" src={ho} style={oTranhHo(kieu, kieu)} alt="" />
+            <img className="phg-ho" src={ho} style={kieuHo('phong')} alt="" />
             <img src={canhVe.phong.anh} alt="" />
-            {GHE.map((g) => sangGhe[g] && <img key={g} className="phg-sang" src={den(g)} alt="" />)}
+            {nguoi.map((n) => n.dang === 'doc' && !n.h && <img key={n.g} className="phg-sang" src={den(n.g)} alt="" />)}
           </div>
-          <div className="phg-ban" style={ban} aria-hidden="true">
-            <img className="phg-ho" src={ho} style={oTranhHo(bk, kieu)} alt="" />
+          <div className={'phg-ban' + (kieu === 'cao' ? ' cao' : '')} style={ban} aria-hidden="true">
+            <img className="phg-ho" src={ho} style={kieuHo(bk)} alt="" />
             <img src={canhVe.ban.anh} alt="" />
             {hoc && <img className="phg-sang" src={canhVe.ban.den[0]} alt="" />}
           </div>
@@ -165,25 +194,26 @@ export function CanhPhong({ canh, members, now, goc, hoc, qua, sang, sangBan, mo
       )}
       <div ref={oVe} className={'phg-ve' + (san ? ' co' : '')} aria-hidden="true" />
       <div className="phg-bong" aria-hidden="true" />
-      <div className="phg-ten" style={phong} inert={taiBan}>
+      <div className="phg-ten" inert={taiBan}>
         {ngoi.map((m, i) => {
-          const c = cho[ghe[i]];
-          if (!c) return null;
+          const chu = m.me && chuToi ? chuToi : chuTrangThai(m, now);
           return (
-            <button key={m.id} type="button" className={'phg-ng' + (dangHoc(m, now) ? ' on' : '') + (m.me ? ' toi' : '') + (ghe[i] % 2 ? ' le' : '')} style={{ left: pt(c[0]), top: pt(c[1]) }} aria-label={`${m.me ? 'Bạn' : m.name}, ${chuTrangThai(m, now)}`} onClick={() => onNguoi(m.id)}>
-              <HuyHieuTen ten={m.name} b={m.rank} anh={m.photo} />
-              <b>{m.me ? 'Bạn' : m.name}</b>
-              <span>{kieu === 'cao' ? chuNgan(m, now) : chuTrangThai(m, now)}</span>
+            <button key={m.id} type="button" className={'phg-ng' + ((m.me ? hoc : dangHoc(m, now)) ? ' on' : '') + (m.me ? ' toi' : '')} style={{ ...oTen(i, b.doc ? 752 : 744), width: rongTen * b.s - 6, height: caoTen, marginTop: -caoTen }} aria-label={`${m.me ? 'Bạn' : m.name}, ${chu}`} onClick={() => onNguoi?.(m.id)}>
+              {hong && <HuyHieuTen ten={m.name} b={m.rank} anh={m.photo} />}
+              <b>{m.me ? 'Bạn' : tenGon(m.name, tenCa)}</b>
+              {/* màn rất hẹp thì bỏ chữ "còn" cho khỏi đè sang người bên cạnh */}
+              <span>{m.me && doiDuoc ? <u>{chu}</u> : chu.startsWith('còn ') ? <><i>còn </i>{chu.slice(4)}</> : chu}</span>
             </button>
           );
         })}
-        {moi &&
-          MOI[kieu].map((g) => (
-            <button key={g} type="button" className="phg-moi" style={{ left: pt(cho[g][0]), top: pt(cho[g][1]) }} onClick={onMoi}>
-              + Mời bạn
-            </button>
-          ))}
+        {moi && (
+          <button type="button" className="phg-moi" style={oTen(1, 585)} onClick={onMoi}>
+            <Icon name="plus" />
+            Mời bạn
+          </button>
+        )}
       </div>
+      <div ref={oBay} className="phg-bay" aria-hidden="true" />
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startRun } from '../../lib/focus';
@@ -42,16 +42,16 @@ describe('phòng mở', () => {
   it('Vào học ngay: có chỗ, thấy tên app đặt, học rồi ra thì trả chỗ còn đồng hồ vẫn chạy', async () => {
     const { dem } = may(5);
     mo('/phong');
-    fireEvent.click(await screen.findByRole('button', { name: /Vào học ngay.*4 người đang học/ }));
+    expect(await screen.findByText(/^4 người đang học, còn 3 chỗ/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vào học ngay: Học cùng mọi người' }));
     expect(await screen.findByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
     expect(screen.getByText('4 trong 6 người đang học')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Bạn, chưa học' }));
-    expect(await screen.findByRole('dialog', { name: 'Thuyền Xanh (bạn)' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Bạn, Đổi nhân vật' }));
+    expect(await screen.findByText(/mọi người gọi bạn là Thuyền Xanh/)).toBeInTheDocument();
     fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
-    expect(screen.queryByRole('button', { name: /Mời/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Mời|Rủ|Hẹn/ })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }));
     await waitFor(() => expect(useMo.getState().phong?.members.find((m) => m.me)?.state).toBe('study'));
-    fireEvent.click(screen.getByRole('button', { name: 'Nhìn cả phòng' }));
     fireEvent.click(screen.getByRole('button', { name: 'Ra ngoài' }));
     await waitFor(() => expect(dem('open_room_leave')).toHaveLength(1));
     expect(screen.getByText('Trang Tập trung')).toBeInTheDocument();
@@ -71,7 +71,10 @@ describe('phòng mở', () => {
   it('vắng người, ít người thì không khoe con số', async () => {
     may(0);
     mo('/phong');
-    fireEvent.click(await screen.findByRole('button', { name: /Vào học ngay.*Ngồi cùng/ }));
+    expect(await screen.findByText(/^Ngồi vào là có chỗ/)).toBeInTheDocument();
+    expect(screen.getByText('Chưa có phòng nào khác đang học')).toBeInTheDocument();
+    expect(screen.queryByText(/\d người đang học/)).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /^Vào học ngay/ }));
     expect(await screen.findByText('Bạn là người đầu tiên lúc này')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mời bạn/ })).toBeNull();
   });
@@ -110,7 +113,9 @@ describe('phòng mở', () => {
     await vaoPhong('ab12cd34ef56', 'Minh');
     mo('/phong');
     fireEvent.click(await screen.findByRole('button', { name: 'Ra ngoài' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Sang học cùng mọi người' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Chọn phòng khác' }));
+    expect(await screen.findByRole('button', { name: 'Về phòng: Ôn thi cuối kỳ' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vào học: Học cùng mọi người' }));
     expect(await screen.findByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
     expect(usePhong.getState().phong?.name).toBe('Ôn thi cuối kỳ');
     expect(dem('study_room_leave')).toHaveLength(0);
@@ -119,10 +124,56 @@ describe('phòng mở', () => {
   it('máy chủ chưa bật thì không hiện nút, vào thẳng phần tạo phòng', async () => {
     may(null);
     const a = mo('/phong');
-    expect(await screen.findByRole('dialog', { name: 'Tạo phòng học' })).toBeInTheDocument();
+    expect(await screen.findByRole('dialog', { name: 'Tạo phòng' })).toBeInTheDocument();
     a.unmount();
     mo('/phong/mo');
     expect(await screen.findByRole('dialog', { name: 'Phần này chưa mở' })).toBeInTheDocument();
+  });
+
+  it('chọn một phòng trong danh sách: ngồi đúng phòng đó, không ảnh, chưa học mà ra thì về lại danh sách', async () => {
+    const { dem } = may(4);
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Vào học: Lập trình' }));
+    expect(await screen.findByRole('heading', { name: 'Lập trình', level: 1 })).toBeInTheDocument();
+    expect(dem('open_room_sit')[0][1]).toEqual({ p_room: 'cua-1' });
+    expect(dem('open_room_join')).toHaveLength(0);
+    expect(useMo.getState().phong?.members.every((m) => m.photo === undefined)).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: /^Mây Trôi/ }));
+    expect(screen.queryByRole('button', { name: /^Mời .* ra khỏi phòng/ })).toBeNull();
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Ra ngoài' }));
+    expect(await screen.findByRole('heading', { name: 'Chọn phòng' })).toBeInTheDocument();
+    await waitFor(() => expect(dem('open_room_leave')).toHaveLength(1));
+  });
+
+  it('mở phòng theo chủ đề: làm chủ, mời ra được', async () => {
+    const { m, dem } = may(4);
+    mo('/phong');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Tạo phòng' }))[0]!);
+    const hop = within(await screen.findByRole('dialog', { name: 'Tạo phòng' }));
+    fireEvent.click(hop.getByRole('button', { name: /^Ai cũng vào được/ }));
+    expect(hop.queryByRole('textbox')).toBeNull();
+    fireEvent.click(hop.getByRole('button', { name: 'Đọc sách' }));
+    fireEvent.click(hop.getByRole('button', { name: 'Tạo phòng' }));
+    expect(await screen.findByRole('heading', { name: 'Đọc sách', level: 1 })).toBeInTheDocument();
+    expect(dem('open_room_create')[0][1]).toEqual({ p_topic: 5 });
+    act(() => m.vaoMo());
+    fireEvent.click(await screen.findByRole('button', { name: /^Sóng Êm/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mời Sóng Êm ra khỏi phòng' }));
+    expect(await screen.findByText(/không vào lại phòng này được/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Mời ra' }));
+    await waitFor(() => expect(useMo.getState().phong?.members).toHaveLength(1));
+    expect(dem('study_room_kick')).toHaveLength(0);
+  });
+
+  it('phòng đã đóng: nói rõ rồi về màn chọn phòng', async () => {
+    const { m } = may(4);
+    mo('/phong/mo?p=cua-0');
+    await screen.findByRole('heading', { name: 'Ôn thi', level: 1 });
+    m.dongCua();
+    await act(() => capNhatMo());
+    expect(await screen.findByRole('heading', { name: 'Chọn phòng' })).toBeInTheDocument();
+    expect(JSON.stringify(useStore.getState().toast)).toContain('Phòng đó đã đóng');
   });
 
   it('chưa đăng nhập: đăng nhập xong vào thẳng phòng mở', async () => {

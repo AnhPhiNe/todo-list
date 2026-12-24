@@ -1,15 +1,18 @@
-import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { createPortal } from 'react-dom';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
-import { MA_MO, TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong, laPin } from '../../lib/phong';
+import { docNhanVat } from '../../lib/nhanVat';
+import { CHU_DE, MA_CHON, MA_MO, TEN_PHONG_MAX, TEN_TOI_MAX, laMaPhong, laPin } from '../../lib/phong';
 import { useAuth } from '../../store/auth';
 import { dungDuocPhong, nhoLinkCho, taiPhong, taoPhong, timMa, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
-import { demMo } from '../../store/phongMo';
+import { moPhong } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
-import { Sheet } from '../../ui/Sheet';
 import { CanhPhong } from './CanhPhong';
+import { ChonPhong } from './ChonPhong';
+import { Hop, type San } from './Hop';
+import { moCua } from './moCua';
 import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
 import { tanRa } from '../../ui/truot';
@@ -19,20 +22,16 @@ import './phong.css';
 const TAP_TRUNG = '/tap-trung';
 const LOI_MANG = 'Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.';
 
-/** Hộp giữa phòng, có tranh hồ ở đầu như hộp hết phiên. */
-export function Hop({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
-  return (
-    <Sheet open onClose={onClose} title={title} mid={440} className="fcv-ket phg-hop">
-      {children}
-    </Sheet>
-  );
-}
+/** Bạn mèo chào ở hộp mở đầu, khi chưa có phòng nào. */
+const CHAO: San = { nv: docNhanVat('meo,trang,tai,do,khong,trang,len,reu')!, dang: 'vay', w: 560, day: 680 };
 
-/** Học cùng bạn: /phong là phòng của mình (hoặc tạo phòng), /phong/<mã> là link mời. */
+/** Học cùng bạn: /phong là phòng của mình (chưa có thì chọn phòng), /phong/chon là chọn phòng, /phong/mo là phòng có người lạ, /phong/<mã> là link mời. */
 export function PhongPage() {
   const { code } = useParams();
   const canh = useCanh();
   const navigate = useNavigate();
+  const { search } = useLocation();
+  const trang = useRef<HTMLElement>(null);
   const { tai, phong } = usePhong();
   const vao = useAuth((s) => !!s.user) || usePhong((s) => s.gia);
   const openAuth = useAuth((s) => s.openAuthModal);
@@ -49,14 +48,18 @@ export function PhongPage() {
 
   const trong = phong && !code;
   const mo = code === MA_MO;
+  const chon = vao && !mo && (code === MA_CHON ? tai === 'xong' || tai === 'loi' : !code && !phong && tai === 'xong');
+  useLayoutEffect(() => {
+    if (mo) moCua(trang.current);
+  }, [mo]);
   const hop = (() => {
-    if (trong) return null;
+    if (trong || chon) return null;
     if (!vao)
       return (
-        <Hop title={mo ? 'Học cùng mọi người' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve}>
-          <p>{mo ? 'Đăng nhập để có chỗ ngồi. Mọi người thấy ảnh Google của bạn, không thấy tên thật.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
+        <Hop title={mo ? 'Học cùng mọi người' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve} san={CHAO}>
+          <p>{mo ? 'Đăng nhập để có chỗ ngồi. Mọi người thấy biệt danh và nhân vật của bạn, không thấy tên thật hay ảnh.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
           <div className="nut">
-            <Button onClick={() => { if (mo || laMaPhong(code)) nhoLinkCho(code!); openAuth(); }}>Đăng nhập</Button>
+            <Button onClick={() => { if (mo || laMaPhong(code)) nhoLinkCho(code! + (mo ? search : '')); openAuth(); }}>Đăng nhập</Button>
             <Button variant="quiet" onClick={ve}>
               Để sau
             </Button>
@@ -73,7 +76,7 @@ export function PhongPage() {
         </Hop>
       );
     if (mo) return null;
-    if (code) return <LinkMoi key={code} code={code} onVe={ve} onTao={() => navigate('/phong', { replace: true })} />;
+    if (code && code !== MA_CHON) return <LinkMoi key={code} code={code} onVe={ve} onTao={() => navigate('/phong', { replace: true })} />;
     if (tai === 'loi')
       return (
         <Hop title="Chưa mở được phòng" onClose={ve}>
@@ -88,53 +91,15 @@ export function PhongPage() {
           </div>
         </Hop>
       );
-    return tai === 'xong' ? <ChonHoc onVe={ve} onMo={() => navigate(`/phong/${MA_MO}`)} /> : null;
+    return null;
   })();
 
   return createPortal(
-    <main className="phg">
-      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : <CanhPhong canh={canh} members={[]} now={0} goc="phong" hoc={false} qua={0} sang={0} sangBan={{ id: '', n: 0 }} moi={false} onNguoi={() => undefined} onMoi={() => undefined} />}
+    <main ref={trang} className="phg">
+      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : <CanhPhong canh={canh} members={[]} now={0} />}
       {hop}
     </main>,
     document.body,
-  );
-}
-
-/** Dưới số này thì không nói mấy người đang học, kẻo trông vắng. */
-const DU_DONG = 3;
-
-/** Chưa ở phòng nào: học ngay cùng người lạ, hoặc tạo phòng cho bạn bè. Máy chủ chưa bật phòng mở thì vào thẳng phần tạo phòng. */
-function ChonHoc({ onVe, onMo }: { onVe: () => void; onMo: () => void }) {
-  const [so, setSo] = useState<number | null | undefined>(undefined);
-  const [tao, setTao] = useState(false);
-  useEffect(() => {
-    let bo = false;
-    void demMo().then((n) => !bo && setSo(n));
-    return () => {
-      bo = true;
-    };
-  }, []);
-  if (so === undefined) return null;
-  if (so === null || tao) return <TaoPhong onVe={onVe} onLui={tao ? () => setTao(false) : undefined} />;
-  return (
-    <Hop title="Bạn muốn học với ai?" onClose={onVe}>
-      <div className="phg-hai">
-        <button type="button" className="chinh" onClick={onMo}>
-          <b>Vào học ngay</b>
-          <span>{so >= DU_DONG ? `${so} người đang học. ` : 'Ngồi cùng những người đang học. '}Không chat. Họ thấy ảnh Google của bạn, không thấy tên thật.</span>
-        </button>
-        <button type="button" onClick={() => setTao(true)}>
-          <b>Tạo phòng cho bạn bè</b>
-          <span>Chỉ ai có mã hoặc link mới vào được.</span>
-        </button>
-      </div>
-      <NhapMa />
-      <div className="chu">
-        <Button variant="text" onClick={onVe}>
-          Để sau
-        </Button>
-      </div>
-    </Hop>
   );
 }
 
@@ -167,35 +132,91 @@ const OTen = ({ ten, onTen, focus }: { ten: string; onTen: (v: string) => void; 
   </label>
 );
 
-function TaoPhong({ onVe, onLui }: { onVe: () => void; onLui?: () => void }) {
+/** Tạo phòng bạn bè, hoặc phòng ai cũng vào được theo chủ đề có sẵn (không tự đặt tên, nên không cần lọc lời lẽ). */
+export function TaoPhong({ onVe, coChuDe = false, phongBan }: { onVe: () => void; /** máy chủ đã có phòng theo chủ đề */ coChuDe?: boolean; /** đang ở phòng bạn bè này nên chỉ mở được phòng theo chủ đề */ phongBan?: string }) {
+  const navigate = useNavigate();
+  const [ai, setAi] = useState<'ban' | 'mo'>(phongBan && coChuDe ? 'mo' : 'ban');
+  const [chuDe, setChuDe] = useState(1);
   const [phong, setPhong] = useState('');
   const [ten, setTen] = useTenToi();
-  const { dang, loi, chay } = useGui(() => taoPhong(phong, ten));
+  const { dang, loi, chay } = useGui(async () => {
+    if (ai === 'ban') {
+      const r = await taoPhong(phong, ten);
+      if (r === 'ok') navigate('/phong');
+      return r;
+    }
+    const id = await moPhong(chuDe);
+    if (id) navigate(`/phong/${MA_MO}?p=${id}`);
+    return id ? 'ok' : 'loi';
+  });
+  if (phongBan && !coChuDe)
+    return (
+      <Hop title="Tạo phòng" onClose={onVe}>
+        <p>Bạn đang ở phòng “{phongBan}”. Mỗi người ở một phòng bạn bè, nên muốn tạo phòng mới thì rời phòng đó trước.</p>
+        <div className="nut">
+          <Button onClick={() => navigate('/phong')}>Về phòng “{phongBan}”</Button>
+        </div>
+      </Hop>
+    );
   const gui = (e: FormEvent) => {
     e.preventDefault();
-    if (phong.trim() && ten.trim()) void chay();
+    if (ai === 'mo' || (phong.trim() && ten.trim())) void chay();
   };
   return (
-    <Hop title="Tạo phòng học" onClose={onVe}>
+    <Hop title="Tạo phòng" onClose={onVe}>
       <form className="phg-form" onSubmit={gui}>
-        <p>Rủ tối đa 7 người bạn vào học cùng. Chỉ ai có mã phòng hoặc link mời mới vào được.</p>
-        <label>
-          Tên phòng
-          <input value={phong} onChange={(e) => setPhong(e.target.value)} maxLength={TEN_PHONG_MAX} required placeholder="Ví dụ: Ôn thi cuối kỳ" autoComplete="off" autoFocus />
-        </label>
-        <OTen ten={ten} onTen={setTen} />
+        {coChuDe && !phongBan && (
+          <div className="nhom" role="group" aria-label="Ai vào được?">
+            <b>Ai vào được?</b>
+            <div className="phg-ai">
+              <button type="button" aria-pressed={ai === 'ban'} onClick={() => setAi('ban')}>
+                <b>Bạn bè có mã</b>
+                <span>Phòng không hiện trong danh sách.</span>
+              </button>
+              <button type="button" aria-pressed={ai === 'mo'} onClick={() => setAi('mo')}>
+                <b>Ai cũng vào được</b>
+                <span>Phòng hiện trong danh sách khi có người học.</span>
+              </button>
+            </div>
+          </div>
+        )}
+        {ai === 'ban' ? (
+          <>
+            {!coChuDe && <p>Rủ tối đa 7 người bạn vào học cùng. Chỉ ai có mã phòng hoặc link mời mới vào được.</p>}
+            <label>
+              Tên phòng
+              <input value={phong} onChange={(e) => setPhong(e.target.value)} maxLength={TEN_PHONG_MAX} required placeholder="Ví dụ: Ôn thi cuối kỳ" autoComplete="off" autoFocus={!coChuDe} />
+            </label>
+            <OTen ten={ten} onTen={setTen} />
+            <small>Bạn bè chỉ thấy tên này, ảnh Google, hạng và số phút bạn học.</small>
+          </>
+        ) : (
+          <>
+            {phongBan && <p>Ai cũng vào được phòng này. Chỗ của bạn ở phòng “{phongBan}” vẫn giữ nguyên.</p>}
+            <div className="nhom" role="group" aria-label="Cùng học gì?">
+              <b>Cùng học gì?</b>
+              <div className="chon" style={{ ['--c' as string]: 3 }}>
+                {CHU_DE.map((t, i) => (
+                  <button key={t} type="button" aria-pressed={chuDe === i + 1} onClick={() => setChuDe(i + 1)}>
+                    {t}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <small>Mọi người thấy biệt danh app đặt và nhân vật của bạn, không thấy tên thật hay ảnh Google.</small>
+          </>
+        )}
         {loi && <p role="alert" className="loi">{loi}</p>}
-        <div className="nut">
+        <div className="nut doi chan">
+          <Button variant="quiet" onClick={onVe}>
+            Để sau
+          </Button>
           <Button type="submit" disabled={dang}>
             {dang ? 'Đang tạo…' : 'Tạo phòng'}
           </Button>
-          <Button variant="quiet" onClick={onLui ?? onVe}>
-            {onLui ? 'Quay lại' : 'Để sau'}
-          </Button>
         </div>
-        <small>Bạn bè chỉ thấy tên này, ảnh Google, hạng và số phút bạn học.</small>
       </form>
-      {!onLui && <NhapMa />}
+      {!coChuDe && !phongBan && <NhapMa />}
     </Hop>
   );
 }
@@ -246,7 +267,7 @@ export function NhapMa({ focus }: { focus?: boolean }) {
           aria-invalid={!!loi}
           aria-describedby={loi ? 'phg-ma-loi' : undefined}
         />
-        <Button type="submit" variant="quiet" className="nen" disabled={dang}>
+        <Button type="submit" variant="quiet" disabled={dang}>
           {dang ? 'Đang tìm…' : 'Vào phòng'}
         </Button>
       </div>
@@ -328,7 +349,7 @@ function LinkMoi({ code, onVe, onTao }: { code: string; onVe: () => void; onTao:
       </Hop>
     );
   return (
-    <Hop title={`${xem.inviter} mời bạn vào phòng “${xem.name}”`} onClose={onVe}>
+    <Hop title={`${xem.inviter} mời bạn vào phòng “${xem.name}”`} onClose={onVe} san={CHAO}>
       <form
         className="phg-form"
         onSubmit={(e) => {
