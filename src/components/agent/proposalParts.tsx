@@ -200,7 +200,11 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
   if (o.type === 'move') return { title: name, sub: join(from ? `dời từ ${from}${typeof a.original_start === 'number' ? ` ${fmtClock(a.original_start)}` : ''}` : 'dời lịch', old, also) };
   if (twin && o.type === 'schedule') return { title: name, sub: join(twin, old, also) };
   if (o.type === 'schedule') return { title: name, sub: join(from ? `đang ở ${from}, chưa có giờ` : '', old, also) };
-  return { title: name, sub: join(startOf(o) >= 0 ? remindText(o) : '', label) };
+  // việc mới: hạn chót và việc chưa có giờ phải nói ra, nhìn ngày giờ trên thẻ không đoán được
+  const timed = startOf(o) >= 0;
+  const due = iso(a.due) && !afterDue(o) ? `hạn ${dayName(iso(a.due))}` : '';
+  const loose = timed ? '' : join(typeof a.duration === 'number' ? fmtDuration(a.duration) : '', dateOf(o) ? 'chưa có giờ' : '');
+  return { title: name, sub: join(loose, due, timed ? remindText(o) : '', label) };
 }
 
 /** Vì sao mục này để trống sẵn hay cần để ý; mỗi lý do một câu ngắn. `asking`: dòng đang có ô trống chờ người dùng tích. */
@@ -304,6 +308,7 @@ export function resultSummary(p: Proposal): { heading: string; lines: string[]; 
       : plan.every((o) => o.type === 'add_series') ? `Đã thêm ${plan.length} lịch lặp`
       : added.length === plan.length ? `Đã thêm ${plan.length} việc vào lịch`
         : boxed.length === plan.length ? `Đã thêm ${plan.length} việc vào Hộp việc`
+          : plan.every((o) => o.type === 'add_task' || added.includes(o)) ? `Đã thêm ${plan.length} việc`
           : moved.length === plan.length ? `Đã dời ${plan.length} việc`
             : `Đã làm ${plan.length} thay đổi`;
   const lines = plan.length && remembered ? [`${remembered}.`] : [];

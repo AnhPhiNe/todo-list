@@ -151,3 +151,15 @@ describe('câu chữ trên thẻ khớp với việc sẽ làm', () => {
     expect(sub).not.toMatch(/\d{4}-\d{2}/);
   });
 });
+
+it('việc mới: thẻ ghi hạn chót và việc chưa có giờ; câu báo nói là đã thêm', () => {
+  const add = (id: string, args: Record<string, unknown>): AgentOp => ({ id, type: 'add_task', risk: 'low', preview: 'Thêm', args: { duration: 30, ...args } });
+  const fee = add('a', { title: 'Nộp học phí', date: '2027-03-05', start: 960, due: '2027-03-08', remind_before: 30 });
+  expect(rowText(fee).sub).toMatch(/^hạn .*8\/3.* · nhắc 30′$/);
+  const gift = add('b', { title: 'Mua quà', date: '2027-03-05' });
+  expect(rowText(gift).sub).toBe('30 phút · chưa có giờ');
+  const bike = add('c', { title: 'Sửa xe' });
+  expect(rowText(bike).sub).toBe('30 phút');
+  const ops = [fee, gift, bike];
+  expect(resultSummary({ threadId: 't', version: 'v', state: 'applied', ops, results: ops.map((op) => ({ op, ok: true })) }).heading).toBe('Đã thêm 3 việc');
+});
