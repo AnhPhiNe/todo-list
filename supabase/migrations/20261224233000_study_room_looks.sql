@@ -1,6 +1,6 @@
 -- Phòng học: nhân vật và đồ đang mặc, rủ cả phòng học chung một đồng hồ, giờ hẹn của phòng (24/12/2026).
 --
--- * CHƯA ÁP. Chưa có các hàm này thì app vẫn chạy: nhân vật chỉ nhớ trên máy, nút Rủ cả phòng và Hẹn giờ học không hiện.
+-- * Đã áp lên máy chủ thật 25/12/2026. Chưa có các hàm này thì app vẫn chạy: nhân vật chỉ nhớ trên máy, nút Rủ cả phòng và Hẹn giờ học không hiện.
 -- * Đồ là tám từ cách nhau dấu phẩy (con vật, lông, mũ, màu mũ và khăn, kính, cổ, áo, màu áo). App chỉ nhận từ nó biết,
 --   từ lạ thì dùng đồ mặc định, và không bao giờ hiện các từ này thành chữ.
 -- * Rủ và hẹn chỉ có ở phòng bạn bè. Phòng mở chỉ thêm đồ đang mặc.

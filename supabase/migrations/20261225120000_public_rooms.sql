@@ -1,6 +1,6 @@
 -- Phòng ai cũng vào được: người dùng tự mở phòng theo chủ đề, người khác chọn từ danh sách (25/12/2026).
 --
--- * CHƯA ÁP. Chưa có các hàm này thì app chỉ hiện phòng chung và phòng bạn bè.
+-- * Đã áp lên máy chủ thật 25/12/2026. Chưa có các hàm này thì app chỉ hiện phòng chung và phòng bạn bè.
 -- * Dùng lại phòng mở (open_rooms, open_seats): phòng có chủ đề (topic) là phòng do người dùng mở, không có là phòng chung.
 -- * Tên phòng chỉ là một trong sáu chủ đề có sẵn, tên người do máy chủ đặt, không chat, không ảnh: không có chỗ nào để viết bậy.
 -- * Phòng mở (cả phòng chung) thôi trả ảnh Google. Người lạ chỉ thấy biệt danh, nhân vật, hạng và giờ học.
