@@ -4,6 +4,7 @@ import { useDialogFocus } from '../components/useDialogFocus';
 import { BottomSheet } from '../mobile/BottomSheet';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { IconButton } from './IconButton';
+import { TenSua } from './TenSua';
 
 interface SheetProps {
   open: boolean;
@@ -23,9 +24,11 @@ interface SheetProps {
   mid?: number;
   /** hình trang trí đậu trên mép bảng, nằm ngoài vùng cuộn */
   tren?: ReactNode;
+  /** có thì chạm vào tên trên đầu bảng là sửa được ngay */
+  onDoiTen?: (ten: string) => void;
 }
 
-function DesktopDialog({ onClose, title, children, footer, initialFocus, className, onCloseButton, mid, tren }: Omit<SheetProps, 'open' | 'tall'>) {
+function DesktopDialog({ onClose, title, children, footer, initialFocus, className, onCloseButton, mid, tren, onDoiTen }: Omit<SheetProps, 'open' | 'tall'>) {
   const ref = useDialogFocus(true, onClose, initialFocus);
   const tid = useId();
   return createPortal(
@@ -41,7 +44,7 @@ function DesktopDialog({ onClose, title, children, footer, initialFocus, classNa
       >
         {tren}
         <header className="u-sheet-h">
-          <h2 id={tid}>{title}</h2>
+          <h2 id={tid}>{onDoiTen ? <TenSua ten={title} onLuu={onDoiTen} /> : title}</h2>
           <IconButton icon="x" aria-label="Đóng" onClick={onCloseButton ?? onClose} />
         </header>
         <div className="u-sheet-b">{children}</div>
@@ -56,7 +59,7 @@ function DesktopDialog({ onClose, title, children, footer, initialFocus, classNa
  * Bảng trượt (mobile, bọc BottomSheet) hoặc hộp thoại kính (desktop). Esc đóng, focus nhốt trong hộp.
  * Chân hộp (footer) dính đáy, nền mờ đặc, để nút chính luôn trong tầm ngón cái.
  */
-export function Sheet({ open, onClose, title, children, footer, initialFocus, className, tall, onCloseButton, mid, tren }: SheetProps) {
+export function Sheet({ open, onClose, title, children, footer, initialFocus, className, tall, onCloseButton, mid, tren, onDoiTen }: SheetProps) {
   const mobile = useMedia(MOBILE_Q);
   if (mobile) {
     return (
@@ -64,7 +67,7 @@ export function Sheet({ open, onClose, title, children, footer, initialFocus, cl
         <div className={`u-sheet u-sheet--m${className ? ' ' + className : ''}`}>
           {tren}
           <header className="u-sheet-h">
-            <h2>{title}</h2>
+            <h2>{onDoiTen ? <TenSua ten={title} onLuu={onDoiTen} /> : title}</h2>
             <IconButton icon="x" aria-label="Đóng" onClick={onCloseButton ?? onClose} />
           </header>
           <div className="u-sheet-b">{children}</div>
@@ -74,5 +77,5 @@ export function Sheet({ open, onClose, title, children, footer, initialFocus, cl
     );
   }
   if (!open) return null;
-  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton} mid={mid ?? 520} tren={tren}>{children}</DesktopDialog>;
+  return <DesktopDialog onClose={onClose} title={title} footer={footer} initialFocus={initialFocus} className={className} onCloseButton={onCloseButton} mid={mid ?? 520} tren={tren} onDoiTen={onDoiTen}>{children}</DesktopDialog>;
 }

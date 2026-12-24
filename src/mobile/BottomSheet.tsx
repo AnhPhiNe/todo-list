@@ -37,7 +37,7 @@ function backFromSheet() {
 }
 
 /** Thời gian giữ bảng trong DOM để chạy hiệu ứng đóng (khớp mSheetOut / mBackdropOut trong mobile.css). */
-const CLOSE_MS = 210;
+const CLOSE_MS = 250;
 /** Vuốt xuống quá ngưỡng này (tỉ lệ chiều cao bảng) hoặc đủ nhanh thì đóng. */
 const DISMISS_RATIO = 0.3;
 const FLICK_SPEED = 0.6; // px/ms

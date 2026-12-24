@@ -158,6 +158,9 @@
 .st--mobile .st-legal a{display:inline-flex;align-items:center;min-height:44px}
 .st--mobile .st-legal{font-size:0}
 .st--mobile .st-legal a{margin:0 10px;font-size:14.5px}
+.st--mobile .st-legal{flex-wrap:wrap}
+.st--mobile .st-tg{flex:0 0 100%;text-align:center;font-size:14.5px}
+.st--mobile .st-tg a{margin:0}
 .st--mobile .st-more{padding:0 16px;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
 .st--mobile .st-more[open]{padding-bottom:14px}
 .st-more summary{list-style:none}

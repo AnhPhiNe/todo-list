@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HuyHieuTen, Sao } from '../../components/hang/HuyHieu';
 import { NenHang } from '../../components/hang/NenHang';
@@ -20,6 +20,7 @@ import { Button } from '../../ui/Button';
 import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
 import { CanhPhong } from './CanhPhong';
+import { tanRa, useTruot } from '../../ui/truot';
 import { Hop } from './PhongPage';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
@@ -55,6 +56,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const [pick, setPick] = useState<Pick>(TRONG);
   const [bang, setBang] = useState<'viec' | 'moi' | 'ra' | 'hang' | null>(null);
   const [xem, setXem] = useState<string | null>(null);
+  const [hoi, setHoi] = useState<CauHoi | null>(null);
   const [canhHang, setCanhHang] = useState<number | null>(null);
   const [xaBan, setXaBan] = useState(false);
   const [sangBan, setSangBan] = useState({ id: '', n: 0 });
@@ -143,15 +145,18 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
     : hoc
       ? ban ? `${ban} người đang học cùng bạn` : 'Bạn là người đầu tiên thắp đèn'
       : motMinh
-        ? mo ? 'Bạn là người đầu tiên lúc này' : `Mới có mình bạn, còn ${PHONG_TOI_DA - 1} chỗ trống`
+        ? mo ? 'Bạn là người đầu tiên lúc này' : `Còn ${PHONG_TOI_DA - 1} chỗ trống`
         : soHoc ? `${soHoc} trong ${phong.members.length} người đang học` : 'Chưa ai học, bạn mở màn nhé';
   const nguoi = phong.members.find((m) => m.id === xem);
 
   // phòng mở không giữ chỗ nên ra là ra luôn, không cần hỏi lại
+  const roi = () => tanRa(document.querySelector('.phg'), () => navigate('/tap-trung'));
   const raMo = () => {
-    navigate('/tap-trung');
+    roi();
     if (active) say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
   };
+  const dk = useRef<HTMLElement>(null);
+  useTruot(dk, active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
   const chuGio = them ? `+${fmtTimer(overtimeSeconds(run, now))}` : cho ? '00:00' : fmtTimer(left);
 
   return (
@@ -170,8 +175,9 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         )}
         {!taiBan && (
           <>
-            {!active && !mo && (
-              <Button variant={motMinh ? 'primary' : 'quiet'} className={motMinh ? undefined : 'nen'} onClick={() => setBang('moi')}>
+            {/* một mình thì nút Mời bạn nằm ngay ghế trống trên bàn */}
+            {!active && !mo && !motMinh && (
+              <Button variant="quiet" className="nen" onClick={() => setBang('moi')}>
                 Mời bạn
               </Button>
             )}
@@ -199,7 +205,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         </p>
       )}
 
-      <section className={'phg-dk' + (active && !taiBan ? ' nho' : '')} aria-label="Phiên học của bạn">
+      <section ref={dk} className={'phg-dk' + (active && !taiBan ? ' nho' : '')} aria-label="Phiên học của bạn">
         {active || run?.ended ? (
           <>
             <div className="phg-dong">
@@ -265,33 +271,31 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                   </button>
                 ))}
               </div>
-              <Button variant={motMinh && !mo ? 'quiet' : 'primary'} className={motMinh && !mo ? 'nen' : undefined} onClick={() => batDau()}>
+              <Button onClick={() => batDau()}>
                 Bắt đầu
               </Button>
             </div>
-            {(!mo || motMinh) && <p className="phg-tuan">
-              {mo ? 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.' : motMinh ? 'Bạn bè mở link mời là đèn của họ sáng lên bàn này.' : <>Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b></>}
+            {mo === motMinh && <p className="phg-tuan">
+              {mo ? 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.' : <>Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b></>}
             </p>}
           </>
         )}
       </section>
 
       <ChonViec open={bang === 'viec'} onClose={() => setBang(null)} data={data} td={td} chon={pick} ghiChu="Chỉ mình bạn thấy việc này." onChon={(p) => { setPick(p); setBang(null); }} />
-      {bang === 'moi' && <MoiBan phong={phong} onDong={() => setBang(null)} />}
-      {bang === 'ra' && (
+      {hoi && <HoiLai c={hoi} onThoi={() => setHoi(null)} />}
+      {!hoi && bang === 'moi' && <MoiBan phong={phong} onHoi={setHoi} onDong={() => setBang(null)} />}
+      {!hoi && bang === 'ra' && (
         <Hop title="Ra khỏi phòng?" onClose={() => setBang(null)}>
           <p>{active ? 'Đồng hồ vẫn chạy ở trang Tập trung. ' : ''}Phòng vẫn ở đó, bạn vào lại lúc nào cũng được.</p>
           <div className="nut">
-            <Button onClick={() => navigate('/tap-trung')}>Về Tập trung</Button>
-            <Button variant="quiet" onClick={() => setBang(null)}>
-              Ở lại
-            </Button>
+            <Button onClick={roi}>Về Tập trung</Button>
           </div>
           <SangMo />
-          <RoiHan phong={phong} />
+          <RoiHan phong={phong} onHoi={setHoi} />
         </Hop>
       )}
-      {nguoi && (
+      {!hoi && nguoi && (
         <Hop title={nguoi.me ? `${nguoi.name} (bạn)` : nguoi.name} onClose={() => setXem(null)}>
           <NenHang b={nguoi.rank ?? 0} />
           <HuyHieuTen ten={nguoi.name} b={nguoi.rank} lon />
@@ -333,12 +337,12 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
               }}
             />
           )}
-          {!nguoi.me && phong.owner && <MoiRa ten={nguoi.name} lam={async () => {
+          {!nguoi.me && phong.owner && <NutHoi onHoi={setHoi} c={{ ten: `Mời ${nguoi.name} ra khỏi phòng`, hoi: `${nguoi.name} sẽ rời phòng, và link mời đổi sang link mới.`, dongY: 'Mời ra', lam: async () => {
             const r = await moiRa(nguoi.id);
             if (r === 'loi') return say(HONG_MANG);
             setXem(null);
             say(`Đã mời ${nguoi.name} ra. Link mời cũ không dùng được nữa.`);
-          }} />}
+          } }} />}
         </Hop>
       )}
 
@@ -382,33 +386,34 @@ function CoVu({ ten, da, gui }: { ten: string; da: boolean; gui: (i: number) => 
   );
 }
 
-/** Việc khó lấy lại: bấm lần đầu hỏi lại ngay tại chỗ. */
-function HoiLai({ chu, hoi, dongY, lam }: { chu: string; hoi: string; dongY: string; lam: () => Promise<void> }) {
-  const [mo, setMo] = useState(false);
+interface CauHoi {
+  ten: string;
+  hoi: string;
+  dongY: string;
+  lam: () => Promise<void>;
+}
+/** Việc khó lấy lại: hộp đang mở nhường chỗ cho đúng một câu hỏi, "Thôi" thì về lại hộp cũ. */
+function HoiLai({ c, onThoi }: { c: CauHoi; onThoi: () => void }) {
   const [dang, setDang] = useState(false);
-  if (!mo)
-    return (
-      <div className="chu">
-        <Button variant="text" onClick={() => setMo(true)}>
-          {chu}
-        </Button>
-      </div>
-    );
   return (
-    <div className="phg-ke">
-      <p>{hoi}</p>
-      <div className="nut">
-        <Button variant="quiet" disabled={dang} onClick={() => { setDang(true); void lam().finally(() => setDang(false)); }}>
-          {dongY}
+    <Hop title={`${c.ten}?`} onClose={onThoi}>
+      <p>{c.hoi}</p>
+      <div className="nut hoi">
+        <Button variant="quiet" disabled={dang} onClick={() => { setDang(true); void c.lam().finally(onThoi); }}>
+          {c.dongY}
         </Button>
-        <Button variant="text" onClick={() => setMo(false)}>
-          Thôi
-        </Button>
+        <Button onClick={onThoi}>Thôi</Button>
       </div>
-    </div>
+    </Hop>
   );
 }
-const MoiRa = ({ ten, lam }: { ten: string; lam: () => Promise<void> }) => <HoiLai chu={`Mời ${ten} ra khỏi phòng`} hoi={`${ten} sẽ rời phòng, và link mời đổi sang link mới.`} dongY="Mời ra" lam={lam} />;
+const NutHoi = ({ c, onHoi }: { c: CauHoi; onHoi: (c: CauHoi) => void }) => (
+  <div className="chu nguy">
+    <Button variant="text" onClick={() => onHoi(c)}>
+      {c.ten}
+    </Button>
+  </div>
+);
 
 /** Ra khỏi phòng bạn bè để ngồi phòng mở một lúc; chỗ trong phòng bạn bè vẫn giữ. */
 function SangMo() {
@@ -430,26 +435,29 @@ function SangMo() {
   ) : null;
 }
 
-function RoiHan({ phong }: { phong: Phong }) {
+function RoiHan({ phong, onHoi }: { phong: Phong; onHoi: (c: CauHoi) => void }) {
   const navigate = useNavigate();
   const say = useStore((s) => s.say);
   const ke = phong.owner ? phong.members.find((m) => !m.me) : undefined;
   return (
-    <HoiLai
-      chu="Rời hẳn phòng"
-      hoi={phong.members.length === 1 ? 'Phòng chỉ có mình bạn nên sẽ đóng luôn.' : `Muốn vào lại thì cần link mời.${ke ? ` ${ke.name} sẽ làm chủ phòng.` : ''}`}
-      dongY="Rời hẳn"
-      lam={async () => {
+    <NutHoi
+      onHoi={onHoi}
+      c={{
+        ten: 'Rời hẳn phòng',
+        hoi: phong.members.length === 1 ? 'Phòng chỉ có mình bạn nên sẽ đóng luôn.' : `Muốn vào lại thì cần link mời.${ke ? ` ${ke.name} sẽ làm chủ phòng.` : ''}`,
+        dongY: 'Rời hẳn',
+        lam: async () => {
         const ten = phong.name;
         if ((await roiPhong()) !== 'ok') return say(HONG_MANG);
         navigate('/tap-trung');
         say(`Bạn đã rời phòng “${ten}”.`);
+        },
       }}
     />
   );
 }
 
-function MoiBan({ phong, onDong }: { phong: Phong; onDong: () => void }) {
+function MoiBan({ phong, onDong, onHoi }: { phong: Phong; onDong: () => void; onHoi: (c: CauHoi) => void }) {
   const say = useStore((s) => s.say);
   const link = linkPhong(phong.code);
   const [chep, setChep] = useState(false);
@@ -491,14 +499,16 @@ function MoiBan({ phong, onDong }: { phong: Phong; onDong: () => void }) {
         </div>
       )}
       {phong.owner && (
-        <HoiLai
-          chu="Đổi link mời"
-          hoi="Link và mã QR cũ sẽ không vào được nữa. Người đang trong phòng không bị ảnh hưởng."
-          dongY="Đổi link"
-          lam={async () => {
+        <NutHoi
+          onHoi={onHoi}
+          c={{
+            ten: 'Đổi link mời',
+            hoi: 'Link và mã QR cũ sẽ không vào được nữa. Người đang trong phòng không bị ảnh hưởng.',
+            dongY: 'Đổi link',
+            lam: async () => {
             const r = await doiLink();
-            setChep(false);
             say(r === 'ok' ? 'Đã đổi link mời.' : HONG_MANG);
+            },
           }}
         />
       )}

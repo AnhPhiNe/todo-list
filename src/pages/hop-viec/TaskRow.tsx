@@ -1,4 +1,5 @@
 import { useRef } from 'react';
+import { bietMeo } from '../../ui/MeoNho';
 import { haptic } from '../../lib/useDragMove';
 import { ageDays, dayWord, isOverdue, STALE_DAYS } from '../../lib/hopViec';
 import { ACT_FOCUS, ACT_PLAN } from '../../lib/labels';
@@ -89,6 +90,7 @@ export function TaskRow(p: Props) {
       el.dataset.swipe = '';
     }
     if (s.swiping) {
+      if (Math.abs(s.dx) > SWIPE_AT) bietMeo('hop-viec-vuot');
       suppress.current = true;
       if (s.dx > SWIPE_AT) {
         haptic(10);

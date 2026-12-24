@@ -34,7 +34,8 @@ import { taskLinkDate } from '../../lib/taskLink';
 import { useCalendarDraft } from '../../lib/useCalendarDraft';
 import type { QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
-import { haptic, moveByKey, snapMinutes, TOUCH_HOLD_MEP_MS, useDragMove, type DragPoint } from '../../lib/useDragMove';
+import { bietMeo } from '../../ui/MeoNho';
+import { haptic, moveByKey, snapMinutes, TOUCH_HOLD_MEP_MS, TOUCH_HOLD_MS, useDragMove, type DragPoint } from '../../lib/useDragMove';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { focusUrl } from '../../lib/focus';
@@ -616,10 +617,13 @@ export function useLich() {
 
   const { drag, begin } = useDragMove<DragItem>({
     giu: (item) => (item.k === 'rz' ? TOUCH_HOLD_MEP_MS : undefined),
+    // chỗ trống của lưới chủ yếu để cuộn: phải giữ hẳn mới vẽ khối mới
+    san: (item) => (item.k === 'new' ? TOUCH_HOLD_MS : undefined),
     maxScroll: 6,
     scrollEl,
-    onStart: () => {
+    onStart: (item) => {
       movedRef.current = true;
+      if (item.k !== 'new') bietMeo('lich-keo');
       document.body.classList.add('calDragging');
       setSheetState(null);
     },

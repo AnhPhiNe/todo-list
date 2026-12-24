@@ -30,6 +30,29 @@ const oDangGo = () => {
   return el instanceof HTMLElement && el.matches(O_GO) ? el : null;
 };
 
+/*
+ * Bảng vừa mở đã tự đặt con trỏ vào ô nhập (Thêm việc...): bàn phím lên trễ hơn bảng chừng 0,1 giây, bảng đang trượt lên lại phải co và nhảy thêm một nhịp.
+ * Nên nhớ độ cao bàn phím lần trước, mở bảng thẳng vào chỗ đó. Máy nào không tự bật bàn phím (iOS, có bàn phím rời) thì không đoán nữa.
+ */
+const KEY_PHIM = 'nhip-phim';
+const CHO_PHIM_MS = 900;
+function phimNho(): number {
+  try {
+    const { rong, cao } = JSON.parse(localStorage.getItem(KEY_PHIM) ?? '{}') as { rong?: number; cao?: number };
+    return rong === window.innerWidth && typeof cao === 'number' && cao < window.innerHeight * 0.7 ? cao : 0;
+  } catch {
+    return 0;
+  }
+}
+function nhoPhim(cao: number): void {
+  try {
+    if (cao) localStorage.setItem(KEY_PHIM, JSON.stringify({ rong: window.innerWidth, cao }));
+    else localStorage.removeItem(KEY_PHIM);
+  } catch {
+    /* không nhớ được thì bảng nhấc lên theo bàn phím như thường */
+  }
+}
+
 let chu = 0;
 let tat = () => {};
 
@@ -45,6 +68,10 @@ function mo(): () => void {
   let rong = window.innerWidth;
   let caoNhat = window.innerHeight;
   let khung = 0;
+  let doan = 0;
+  let henDoan = 0;
+  let tuMo = 0; // lúc ô trong bảng tự nhận con trỏ, không phải do ngón tay chạm vào ô
+  let chamO = -1e9;
 
   const hienO = () => {
     window.cancelAnimationFrame(khung);
@@ -58,14 +85,25 @@ function mo(): () => void {
     caoNhat = Math.max(caoNhat, window.innerHeight);
     const o = oDangGo();
     const cao = Math.max(0, Math.round(may || (phu ? phu.boundingRect.height : vv && Math.abs(vv.scale - 1) < 0.02 ? window.innerHeight - vv.height - vv.offsetTop : 0)));
-    const moi = cao > 60 ? cao : 0;
+    const that = cao > 60 ? cao : 0;
+    if (that) {
+      if (tuMo && performance.now() - tuMo < CHO_PHIM_MS) nhoPhim(that);
+      tuMo = 0;
+      doan = 0;
+      window.clearTimeout(henDoan);
+    }
+    const moi = that || doan;
     if (moi !== kb) {
-      const lech = kb < 0 ? 0 : moi - kb;
+      const truot = kb >= 0 && !doan && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+      const bang = truot ? [...document.querySelectorAll<HTMLElement>('.m-sheet-surface:not(.is-closing)')] : [];
+      const cu = bang.map((b) => b.getBoundingClientRect().top);
       kb = moi;
       root.style.setProperty('--kb', `${moi}px`);
-      // bảng đã tới chỗ mới ngay, chỉ hình ảnh trượt theo bàn phím
-      if (lech && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
-        document.querySelectorAll<HTMLElement>('.m-sheet-surface:not(.is-closing)').forEach((b) => b.animate?.([{ translate: `0 ${lech}px` }, { translate: '0 0' }], { duration: 230, easing: 'cubic-bezier(.2,.7,.2,1)' }));
+      // bảng đã tới chỗ mới ngay, chỉ hình ảnh trượt từ chỗ cũ sang. Đo mép trên thật: bảng cao vừa dời vừa co nên mép trên đi ít hơn bàn phím nhiều
+      bang.forEach((b, i) => {
+        const lech = cu[i]! - b.getBoundingClientRect().top;
+        if (Math.abs(lech) > 1) b.animate?.([{ translate: `0 ${lech}px` }, { translate: '0 0' }], { duration: 260, easing: 'cubic-bezier(.2,.7,.2,1)' });
+      });
     }
     const co = Boolean(o) && caoNhat - window.innerHeight > 120;
     const phim: Phim = !moi && !co ? '' : (o ?? document.activeElement)?.closest(BANG) ? 'bang' : 'trang';
@@ -76,6 +114,25 @@ function mo(): () => void {
     }
     if (phim) hienO();
   };
+  const vaoO = () => {
+    const o = oDangGo();
+    if (!kb && o?.closest(BANG) && performance.now() - chamO > 600 && !tuMo) {
+      tuMo = performance.now();
+      doan = phimNho();
+      window.clearTimeout(henDoan);
+      henDoan = window.setTimeout(() => {
+        tuMo = 0;
+        if (!doan) return;
+        doan = 0;
+        nhoPhim(0);
+        xet();
+      }, CHO_PHIM_MS);
+    }
+    xet();
+  };
+  const cham = (e: Event) => {
+    if (e.target instanceof Element && e.target.closest(O_GO)) chamO = performance.now();
+  };
   window.__nhipPhim = (px) => {
     may = px;
     xet();
@@ -84,13 +141,16 @@ function mo(): () => void {
   phu?.addEventListener('geometrychange', xet);
   vv?.addEventListener('resize', xet);
   window.addEventListener('resize', xet);
-  document.addEventListener('focusin', xet);
+  document.addEventListener('focusin', vaoO);
+  document.addEventListener('pointerdown', cham, true);
   return () => {
     window.cancelAnimationFrame(khung);
     phu?.removeEventListener('geometrychange', xet);
     vv?.removeEventListener('resize', xet);
     window.removeEventListener('resize', xet);
-    document.removeEventListener('focusin', xet);
+    document.removeEventListener('focusin', vaoO);
+    document.removeEventListener('pointerdown', cham, true);
+    window.clearTimeout(henDoan);
     delete window.__nhipPhim;
     if (phu) phu.overlaysContent = truoc;
     root.style.removeProperty('--kb');

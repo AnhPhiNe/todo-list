@@ -120,10 +120,15 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
             <Duck size={46} className="kh-vit" />
             <span className="t">
               <b>Trợ lý Nhịp</b>
-              <small>Nhắn một câu, Nhịp lo xếp lịch</small>
+              <small>Nhắn để xếp lịch</small>
             </span>
-            <Icon name="chevR" />
+            {!metered && <Icon name="chevR" />}
           </button>
+          {metered && (
+            <button type="button" className="kh-luot" aria-label={`Còn ${remainingCredits(profile)} lượt Trợ lý. Xem chi tiết`} onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
+              Còn {remainingCredits(profile)} lượt
+            </button>
+          )}
         </li>
         <li className="kh-tt">
           <button type="button" className="kh-tt-chinh" onPointerDown={() => prefetchRoute('/tap-trung')} onClick={() => go('/tap-trung')}>
@@ -204,26 +209,22 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
       </ul>
 
       <div className="kh-phu" role="group" aria-label="Cài đặt và hỗ trợ">
-        <button type="button" className="kh-row" onClick={onSettings}>
-          <MIcon name="gear" size={19} />
-          <span>Cài đặt</span>
-        </button>
-        <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/gop-y')} onClick={() => go('/gop-y')}>
-          <MIcon name="chat" size={19} />
-          <span>Góp ý</span>
-          {gopyNews && <em className="kh-new">Mới</em>}
-        </button>
-        {metered && (
-          <button type="button" className="kh-row" onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
-            <MIcon name="spark" size={19} />
-            <span>{remainingCredits(profile)} lượt Trợ lý</span>
-          </button>
-        )}
-        <button type="button" className="kh-row" onClick={onUrgentBug}>
-          <MIcon name="flag" size={19} />
-          <span>Báo lỗi gấp</span>
-        </button>
         {extra}
+        <div className="kh-hang">
+          <button type="button" className="kh-nut" onClick={onSettings}>
+            <MIcon name="gear" size={21} />
+            <span>Cài đặt</span>
+          </button>
+          <button type="button" className="kh-nut" onPointerDown={() => prefetchRoute('/gop-y')} onClick={() => go('/gop-y')}>
+            <MIcon name="chat" size={21} />
+            <span>Góp ý</span>
+            {gopyNews && <em className="kh-new">Mới</em>}
+          </button>
+          <button type="button" className="kh-nut" onClick={onUrgentBug}>
+            <MIcon name="flag" size={21} />
+            <span>Báo lỗi gấp</span>
+          </button>
+        </div>
       </div>
     </div>
   );

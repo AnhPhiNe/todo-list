@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   barChart,
@@ -37,6 +37,7 @@ import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import { mungMotLan } from '../ui/anMung';
+import { useHuong, useTruot } from '../ui/truot';
 import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
 import { HabitWeekdays } from './StatsHabits';
@@ -94,6 +95,8 @@ export function StatsPage() {
     );
   const p = useMemo(() => periodOf(kind, today, off), [kind, today, off]);
   const noData = earliest === null;
+  const vung = useRef<HTMLDivElement>(null);
+  useTruot(vung, `${kind}:${off}`, useHuong(KINDS.findIndex(([key]) => key === kind) * 1e4 + off));
   // mở tổng kết tuần này: mỗi ngày có việc đã xong là một chiếc đèn (ban ngày là chim)
   const ngayCoViec = useMemo(() => (kind === 'tuan' && off === 0 ? new Set(tasksDoneIn(data.tasks, p).map((t) => doneKey(t))).size : 0), [data.tasks, kind, off, p]);
   useEffect(() => {
@@ -132,7 +135,7 @@ export function StatsPage() {
             </button>
           </div>
         </div>
-        <div className="vPanel" role="tabpanel" id="rc-panel" aria-labelledby={`rc-tab-${kind}`}>
+        <div ref={vung} className="vPanel" role="tabpanel" id="rc-panel" aria-labelledby={`rc-tab-${kind}`}>
           {noData ? <Empty /> : <Content key={`${kind}:${off}`} p={p} data={data} today={today} now={now} open={open} setOpen={setOpen} setSp={setSp} />}
         </div>
       </div>
@@ -470,6 +473,8 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
   ];
   const [chon, setChon] = useState('gio');
   const xem = muc.some((m) => m.id === chon) ? chon : 'gio';
+  const than = useRef<HTMLDivElement>(null);
+  useTruot(than, xem, useHuong(muc.findIndex((m) => m.id === xem)));
 
   return (
     <section className="vSec r3Detail" id="rc-detail" aria-label={`Chi tiết ${p.kind === 'thang' ? 'tháng' : 'tuần'}`}>
@@ -482,6 +487,7 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
           ))}
         </div>
       )}
+      <div ref={than}>
       {xem === 'gio' && (
         <div className="r3Hai">
         <div>
@@ -694,19 +700,20 @@ function Detail({ p, data, c, missed, miles, today, colorOf, reschedule, stats }
             <div className="vSecHd">
               <h2>Chuỗi đang giữ</h2>
             </div>
-            <div className="r3Chips">
+            <ul className="r3Chuoi">
               {streaks.map((x) => (
-                <span key={x.id}>
+                <li key={x.id}>
                   {x.name}
-                  <b className="num">{x.n} ngày</b>
-                </span>
+                  <b>{x.n} ngày</b>
+                </li>
               ))}
-            </div>
+            </ul>
           </div>
         )}
         </div>
         </div>
       )}
+      </div>
     </section>
   );
 }

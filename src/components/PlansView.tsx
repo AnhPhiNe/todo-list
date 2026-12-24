@@ -116,7 +116,6 @@ export function PlansView({ variant }: { variant: Variant }) {
                     ? `Hôm nay bạn đã dùng hết ${limit} lượt. Lượt mới có lúc 0 giờ.`
                     : `Mỗi ngày ${limit} lượt miễn phí, làm mới lúc 0 giờ.`}
                 </p>
-                <p className="pl-sub">Trợ lý chỉ hỏi lại cho rõ thì không tính lượt, tối đa 2 lần mỗi ngày.</p>
                 {reserve > 0 && <p className="pl-sub m-num">Thêm {reserve} lượt dự phòng, không hết hạn.</p>}
               </>
             )}
@@ -166,10 +165,10 @@ export function PlansView({ variant }: { variant: Variant }) {
             </button>
           </div>
         )}
-        {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       </section>
 
       <div className="pl-nhom">
+      {user && <AccountCode userId={user.id} buttonClass="pl-mini" />}
       {user && (
         <section className="pl-redeem-sec">
           <button
@@ -247,7 +246,7 @@ export function PlansView({ variant }: { variant: Variant }) {
         <dl className="pl-faq">
           <div>
             <dt>Một lượt là gì?</dt>
-            <dd>{PLAN_UNIT_NOTE}</dd>
+            <dd>{PLAN_UNIT_NOTE} Trợ lý chỉ hỏi lại cho rõ thì không tính lượt, tối đa 2 lần mỗi ngày.</dd>
           </div>
           <div>
             <dt>Lượt làm mới khi nào?</dt>

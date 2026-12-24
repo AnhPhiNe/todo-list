@@ -235,11 +235,13 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 
 /* ---------- mobile ---------- */
 .strip7{position:relative;display:grid;grid-template-columns:repeat(7,1fr);gap:2px;margin-top:8px}
-.strip7 .selBand{position:absolute;top:0;bottom:0;left:calc(var(--from)*(100% + 2px)/7);width:calc(var(--span)*(100% + 2px)/7 - 2px);border-radius:10px;background:#ffffff14;pointer-events:none}
+.pg-lich .calBody{overflow-x:clip}
+.strip7 .selBand{transition:left .32s cubic-bezier(.22,.8,.28,1),width .32s cubic-bezier(.22,.8,.28,1);position:absolute;top:0;bottom:0;left:calc(var(--from)*(100% + 2px)/7);width:calc(var(--span)*(100% + 2px)/7 - 2px);border-radius:10px;background:#ffffff14;pointer-events:none}
 .strip7 button{position:relative;display:flex;flex-direction:column;align-items:center;gap:1px;min-height:52px;min-width:0;padding:4px 0 3px;border-radius:10px}
 .strip7 small{font-size:11.5px;color:var(--soft)}
 .strip7 small.over{color:var(--coral)}
 .strip7 b{font:400 19px/1.15 var(--serif);color:var(--ink)}
+.strip7 :is(b,b span){transition:color .22s,border-color .22s}
 .strip7 b span{display:inline-block;padding:0 3px 1px;border-bottom:2px solid transparent}
 .strip7 .isToday b,.strip7 .isSel b{color:var(--acc)}
 .strip7 .isSel b span{border-bottom-color:var(--acc)}
@@ -558,3 +560,6 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
   .pg-lich .n1 .ev.short b{font-size:14.5px}
   .pg-lich .n1 .ev.short small{font-size:13px}
 }
+
+/* điện thoại: vừa chạm là khối sáng lên, biết là nắm được */
+@media (pointer:coarse){.pg-lich .ev:not(.done):active{filter:brightness(1.18)}}

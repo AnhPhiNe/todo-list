@@ -4,7 +4,7 @@ import { gonTen, loiTen, type LoaiBang } from './xepHang';
 
 /**
  * Máy chủ xếp hạng giả, chỉ có ở bản chạy thử và test. Cùng dạng dữ liệu với leaderboard.sql.
- * kieu: chua | co | top | it (7 người) | vang (đầu tuần) | doi (tên bị báo) | cam | admin
+ * kieu: chua | co | top | it (7 người) | mot (chỉ mình bạn) | vang (đầu tuần) | doi (tên bị báo) | cam | admin
  */
 interface Nguoi { id: string; name: string; rank: number | null; focus: number; days: number; me?: boolean; reported?: boolean }
 
@@ -23,7 +23,7 @@ function dsGia(soNguoi: number): Nguoi[] {
 }
 
 export function bangGia(kieu: string): { goi: GoiBang; mang: boolean } {
-  const ds = dsGia(kieu === 'it' ? 6 : 360);
+  const ds = dsGia(kieu === 'mot' ? 0 : kieu === 'it' ? 6 : 360);
   let toi: Nguoi | null = kieu === 'chua' ? null : { id: 'toi', name: 'Thuyền Xanh', rank: 2, focus: kieu === 'top' ? 1860 : 400, days: kieu === 'top' ? 28 : 18, me: true };
   let renamed = kieu === 'doi';
   const admin = kieu === 'admin';

@@ -82,7 +82,8 @@ function DetailSheet({ L, id }: { L: Lich; id: string }) {
   const more = [subs.length > 0 && `${subs.filter((s) => s.done).length}/${subs.length} bước`, links.length > 0 && `${links.length} liên kết`, repeat && 'lặp lại'].filter(Boolean).join(' · ');
   const toggle = (k: 'label' | 'more') => () => setSub(sub === k ? null : k);
   return (
-    <Sheet open onClose={close} title={t.title} className={'tm-m' + (done ? ' tm-m--done' : '')}>
+    <Sheet open onClose={close} title={t.title} className={'tm-m' + (done ? ' tm-m--done' : '')}
+      onDoiTen={(ten) => useStore.getState().patchTask(t.id, { title: ten }, `Đã đổi tên thành “${ten}”${repeat ? ', chỉ buổi này' : ''}`)}>
       <div className="tm">
         <p className="tm-meta">{meta}</p>
         {ev && !done && (

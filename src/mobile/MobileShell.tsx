@@ -43,6 +43,7 @@ const AgentChat = lazyPage(() => import('../components/agent/AgentChat').then((m
 import { MemoryDialog } from '../components/MemoryDialog';
 import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
+import { huongTrang, useGiuLai } from '../ui/truot';
 import { isBarToast, isWinToast, ToastDem } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
@@ -70,7 +71,7 @@ export function MobileShell() {
   useFeedbackBoot();
 
   const data = useStore((s) => s.data);
-  const toast = useStore((s) => s.toast);
+  const { v: toast, ra: toastRa } = useGiuLai(useStore((s) => s.toast));
   const dialogOpen = useAnyDialogOpen();
   const dismissToast = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
@@ -114,11 +115,18 @@ export function MobileShell() {
   }, [pathname]);
 
   useEffect(() => {
-    if (!toast) return;
+    if (!toast || toastRa) return;
     const id = setTimeout(dismissToast, 5000);
     return () => clearTimeout(id);
-  }, [toast, dismissToast]);
+  }, [toast, toastRa, dismissToast]);
 
+  const duongCu = useRef(pathname);
+  const huongCu = useRef(0);
+  if (duongCu.current !== pathname) {
+    huongCu.current = huongTrang(duongCu.current, pathname);
+    duongCu.current = pathname;
+  }
+  const huong = huongCu.current;
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
   // trang có nút Đổi cảnh ở đầu trang; Ngắm cảnh nằm trong bảng Đổi cảnh. Hôm nay tự lo hai bảng này trong TodayView.
@@ -201,10 +209,10 @@ export function MobileShell() {
               else say('Chưa cài Nhịp. Lúc nào cần thì vào Tất cả, chọn Cài Nhịp lên điện thoại nhé.');
             });
           }}>
-            <NhipMark size={44} />
+            <NhipMark size={36} />
             <span>
               <b>Cài Nhịp lên điện thoại</b>
-              <small>{installKind === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa' : 'Mở như app, không cần vào trình duyệt'}</small>
+              <small>{installKind === 'ios' ? 'Mở như app, nhắc việc trên màn hình khóa' : 'Mở nhanh từ màn hình chính'}</small>
             </span>
             <Icon name="chevR" size={18} />
           </button>
@@ -279,7 +287,7 @@ export function MobileShell() {
           )
         ) : (
           <div className="m-layer">
-            <div key={pathname} className="m-page-anim">
+            <div key={pathname} className="m-page-anim" style={{ ['--vx' as string]: `${huong * 40}px` }}>
               <Outlet context={ctx} />
             </div>
           </div>
@@ -399,7 +407,8 @@ export function MobileShell() {
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && raNgoai(
         <div
-          className={`m-toast${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          aria-hidden={toastRa || undefined}
+          className={`m-toast${toastRa ? ' m-toast--ra' : ''}${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
         >

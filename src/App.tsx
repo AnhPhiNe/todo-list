@@ -1,6 +1,6 @@
 import { Fragment, Suspense, lazy, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
-import { BootSplash } from './components/BootSplash';
+import { BootSplash, MoMan } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { PhongDongBo } from './components/PhongDongBo';
@@ -25,6 +25,9 @@ const MobileRoutes = lazy(() => import('./mobile/MobileRoutes').then((m) => ({ d
 const AppMay = lazy(() => import('./components/AppMay')); // chỉ tải trong app Android
 const LinkedTaskEditor = lazy(() => import('./components/LinkedTaskEditor'));
 
+/** Tải trước các trang khác chỉ bắt đầu khi màn mở app đã xong hẳn, để không chen vào lúc hồ đang hiện ra. */
+const SAU_KHI_MO = 4500;
+
 function RepeatClock() {
   const { today } = useClock();
   const series = useStore((s) => s.data.taskSeries);
@@ -46,7 +49,12 @@ export function App() {
   // tải trước các trang còn lại khi rảnh, để chuyển trang không khựng
   useEffect(() => {
     if (!ready) return;
-    return prefetchWhenIdle(isMobile);
+    let thoi: (() => void) | undefined;
+    const hen = window.setTimeout(() => (thoi = prefetchWhenIdle(isMobile)), SAU_KHI_MO);
+    return () => {
+      window.clearTimeout(hen);
+      thoi?.();
+    };
   }, [ready, isMobile]);
   // đánh thức máy chủ Trợ lý khi rảnh nếu người dùng đã đăng nhập hoặc đã bật Trợ lý (warmAgent tự chặn gọi lặp)
   useEffect(() => {
@@ -68,7 +76,7 @@ export function App() {
         <SaveFailBanner />
         <GuestImportPrompt />
         <ChunkBoundary>
-          <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}</Suspense>
+          <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}<MoMan /></Suspense>
           {params.has('editTask') && <Suspense fallback={null}><LinkedTaskEditor mobile={isMobile} /></Suspense>}
         </ChunkBoundary>
       </Fragment>

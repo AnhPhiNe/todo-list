@@ -6,6 +6,7 @@ import { useClock } from '../../lib/useClock';
 import { useStore } from '../../store/store';
 import { useAnyDialogOpen } from '../useDialogFocus';
 import { hoSan } from '../../lib/moMan';
+import { dangMo, nhoCanh } from '../../lib/moCanh';
 import type { Ho } from './engine';
 import { hoBus, useHoFeed } from './feed';
 import './ho.css';
@@ -94,7 +95,9 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
         if (!e) return setHong(true);
         ho.current = e;
         hoBus.poke = e.poke;
-        if (v.noi === 'nay' && lanDauTrongNgay(today)) e.moDau();
+        hoBus.ho = e;
+        // đang mở app thì màn mở app tự gọi đúng lúc trời nước mở ra
+        if (v.noi === 'nay' && lanDauTrongNgay(today) && !dangMo()) e.moDau();
         e.yen(v.noi === 'lam');
         e.canh(v.h, v.rain);
         e.feed(v.feed);
@@ -104,6 +107,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
     return () => {
       bo = true;
       hoBus.poke = null;
+      hoBus.ho = null;
       ho.current?.destroy();
       ho.current = null;
       setSan(false);
@@ -116,6 +120,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
     ho.current?.yen(noi === 'lam');
   }, [noi, today]);
   useEffect(() => ho.current?.canh(h, rain), [h, rain]);
+  useEffect(() => nhoCanh(tuDong ? null : canh), [tuDong, canh]);
   useEffect(() => ho.current?.level(level), [level]);
   useEffect(() => ho.current?.feed(feed), [feed]);
   // mở bảng thì dừng ngay; đóng thì đợi bảng trượt xong mới chạy lại, để hai việc nặng không trùng nhịp

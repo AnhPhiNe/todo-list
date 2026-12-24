@@ -19,16 +19,14 @@ const Hop = ({ title, onDong, className = '', children }: { title: string; onDon
 export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => void; onXong: (cau: string) => void }) {
   const moi = !toi.joined;
   const [ten, setTen] = useState(() => (moi ? tenNgau() : toi.name));
-  const [goi, setGoi] = useState(moi);
   const [ep, setEp] = useState(false);
   const [mayChu, setMayChu] = useState('');
   const [dang, setDang] = useState(false);
   const [roi, setRoi] = useState(false);
   const ma = loiTen(ten);
   const loi = mayChu || (ma && (ep || gonTen(ten).length > 1) ? cauLoiTen(ma) : '');
-  const doi = (v: string, tuApp: boolean) => {
+  const doi = (v: string) => {
     setTen(v);
-    setGoi(tuApp);
     setMayChu('');
   };
   const chay = async (viec: () => Promise<string>, cau: string) => {
@@ -56,7 +54,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
       <Hop title="Rời bảng xếp hạng?" onDong={onDong}>
         <p>Tên và giờ học của bạn sẽ được xóa khỏi bảng. Lịch sử tập trung và hạng của bạn trong app vẫn còn. Muốn tham gia lại lúc nào cũng được.</p>
         {mayChu && <p role="alert" className="loi">{mayChu}</p>}
-        <div className="nut">
+        <div className="nut hoi">
           <Button variant="quiet" disabled={dang} onClick={() => void chay(roiBang, 'Bạn đã rời bảng. Giờ học và hạng của bạn vẫn còn.')}>
             {dang ? 'Đang rời…' : 'Rời bảng'}
           </Button>
@@ -67,30 +65,44 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
   return (
     <Hop title={moi ? 'Tham gia xếp hạng' : 'Tên của bạn trên bảng'} onDong={onDong}>
       <form className="xh-form" onSubmit={gui} noValidate>
-        {moi && <blockquote>Giờ học này là của bạn. Ghi đúng để thấy mình tiến bộ thật.</blockquote>}
         <label htmlFor="xh-ten">Mọi người thấy bạn là</label>
         <div className="o">
-          <input id="xh-ten" value={ten} onChange={(e) => doi(e.target.value, false)} maxLength={TEN_MAX} autoComplete="off" spellCheck={false} aria-describedby="xh-ten-chu" aria-invalid={!!loi} />
-          <Button variant="quiet" onClick={() => doi(tenNgau(ten), true)}>
+          <input id="xh-ten" value={ten} onChange={(e) => doi(e.target.value)} maxLength={TEN_MAX} autoComplete="off" spellCheck={false} aria-describedby="xh-ten-chu" aria-invalid={!!loi} />
+          <Button variant="text" onClick={() => doi(tenNgau(ten))}>
             Tên khác
           </Button>
         </div>
         <p id="xh-ten-chu" role="status" className={loi ? 'loi' : undefined}>
-          {loi || (goi ? 'Tên app gợi sẵn, bạn gõ tên khác cũng được.' : `${ten.length}/${TEN_MAX} ký tự`)}
+          {loi || 'Không dùng tên tục hoặc xúc phạm.'}
         </p>
-        <p className="rieng">
-          Mọi người chỉ thấy tên này, khung hạng và điểm. {moi ? 'Nhịp gửi lên bảng giờ và số phút các phiên trong 4 tuần gần đây, không gửi tên việc. ' : ''}Tên tục hoặc xúc phạm sẽ bị cấm lên bảng.
-        </p>
+        <dl className="rieng">
+          <div>
+            <dt>Mọi người thấy</dt>
+            <dd>Tên này, hạng và điểm</dd>
+          </div>
+          {moi && (
+            <div>
+              <dt>Nhịp gửi lên</dt>
+              <dd>Giờ học 4 tuần gần đây</dd>
+            </div>
+          )}
+          <div>
+            <dt>Không gửi</dt>
+            <dd>Tên việc, nhật ký</dd>
+          </div>
+        </dl>
         <div className="nut">
           <Button type="submit" disabled={dang}>
             {moi ? (dang ? 'Đang tham gia…' : 'Tham gia') : dang ? 'Đang lưu…' : 'Lưu tên'}
           </Button>
-          <Button variant="quiet" onClick={onDong}>
-            {moi ? 'Để sau' : 'Đóng'}
-          </Button>
+          {moi && (
+            <Button variant="quiet" onClick={onDong}>
+              Để sau
+            </Button>
+          )}
         </div>
         {!moi && (
-          <div className="chu">
+          <div className="chu nguy">
             <Button variant="text" onClick={() => { setRoi(true); setMayChu(''); }}>
               Rời bảng xếp hạng
             </Button>

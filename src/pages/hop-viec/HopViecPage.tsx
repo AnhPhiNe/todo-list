@@ -24,6 +24,8 @@ import { Pending } from './Pending';
 import { choDat, hetCho, GIO_PX, Side, useLichNho, type ChoDat, type MucKeo } from './Side';
 import { viTriThe } from './viTriThe';
 import { useHop } from './useHop';
+import { MeoNho } from '../../ui/MeoNho';
+import { useHuong, useTruot } from '../../ui/truot';
 import './hop-viec.css';
 
 
@@ -217,6 +219,8 @@ export function HopViecPage() {
   const allSel = order.length > 0 && order.every((t) => h.sel.has(t.id));
   const menuTask = byId(menuId);
   const planTask = byId(planId);
+  const chinh = useRef<HTMLDivElement>(null);
+  useTruot(chinh, `${xem}:${xem === 'cho' ? view : ''}`, useHuong(['cho', 'de-sau', 'da-xong'].indexOf(xem)));
 
   return (
     <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${xem === 'cho' ? view : 'list'}`}>
@@ -235,14 +239,21 @@ export function HopViecPage() {
           <Head h={h} onManage={() => setManage(true)} />
         )}
         {!selectingM && <Capture ref={cap} h={h} />}
+        <div ref={chinh} className="hv-doi">
         {xem === 'cho' && view === 'list' && (
           <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => batKeo(e, { t, kieu: 'xep', nam: 0 })} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.t.id ?? null} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}
+        </div>
       </div>
       {!mobile && view === 'list' && <Side h={h} lich={lich} onNgay={setNgay} keo={keo.drag?.item ?? null} tren={tren} vua={vua} onKeo={batKeo} onPhim={phimKhoi} onMo={(id) => { if (!daKeo.current) setEditId(id); }} cuonRef={cuonRef} />}
       {keo.drag && tren === null && createPortal(<div className="hv-ghost" style={viTriThe(keo.drag.point)}>{keo.drag.item.t.title}{(boGio || nhac) && <small>{boGio ? 'Thả để bỏ giờ' : nhac}</small>}</div>, document.body)}
+      {mobile && xem === 'cho' && view === 'list' && !h.isSelecting && h.pending.length > 0 && (
+        <MeoNho id="hop-viec-vuot" noi>
+          Vuốt một việc sang phải là xong, sang trái để xếp giờ.
+        </MeoNho>
+      )}
       {xem === 'cho' && view === 'list' && h.isSelecting && <BulkBar h={h} />}
 
       <TaskMenuSheet task={menuTask} onClose={() => setMenuId(null)} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onDetail={(t) => setEditId(t.id)} />

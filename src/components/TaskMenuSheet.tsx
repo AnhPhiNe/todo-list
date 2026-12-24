@@ -53,7 +53,7 @@ export function TaskMenuSheet({ task, onClose, onPlan, onFocus, onDetail }: Prop
   };
   return (
     <>
-      <Sheet open={!!t} onClose={onClose} title={t?.title ?? 'Việc'} className="tm-m">
+      <Sheet open={!!t} onClose={onClose} title={t?.title ?? 'Việc'} className="tm-m" onDoiTen={t ? (ten) => patchTask(t.id, { title: ten }, `Đã đổi tên thành “${ten}”`) : undefined}>
         {t && (
           <div className="tm">
             <p className="tm-meta">{meta}</p>

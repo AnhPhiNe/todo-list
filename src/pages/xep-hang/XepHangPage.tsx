@@ -9,6 +9,7 @@ import { guiPhien, taiBang, useXepHang } from '../../store/xepHang';
 import { Button } from '../../ui/Button';
 import { HopCachTinh, HopDuyet, HopNguoi, HopTen } from './HopXepHang';
 import '../focus/focus.css';
+import { useHuong, useTruot } from '../../ui/truot';
 import './xep-hang.css';
 
 const LOAI = Object.keys(BANG) as LoaiBang[];
@@ -70,6 +71,8 @@ export function XepHangPage() {
   const coToi = rows.some((r) => r.me);
   const xem = (r: HangBang) => setHop(r.me ? { k: 'ten' } : { k: 'nguoi', r });
   const x = BANG[loai];
+  const ds = useRef<HTMLDivElement>(null);
+  useTruot(ds, `${loai}:${!!b}`, useHuong(LOAI.indexOf(loai)));
 
   return (
     <div className="xh" ref={cuon}>
@@ -106,7 +109,7 @@ export function XepHangPage() {
               Cách tính
             </button>
           </div>
-          <div className="xh-ds" id="xh-ds" role="tabpanel" aria-labelledby={`xh-t-${loai}`}>
+          <div ref={ds} className="xh-ds" id="xh-ds" role="tabpanel" aria-labelledby={`xh-t-${loai}`}>
             {!vao ? (
               <Trong ten="Xem ai đang học chăm nhất" chu="Đăng nhập để xem bảng. Bạn chỉ có tên trên bảng khi tự bấm Tham gia.">
                 <Button onClick={openAuth}>Đăng nhập</Button>
@@ -128,7 +131,8 @@ export function XepHangPage() {
             ) : (
               <DanhSach key={loai} loai={loai} rows={rows} up={b.up} onXem={xem} />
             )}
-            {vao && b && <p className="xh-cau">Giờ học này là của bạn. Ghi đúng để thấy mình tiến bộ thật.</p>}
+            {vao && b && rows.length > 0 && rows.length < 4 && <p className="xh-it">Bảng mới có {rows.length} người. Ai tham gia sẽ hiện ở đây.</p>}
+            {vao && b && rows.length > 3 && <p className="xh-cau">Giờ học này là của bạn. Ghi đúng để thấy mình tiến bộ thật.</p>}
           </div>
           {vao && b && toi && !toi.joined && (
             <button type="button" className="xh-minh" onClick={() => setHop({ k: 'ten' })}>
@@ -184,7 +188,7 @@ export function XepHangPage() {
             </span>
           </button>
         ))}
-        {b && !rows.length && [1, 2, 3].map((n) => (
+        {b && [1, 2, 3].slice(rows.length).map((n) => (
           <span key={n} className={`xh-th t${n} rong`} aria-hidden="true">
             <span className="than">
               <i className="vat bong" />
@@ -253,7 +257,7 @@ function DanhSach({ loai, rows, up, onXem }: { loai: LoaiBang; rows: HangBang[];
     <ol aria-label={`Bảng ${BANG[loai].ten}`}>
       {rows.flatMap((r, i) => {
         const dong = r.me ? (
-          <li key="toi" ref={cho} className={`xh-cho-toi ${dinh}`}>
+          <li key="toi" ref={cho} className={`xh-cho-toi ${dinh}${r.n < 4 ? ' dau' : ''}`}>
             <button type="button" className="xh-dg toi" onClick={() => (dinh ? toiCho() : onXem(r))}>
               <em>{r.n}</em>
               <Khung r={r} co={56} />

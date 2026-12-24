@@ -8,6 +8,11 @@ export const SNAP_MINUTES = 15;
 export const TOUCH_HOLD_MS = 300;
 /** Tay nắm ở mép dưới khối: giữ ngắn hơn một chút. Không bắt kéo ngay, vì vuốt cuộn trang rất hay bắt đầu đúng chỗ này. */
 export const TOUCH_HOLD_MEP_MS = 220;
+/**
+ * Chạm rồi kéo: ngón tay đặt xuống chừng này mili giây rồi nhích là kéo luôn, không phải giữ yên chờ khối nhấc lên.
+ * Vuốt để cuộn thì ngón tay đi ngay khi vừa chạm, sớm hơn mốc này nhiều, nên hai cử chỉ không lẫn nhau.
+ */
+export const TOUCH_SAN_MS = 140;
 /** Vùng sát mép (px) bắt đầu tự cuộn và tốc độ cuộn tối đa mỗi khung hình (px). */
 export const EDGE_ZONE = 48;
 export const MAX_SCROLL_STEP = 18;
@@ -86,6 +91,8 @@ export interface UseDragMoveOptions<T> {
   holdMs?: number;
   /** mục này cần giữ lâu hay mau hơn mặc định (tay nắm ở mép khối) */
   giu?: (item: T) => number | undefined;
+  /** từ mốc này (ms) hễ nhích tay là kéo; mặc định TOUCH_SAN_MS. Chỗ trống hay dùng để cuộn thì đặt bằng thời gian giữ */
+  san?: (item: T) => number | undefined;
 }
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -96,7 +103,7 @@ export function haptic(ms = 10) {
 
 /**
  * Hook kéo dùng chung (gom phần chung của kéo ở Lịch và Hộp việc; S2 sẽ chuyển hai trang đó sang dùng).
- * Pointer events; ngưỡng 4px; tự cuộn khi kéo sát mép; trên cảm ứng phải giữ 300ms mới kéo, vuốt sớm hơn là cuộn.
+ * Pointer events; ngưỡng 4px; tự cuộn khi kéo sát mép; trên cảm ứng: vuốt ngay là cuộn, chạm chừng một nhịp rồi kéo là kéo, giữ yên 300ms thì khối tự nhấc lên.
  * Dùng: `const { drag, begin } = useDragMove({...}); <div onPointerDown={(e) => begin(e, item)} />`.
  */
 export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
@@ -117,7 +124,7 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
     return () => window.removeEventListener('touchmove', chan);
   }, []);
 
-  const begin = useCallback((e: { pointerId: number; pointerType?: string; button?: number; clientX: number; clientY: number }, item: T) => {
+  const begin = useCallback((e: { pointerId: number; pointerType?: string; button?: number; clientX: number; clientY: number; timeStamp?: number }, item: T) => {
     if (e.button !== undefined && e.button !== 0) return;
     cleanup.current?.();
     const o = () => optsRef.current;
@@ -129,6 +136,8 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
     let active = false;
     let held = !touch;
     let raf = 0;
+    const san = o().san?.(item) ?? TOUCH_SAN_MS;
+    const luc0 = performance.now();
     let holdTimer: ReturnType<typeof setTimeout> | undefined;
 
     const start = () => {
@@ -157,9 +166,12 @@ export function useDragMove<T>(opts: UseDragMoveOptions<T>) {
       if (!active) {
         const far = passedThreshold(p.x - startX, p.y - startY, threshold);
         if (touch && !held) {
-          // vuốt trước khi giữ đủ lâu: người dùng đang cuộn, hủy
-          if (far) end(false);
-          return;
+          if (!far) return;
+          // đo bằng giờ của chính cú chạm, để máy đang bận xử lý chậm cũng không nhầm vuốt thành kéo
+          const da = e.timeStamp ? ev.timeStamp - e.timeStamp : performance.now() - luc0;
+          if (da < san) return end(false); // vừa chạm đã đi: đang cuộn
+          held = true;
+          clearTimeout(holdTimer);
         }
         if (!far) return;
         start();

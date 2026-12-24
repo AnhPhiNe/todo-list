@@ -11,12 +11,14 @@ import { useAssistant } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { useHorizontalSwipe } from '../../mobile/useSwipeX';
 import { IconButton, Sheet, Tabs } from '../../ui';
+import { MeoNho } from '../../ui/MeoNho';
 import { MonthGrid } from './MonthGrid';
 import { LichSheets, TrayList } from './Sheets';
 import { TimeGrid } from './TimeGrid';
 import { UndoBar } from './UndoBar';
 import { useLich, type LichView as View, type Lich, type Pv } from './useLich';
 import './lich.css';
+import { useHuong, useTruot } from '../../ui/truot';
 
 const endClock = (m: number) => (m >= 1440 ? '24:00' : fmtClock(m));
 const wk = (d: IsoDate) => WEEKDAY_SHORT[weekday(d)];
@@ -236,8 +238,10 @@ function Strip7({ L }: { L: Lich }) {
   });
   const inView = week.filter((d) => days.includes(d));
   const from = inView.length ? week.indexOf(inView[0]) : 0;
+  const hang = useRef<HTMLDivElement>(null);
+  useTruot(hang, week[0], useHuong(week[0]));
   return (
-    <div className="strip7" role="group" aria-label="Chọn ngày trong tuần">
+    <div ref={hang} className="strip7" role="group" aria-label="Chọn ngày trong tuần">
       {inView.length > 0 && <span className="selBand" aria-hidden="true" style={{ ['--from' as string]: from, ['--span' as string]: inView.length }} />}
       {week.map((d) => {
         const list = evsOn(d);
@@ -276,7 +280,15 @@ function Rail({ L }: { L: Lich }) {
 export function LichView() {
   const L = useLich();
   const { view, mobile, api, td, pv, drag, tray, selDay, days } = L;
-  const swipe = useHorizontalSwipe({ enabled: mobile && !drag, onSwipe: api.step });
+  const luoi = useRef<HTMLDivElement>(null);
+  const swipe = useHorizontalSwipe({ enabled: mobile && !drag, onSwipe: api.step, theo: luoi });
+  const dauKy = view === 'm' ? selDay.slice(0, 7) : days[0];
+  const huong = useHuong(dauKy);
+  const viewCu = useRef(view);
+  useTruot(luoi, `${view}:${dauKy}`, viewCu.current === view ? huong : 0);
+  useEffect(() => {
+    viewCu.current = view;
+  }, [view]);
   const scrolled = useRef(false);
 
   // mở trang hoặc đổi cách xem: cuộn tới vạch "bây giờ"
@@ -393,11 +405,16 @@ export function LichView() {
       )}
       {mobile && view !== 'm' && <Strip7 L={L} />}
       <div className={'calBody' + (trayOpen ? ' withTray' : '')}>
-        <div className={'calGrid' + (view === 'm' ? ' isMonth' : '')}>
+        <div ref={luoi} className={'calGrid' + (view === 'm' ? ' isMonth' : '')}>
           {view === 'm' ? <MonthGrid L={L} liftId={liftId} over={overDay} /> : <TimeGrid L={L} liftId={liftId} />}
         </div>
         {trayOpen && <Rail L={L} />}
       </div>
+      {mobile && view !== 'm' && !drag && L.evsOn(selDay).length > 0 && (
+        <MeoNho id="lich-keo" noi>
+          Chạm một việc rồi kéo để đổi giờ. Vuốt ngang để sang ngày khác.
+        </MeoNho>
+      )}
       <UndoBar onPush={api.pushDown} />
       <LichSheets L={L} />
       {L.newSlot && (

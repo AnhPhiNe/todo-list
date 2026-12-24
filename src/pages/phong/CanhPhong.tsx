@@ -14,7 +14,7 @@ const CHO_CAO = [[0.316, 0.82], [0.68, 0.82], [0.355, 0.703], [0.645, 0.703], [0
 const GHE_RONG = [3, 2, 5, 1, 6, 4, 0, 7];
 const GHE_CAO = [0, 1, 2, 3, 4, 5, 6, 7];
 /** hai chỗ mời bạn khi mới có một mình */
-const MOI = { rong: [2, 4], cao: [1, 2] } as const;
+const MOI = { rong: [2], cao: [1] } as const;
 const KHUNG = { rong: { w: 1600, h: 1000 }, cao: { w: 900, h: 1700 } } as const;
 /** chỗ đặt tranh hồ sau khung cửa: x, y, rộng (theo cỡ cảnh gốc) */
 const TRANH = { rong: [230, -89, 1408], cao: [100, 270, 1033], bngang: [172, -285, 1632], bdoc: [-55, 178, 1359] } as const;

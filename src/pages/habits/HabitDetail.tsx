@@ -92,14 +92,25 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   const msTitle = ms.reached ? (now > maxMilestone ? `Vượt mốc ${maxMilestone} ngày` : `Vừa chạm mốc ${ms.target} ngày`) : `Mốc ${ms.target} ngày`;
   const info = [`${h.perWeek} buổi/tuần`, h.at ? `nhắc ${h.at}` : '', goal ? goal.title : ''].filter(Boolean);
 
+  /** điện thoại: trang chi tiết trượt ra rồi mới đóng */
+  const khung = useRef<HTMLElement>(null);
+  const lui = () => {
+    const a = mobile && !matchMedia('(prefers-reduced-motion: reduce)').matches && khung.current?.animate?.([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 240, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' });
+    if (!a) return onBack();
+    a.onfinish = () => {
+      onBack();
+      requestAnimationFrame(() => a.cancel());
+    };
+  };
   return (
     <aside
+      ref={khung}
       className={'det' + (open ? ' open' : '')}
       style={{ ['--lc' as string]: label.color }}
       aria-label={`Chi tiết thói quen ${h.name}, ${label.name}, ${h.perWeek} lần mỗi tuần${h.at ? `, ${h.at}` : ''}, chuỗi hiện tại ${now} ngày`}
     >
       <div className="detTop">
-        <button type="button" className="back" onClick={onBack}>
+        <button type="button" className="back" onClick={lui}>
           <Icon name="chevL" />
           Thói quen
         </button>

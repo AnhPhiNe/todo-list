@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { BatDauStrip } from '../../components/BatDauStrip';
+import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
+import { bietMeo, MeoNho } from '../../ui/MeoNho';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
@@ -47,6 +48,7 @@ const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ'
  * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc chiếc vừa chạm).
  */
 export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactNode }) {
+  const guide = useGuideStatus();
   const nav = useNavigate();
   const [pinned, setPinned] = useState<string | null>(null);
   const [keepPlan, setKeepPlan] = useState(false);
@@ -325,7 +327,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
         </header>
       )}
 
-      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={(id) => (id === m.chosen?.id ? setEditId(id) : setPicked(id))} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
@@ -365,6 +367,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
             )}
           </div>
           <BatDauStrip />
+          {mobile && !guide.visible && !m.session && m.tasks.length > 1 && <MeoNho id="ho-thuyen">Mỗi chiếc trên hồ là một việc. Chạm để xem.</MeoNho>}
           {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
           {loiMoi && <div className="hn-inst">{loiMoi}</div>}
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>

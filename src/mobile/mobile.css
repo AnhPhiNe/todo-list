@@ -360,7 +360,7 @@
   inset: 0;
   z-index: 50;
   background: rgba(4, 8, 18, 0.68);
-  animation: mBackdropIn 0.2s ease-out;
+  animation: mBackdropIn 0.3s ease-out;
 }
 
 .m-sheet-surface {
@@ -378,7 +378,7 @@
   display: flex;
   flex-direction: column;
   overscroll-behavior: contain;
-  animation: mSheetIn 0.26s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: mSheetIn 0.42s cubic-bezier(0.22, 0.9, 0.26, 1);
   will-change: transform;
   /* thả tay chưa đủ ngưỡng thì bật về chỗ cũ (không nảy quá đà để khỏi hở đáy ở bảng tall) */
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -464,13 +464,13 @@
 }
 .m-sheet-surface.is-dragging .m-sheet-grip::before { background: rgba(255, 255, 255, 0.5); }
 
-/* Đóng bảng: trượt xuống + mờ trong 0.2s (khớp CLOSE_MS trong BottomSheet.tsx). Đang đóng thì không nhận thao tác. */
+/* Đóng bảng: trượt xuống + mờ trong 0.24s (khớp CLOSE_MS trong BottomSheet.tsx). Đang đóng thì không nhận thao tác. */
 .m-sheet-backdrop.is-closing {
-  animation: mBackdropOut 0.2s ease-in forwards;
+  animation: mBackdropOut 0.24s ease-in forwards;
   pointer-events: none;
 }
 .m-sheet-surface.is-closing {
-  animation: mSheetOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+  animation: mSheetOut 0.24s cubic-bezier(0.4, 0, 0.9, 0.6) forwards;
   pointer-events: none;
 }
 @keyframes mSheetOut {
@@ -722,7 +722,7 @@ html[data-phim='trang'] .m-layer :is(textarea, input) { scroll-margin-block: 20p
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  animation: mPageIn 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+  animation: mPageIn 0.36s cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
 .m-view-anim {
@@ -1293,7 +1293,7 @@ button.m-card:active {
 
 /* Animations */
 @keyframes mPageIn {
-  from { opacity: 0; transform: translateY(8px); }
+  from { opacity: 0; transform: translate(var(--vx, 0px), 6px); }
   to { opacity: 1; transform: none; }
 }
 
@@ -1341,7 +1341,7 @@ button.m-card:active {
 }
 
 @keyframes mSheetIn {
-  from { transform: translateY(24px); opacity: 0.15; }
+  from { transform: translateY(calc(100% + 24px)); }
   to { transform: none; opacity: 1; }
 }
 

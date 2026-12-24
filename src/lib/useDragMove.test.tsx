@@ -94,6 +94,23 @@ describe('useDragMove', () => {
     expect(onStart).toHaveBeenCalledTimes(1);
   });
 
+  it('cảm ứng: chạm một nhịp rồi nhích là kéo luôn, chưa cần khối nhấc lên; mục đặt `san` riêng thì vẫn phải giữ', () => {
+    const onStart = vi.fn();
+    const { result } = renderHook(() => useDragMove<string>({ onStart, san: (x) => (x === 'trong' ? 300 : undefined) }));
+    const cham = (item: string) => {
+      act(() => result.current.begin({ pointerId: 1, pointerType: 'touch', clientX: 0, clientY: 0 }, item));
+      act(() => {
+        vi.advanceTimersByTime(180);
+      });
+      fire('pointermove', 0, 12);
+    };
+    cham('viec');
+    expect(onStart).toHaveBeenCalledTimes(1);
+    fire('pointerup', 0, 12);
+    cham('trong');
+    expect(onStart).toHaveBeenCalledTimes(1);
+  });
+
   it('Esc khi đang kéo thì hủy, gọi onCancel', () => {
     const onCancel = vi.fn();
     const onDrop = vi.fn();

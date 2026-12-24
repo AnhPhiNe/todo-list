@@ -12,6 +12,7 @@ import { Sheet } from '../../ui/Sheet';
 import { CanhPhong } from './CanhPhong';
 import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
+import { tanRa } from '../../ui/truot';
 import '../focus/focus.css';
 import './phong.css';
 
@@ -35,7 +36,7 @@ export function PhongPage() {
   const { tai, phong } = usePhong();
   const vao = useAuth((s) => !!s.user) || usePhong((s) => s.gia);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const ve = () => navigate(TAP_TRUNG);
+  const ve = () => tanRa(document.querySelector('.phg'), () => navigate(TAP_TRUNG));
   const [lai, setLai] = useState(false);
 
   useEffect(() => {

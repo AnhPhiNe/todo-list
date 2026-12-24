@@ -428,7 +428,7 @@ export function SettingsContent({
           )}
         </div>
         {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
-        <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
+        <ChanTrang />
       </>
     ),
   };
@@ -445,7 +445,7 @@ export function SettingsContent({
           {sections.account}
           <div className="st-merge" aria-label="Dữ liệu" role="group">{sections.data}</div>
           {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
-        <p className="st-note st-legal"><a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a></p>
+        <ChanTrang />
         </>
       ) : (
         sections[k]
@@ -541,6 +541,15 @@ export function SettingsContent({
         <SettingsStatus />
       </div>
     </div>
+  );
+}
+
+/** Dòng nhỏ cuối Cài đặt: ai làm app và hai trang quy định. */
+function ChanTrang() {
+  return (
+    <p className="st-note st-legal">
+      <span className="st-tg">Nhịp do <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">A Fee</a> làm</span> · <a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a>
+    </p>
   );
 }
 

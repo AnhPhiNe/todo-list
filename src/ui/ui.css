@@ -187,3 +187,10 @@ html[data-phim] .tmSheet{padding-bottom:10px}
 .u-bang-chon svg{flex:none;width:17px;height:17px;stroke:var(--acc);stroke-width:2.4;opacity:0}
 .u-bang-chon [aria-pressed=true]{color:#fff;font-weight:600}
 .u-bang-chon [aria-pressed=true] svg{opacity:1}
+
+/* tên trên đầu bảng, chạm là sửa */
+.u-sheet-h h2:has(.ten-sua,.ten-sua-o){display:block!important;flex:1;min-width:0;overflow:visible!important}
+.ten-sua{display:flex;align-items:flex-start;gap:8px;width:100%;min-height:44px;padding:6px 0;border:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;text-decoration:inherit;cursor:text}
+.ten-sua>span{min-width:0;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden;overflow-wrap:anywhere}
+.ten-sua .i{flex:none;width:17px;height:17px;margin-top:.3em;color:var(--soft)}
+.ten-sua-o{display:block;width:100%;margin:0;padding:6px 0 4px;border:0;border-bottom:2px solid var(--acc);border-radius:0;background:none;color:inherit;font:inherit;letter-spacing:inherit;resize:none;overflow:hidden;outline:0}

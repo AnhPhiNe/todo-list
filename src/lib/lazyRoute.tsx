@@ -3,6 +3,7 @@ import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { CanhCho } from '../components/BootSplash';
 import { useStore } from '../store/store';
 import { luuTep } from './luuTep';
+import { boMan } from './moCanh';
 import { today } from './time';
 
 export type LazyPage<T extends ComponentType<any> = ComponentType> = LazyExoticComponent<T> & { preload: () => void };
@@ -90,6 +91,7 @@ export class ChunkBoundary extends Component<{ children: ReactNode }, { error: E
     return { error };
   }
   componentDidCatch(error: Error, info: ErrorInfo) {
+    boMan(); // đang mở app mà lỗi thì phải thấy được lời báo và nút thử lại
     console.error('[Nhịp] Lỗi giao diện:', error, info);
   }
   render() {

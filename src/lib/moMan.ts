@@ -1,5 +1,9 @@
-/** Lúc mở app: màn chờ phủ trang tới khi hồ vẽ xong khung đầu, để người dùng không thấy trang đứng hình rồi thuyền mới bật ra. */
-const CHO_TOI_DA = 1600;
+/** Lúc mở app: màn chờ phủ trang tới khi hồ vẽ xong và máy đã rảnh tay, để người dùng không thấy trang đứng hình rồi thuyền mới bật ra. */
+const CHO_TOI_DA = 3000;
+/** Máy coi là rảnh khi có bấy nhiêu khung hình liền nhau không trễ. */
+const KHUNG_DEU = 4;
+const TRE_MS = 34;
+const CHO_DEU_TOI_DA = 700;
 let san = false;
 const doi = new Set<() => void>();
 
@@ -9,7 +13,22 @@ export function hoSan(): void {
   for (const f of [...doi]) f();
 }
 
-/** Gọi `mo` một lần khi hồ sẵn sàng, quá lâu thì mở luôn. Trang không có hồ thì mở ngay ở khung hình kế. */
+/** Gọi `mo` khi các khung hình đã chạy đều, hoặc sau `CHO_DEU_TOI_DA`. */
+function khiDeu(mo: () => void): void {
+  const dau = performance.now();
+  let truoc = dau;
+  let deu = -1; // khung đầu chỉ để lấy mốc
+  const buoc = () => {
+    const nay = performance.now();
+    deu = deu < 0 || nay - truoc <= TRE_MS ? deu + 1 : 0;
+    truoc = nay;
+    if (deu >= KHUNG_DEU || nay - dau > CHO_DEU_TOI_DA) mo();
+    else requestAnimationFrame(buoc);
+  };
+  requestAnimationFrame(buoc);
+}
+
+/** Gọi `mo` một lần khi hồ sẵn sàng, quá lâu thì mở luôn. Trang không có hồ thì mở ngay khi máy rảnh tay. */
 export function khiHoSan(mo: () => void): void {
   let xong = false;
   const f = () => {
@@ -17,8 +36,7 @@ export function khiHoSan(mo: () => void): void {
     xong = true;
     doi.delete(f);
     clearTimeout(hen);
-    // thêm hai khung hình cho khung đầu của hồ lên màn hình
-    requestAnimationFrame(() => requestAnimationFrame(mo));
+    khiDeu(mo);
   };
   const hen = setTimeout(f, CHO_TOI_DA);
   doi.add(f);

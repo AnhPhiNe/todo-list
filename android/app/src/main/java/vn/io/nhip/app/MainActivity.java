@@ -3,11 +3,15 @@ package vn.io.nhip.app;
 import android.content.Intent;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.SystemClock;
 import android.view.WindowManager;
+import android.webkit.WebView;
 import androidx.activity.EdgeToEdge;
+import androidx.core.splashscreen.SplashScreen;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
 
 public class MainActivity extends BridgeActivity {
 
@@ -19,11 +23,34 @@ public class MainActivity extends BridgeActivity {
         // mở lại từ danh sách app gần đây: Android đưa lại đúng link lần trước, đừng làm lại (vd. tự bắt đầu một phiên học)
         boolean moLai = savedInstanceState != null || (getIntent().getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0;
         if (moLai && getIntent().getData() != null) setIntent(new Intent(this, MainActivity.class));
+        manLogo();
         CapNhat.moApp(this);
         registerPlugin(NhipPlugin.class);
+        bridgeBuilder.addWebViewListener(
+            new WebViewListener() {
+                @Override
+                public void onPageCommitVisible(WebView view, String url) {
+                    trangHien = true;
+                }
+            }
+        );
         super.onCreate(savedInstanceState);
         EdgeToEdge.enable(this);
         phuBanPhim();
+    }
+
+    /** Trang web đã vẽ khung đầu (màn chờ có thuyền). */
+    private volatile boolean trangHien = false;
+
+    /**
+     * Màn logo của Android ở lại tới khi màn chờ của Nhịp đã vẽ ở bên dưới, rồi tan dần.
+     * Không giữ thì nó tắt lúc trang còn trống: logo, một nhịp nền trơn, rồi mới tới thuyền. Chờ tối đa 2,5 giây.
+     */
+    private void manLogo() {
+        SplashScreen man = SplashScreen.installSplashScreen(this);
+        long han = SystemClock.uptimeMillis() + 2500;
+        man.setKeepOnScreenCondition(() -> !trangHien && SystemClock.uptimeMillis() < han);
+        man.setOnExitAnimationListener((v) -> v.getView().animate().alpha(0f).setDuration(260).withEndAction(v::remove).start());
     }
 
     private int caoPhim = -1;

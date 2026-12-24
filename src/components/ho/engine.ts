@@ -134,8 +134,12 @@ export interface Ho {
   /** nền trang làm việc: lặng dần rồi đứng yên */
   yen: (v: boolean) => void;
   poke: (x: number, y: number, move: boolean) => void;
-  /** màn mở đầu: sương tan, cảnh lùi ra, từng chiếc hiện ra */
-  moDau: () => void;
+  /** màn mở đầu: sương tan, cảnh lùi ra, từng chiếc trôi vào rồi căng buồm (đèn thì sáng dần). `nhe`: bản ngắn cho các lần mở sau.
+   * `anTroi`: tạm giấu trăng, mặt trời vì màn mở app đang vẽ hộ; gọi hienTroi() khi trả lại. */
+  moDau: (nhe?: boolean, anTroi?: boolean) => void;
+  hienTroi: () => void;
+  /** chỗ (px) và bán kính của trăng hay mặt trời đang vẽ trên hồ; không có thì null */
+  troi: () => { x: number; y: number; r: number } | null;
   destroy: () => void;
 }
 
@@ -156,7 +160,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let VH = innerHeight;
   let map = { x: 0, y: 0, w: 1, h: 1 };
   const nar = () => VW <= 900;
-  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0 };
+  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0, troi: 1 };
+  let troiDich = 1;
+  let troiNay: { x: number; y: number; r: number; ro: number } | null = null;
   let doi: { tu: number; m: number } | null = null; // đổi hẳn sang cảnh khác (chọn tay): hòa thẳng, không tua qua cả ngày
   let T = 0;
   let coCanh = false;
@@ -499,7 +505,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     veNgay();
   };
   /** từng chiếc hiện ra: nhỏ rồi lớn dần, đèn sáng lên sau */
-  const noRa = (t0: number, cach: number) => {
+  const noRa = (t0: number, cach: number, troi = 0) => {
     // chiếc của trang trước đang tan đi (bo) thì để nó tan, không gọi hiện lại
     const A = bongs.filter((o) => !o.bo && !o.data.done).sort((a, b) => Number(a.xa) - Number(b.xa) || a.x - b.x);
     const Z = bongs.filter((o) => !o.bo && o.data.done && o.al > 0.5);
@@ -518,6 +524,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       tw(o, 'al', al, 0.7, t);
       tw(o, 's', s, 1.8, t, ra);
       tw(o, 'op', op, 2.4, t + 0.3);
+      if (troi && !o.xa) {
+        const x = o.x;
+        o.x = x - troi;
+        tw(o, 'x', x, 1.7, t, ra);
+      }
       if (lit) tw(o, 'lit', lit, 2, t + 0.9);
       if (i < GAN) sauDo(t + 0.2, () => gon(o.x, o.y));
     });
@@ -725,9 +736,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     hangDoi = nay;
     return nay;
   };
+  /** số điểm ảnh nạp vào card hình trong một khung hình */
+  const DAI_NAP = 0.5e6;
   /** Giải nén tranh ở luồng khác; trình duyệt không có thì dùng ảnh thường. */
   const layAnh = async (url: string, nhan: boolean): Promise<TexImageSource> => {
-    if (typeof createImageBitmap === 'function' && !url.includes('thuyen')) {
+    if (typeof createImageBitmap === 'function') {
       try {
         const r = await fetch(url);
         if (r.ok) return await createImageBitmap(await r.blob(), { premultiplyAlpha: nhan ? 'premultiply' : 'none' });
@@ -754,15 +767,29 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       dangTai.delete(ten);
       throw new Error(`Không tải được ${ten}`);
     }
+    const rong = 'naturalWidth' in anh ? anh.naturalWidth : (anh as ImageBitmap).width;
+    const cao = 'naturalHeight' in anh ? anh.naturalHeight : (anh as ImageBitmap).height;
+    const t = gl.createTexture();
+    bind(7, t);
+    gl.texStorage2D(gl.TEXTURE_2D, Math.floor(Math.log2(max(rong, cao))) + 1, gl.RGBA8, rong, cao);
+    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+    // nạp từng dải, mỗi khung hình một dải: tấm thuyền 3072 × 2048 mà nạp một lần là cả màn chờ đứng hình
+    const hang = max(64, Math.floor(DAI_NAP / rong));
+    for (let y = 0; y < cao; y += hang) {
+      await luot();
+      if (huy) return;
+      bind(7, t);
+      gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, nhan);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, y);
+      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, y, rong, min(hang, cao - y), gl.RGBA, gl.UNSIGNED_BYTE, anh);
+      gl.pixelStorei(gl.UNPACK_SKIP_ROWS, 0);
+    }
     await luot();
     dangTai.delete(ten);
     if (huy) return;
-    const t = gl.createTexture();
     bind(7, t);
-    for (const k of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T]) gl.texParameteri(gl.TEXTURE_2D, k, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, nhan);
-    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, anh);
     if (mieng) gl.texSubImage2D(gl.TEXTURE_2D, 0, 992, 0, gl.RGBA, gl.UNSIGNED_BYTE, mieng);
     gl.generateMipmap(gl.TEXTURE_2D);
     for (const a of [anh, mieng]) if (a && 'close' in a) (a as ImageBitmap).close();
@@ -972,18 +999,22 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     // chỗ và độ rõ của mặt trời, trăng: tấm cảnh vẽ quầng sáng, bước đưa lên màn vẽ đĩa cho nét
     const sun = ss(16.2, 17.2, hh) * (1 - ss(18.9, 19.2, hh)) * k * sangTroi;
     const moon = (hh < 5 ? 1 - ss(4.4, 5, hh) : ss(18.9, 19.7, hh)) * k * sangTroi;
-    // điện thoại thấp: tranh được nâng lên nên trăng, mặt trời hạ bớt cho khỏi chạm chữ đầu trang
-    const ha0 = map.y < 0 && nar() ? 0.09 : 0;
+    // điện thoại: trăng, mặt trời hạ bớt cho khỏi nằm sau chữ đầu trang; trang Tập trung chỉ hạ khi tranh được nâng lên (máy thấp).
+    // Không dựa vào map.y: lúc cảnh đang lùi ra nó âm, trăng sẽ nhảy chỗ giữa chừng.
+    const ha0 = nar() ? 0.09 : 0;
+    const haTT = nar() && oTranh(VW, VH).y < 0 ? 0.09 : 0;
     const ySun = min(0.6, lerp(0.4, 0.6, cl((hh - 17.6) / 1.5)) + ha0);
     const yMoon = min(0.56, (hh < 5 ? 0.4 : lerp(0.56, 0.37, ss(18.7, 21.4, hh))) + ha0);
     // trăng, mặt trời không trượt ngang trời khi đổi trang: tan ở chỗ cũ rồi hiện ở chỗ mới
     const tap = tinh() ? (tt ? 1 : 0) : S.tap;
     const oTT = tap > 0.5;
     const ro = ss(0.15, 1, abs(tap * 2 - 1));
+    const [tx, ty, tr, tro2] = moon > sun ? [0.709, yMoon, 0.04, moon] : [0.7153, ySun, 0.05, sun];
+    troiNay = tro2 > 0.4 && !oTT ? { x: tx, y: ty, r: tr, ro: tro2 } : null;
     const lod = max(0, Math.log2(1600 / ((map.w * w) / VW)));
     const troiSang = (u: Prog['u']) => {
-      gl.uniform4f(u.uSun!, 0.7153, oTT ? max(ySun, 0.51) : ySun, 0.05, sun * ro);
-      gl.uniform4f(u.uMoon!, oTT ? (nar() ? 0.655 : 0.33) : 0.709, oTT ? (nar() ? 0.62 + ha0 : yMoon - 0.06) : yMoon, 0.04, moon * ro);
+      gl.uniform4f(u.uSun!, 0.7153, oTT ? max(ySun - ha0 + haTT, 0.51) : ySun, 0.05, sun * ro * S.troi);
+      gl.uniform4f(u.uMoon!, oTT ? (nar() ? 0.655 : 0.33) : 0.709, oTT ? (nar() ? 0.62 + haTT : yMoon - 0.06) : yMoon, 0.04, moon * ro * S.troi);
       gl.uniform1f(u.uPhase!, opts.pha);
       gl.uniform1f(u.uDay!, o.day * k);
       gl.uniform1f(u.uMix!, rn > 0 ? rn : m);
@@ -1173,7 +1204,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       dt *= max(con, 0.25);
     }
     T += dt;
-    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust' | 'tap', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
+    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust' | 'tap' | 'troi', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
     if (doi) {
       doi.m += dt / 1.8;
       if (doi.m >= 1) doi = null;
@@ -1183,6 +1214,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e('zoom', tt?.chay ? 1.06 : 1, tt ? 0.5 : 1.5);
     e('mist', 0, 0.75);
     e('gust', 0, 1.1);
+    e('troi', troiDich, 7);
     e('tap', tt ? 1 : 0, 2.2);
     nha = nha.map((v, i) => (abs(nhaDich[i]! - v) < 0.004 ? nhaDich[i]! : v + (nhaDich[i]! - v) * min(1, dt * 1.3))) as typeof nha;
     const em = 1 - Math.exp(-dt * 2.6);
@@ -1221,6 +1253,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (tinh()) {
       S.zoom = 1;
       S.mist = 0;
+      S.troi = 1;
       S.h = dich.h;
       S.rain = dich.rain;
       doi = null;
@@ -1289,8 +1322,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     S.tap = tt ? 1 : 0;
     canTai();
-    opts.onReady();
     chay();
+    // vài khung đầu là nặng nhất: vẽ xong dưới màn chờ rồi mới báo sẵn sàng
+    for (let i = 0; i < 3; i++) await luot();
+    if (!huy) opts.onReady();
   };
 
   return {
@@ -1360,12 +1395,31 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         hoaRoi(x, y, 22);
       }
     },
-    moDau() {
+    moDau(nhe = false, anTroi = false) {
       if (tinh()) return;
-      choMo = true;
-      S.zoom = 1.24;
-      S.mist = 1.1;
-      S.gust = 0.9;
+      S.zoom = nhe ? 1.07 : 1.22;
+      S.mist = nhe ? 0.35 : 1;
+      S.gust = nhe ? 0.4 : 0.9;
+      if (anTroi) S.troi = troiDich = 0;
+      if (lanDau) {
+        choMo = !nhe;
+        return;
+      }
+      // thuyền đã đặt sẵn dưới màn chờ: đưa về chỗ cuối rồi cho vào lại từ đầu
+      for (const o of bongs)
+        for (const k of Object.keys(o.tw) as Khoa[]) {
+          o[k] = o.tw[k]!.b;
+          delete o.tw[k];
+        }
+      if (!tt) noRa(nhe ? 0.05 : 0.3, nhe ? 0.05 : 0.14, nhe ? 0.03 : 0.1);
+    },
+    hienTroi() {
+      troiDich = 1;
+    },
+    troi() {
+      if (!troiNay) return null;
+      const o = oTranh(VW, VH);
+      return { x: o.x + troiNay.x * o.w, y: o.y + troiNay.y * o.h, r: troiNay.r * o.h };
     },
     destroy() {
       huy = true;

@@ -42,8 +42,10 @@
 /* có bảng đang mở: thông báo lên đầu màn hình, không che nội dung bảng */
 /* tin bản mới tự hiện lúc vào app: nằm dưới hàng đầu trang, khỏi che ô nhắn và các nút */
 .m-toast.m-toast--tin{top:calc(calc(8px + env(safe-area-inset-top,0px)) + 56px);bottom:auto}
-/* Hôm nay và Tập trung có hàng nút lớn ở đáy: thông báo lên trên, kẻo "Hoàn tác" nằm đè đúng nút đó */
-.m-toast.m-toast--today{top:calc(calc(8px + env(safe-area-inset-top,0px)) + 56px);bottom:auto}
+/* Hôm nay và Tập trung có hàng nút lớn ở đáy, giữa là đàn thuyền: thông báo thả xuống từ mép trên như tin của điện thoại, chỉ che hàng logo vài giây */
+.m-toast.m-toast--today{top:calc(6px + env(safe-area-inset-top,0px));bottom:auto;z-index:45;animation-name:mToastTopIn}
+.m-toast.m-toast--ra{opacity:0;pointer-events:none;transition:opacity .2s}
+.m-toast--lau .toast-dem{animation-duration:6s}
 .m-toast.m-toast--over{top:calc(calc(10px + env(safe-area-inset-top,0px)) + 12px);bottom:auto;z-index:400}
 @media (prefers-reduced-motion:reduce){.m-toast,.m-toast--inbox,.m-toast--today{animation:none}}
 
@@ -118,7 +120,7 @@ html[data-ngam] .m-topfade{display:none}
 .m-toast span{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.35;padding:6px 0}
 
 /* ===== Thanh dưới không khung (22/12): tan dần vào mặt hồ, mục đang chọn là chữ màu nhấn kèm gợn sóng ===== */
-.m-nav,.m-nav--today{left:0;right:0;bottom:0;height:auto;padding:24px 8px max(8px,env(safe-area-inset-bottom));border-radius:0;background:linear-gradient(0deg,color-mix(in srgb,var(--scrim) 97%,transparent) 68%,transparent);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
+.m-nav,.m-nav--today{left:0;right:0;bottom:-2px;height:auto;padding:24px 8px calc(2px + max(8px,env(safe-area-inset-bottom)));border-radius:0;background:linear-gradient(0deg,var(--scrim) calc(100% - 26px),color-mix(in srgb,var(--scrim) 70%,transparent) calc(100% - 12px),transparent);box-shadow:none;border:0;-webkit-backdrop-filter:none;backdrop-filter:none;pointer-events:none}
 .m-nav .m-tab{pointer-events:auto;background:none;color:#fff;font-weight:500}
 .m-nav .m-tab:is(.on,.m-tab--add){color:var(--acc);font-weight:600}
 .m-nav .m-tab.on span::after{content:'';display:block;height:5px;margin:1px auto -6px;width:36px;background:var(--acc);-webkit-mask:var(--gon) center/18px 5px repeat-x;mask:var(--gon) center/18px 5px repeat-x}
@@ -130,3 +132,13 @@ html[data-ngam] .m-topfade{display:none}
 
 /* Thói quen, Mục tiêu trên điện thoại: bảng là tấm kính bo góc như các trang khác, không còn mép vuông */
 @media (max-width:900px){.s3page .cols>.lst,.s3page .cols>.det{border-radius:22px;box-shadow:inset 0 0 0 1px var(--panelEdge,#ffffff24)}}
+
+/* nút Trợ lý ở đầu trang có chữ, khỏi phải đoán biểu tượng */
+.m-head .m-head-ai{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 10px;font:600 15px var(--sans);white-space:nowrap}
+@media (max-width:350px){.m-head .m-head-ai{padding:0 6px;font-size:14.5px}}
+
+/* điện thoại: chạm không hiện ô xanh, chạm giữ không bôi đen chữ trên nút */
+@media (max-width:900px){
+  html{-webkit-tap-highlight-color:transparent}
+  :is(button,summary,[role=button],[role=tab],[role=radio]){-webkit-user-select:none;user-select:none}
+}

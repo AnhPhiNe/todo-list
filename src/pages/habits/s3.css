@@ -711,3 +711,7 @@
 }
 @media (min-width:901px){.pg-habits .det .hdNhan{display:none}}
 @media (max-width:360px){.s3 .det .hdHero{grid-template-columns:auto minmax(0,1fr)}.s3 .det .hdHero .ring{grid-row:auto}.s3 .det .hdHero .hdDone{grid-column:1 / -1}}
+
+/* điện thoại: chi tiết trượt vào từ phải, đóng thì trượt ra (HabitDetail.lui) */
+@media (max-width:900px) and (prefers-reduced-motion:no-preference){.s3 .det.open{animation:detVao .36s cubic-bezier(.22,.8,.28,1)}}
+@keyframes detVao{from{transform:translateX(100%)}}

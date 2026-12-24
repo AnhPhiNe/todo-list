@@ -8,6 +8,8 @@ const TRO_LY = '.pg-ai,.agent-panel';
 const NUT = '.u-btn--primary,.ts-go,.tm-cta,.s3 .btn,.lc-go';
 /** Các hàng mốc chia đều: mục chọn có nền mơ. */
 const HANG = '.tf-opts,.sgm,.nseg-bar,.gdue,.ts-seg,.tf-ngay,.hv-ranh,.tmOpts:not(.tmLabs)';
+/** Các hàng tab chỉ có gạch chân: gạch trượt sang mục mới. (Hàng dùng ui/Tabs tự lo.) */
+const GACH = '.vTabs,.nkTabs,.r3Muc,.r3Tabs,.xh-loai,.phg-phut';
 const CHON = '[aria-pressed=true],[aria-checked=true],[aria-selected=true]';
 
 let cham: { x: number; y: number; t: number } | null = null;
@@ -28,7 +30,7 @@ function gon(nut: HTMLElement, x: number, y: number) {
   setTimeout(() => khung.remove(), 950);
 }
 
-function truot(hang: HTMLElement, cu: DOMRect, mucCu: Element) {
+function truot(hang: HTMLElement, cu: DOMRect, mucCu: Element, lop = '::before') {
   const moi = hang.querySelector<HTMLElement>(CHON);
   if (!moi || moi === mucCu || typeof moi.animate !== 'function') return;
   const b = moi.getBoundingClientRect();
@@ -39,7 +41,7 @@ function truot(hang: HTMLElement, cu: DOMRect, mucCu: Element) {
       { transformOrigin: '0 0', transform: `translateX(${cu.left - b.left}px) scaleX(${cu.width / (b.width || 1)})` },
       { transformOrigin: '0 0', transform: 'none' },
     ],
-    { duration: 340, easing: EM, pseudoElement: '::before' },
+    { duration: 340, easing: EM, pseudoElement: lop },
   );
 }
 
@@ -123,6 +125,26 @@ function cuonToi(nut: HTMLElement) {
   }, 120);
 }
 
+/** Nút lún nhẹ theo ngón tay rồi nở lại. Bắt đầu trễ một nhịp để lúc cuộn trang nút không nhấp nháy. */
+const LUN = 'button,[role=button],[role=menuitem],a[href]';
+const KHONG_LUN = `${TRO_LY},.ev,.hc,.m-nav,[data-no-swipe],:disabled,[aria-disabled=true]`;
+function lun(nut: HTMLElement) {
+  const r = nut.getBoundingClientRect();
+  if (typeof nut.animate !== 'function' || !r.width) return;
+  // nút càng rộng thì lún càng ít, để mép dịch chừng 4px như nhau
+  const nho = Math.max(0.93, 1 - 8 / r.width);
+  const a = nut.animate([{ scale: 1 }, { scale: nho }], { duration: 110, delay: 40, easing: 'ease-out', fill: 'forwards' });
+  const tha = () => {
+    removeEventListener('pointerup', tha, true);
+    removeEventListener('pointercancel', tha, true);
+    const dang = getComputedStyle(nut).scale;
+    a.cancel();
+    if (dang !== 'none' && dang !== '1') nut.animate([{ scale: dang }, { scale: 1 }], { duration: 260, easing: EM });
+  };
+  addEventListener('pointerup', tha, true);
+  addEventListener('pointercancel', tha, true);
+}
+
 export function ganHieuUng() {
   document.addEventListener(
     'pointerdown',
@@ -130,6 +152,8 @@ export function ganHieuUng() {
       cham = { x: e.clientX, y: e.clientY, t: performance.now() };
       const dich = e.target as Element | null;
       if (!dich?.closest || it() || dich.closest(TRO_LY)) return;
+      const bam = dich.closest<HTMLElement>(LUN);
+      if (bam && !bam.closest(KHONG_LUN)) lun(bam);
       const nut = dich.closest<HTMLElement>(NUT);
       if (nut && !(nut as HTMLButtonElement).disabled && nut.getAttribute('aria-disabled') !== 'true') gon(nut, e.clientX, e.clientY);
     },
@@ -140,12 +164,12 @@ export function ganHieuUng() {
     (e) => {
       const mo = (e.target as Element | null)?.closest?.<HTMLElement>('[aria-expanded]');
       if (mo && !mo.closest(TRO_LY)) cuonToi(mo);
-      const hang = (e.target as Element | null)?.closest?.<HTMLElement>(HANG);
+      const hang = (e.target as Element | null)?.closest?.<HTMLElement>(`${HANG},${GACH}`);
       if (!hang || it() || hang.closest(TRO_LY)) return;
       const cu = hang.querySelector(CHON);
       if (!cu) return;
       const r = cu.getBoundingClientRect();
-      requestAnimationFrame(() => hang.isConnected && truot(hang, r, cu));
+      requestAnimationFrame(() => hang.isConnected && truot(hang, r, cu, hang.matches(GACH) ? '::after' : '::before'));
     },
     true,
   );

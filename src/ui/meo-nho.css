@@ -1,0 +1,7 @@
+/* mẹo một lần: một dòng chữ và nút Đã hiểu */
+.meo-nho{display:flex;align-items:center;gap:8px;max-width:100%;padding:4px 4px 4px 14px;border:1px solid #ffffff2e;border-radius:12px;background:#1c2350;color:#fff;animation:meo-vao .32s cubic-bezier(.22,.8,.28,1) both}
+.meo-nho p{flex:1;min-width:0;margin:0;font-size:14px;line-height:1.4;text-wrap:pretty}
+.meo-nho button{flex:none;min-width:44px;min-height:44px;padding:0 12px;border:0;border-radius:9px;background:#ffffff1c;color:#fff;font:600 14px/1 inherit;font-family:inherit;white-space:nowrap}
+.meo-nho.noi{position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:30}
+@keyframes meo-vao{from{opacity:0;transform:translateY(8px)}}
+@media (prefers-reduced-motion:reduce){.meo-nho{animation:none}}

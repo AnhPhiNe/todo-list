@@ -1,4 +1,4 @@
-import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type TouchEvent as ReactTouchEvent } from 'react';
+import { useEffect, useRef, type PointerEvent as ReactPointerEvent, type RefObject, type TouchEvent as ReactTouchEvent } from 'react';
 
 /**
  * Vuốt ngang dùng chung cho mọi trang mobile (Lịch đổi ngày/cụm/tháng, đổi tab ở Thống kê, Nhật ký, Để sau, Mục tiêu).
@@ -97,10 +97,13 @@ export function useHorizontalSwipe({
   enabled,
   onSwipe,
   stopPropagation = false,
+  theo,
 }: {
   enabled: boolean;
   onSwipe: (dir: -1 | 1) => void;
   stopPropagation?: boolean;
+  /** phần tử đi theo ngón tay trong lúc vuốt; chưa đủ xa thì trượt về chỗ cũ */
+  theo?: RefObject<HTMLElement | null>;
 }) {
   const trackRef = useRef<Track | null>(null);
   const suppressClickUntil = useRef(0);
@@ -111,8 +114,19 @@ export function useHorizontalSwipe({
 
   // Bị tắt giữa chừng (vd vừa vào giữ-kéo ở Lịch) thì bỏ hẳn cú vuốt đang theo dõi.
   useEffect(() => {
-    if (!enabled) trackRef.current = null;
-  }, [enabled]);
+    if (enabled) return;
+    trackRef.current = null;
+    const el = theo?.current;
+    if (el) el.style.transform = '';
+  }, [enabled, theo]);
+
+  const veCho = () => {
+    const el = theo?.current;
+    const tu = el?.style.transform;
+    if (!el || !tu) return;
+    el.style.transform = '';
+    el.animate?.([{ transform: tu }, { transform: 'none' }], { duration: 240, easing: 'cubic-bezier(.22,.8,.28,1)' });
+  };
 
   const begin = (source: Track['source'], id: number, x: number, y: number, target: EventTarget | null, root: HTMLElement) => {
     trackRef.current = null;
@@ -139,6 +153,8 @@ export function useHorizontalSwipe({
     if (!tr.axis) tr.axis = lockAxis(x - tr.startX, y - tr.startY);
     tr.samples.push({ x, t: now() });
     if (tr.samples.length > 6) tr.samples.shift();
+    const el = theo?.current;
+    if (el && tr.axis === 'x' && !window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) el.style.transform = `translateX(${Math.round((x - tr.startX) * 0.5)}px)`;
   };
 
   const finish = (x: number, y: number) => {
@@ -152,7 +168,7 @@ export function useHorizontalSwipe({
     // Kéo ngang rồi thả (chuột) thì trình duyệt vẫn bắn click: chặn để không bấm nhầm thứ nằm dưới.
     if (axis === 'x') suppressClickUntil.current = Date.now() + 450;
     // Vùng cuộn dọc đã thực sự cuộn: cú chạm là cuộn, không phải vuốt.
-    if (tr.scrollers.some((s) => Math.abs(s.el.scrollTop - s.top) > 4)) return;
+    if (tr.scrollers.some((s) => Math.abs(s.el.scrollTop - s.top) > 4)) return veCho();
     const recent = tr.samples.filter((s) => s.t >= tr.samples[tr.samples.length - 1].t - 120);
     const first = recent[0];
     const last = recent[recent.length - 1];
@@ -162,6 +178,7 @@ export function useHorizontalSwipe({
       suppressClickUntil.current = Date.now() + 450;
       onSwipeRef.current(dir);
     }
+    veCho();
   };
 
   const stop = (e: { stopPropagation: () => void }) => {
@@ -185,6 +202,7 @@ export function useHorizontalSwipe({
       if (!tr || tr.source !== 'touch') return;
       if (e.touches.length !== 1) {
         trackRef.current = null;
+        veCho();
         return;
       }
       const t = Array.from(e.touches).find((it) => it.identifier === tr.id);
@@ -201,6 +219,7 @@ export function useHorizontalSwipe({
     onTouchCancel: (e: ReactTouchEvent<HTMLElement>) => {
       stop(e);
       if (trackRef.current?.source === 'touch') trackRef.current = null;
+      veCho();
     },
     // Chuột/bút (máy tính bảng, thử trên máy tính). Ngón tay đã có touch events ở trên nên bỏ qua pointer loại touch:
     // pointer của ngón tay bị hủy (pointercancel) ngay khi trình duyệt bắt đầu cuộn, không đáng tin cho vuốt.
@@ -230,6 +249,7 @@ export function useHorizontalSwipe({
     onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
       stop(e);
       if (trackRef.current?.source === 'pointer') trackRef.current = null;
+      veCho();
     },
     onClickCapture: (e: { detail: number; preventDefault: () => void; stopPropagation: () => void }) => {
       if (e.detail > 0 && Date.now() < suppressClickUntil.current) {

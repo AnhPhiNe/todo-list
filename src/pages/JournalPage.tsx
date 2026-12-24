@@ -10,6 +10,7 @@ import { Compose } from './journal/Compose';
 import { Glyph, LOCK } from './journal/parts';
 import { PastColumn } from './journal/PastColumn';
 import { ReadView } from './journal/ReadView';
+import { useHuong, useTruot } from '../ui/truot';
 import './recap/base.css';
 import './nhat-ky.css';
 
@@ -94,6 +95,8 @@ export function JournalPage() {
   const short = (d: IsoDate) => `${WEEKDAY_SHORT[wd(d)]} ${dm(d)}`;
   const writeTitle = writeDate === td ? `${td === clockToday ? 'Hôm nay' : 'Đêm qua'} · ${short(td)}` : `${entries.some((e) => e.date === writeDate) ? 'Sửa' : 'Viết bù'} ${short(writeDate)}`;
 
+  const vung = useRef<HTMLDivElement>(null);
+  useTruot(vung, tab, useHuong(tab === 'viet' ? 0 : 1));
   return (
     <div className="v2pg pg-journal" ref={rootRef}>
       <div className="v2in">
@@ -114,7 +117,7 @@ export function JournalPage() {
         </header>
         <div style={{ height: 16 }} />
         <div className="vPanel">
-          <div className="vCols" data-tab={tab}>
+          <div ref={vung} className="vCols" data-tab={tab}>
             <div aria-label="Khép lại ngày">
               {reading && selEntry ? (
                 <ReadView

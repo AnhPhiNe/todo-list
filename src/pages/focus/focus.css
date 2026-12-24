@@ -330,3 +330,16 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 .fcv-trow.hg-thap{display:none}
 @media (max-width:900px) and (max-height:700px){.fcv-trow.hg-thap{display:flex}}
 
+
+/* nút phụ trong hộp: nền nhạt, rộng bằng nút chính, để nhìn là biết bấm được */
+.fcv-ket .nut{gap:10px}
+.fcv-ket :is(.nut>.u-btn--quiet,.nut>.u-btn--text,.chu>.u-btn){min-height:48px;background:#ffffff1c;box-shadow:none;border-radius:12px;color:#fff;text-decoration:none}
+.fcv-ket .nut>.u-btn--quiet{flex:0 0 100%;order:1}
+.fcv-ket .nut>.u-btn--text{flex:1 1 40%}
+.fcv-ket .chu,.fcv-ket .chu>.u-btn{width:100%}
+.fcv-ket .chu.nguy>.u-btn{color:#ffb9a8}
+.fcv-ket :is(.nut>.u-btn--quiet,.nut>.u-btn--text,.chu>.u-btn):active:not(:disabled){background:#ffffff2e}
+@media (hover:hover){.fcv-ket :is(.nut>.u-btn--quiet,.nut>.u-btn--text,.chu>.u-btn):hover:not(:disabled){background:#ffffff2e;text-decoration:none}}
+/* hỏi lại: "Thôi" nằm đúng chỗ vừa chạm, chạm nhầm hai lần không mất gì */
+.fcv-ket .nut.hoi{margin-top:8px}
+.fcv-ket .nut.hoi>.u-btn--quiet{order:-1;color:#ffb9a8}

@@ -17,8 +17,9 @@
 .xh-chu .i{width:19px;height:19px}
 .xh-khung{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:14px;padding:6px 8px 8px;border-radius:18px;background:var(--tam);box-shadow:inset 0 0 0 1px #ffffff24,0 30px 60px -36px #000c}
 .xh-loai{display:flex;gap:26px;padding:0 12px;border-bottom:1px solid #ffffff2b}
-.xh-loai button{height:48px;padding:0 4px;margin-bottom:-1px;border-bottom:2px solid transparent;font-size:16px;font-weight:600;white-space:nowrap}
-.xh-loai [aria-selected=true]{color:var(--acc);border-color:var(--acc)}
+.xh-loai button{height:48px;padding:0 4px;position:relative;transition:color .22s;font-size:16px;font-weight:600;white-space:nowrap}
+.xh-loai [aria-selected=true]{color:var(--acc)}
+.xh-loai [aria-selected=true]::after{content:'';position:absolute;inset:auto 0 -1px;height:2px;background:var(--acc)}
 .xh-nghia{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:2px 14px;font-size:15px;line-height:1.35;color:#e6e6f6}
 .xh-nghia button{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff80}
 .xh-ds{position:relative;isolation:isolate;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
@@ -82,15 +83,17 @@ button.xh-minh:hover{filter:brightness(1.08)}
 .xh-hop :is(.u-btn--text,.chu .u-btn){color:#fff}
 .xh-hop .loi{color:#ffb9a8;font-weight:600}
 .xh-form{display:grid;gap:8px;width:100%}
-.xh-form blockquote{font:400 21px/1.4 var(--serif);color:var(--acc);text-wrap:balance}
 .xh-form label{text-align:left;font-weight:600}
-.xh-form .o{display:grid;grid-template-columns:1fr auto;gap:8px}
-.xh-form .o .u-btn{min-height:50px;padding:0 16px;color:#fff}
-.xh-form input{width:100%;min-width:0;height:50px;padding:0 14px;border:1.5px solid #ffffff66;border-radius:12px;background:#0a08204d;color:#fff;font:600 17px var(--sans)}
+.xh-form .o{position:relative}
+.xh-form .o .u-btn{position:absolute;inset:3px 3px 3px auto;padding:0 12px;color:var(--acc)}
+.xh-form input{width:100%;min-width:0;height:52px;padding:0 104px 0 14px;border:1.5px solid #ffffff59;border-radius:12px;background:#0a08204d;color:#fff;font:600 17px var(--sans)}
 .xh-form input:focus{outline:2px solid var(--acc);outline-offset:1px}
 .xh-form #xh-ten-chu{min-height:22px;font-size:14.5px;text-align:left;color:#e3e0f5}
 .xh-form #xh-ten-chu.loi{color:#ffb9a8}
-.xh-form .rieng{margin:2px 0 8px;font-size:15px;color:#e9e4f6}
+.xh-form .rieng{margin:4px 0 12px;font-size:15px;text-align:left}
+.xh-form .rieng div{display:flex;justify-content:space-between;gap:12px;padding:10px 0;border-top:1px solid #ffffff24}
+.xh-form .rieng dt{color:#d9d6ee}
+.xh-form .rieng dd{margin:0;font-weight:600;text-align:right}
 .xh-luat{list-style:disc!important;display:grid;gap:10px;margin:4px 0 8px;padding:0 0 0 20px;text-align:left}
 .xh-luat li::marker{color:var(--acc)}
 .xh-hop .hgg{color:var(--acc);font-weight:600}
@@ -154,3 +157,13 @@ button.xh-minh:hover{filter:brightness(1.08)}
   .xh-th .ten{font-size:13px}
 }
 @media (prefers-reduced-motion:reduce){.xh-th,.xh-th .than{animation:none}}
+
+/* bảng còn ít người: mấy thuyền còn lại neo sẵn, tấm dưới chỉ nói một câu */
+.xh .xh-it{padding:18px 24px 14px;text-align:center;font-size:15px;color:#e6e6f6;text-wrap:balance}
+.xh-th.rong{opacity:.55}
+@media (max-width:900px){
+  /* mình đã có thuyền trong ba người đầu thì dòng dưới không lặp lại hạng và giờ */
+  .xh-cho-toi.dau{position:static}
+  .xh-cho-toi.dau .xh-dg.toi{display:grid;grid-template-columns:1fr;place-content:center;min-height:64px;padding:10px 16px;text-align:center}
+  .xh-cho-toi.dau .xh-dg>:is(em,.xh-kh,strong){display:none}
+}

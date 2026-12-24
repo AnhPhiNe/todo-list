@@ -55,4 +55,6 @@ export const hoBus: {
   onFrame: ((hits: HoHit[], more: { n: number; x: number; y: number } | null, xong?: { n: number; x: number; y: number } | null) => void) | null;
   /** chạm mặt nước hoặc cành hoa tại điểm màn hình */
   poke: ((x: number, y: number, move: boolean) => void) | null;
-} = { onFrame: null, poke: null };
+  /** bộ vẽ đang chạy, cho màn mở app (lib/moCanh.ts) ra hiệu thuyền vào và mượn chỗ của trăng */
+  ho: Pick<import('./engine').Ho, 'moDau' | 'hienTroi' | 'troi'> | null;
+} = { onFrame: null, poke: null, ho: null };

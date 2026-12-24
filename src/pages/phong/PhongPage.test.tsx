@@ -45,7 +45,7 @@ describe('trang phòng học', () => {
     go('Tên hiện trong phòng', 'Minh');
     fireEvent.click(screen.getByRole('button', { name: 'Tạo phòng' }));
     expect(await screen.findByRole('heading', { name: 'Ôn thi' })).toBeInTheDocument();
-    expect(screen.getByText('Mới có mình bạn, còn 7 chỗ trống')).toBeInTheDocument();
+    expect(screen.getByText('Còn 7 chỗ trống')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }));
     expect(loadRun()?.work).toBe(25);
     fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));

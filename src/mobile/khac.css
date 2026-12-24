@@ -16,7 +16,9 @@
 
 /* Trợ lý */
 .kh-luoi>.kh-tl{grid-column:1/-1}
-.kh-tl button{display:flex;align-items:center;gap:12px;width:100%;min-height:68px;padding:8px 14px 8px 12px}
+.kh-tl{display:flex;align-items:center}
+.kh-tl button{display:flex;align-items:center;gap:12px;flex:1;min-width:0;min-height:68px;padding:8px 14px 8px 12px}
+.kh-luoi .kh-tl .kh-luot{flex:none;min-height:44px;padding:0 14px;border-radius:0;box-shadow:inset 1px 0 #ffffff1f;font:600 14.5px var(--sans);white-space:nowrap}
 .kh-tl .t{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
 .kh-tl .i{flex:none;width:18px;height:18px}
 .kh-vit{flex:none;margin:-4px 0 0}
@@ -45,34 +47,34 @@
 .kh-cot i{width:9px;border-radius:3px;background:#ffffff2e}
 .kh-cot i.on{background:var(--hue)}
 
-.kh-phu{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.kh-row{display:flex;align-items:center;gap:11px;min-width:0;min-height:48px;padding:0 14px;border:0;border-radius:14px;background:linear-gradient(var(--panel),var(--panel)),color-mix(in srgb,var(--scrim) 80%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge);color:#fff;font:500 15px var(--sans);text-align:left;cursor:pointer}
-.kh-row:active{background:color-mix(in srgb,var(--scrim) 70%,#fff)}
-.kh-row>svg:first-child{flex:none;color:#e6dcee}
-.kh-row span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.kh-row b{font-size:14px;font-weight:600}
-/* số nút lẻ thì nút cuối trải hết hàng; dòng cài app luôn trải hết hàng */
-.kh-phu>.kh-row:nth-child(odd):is(:last-child,:has(+.kh-extra)),.kh-extra>.kh-row{grid-column:1/-1}
+/* mục phụ gom một khung: cài app và Bắt đầu là hàng, còn lại là một hàng nút đều nhau */
+.kh-phu{flex:none;border-radius:18px;background:linear-gradient(var(--panel),var(--panel)),color-mix(in srgb,var(--scrim) 80%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge);overflow:hidden}
+.kh-phu button{border:0;background:none;color:#fff;font:500 15px var(--sans);cursor:pointer}
+.kh-phu button:active{background:#ffffff0f}
 .kh-extra{display:contents}
-/* cài app đứng trên hàng Cài đặt để thấy ngay, khỏi cuộn */
-.kh-cai{order:-1;grid-column:1/-1;display:flex;align-items:center;gap:13px;min-height:70px;padding:10px 14px;border:0;border-radius:18px;background:linear-gradient(var(--panel),var(--panel)),color-mix(in srgb,var(--scrim) 80%,transparent);box-shadow:inset 0 0 0 1px var(--panelEdge);color:#fff;text-align:left;cursor:pointer}
-.kh-cai:active{transform:scale(.985)}
-.kh-cai>svg{flex:none}
+.kh-cai,.kh-row{position:relative;display:flex;align-items:center;gap:12px;width:100%;min-height:52px;padding:0 14px;text-align:left}
+.kh-cai{min-height:62px;padding-block:9px}
+.kh-cai:after,.kh-row:after{content:"";position:absolute;left:14px;right:14px;bottom:0;height:1px;background:#ffffff1f}
+.kh-cai>svg,.kh-row>svg{flex:none}
+.kh-row>svg{color:#e6dcee}
+.kh-row span{flex:1}
+.kh-row b{font-size:14px;font-weight:600}
 .kh-cai span{display:flex;flex-direction:column;gap:2px;flex:1;min-width:0}
-.kh-cai b{font-size:17px;font-weight:600;line-height:1.25}
-.kh-cai small{font-size:14px;line-height:1.35;color:#ece5f3}
+.kh-cai b{font-size:16px;font-weight:600;line-height:1.25}
+.kh-cai small{font-size:14px;line-height:1.35;color:#e3dbec}
+.kh-hang{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);padding:0 4px}
+.kh-phu .kh-nut{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:7px;min-width:0;min-height:76px;padding:14px 2px 12px;border-radius:14px;font-size:14.5px;line-height:1.2;text-align:center}
+.kh-nut>svg{color:#e6dcee}
+.kh-nut .kh-new{position:absolute;top:6px;left:calc(50% + 10px)}
 .kh-new{padding:1px 8px;border-radius:999px;background:var(--acc);color:#1c2434;font:600 12px var(--sans);font-style:normal}
 .kh button:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 
-/* nút Trợ lý ở đầu trang có chữ, khỏi phải đoán biểu tượng */
-.m-head .m-head-ai{display:inline-flex;align-items:center;gap:6px;width:auto;padding:0 10px;font:600 15px var(--sans);white-space:nowrap}
 @media (max-width:350px){
   .kh{padding-left:8px;padding-right:8px}
   .kh-o button{padding-inline:12px}
   .kh-start{padding:0 12px;margin:0 12px 0 10px}
   .kh-luoi b{gap:7px;font-size:15.5px}
   .kh-luoi small{font-size:14px}
-  .kh-row{gap:8px;padding:0 10px;font-size:14.5px}
-  .m-head .m-head-ai{padding:0 6px;font-size:14.5px}
+  .kh-phu .kh-nut{font-size:13.5px}
 }
 @media (prefers-reduced-motion:reduce){.kh-live{animation:none}}
