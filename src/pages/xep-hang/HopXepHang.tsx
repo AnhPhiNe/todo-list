@@ -52,7 +52,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
   if (roi)
     return (
       <Hop title="Rời bảng xếp hạng?" onDong={onDong}>
-        <p>Tên và giờ học của bạn sẽ được xóa khỏi bảng. Lịch sử tập trung và hạng của bạn trong app vẫn còn. Muốn tham gia lại lúc nào cũng được.</p>
+        <p>Tên và giờ học của bạn sẽ được xóa khỏi bảng. Lịch sử tập trung và hạng của bạn trong app vẫn còn. Tham gia lại lúc nào cũng được, nhưng bảng chỉ tính giờ học từ 3 ngày trước đó.</p>
         {mayChu && <p role="alert" className="loi">{mayChu}</p>}
         <div className="nut hoi">
           <Button variant="quiet" disabled={dang} onClick={() => void chay(roiBang, 'Bạn đã rời bảng. Giờ học và hạng của bạn vẫn còn.')}>
@@ -83,7 +83,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
           {moi && (
             <div>
               <dt>Nhịp gửi lên</dt>
-              <dd>Giờ học 4 tuần gần đây</dd>
+              <dd>Giờ học từ 3 ngày trước trở đi</dd>
             </div>
           )}
           <div>

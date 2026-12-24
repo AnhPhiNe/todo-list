@@ -152,6 +152,12 @@ def _service_headers(settings: Settings) -> dict[str, str]:
     return headers
 
 
+def token_is_known(token: str) -> bool:
+    """Token đã được Supabase xác thực và còn trong cache, nên kiểm lại không tốn lần hỏi nào."""
+    cached = _token_cache.get(hashlib.sha256(token.encode()).hexdigest())
+    return cached is not None and cached[1] > time.monotonic()
+
+
 async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | None:
     """Xác thực access token của người dùng với Supabase Auth (/auth/v1/user), có cache ngắn 5 phút."""
     if not token or len(token) > 8192:

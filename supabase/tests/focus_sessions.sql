@@ -1,5 +1,5 @@
 -- Hai tài khoản thử trong cùng một giao dịch. Dữ liệu mẫu bị hoàn tác ở cuối.
--- Chạy TRƯỚC khi áp 20261223180000_leaderboard.sql: từ đó app chỉ ghi phiên qua leaderboard_sync.
+-- App chỉ ghi phiên qua leaderboard_sync; ở đây mở tạm quyền gọi thẳng để thử từng luật.
 begin;
 
 insert into auth.users (id, email) values
@@ -12,12 +12,14 @@ begin
      or has_table_privilege('authenticated', 'public.focus_sessions', 'insert')
      or has_table_privilege('authenticated', 'public.focus_sessions', 'update')
      or has_table_privilege('authenticated', 'public.focus_sessions', 'delete')
+     or has_function_privilege('authenticated', 'public.record_focus_session(text,timestamptz,timestamptz,integer)', 'execute')
      or has_function_privilege('anon', 'public.record_focus_session(text,timestamptz,timestamptz,integer)', 'execute') then
     raise exception 'unexpected grant';
   end if;
 end;
 $$;
 
+grant execute on function public.record_focus_session(text, timestamptz, timestamptz, integer) to authenticated;
 set local role authenticated;
 select set_config('request.jwt.claim.sub', '62000000-0000-0000-0000-000000000001', true);
 do $$
@@ -37,7 +39,8 @@ begin
   -- giờ vô lý
   if public.record_focus_session('ftest0004', t + interval '60 minutes', t + interval '70 minutes', 50) <> 'invalid' then raise exception 'more minutes than time'; end if;
   if public.record_focus_session('ftest0005', now() + interval '1 hour', now() + interval '2 hours', 30) <> 'invalid' then raise exception 'future'; end if;
-  if public.record_focus_session('ftest0006', now() - interval '30 days', now() - interval '30 days' + interval '30 minutes', 30) <> 'too_late' then raise exception 'too old'; end if;
+  if public.record_focus_session('ftest0006', now() - interval '4 days', now() - interval '4 days' + interval '30 minutes', 30) <> 'too_late' then raise exception 'too old'; end if;
+  if public.record_focus_session('ftest0007', now() - interval '2 days', now() - interval '2 days' + interval '30 minutes', 30) <> 'saved' then raise exception 'two days old'; end if;
 end;
 $$;
 

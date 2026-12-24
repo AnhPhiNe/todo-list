@@ -7,6 +7,14 @@ insert into auth.identities (provider_id, user_id, provider, identity_data) valu
   ('g1', '64000000-0000-0000-0000-000000000001', 'google', '{"sub":"g1","avatar_url":"https://lh3.googleusercontent.com/a/an=s96-c"}'),
   ('g2', '64000000-0000-0000-0000-000000000002', 'google', '{"sub":"g2","avatar_url":"https://ke-xau.example/theo-doi.png"}');
 
+-- nhập mã như app: hai lần gọi
+create function pg_temp.nhap(p text) returns jsonb language plpgsql as $$
+begin
+  perform public.study_room_pin_try(p);
+  return public.study_room_pin_found();
+end;
+$$;
+
 create function pg_temp.la(i integer) returns void language sql as $$
   select set_config('request.jwt.claim.sub', '64000000-0000-0000-0000-00000000000' || i, true),
          set_config('request.jwt.claims', json_build_object('sub', '64000000-0000-0000-0000-00000000000' || i, 'role', 'authenticated')::text, true);
@@ -14,8 +22,9 @@ $$;
 
 do $$
 begin
-  if has_table_privilege('authenticated', 'public.study_room_pin_tries', 'select') then raise exception 'tries readable'; end if;
-  if has_function_privilege('anon', 'public.study_room_by_pin(text)', 'execute') then raise exception 'anon can guess'; end if;
+  if has_table_privilege('authenticated', 'public.study_room_pin_asks', 'select') then raise exception 'tries readable'; end if;
+  if has_function_privilege('anon', 'public.study_room_pin_try(text)', 'execute') then raise exception 'anon can guess'; end if;
+  if has_function_privilege('authenticated', 'public.study_room_by_pin(text)', 'execute') then raise exception 'old guessing still open'; end if;
   if has_function_privilege('authenticated', 'public.study_room_photo(uuid)', 'execute') then raise exception 'photo of anyone'; end if;
 end;
 $$;
@@ -32,7 +41,7 @@ begin
   sai := lpad(((p::integer + 1) % 1000000)::text, 6, '0');
 
   perform pg_temp.la(2);
-  r := public.study_room_by_pin(p);
+  r := pg_temp.nhap(p);
   if r ->> 'status' <> 'ok' or public.study_room_join(r ->> 'code', 'Bình') <> 'ok' then raise exception 'join by pin %', r; end if;
   s := public.study_room_state();
   if (select m ->> 'photo' from jsonb_array_elements(s -> 'members') m where m ->> 'name' = 'An') <> 'https://lh3.googleusercontent.com/a/an=s96-c' then raise exception 'photo %', s; end if;
@@ -66,20 +75,61 @@ begin
   perform pg_temp.la(3);
   sai := lpad(((p2::integer + 1) % 1000000)::text, 6, '0');
   for i in 1..10 loop
-    if public.study_room_by_pin(sai) ->> 'status' <> 'broken' then raise exception 'wrong pin %', i; end if;
+    if pg_temp.nhap(sai) ->> 'status' <> 'broken' then raise exception 'wrong pin %', i; end if;
   end loop;
-  if public.study_room_by_pin(p2) ->> 'status' <> 'wait' then raise exception 'no limit on guessing'; end if;
+  if pg_temp.nhap(p2) ->> 'status' <> 'wait' then raise exception 'no limit on guessing'; end if;
+  if pg_get_function_result('public.study_room_pin_try(text)'::regprocedure) <> 'void' then raise exception 'first call must say nothing'; end if;
 end;
 $$;
 
 reset role;
-update public.study_room_pin_tries set since = now() - interval '11 minutes';
+update public.study_room_pin_asks set since = now() - interval '11 minutes';
 set local role authenticated;
 do $$
 begin
   perform pg_temp.la(1);
   perform pg_temp.la(3);
-  if public.study_room_by_pin('x') ->> 'status' <> 'broken' then raise exception 'limit never ends'; end if;
+  if pg_temp.nhap('x') ->> 'status' <> 'broken' then raise exception 'limit never ends'; end if;
+end;
+$$;
+
+-- làm hỏng câu đọc kết quả thì lần nhập vẫn bị đếm
+do $$
+declare d integer; s integer;
+begin
+  perform pg_temp.la(3);
+  perform public.study_room_pin_try('x');
+  begin
+    s := (public.study_room_pin_found() ->> 'status')::integer;
+    raise exception 'cast must fail';
+  exception when invalid_text_representation then null;
+  end;
+end;
+$$;
+reset role;
+do $$
+begin
+  if (select tries from public.study_room_pin_asks where user_id = '64000000-0000-0000-0000-000000000003') <> 2 then raise exception 'failed read was not counted'; end if;
+end;
+$$;
+
+-- hết 30 lần trong ngày, hay cả app hết 3000 lần, thì cũng phải đợi
+update public.study_room_pin_asks set since = now() - interval '11 minutes', day_tries = 30;
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.la(3);
+  if pg_temp.nhap('x') ->> 'status' <> 'wait' then raise exception 'no daily limit'; end if;
+end;
+$$;
+reset role;
+update public.study_room_pin_asks set day_tries = 0;
+update public.study_room_pin_days set tries = 3000;
+set local role authenticated;
+do $$
+begin
+  perform pg_temp.la(3);
+  if pg_temp.nhap('x') ->> 'status' <> 'wait' then raise exception 'no app-wide limit'; end if;
 end;
 $$;
 

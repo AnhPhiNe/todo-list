@@ -55,6 +55,7 @@ def auth_app(monkeypatch):
     main.pending_threads.clear()
     main.thread_owners.clear()
     yield main.app
+    main.limiter.reset()
     main.app.state.graph = prev_graph
     main.pending_threads.clear()
     main.thread_owners.clear()
@@ -391,13 +392,17 @@ async def test_account_delete_reports_failure(auth_app, monkeypatch):
 
 async def test_account_delete_is_rate_limited(auth_app, monkeypatch):
     async def fake_verify(_token, _settings):
-        return None
+        return VerifiedUser(user_id="u-rl")
+
+    async def fake_delete(_uid, _settings):
+        return False
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "delete_account", fake_delete)
     transport = httpx.ASGITransport(app=auth_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         codes = [(await client.post("/agent/account/delete", headers={"Authorization": "Bearer x"})).status_code for _ in range(4)]
-    assert codes == [401, 401, 401, 429]
+    assert codes == [503, 503, 503, 429]
 
 
 async def test_account_delete_unavailable_without_auth():
@@ -655,9 +660,13 @@ async def test_local_quota_includes_paid_credits(monkeypatch):
 
 async def test_rate_limit_returns_vietnamese_429_with_code(auth_app, monkeypatch):
     async def fake_verify(_token, _settings):
-        return None
+        return VerifiedUser(user_id="u-rl")
+
+    async def fake_delete(_uid, _settings):
+        return False
 
     monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "delete_account", fake_delete)
     transport = httpx.ASGITransport(app=auth_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         for _ in range(3):
@@ -667,7 +676,11 @@ async def test_rate_limit_returns_vietnamese_429_with_code(auth_app, monkeypatch
     assert limited.json() == {"error": "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.", "code": "rate_limited"}
 
 
-async def test_resume_rejects_payload_over_32kb(auth_app):
+async def test_resume_rejects_payload_over_32kb(auth_app, monkeypatch):
+    async def fake_verify(_token, _settings):
+        return VerifiedUser(user_id="u-big")
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
     oversized = json.dumps({"thread_id": "t-big", "decisions": [], "pad": "x" * (main.RESUME_BODY_LIMIT_BYTES + 100)})
     transport = httpx.ASGITransport(app=auth_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
@@ -712,3 +725,38 @@ async def test_extension_reuses_step_id_after_lost_response(monkeypatch):
         assert await supabase_auth.extend_turn(ticket, 123, settings)
         assert await supabase_auth.extend_turn(ticket, 123, settings)
     assert attempts[0] == attempts[1] != attempts[2]
+
+
+async def test_made_up_tokens_share_one_limit_per_ip(auth_app, monkeypatch):
+    asked: list[str] = []
+
+    async def fake_verify(token, _settings):
+        asked.append(token)
+        return None
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=auth_app), base_url="http://test") as client:
+        # thân sai cỡ, sai kiểu vẫn phải dừng ở bước đăng nhập, trước khi đọc thân
+        codes = [
+            (await client.post("/agent/chat", content=b"x" * 1000, headers={"Authorization": f"Bearer bia-{i}"})).status_code
+            for i in range(100)
+        ]
+    assert codes == [401] * 60 + [429] * 40
+    assert len(asked) == 60
+
+
+async def test_known_user_is_not_blocked_by_bad_tokens_on_same_ip(auth_app, monkeypatch):
+    async def fake_verify(token, _settings):
+        return main.VerifiedUser("u1") if token == "that" else None
+
+    async def fake_quota(_uid, _settings):
+        return main.QuotaInfo("free", 0, 0, 3)
+
+    monkeypatch.setattr(main, "verify_user_token", fake_verify)
+    monkeypatch.setattr(main, "token_is_known", lambda token: token == "that")
+    monkeypatch.setattr(main, "get_user_quota", fake_quota)
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=auth_app), base_url="http://test") as client:
+        for i in range(70):
+            await client.get("/agent/quota", headers={"Authorization": f"Bearer bia-{i}"})
+        ok = await client.get("/agent/quota", headers={"Authorization": "Bearer that"})
+    assert ok.status_code == 200

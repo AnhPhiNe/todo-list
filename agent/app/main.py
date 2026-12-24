@@ -25,6 +25,7 @@ from fastapi.responses import JSONResponse, Response
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.types import Command
 from langsmith import tracing_context
+from limits import parse
 from slowapi import Limiter
 from slowapi.errors import RateLimitExceeded
 from slowapi.util import get_remote_address
@@ -61,6 +62,7 @@ from .supabase_auth import (
     hash_identifier,
     reserve_turn,
     settle_turn,
+    token_is_known,
     verify_user_token,
 )
 from .telemetry import estimate_cost_usd, record_event
@@ -87,6 +89,8 @@ def _rate_limit_key(request: Request) -> str:
 
 settings = get_settings()
 limiter = Limiter(key_func=_rate_limit_key)
+# Mỗi token có hạn mức riêng nên đổi token bịa liên tục là lách được: các lần token sai đếm chung theo IP.
+BAD_TOKENS_PER_IP = parse("60/minute")
 
 
 @asynccontextmanager
@@ -149,17 +153,39 @@ class ChatBodyLimit:
             await resp(scope, receive, send)
 
 
+class AuthBeforeBody:
+    """Kiểm token trước khi đọc thân yêu cầu, để token bịa không bắt máy chủ đọc và kiểm tới 600 KB dữ liệu.
+
+    Hàm xử lý vẫn tự kiểm lại để lấy mã người dùng; lần đó lấy từ cache nên không hỏi Supabase thêm.
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] == "http" and scope["method"] == "POST" and scope["path"].startswith("/agent/") and settings.auth_enabled:
+            checked = await _authenticated_user(Request(scope))
+            if isinstance(checked, JSONResponse):
+                await checked(scope, receive, send)
+                return
+        await self.app(scope, receive, send)
+
+
 def docs_kwargs(beta: bool) -> dict[str, None]:
     """Beta công khai: tắt /docs, /redoc, /openapi.json. Local/dev giữ nguyên để phát triển."""
     return {"docs_url": None, "redoc_url": None, "openapi_url": None} if beta else {}
 
 
+RATE_LIMITED_MESSAGE = "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé."
+
+
 async def _rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
-    return JSONResponse({"error": "Bạn hỏi hơi nhanh, chờ một phút rồi hỏi tiếp nhé.", "code": "rate_limited"}, status_code=429)
+    return JSONResponse({"error": RATE_LIMITED_MESSAGE, "code": "rate_limited"}, status_code=429)
 
 
 app = FastAPI(title="Trợ lý Nhịp", version="0.1.0", lifespan=lifespan, **docs_kwargs(settings.beta))
 app.add_middleware(ChatBodyLimit)
+app.add_middleware(AuthBeforeBody)
 app.state.limiter = limiter
 app.add_exception_handler(RateLimitExceeded, _rate_limit_handler)  # type: ignore[arg-type]
 app.add_middleware(
@@ -266,11 +292,18 @@ async def _authenticated_user(request: Request) -> VerifiedUser | JSONResponse:
     # proxy của nơi chạy có thể tự thêm header CORS sau khi app trả lời, nên chặn nguồn lạ ngay tại đây
     if settings.beta and origin is not None and origin not in settings.origins:
         return JSONResponse({"error": "Địa chỉ này chưa được phép dùng Trợ lý Nhịp.", "code": "origin_not_allowed"}, status_code=403)
+    token = _bearer_token(request) or ""
+    ip = get_remote_address(request) or "unknown"
+    # người đã được xác thực thì không bị vạ lây khi ai đó cùng mạng gửi token bịa
+    if token and not token_is_known(token) and not limiter.limiter.test(BAD_TOKENS_PER_IP, "bad-token", ip):
+        return JSONResponse({"error": RATE_LIMITED_MESSAGE, "code": "rate_limited"}, status_code=429)
     try:
-        user = await verify_user_token(_bearer_token(request) or "", settings)
+        user = await verify_user_token(token, settings)
     except AuthUnavailable:
         return JSONResponse({"error": "Chưa kết nối được dịch vụ đăng nhập.", "code": "auth_unavailable"}, status_code=503)
     if not user:
+        if token:
+            limiter.limiter.hit(BAD_TOKENS_PER_IP, "bad-token", ip)
         return JSONResponse({"error": "Hãy đăng nhập bằng Google để dùng Trợ lý Nhịp.", "code": "auth_required"}, status_code=401)
     return user
 

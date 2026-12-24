@@ -54,7 +54,7 @@ begin
   -- hôm qua trở về trước cho chắc đã qua; 9 phút không tính, 2 phiên 6 giờ chỉ tính 10 giờ
   r := public.leaderboard_sync(jsonb_build_array(
     pg_temp.phien('faaaaaa1', 1, 1, 360), pg_temp.phien('faaaaaa2', 1, 8, 360), pg_temp.phien('faaaaaa3', 2, 1, 9),
-    pg_temp.phien('faaaaaa4', 3, 1, 25), pg_temp.phien('faaaaaa5', 1, 2, 30), pg_temp.phien('faaaaaa6', 40, 2, 30),
+    pg_temp.phien('faaaaaa4', 2, 3, 25), pg_temp.phien('faaaaaa5', 1, 2, 30), pg_temp.phien('faaaaaa6', 4, 2, 30),
     '{"id":"faaaaaa7","from":"hỏng","to":"x","minutes":3}'::jsonb), '{}', 3);
   if r <> '{"faaaaaa1":"saved","faaaaaa2":"saved","faaaaaa3":"saved","faaaaaa4":"saved","faaaaaa5":"overlap","faaaaaa6":"too_late","faaaaaa7":"invalid"}'::jsonb then raise exception 'sync %', r; end if;
   s := public.leaderboard_state('steady');

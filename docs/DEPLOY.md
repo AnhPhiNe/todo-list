@@ -99,7 +99,8 @@ Tắt mặc định. Bật bằng ba biến môi trường thật của Space �
   - `daily_cap_micros`: trần theo ngày Việt Nam, mặc định `2000000` = 2 USD. Đổi số này thì đổi cả `BETA_DAILY_CAP_MICROS` của Space.
   - `total_cap_micros`: từ migration `20261221090000_free_daily_turns.sql` là **trần theo tháng** (giờ Việt Nam) của lượt miễn phí, đặt `30000000` = 30 USD; trước đó là trần cả đợt beta 20 USD.
   - `free_daily_turns`: số lượt Trợ lý miễn phí mỗi ngày cho mỗi tài khoản, mặc định `3` (khớp `FREE_DAILY_TURNS` của backend và của app).
-  - `new_trial_accounts_per_day`: số tài khoản mới được nhận lượt dùng thử mỗi ngày, mặc định `60`. Người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
+  - `new_trial_accounts_per_day`: số tài khoản mới được dùng Trợ lý mỗi ngày. Từ migration `20261224230000_truoc_public.sql` đặt `1000000`, tức không giới hạn (trước đó 60). Đặt số nhỏ thì người đến sau vẫn dùng app bình thường; Trợ lý báo `trial_full`.
+  - Migration này phải áp ngay trước khi đưa web mới lên: nó khóa hàm `study_room_by_pin` cũ, nên web cũ không nhập được mã phòng (link mời vẫn dùng được).
   - `paid_daily_cap_micros`: trần riêng theo ngày cho lượt trả phí, mặc định `10000000` = 10 USD. Lượt trả phí không tính vào `daily_cap_micros` và `total_cap_micros`. Chạm trần này thì Trợ lý báo `paid_daily_budget` và không trừ lượt.
   - `enabled`: công tắc AI (áp cho mọi lượt, kể cả lượt trả phí). Tắt thì lượt mới bị từ chối và lượt đang chạy dừng ở bước kế tiếp.
 - **Xem chi phí:** view `beta_ai_daily_cost` (chỉ service role/quản trị đọc được) có số lượt, lượt đang mở, lượt hoàn, `spent_micros`/`spent_usd`, số bước model và token vào/đệm/ra theo ngày. Hai cột `paid_turns`, `paid_spent_micros` là phần của lượt trả phí. Sau 2–3 ngày đầu, đo lại và chỉnh trần.

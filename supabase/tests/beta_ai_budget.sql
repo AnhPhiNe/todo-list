@@ -2,6 +2,11 @@
 -- Trần được đặt tương đối với chi tiêu sẵn có trong DB nên các ca không phụ thuộc dữ liệu cũ.
 begin;
 
+-- Tệp này thử kho lượt cũ (lượt thử trọn đời, lượt mua). Trong giao dịch này tắt lượt miễn phí mỗi ngày và đặt lại
+-- 5 lượt thử cho tài khoản mới; lượt ngày có tệp thử riêng là free_daily_turns.sql.
+alter table public.profiles alter column ai_credits set default 5;
+update public.beta_ai_switch set free_daily_turns = 0;
+
 do $$
 declare
   a uuid := '10000000-0000-0000-0000-000000000001';
@@ -24,7 +29,7 @@ begin
      or (select new_trial_accounts_per_day from public.beta_ai_switch) is null then
     raise exception 'budget config columns';
   end if;
-  if has_function_privilege('authenticated', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer)', 'execute')
+  if has_function_privilege('authenticated', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer,integer)', 'execute')
      or has_function_privilege('authenticated', 'public.extend_beta_ai_turn(uuid,uuid,uuid,bigint)', 'execute')
      or has_function_privilege('anon', 'public.extend_beta_ai_turn(uuid,uuid,uuid,bigint)', 'execute')
      or has_function_privilege('authenticated', 'public.settle_beta_ai_turn(uuid,uuid,uuid,bigint,boolean,integer,bigint,bigint,bigint)', 'execute')
@@ -158,12 +163,12 @@ begin
   if v_result->>'reason' is distinct from 'ai_paused' then raise exception 'extend kill switch %', v_result; end if;
   update public.beta_ai_switch set enabled = true;
 
-  -- Đã gọi model thì không hoàn lượt, dù backend xin hoàn.
+  -- Đã gọi model mà lỗi phía máy chủ: hoàn lượt (tối đa 2 lần mỗi ngày), chi phí và token vẫn ghi đủ.
   v_result := public.settle_beta_ai_turn(c, req_c, lease_c, 12345, true, 2, 30000, 27000, 900);
-  if v_result->>'used' is distinct from '1' then raise exception 'refunded after model calls %', v_result; end if;
+  if v_result->>'used' is distinct from '0' then raise exception 'server fault not refunded %', v_result; end if;
   if not exists (
     select 1 from public.beta_ai_turns
-    where user_id = c and request_id = req_c and used_micros = 12345 and not refunded
+    where user_id = c and request_id = req_c and used_micros = 12345 and refunded
       and model_calls = 2 and input_tokens = 30000 and cached_tokens = 27000 and output_tokens = 900
   ) then raise exception 'settle did not record tokens'; end if;
 

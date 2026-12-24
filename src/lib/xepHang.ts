@@ -166,19 +166,23 @@ export interface PhienGui {
 }
 /** Số ngày bảng Đều đặn xét, cũng là số ngày gửi lùi lúc mới tham gia. */
 const NGAY_GUI = 28;
+/** Máy chủ chỉ nhận phiên mới kết thúc trong 3 ngày qua, để không ai gửi một lần cả tháng giờ học bịa. */
+const NGAY_NHAN = 3;
 const GUI_MOT_LAN = 200;
 
 /**
- * Phiên cần gửi lên bảng: phiên thật trong 28 ngày mà máy chủ chưa có, hoặc vừa bớt giờ.
+ * Phiên cần gửi lên bảng: phiên thật trong 3 ngày qua mà máy chủ chưa có, hoặc phiên đã gửi trong 28 ngày vừa bớt giờ.
  * `daGui` là {mã phiên: số phút đã gửi}. Chỉ có giờ và số phút, không có tên việc.
  */
 export function phienCanGui(focus: readonly FocusSession[], daGui: Readonly<Record<string, number>>, today: IsoDate): { gui: PhienGui[]; bo: string[] } {
   const tu = addDays(today, 1 - NGAY_GUI);
+  const nhanTu = addDays(today, -NGAY_NHAN);
   const gui: PhienGui[] = [];
   const con = new Set<string>();
   for (const f of focus) {
     con.add(f.id);
     if (SAMPLE_FOCUS_ID.test(f.id) || f.date < tu || f.date > today) continue;
+    if (daGui[f.id] === undefined && f.date < nhanTu) continue;
     if (daGui[f.id] === f.minutes || (daGui[f.id] === undefined && f.minutes < PHIEN_TOI_THIEU)) continue;
     const phut = Math.min(600, f.minutes);
     const [y, m, d] = f.date.split('-').map(Number);

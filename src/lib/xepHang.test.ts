@@ -27,7 +27,7 @@ describe('bảng xếp hạng', () => {
   });
 
   it('chỉ gửi giờ và số phút của phiên thật còn thiếu', () => {
-    const focus = [f('fh1-0', '2026-12-22', 50), f('fmau1abc', '2026-12-22', 25), f('fngan1ab', '2026-12-22', 9), f('fcu11111', '2026-11-20', 25), f('fgui1111', '2026-12-21', 25), f('fbot1111', '2026-12-21', 9, 600)];
+    const focus = [f('fh1-0', '2026-12-22', 50), f('fmau1abc', '2026-12-22', 25), f('fngan1ab', '2026-12-22', 9), f('fcu11111', '2026-11-20', 25), f('fcu22222', '2026-12-19', 25), f('fgui1111', '2026-12-21', 25), f('fbot1111', '2026-12-10', 9, 600)];
     const { gui, bo } = phienCanGui(focus, { fgui1111: 25, fbot1111: 30, fhoantac: 25 }, '2026-12-23');
     expect(gui.map((p) => [p.id, p.minutes])).toEqual([['fmau1abc', 25], ['fbot1111', 9]]);
     expect(JSON.stringify(gui)).not.toContain('Bí mật');

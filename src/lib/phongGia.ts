@@ -40,6 +40,7 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
   const pin = () => String(Math.floor(Math.random() * 1e6)).padStart(6, '0');
   let maSo = '482915';
   let hienAnh = true;
+  let maNhap = '';
   const m = {
     mang: true,
     /** một người lạ vừa cổ vũ mình */
@@ -98,8 +99,11 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
         case 'set_photo_shown':
           hienAnh = t.p_shown === true;
           return ok('ok');
-        case 'study_room_by_pin':
-          return ok(t.p_pin === '000000' ? { status: 'wait' } : t.p_pin === '111111' ? { status: 'broken' } : { status: 'ok', code: 'abcdef123456' });
+        case 'study_room_pin_try':
+          maNhap = String(t.p_pin);
+          return ok(null);
+        case 'study_room_pin_found':
+          return ok(maNhap === '000000' ? { status: 'wait' } : maNhap === '111111' ? { status: 'broken' } : { status: 'ok', code: 'abcdef123456' });
         case 'study_room_peek': {
           const c = String(t.p_code);
           if (phong?.code === c) return ok({ status: 'member', name: phong.name });

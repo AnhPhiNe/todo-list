@@ -3,7 +3,7 @@ import { banDangHoc, chuDau, chuTrangThai, dangHoc, docPhong, gioCuaToi, keTen, 
 import { pauseRun, startRun } from '../lib/focus';
 import { phongGia } from '../lib/phongGia';
 import { saveRun } from './focus';
-import { coVu, datMayPhong, guiTrangThai, layLinkCho, moiRa, nghePhong, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, usePhong, vaoPhong, xemLink } from './phong';
+import { coVu, datMayPhong, guiTrangThai, layLinkCho, moiRa, nghePhong, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, timMa, usePhong, vaoPhong, xemLink } from './phong';
 
 const MA = '0123456789ab';
 const phien = (minutes = 25, title = 'Ôn chương 3 bí mật') => startRun({ phase: 'work', minutes, title, labelId: 'canhan', work: minutes, brk: 5 }, Date.now());
@@ -180,4 +180,20 @@ describe('phòng học', () => {
     nhoLinkCho(MA);
     expect(layLinkCho(Date.now() + 2 * 3600_000)).toBeNull();
   });
+});
+
+it('nhập mã phòng: máy chủ đếm xong mới hỏi kết quả, không đếm được thì không hỏi', async () => {
+  const goi: string[] = [];
+  let loi: { code?: string } | null = null;
+  const m = phongGia(2);
+  vi.spyOn(m, 'goi').mockImplementation(async (ham) => {
+    goi.push(ham);
+    return ham === 'study_room_pin_try' ? { data: null, error: loi } : { data: { status: 'ok', code: 'abc' }, error: null };
+  });
+  datMayPhong(m);
+  expect(await timMa('123456')).toEqual({ status: 'ok', code: 'abc' });
+  loi = {};
+  expect((await timMa('123456')).status).toBe('loi');
+  expect(goi).toEqual(['study_room_pin_try', 'study_room_pin_found', 'study_room_pin_try']);
+  datMayPhong(null);
 });

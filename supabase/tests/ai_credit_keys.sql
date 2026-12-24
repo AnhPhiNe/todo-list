@@ -2,6 +2,11 @@
 -- Hoàn tác toàn bộ dữ liệu mẫu ở cuối. Trần được đặt tương đối với chi tiêu sẵn có nên không phụ thuộc dữ liệu cũ.
 begin;
 
+-- Tệp này thử kho lượt cũ (lượt thử trọn đời, lượt mua). Trong giao dịch này tắt lượt miễn phí mỗi ngày và đặt lại
+-- 5 lượt thử cho tài khoản mới; lượt ngày có tệp thử riêng là free_daily_turns.sql.
+alter table public.profiles alter column ai_credits set default 5;
+update public.beta_ai_switch set free_daily_turns = 0;
+
 -- 1. Quyền, mặc định và tạo mã (chạy với quyền chủ DB như SQL Editor).
 do $$
 declare
@@ -20,11 +25,10 @@ begin
   end if;
   -- Mặc định bigint hiện dạng '10000000'::bigint nên chỉ so phần số.
   if (select regexp_replace(column_default, '[^0-9]', '', 'g') from information_schema.columns
-      where table_schema = 'public' and table_name = 'beta_ai_switch' and column_name = 'new_trial_accounts_per_day') <> '60'
+      where table_schema = 'public' and table_name = 'beta_ai_switch' and column_name = 'new_trial_accounts_per_day') <> '1000000'
      or (select regexp_replace(column_default, '[^0-9]', '', 'g') from information_schema.columns
       where table_schema = 'public' and table_name = 'beta_ai_switch' and column_name = 'paid_daily_cap_micros') <> '10000000'
-     or (select regexp_replace(column_default, '[^0-9]', '', 'g') from information_schema.columns
-      where table_schema = 'public' and table_name = 'profiles' and column_name = 'ai_credits') <> '5' then
+     then
     raise exception 'switch defaults';
   end if;
 

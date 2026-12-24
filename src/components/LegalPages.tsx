@@ -117,7 +117,7 @@ export function PrivacyPolicyPage() {
             <b>Hạng và sao</b> được tính ngay trên máy từ số phút bạn đã tập trung. Chỉ mình bạn thấy, trừ khi bạn vào phòng học hoặc tham gia bảng xếp hạng. Khi đăng nhập, hạng cao nhất và lựa chọn ẩn hạng được lưu cùng phần Cài đặt. Thẻ khoe hạng chỉ rời khỏi máy khi bạn tự lưu hoặc chia sẻ.
           </p>
           <p>
-            <b>Khi tham gia bảng</b>, Nhịp gửi thời điểm và số phút các phiên tập trung trong 4 tuần gần đây và các phiên về sau. Người dùng đã đăng nhập thấy tên bạn đặt cho bảng, ảnh đại diện Google của bạn, khung hạng (nếu bạn không ẩn), thứ hạng và điểm. Không ai thấy tên việc hay email của bạn. Không muốn hiện ảnh thì tắt trong Cài đặt.
+            <b>Khi tham gia bảng</b>, Nhịp gửi thời điểm và số phút các phiên tập trung trong 3 ngày gần đây và các phiên về sau. Người dùng đã đăng nhập thấy tên bạn đặt cho bảng, ảnh đại diện Google của bạn, khung hạng (nếu bạn không ẩn), thứ hạng và điểm. Không ai thấy tên việc hay email của bạn. Không muốn hiện ảnh thì tắt trong Cài đặt.
           </p>
           <p>
             Khi bạn báo một tên, Nhịp lưu tài khoản đã báo để tránh báo trùng và không cho người bị báo biết là ai. Rời bảng hoặc xóa tài khoản là tên và các phiên đã gửi bị xóa ngay.

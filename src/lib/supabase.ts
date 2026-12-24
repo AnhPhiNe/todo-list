@@ -13,9 +13,10 @@ export const supabase: SupabaseClient | null = isSupabaseConfigured
       auth: {
         persistSession: true,
         autoRefreshToken: true,
-        // app Android: Google trả mã về qua link mở app (xem AppMay), mã chỉ đổi được phiên trên chính máy đã xin
+        // Google trả mã, mã chỉ đổi được phiên trên chính máy đã xin: link người khác soạn sẵn không đổi được tài khoản.
+        // App Android nhận mã qua link mở app (xem AppMay).
+        flowType: 'pkce',
         detectSessionInUrl: !laApp(),
-        ...(laApp() ? { flowType: 'pkce' as const } : {}),
       },
     })
   : null;

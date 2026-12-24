@@ -202,7 +202,7 @@ function TaoPhong({ onVe, onLui }: { onVe: () => void; onLui?: () => void }) {
 
 const LOI_MA: Record<string, string> = {
   broken: 'Không có phòng nào dùng mã này. Bạn xem lại 6 số nhé.',
-  wait: 'Bạn nhập sai nhiều lần rồi. Đợi 10 phút rồi thử lại nhé.',
+  wait: 'Bạn nhập sai nhiều lần rồi. Đợi 10 phút rồi thử lại, hoặc mở link mời nhé.',
   chuaMo: 'Chưa nhập mã được lúc này. Bạn mở link mời nhé.',
 };
 /** Gõ mã 6 số để vào phòng; đủ 6 số là tự tìm, dán cả "482 915" cũng được. */

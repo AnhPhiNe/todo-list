@@ -161,7 +161,10 @@ export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_roo
 
 /** Mã 6 số thành mã trong link. `broken`: không có phòng này; `wait`: nhập sai nhiều quá, phải đợi. */
 export async function timMa(pin: string): Promise<{ status: 'ok' | 'broken' | 'wait' | 'loi' | 'chuaMo'; code: string }> {
-  const { data, loi } = await goi('study_room_by_pin', { p_pin: pin });
+  // hai lần gọi: lần đầu máy chủ chỉ đếm, lần sau mới trả lời, để không ai dò mã mà tránh được bộ đếm
+  const nhap = await goi('study_room_pin_try', { p_pin: pin });
+  if (nhap.loi) return { status: nhap.loi, code: '' };
+  const { data, loi } = await goi('study_room_pin_found');
   const o = (data ?? {}) as Record<string, unknown>;
   return { status: loi ?? (o.status === 'ok' || o.status === 'wait' ? o.status : 'broken'), code: String(o.code ?? '') };
 }

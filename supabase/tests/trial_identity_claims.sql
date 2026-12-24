@@ -4,9 +4,31 @@
 -- Trần được đặt tương đối với chi tiêu và số suất sẵn có nên không phụ thuộc dữ liệu cũ.
 begin;
 
--- Các số trong tệp này viết theo mặc định 5 lượt thử cũ. Mặc định hiện là 3 (20261206130000_trial_credits_3.sql);
--- đặt lại 5 trong giao dịch này (bị rollback ở cuối) để giữ nguyên các kiểm tra.
+-- Các số trong tệp này viết theo mặc định 5 lượt thử cũ. Nay là 0, thay bằng lượt miễn phí mỗi ngày (thử ở free_daily_turns.sql);
+-- tắt lượt ngày và đặt lại 5 trong giao dịch này (bị rollback ở cuối) để giữ nguyên các kiểm tra.
 alter table public.profiles alter column ai_credits set default 5;
+update public.beta_ai_switch set free_daily_turns = 0;
+
+-- Góp ý không còn tặng lượt từ 20261208090000, nhưng tài khoản cũ vẫn mang lượt tặng. Trigger này (chỉ trong giao dịch
+-- thử) tặng như trước, để vẫn kiểm được là xóa rồi tạo lại không mất và không nhân đôi lượt tặng đó.
+create function public.thu_tang_gop_y() returns trigger
+language plpgsql security definer set search_path = ''
+as $$
+declare
+  v_claimed date;
+begin
+  if char_length(trim(new.message)) >= 20 then
+    perform public.trial_identity_apply(new.user_id, false);
+    update public.profiles set ai_credits = ai_credits + 3, feedback_bonus_granted = true
+     where user_id = new.user_id and not feedback_bonus_granted returning trial_claimed_on into v_claimed;
+    if found then
+      perform public.trial_identity_register(new.user_id, v_claimed);
+    end if;
+  end if;
+  return null;
+end;
+$$;
+create trigger thu_tang_gop_y after insert on public.feedback for each row execute function public.thu_tang_gop_y();
 
 -- Đăng nhập Google lần đầu. p_meta = false mô phỏng trường hợp xấu nhất: lúc trigger chạy chưa có provider và email
 -- chưa xác nhận, nên chỉ nhận diện được ở lượt thử đầu tiên hoặc lần gửi góp ý đầu tiên.
@@ -88,13 +110,13 @@ begin
   end loop;
   if has_function_privilege('anon', 'public.prepare_account_deletion(uuid)', 'execute')
      or has_function_privilege('authenticated', 'public.prepare_account_deletion(uuid)', 'execute')
-     or has_function_privilege('anon', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer)', 'execute')
-     or has_function_privilege('authenticated', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer)', 'execute')
+     or has_function_privilege('anon', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer,integer)', 'execute')
+     or has_function_privilege('authenticated', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer,integer)', 'execute')
      or has_function_privilege('anon', 'public.submit_beta_feedback(text,smallint,text,text,text,text)', 'execute') then
     raise exception 'unexpected grant';
   end if;
   if not has_function_privilege('service_role', 'public.prepare_account_deletion(uuid)', 'execute')
-     or not has_function_privilege('service_role', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer)', 'execute')
+     or not has_function_privilege('service_role', 'public.reserve_beta_ai_turn(uuid,uuid,uuid,text,text,bigint,integer,integer,integer)', 'execute')
      or not has_function_privilege('authenticated', 'public.submit_beta_feedback(text,smallint,text,text,text,text)', 'execute') then
     raise exception 'missing grant';
   end if;
