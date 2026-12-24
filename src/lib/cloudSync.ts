@@ -21,6 +21,8 @@ interface AccountSync {
   timer: ReturnType<typeof setTimeout> | null;
   running: boolean;
   refreshRequested: boolean;
+  /** phiên bản mới nhất máy chủ đã báo qua kênh trực tiếp */
+  announced: number | null;
 }
 
 let initialized = false;
@@ -78,6 +80,71 @@ export function hasContent(data: AppData) {
   );
 }
 
+const versionOf = (row: { version?: unknown } | null | undefined): number | null => {
+  const version = Number(row?.version);
+  return Number.isSafeInteger(version) && version >= 1 ? version : null;
+};
+
+/** Ghi thành công: nhận phiên bản mới, giữ lại những gì vừa sửa thêm trong lúc ghi để gửi tiếp. */
+function finishWrite(account: AccountSync, sent: AppData, stored: AppData, readVersion: number, written: number) {
+  const pending = useStore.getState().data !== sent;
+  useCloudReview.setState({ review: null });
+  if (!pending && stored !== sent) applyRemote(stored, written);
+  else if (pending && stored !== sent) {
+    // Dữ liệu vừa sửa tiếp bắt nguồn từ bản tại thời điểm bắt đầu ghi.
+    useStore.setState({ cloudVersion: readVersion, cloudPending: true, cloudBase: sent });
+  } else {
+    useStore.setState({ cloudVersion: written, cloudPending: pending, cloudBase: pending ? stored : null });
+  }
+  if (pending) scheduleSync(account);
+  else useAuth.getState().setSyncState('synced');
+}
+
+function throwWriteError(error: { code?: string } | null) {
+  if (!error) return;
+  if (error.code === '23514') {
+    useStore.getState().say('Dữ liệu đồng bộ vượt giới hạn 2 MB. Hãy tải bản sao lưu và dọn bớt việc cũ đã xong nhé.');
+  }
+  throw error;
+}
+
+/** Version là điều kiện UPDATE của PostgreSQL: máy khác đã ghi trước thì không hàng nào khớp và không có gì bị đè. */
+const updateState = (userId: string, data: AppData, version: number) =>
+  supabase!
+    .from('user_states')
+    .update({ data, version: version + 1, updated_at: new Date().toISOString() })
+    .eq('user_id', userId)
+    .eq('version', version)
+    .select('version')
+    .maybeSingle();
+
+/**
+ * Đường thường ngày, không tải lại dữ liệu: máy đang giữ bản ở cloudVersion nên chỉ cần hỏi phiên bản, hoặc ghi thẳng với
+ * điều kiện phiên bản chưa đổi. Trả về false khi máy chủ đã có bản khác: lúc đó mới phải tải cả dữ liệu về ghép.
+ */
+async function syncKnownVersion(account: AccountSync): Promise<boolean> {
+  const known = useStore.getState().cloudVersion;
+  if (known === null || known < 1 || (account.announced ?? 0) > known || useCloudReview.getState().review) return false;
+  if (!useStore.getState().cloudPending) {
+    const { data: row, error } = await supabase!.from('user_states').select('version').eq('user_id', account.userId).maybeSingle();
+    if (account !== active) return true;
+    if (error) throw error;
+    if (versionOf(row) !== known) return false;
+    // sửa đúng lúc đang hỏi thì ghi luôn ở dưới
+    if (!useStore.getState().cloudPending) {
+      useAuth.getState().setSyncState('synced');
+      return true;
+    }
+  }
+  const sent = useStore.getState().data;
+  const write = await updateState(account.userId, sent, known);
+  if (account !== active) return true;
+  throwWriteError(write.error);
+  if (!write.data) return false;
+  finishWrite(account, sent, sent, known, versionOf(write.data) ?? known + 1);
+  return true;
+}
+
 /**
  * discard: bỏ bản trên máy (đúng bản này) để nạp bản đồng bộ.
  * keepLocal: ngược lại, ghi đè bản đồng bộ bằng bản trên máy dù đã lệch phiên bản.
@@ -97,6 +164,8 @@ async function syncAccount(
   const setStatus = useAuth.getState().setSyncState;
   setStatus('syncing');
   try {
+    if (!discard && !keepLocal && !selection && (await syncKnownVersion(account))) return;
+    account.announced = null; // sắp tải bản mới nhất, tín hiệu cũ hết giá trị
     const { data: row, error } = await supabase
       .from('user_states')
       .select('data,version')
@@ -156,48 +225,27 @@ async function syncAccount(
       }
     }
 
-    const next = { data: nextData, version: version + 1, updated_at: new Date().toISOString() };
-    // Version là điều kiện UPDATE của PostgreSQL. Tạo lần đầu bằng INSERT để giữ bản do thiết bị khác vừa tạo.
-    const write =
+    // Tạo lần đầu bằng INSERT để giữ bản do thiết bị khác vừa tạo.
+    const write: { data?: unknown; error: { code?: string } | null } =
       version === 0
-        ? await supabase.from('user_states').insert({ user_id: account.userId, ...next })
-        : await supabase
-            .from('user_states')
-            .update(next)
-            .eq('user_id', account.userId)
-            .eq('version', version)
-            .select('version')
-            .maybeSingle();
+        ? await supabase.from('user_states').insert({ user_id: account.userId, data: nextData, version: 1, updated_at: new Date().toISOString() })
+        : await updateState(account.userId, nextData, version);
     if (account !== active) return;
     if (write.error?.code === '23505' || (!write.error && version > 0 && !write.data)) {
       setStatus('conflict');
       if (local.cloudBase && !keepLocal && !discard) account.refreshRequested = true;
       return;
     }
-    if ((write.error as { code?: string } | null)?.code === '23514') {
-      useStore.getState().say('Dữ liệu đồng bộ vượt giới hạn 2 MB. Hãy tải bản sao lưu và dọn bớt việc cũ đã xong nhé.');
-    }
-    if (write.error) throw write.error;
-
+    throwWriteError(write.error);
     // Máy chủ tự tăng phiên bản (trigger), nên lấy phiên bản nó trả về thay vì tự tính.
-    const returned = Number((write.data as { version?: unknown } | null | undefined)?.version);
-    const written = Number.isSafeInteger(returned) && returned >= 1 ? returned : next.version;
-    const pending = useStore.getState().data !== local.data;
-    useCloudReview.setState({ review: null });
-    if (!pending && nextData !== local.data) applyRemote(nextData, written);
-    else if (pending && nextData !== local.data) {
-      // Dữ liệu vừa sửa tiếp bắt nguồn từ bản tại thời điểm bắt đầu ghi.
-      useStore.setState({ cloudVersion: version, cloudPending: true, cloudBase: local.data });
-    } else {
-      useStore.setState({ cloudVersion: written, cloudPending: pending, cloudBase: pending ? nextData : null });
-    }
-    if (pending) scheduleSync(account);
-    else setStatus('synced');
+    finishWrite(account, local.data, nextData, version, versionOf(write.data as { version?: unknown } | null) ?? version + 1);
   } catch {
     if (account === active) setStatus('error');
   } finally {
     account.running = false;
-    if (account === active && account.refreshRequested) {
+    // tín hiệu đến trong lúc ghi thường là của chính lần ghi đó: chỉ đồng bộ tiếp khi máy chủ có bản mới hơn
+    const behind = (account.announced ?? 0) > (useStore.getState().cloudVersion ?? 0) && useAuth.getState().syncState === 'synced';
+    if (account === active && (account.refreshRequested || behind)) {
       account.refreshRequested = false;
       scheduleSync(account, 0);
     }
@@ -221,16 +269,25 @@ function setSession(session: Session | null) {
   if (signedOut) useStore.getState().say('Đã đăng xuất.');
   if (!supabase || !userId || active) return;
 
-  const account: AccountSync = { userId, channel: null, timer: null, running: false, refreshRequested: false };
+  const account: AccountSync = { userId, channel: null, timer: null, running: false, refreshRequested: false, announced: null };
   active = account;
   scheduleSync(account, 0);
   void auth.refreshProfile();
-  account.channel = supabase
-    .channel(`nhip-state-${userId}`)
-    .on('postgres_changes', { event: '*', schema: 'public', table: 'user_states', filter: `user_id=eq.${userId}` }, () => {
-      scheduleSync(account, 0);
-    })
-    .subscribe();
+  const channel = supabase.channel(`nhip-state:${userId}`, { config: { private: true } });
+  account.channel = channel;
+  // kênh riêng cần thẻ đăng nhập trước khi mở; tín hiệu chỉ mang số phiên bản, không kèm dữ liệu
+  void supabase.realtime.setAuth().then(() => {
+    if (account !== active) return;
+    channel
+      .on('broadcast', { event: 'doi' }, (message: { payload?: { version?: unknown } }) => {
+        const version = versionOf(message.payload);
+        if (account !== active || version === null || version === useStore.getState().cloudVersion) return;
+        account.announced = version;
+        if (!account.running) scheduleSync(account, 0);
+      })
+      // vừa nối lại thì hỏi phiên bản một lần, vì có thể đã lỡ tín hiệu
+      .subscribe((status) => status === 'SUBSCRIBED' && scheduleSync(account, 0));
+  });
 }
 
 export function retryCloudSync() {
