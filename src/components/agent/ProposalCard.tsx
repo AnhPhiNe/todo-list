@@ -5,9 +5,9 @@ import type { AgentOp } from '../../lib/agentClient';
 import { APPLIED_TOAST, canUndoProposal, decideProposal, reopenProposal, undoProposal } from '../../lib/agentActions';
 import { selectionConflict } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
-import { canEditTime, canShift, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
+import { canEditTime, canShift, chosenOf, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
 import { needsOf } from '../../lib/proposalLinks';
-import { fmtClock, fmtDuration, fmtEndClock } from '../../lib/time';
+import { fmtClock, fmtEndClock } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { MAX_MEMORIES } from '../../store/types';
@@ -16,8 +16,12 @@ import {
   SERIES_GROUP,
   STALE_NOTE,
   approveLabel,
-  conflictsOf,
+  cardHeading,
+  changedOf,
+  clashQuestion,
   clashText,
+  nameOf,
+  OTHER_GROUP,
   dateOf,
   dayLabel,
   goneReason,
@@ -26,12 +30,13 @@ import {
   groupTitle,
   hasNewerProposal,
   isSeriesOp,
-  isTwinPick, keepLabel, leftText, needsOptIn, openClashes,
+  isTwinPick, keepLabel, soloClash, leftText, needsOptIn, openClashes,
   reasonsOf,
   resultSummary,
   rowText,
   sharedOf,
   startOf,
+  type Change,
 } from './proposalParts';
 import { TimeEdit } from './TimeEdit';
 import { TenViec } from '../../ui/TenViec';
@@ -53,6 +58,8 @@ export function DecideButtons({ m }: { m: Msg }) {
   const p = m.proposal!;
   const chosen = chosenOf(p);
   const conflict = selectionConflict(p.ops, chosen, labels);
+  const live = p.ops.filter((o) => !goneReason(p, o)).length;
+  if (soloClash(p)) return null; // thẻ đã có đủ nút trả lời
   return (
     <div className="tro-decide">
       {conflict && (
@@ -61,10 +68,10 @@ export function DecideButtons({ m }: { m: Msg }) {
         </p>
       )}
       <button type="button" className="u-btn u-btn--quiet" onClick={() => approve(m, new Set())}>
-        {p.ops.filter((o) => !goneReason(p, o)).length > 1 ? 'Bỏ qua tất cả' : 'Bỏ qua'}
+        {live > 1 ? 'Bỏ qua tất cả' : 'Bỏ qua'}
       </button>
       <button type="button" className="u-btn u-btn--primary" disabled={!chosen.size || Boolean(conflict)} onClick={() => approve(m, chosen)}>
-        {approveLabel(chosen.size, openClashes(p).length)}
+        {approveLabel(chosen.size, live)}
       </button>
     </div>
   );
@@ -72,46 +79,109 @@ export function DecideButtons({ m }: { m: Msg }) {
 
 const range = (o: AgentOp) => `${fmtClock(startOf(o))} – ${fmtEndClock(startOf(o) + (durationOf(o) ?? 0))}`;
 
-/** Mục trùng giờ: nói trùng với gì và cho chọn ngay cách xử lý. `only`: thẻ chỉ có mục này, nút "Bỏ qua" bên dưới đã đủ để bỏ. */
-function ClashRow({ msgId, p, o, only }: { msgId: number; p: Proposal; o: AgentOp; only: boolean }) {
+const shiftSlot = (o: AgentOp, start: number) => {
+  // kéo dài một việc: độ dài mới nằm ở args.duration, ngày là ngày việc đang có
+  const date = dateOf(o) || (o.args.original as { date?: string } | undefined)?.date;
+  return { ...(date ? { date } : {}), start, end: start + (durationOf(o) ?? 30) };
+};
+
+/** Thẻ chỉ có một mục và mục đó trùng giờ: một câu hỏi, chạm một nút là áp luôn. */
+function ClashCard({ m, p, o }: { m: Msg; p: Proposal; o: AgentOp }) {
   const data = useStore((s) => s.data);
   const free = useMemo(() => nextFree(data, o, othersOf(p, o)), [data, p, o]);
+  const [issue, setIssue] = useState('');
   const series = isSeriesOp(o);
+  const timed = startOf(o) >= 0 && durationOf(o) !== undefined;
+  const row = rowText(o);
+  const changed = changedOf(o);
   const other = reasonsOf({ ...o, args: { ...o.args, conflicts: undefined } }, false);
-  const { title, sub } = rowText(o);
-  const about = [series && startOf(o) >= 0 && durationOf(o) !== undefined ? range(o) : '', sub].filter(Boolean).join(' · ');
-  // chỉ các mục đổi được giờ ngay trên thẻ mới nói về giờ trống
-  const noRoom = free !== null || !canShift(data, o) ? '' : series ? 'Không có giờ nào trống ở mọi buổi.' : 'Ngày này không còn giờ trống phù hợp.';
+  const { ask, move, keep, drop } = clashQuestion(o, free !== null);
+  const when = !timed ? '' : `${fmtClock(startOf(o))} đến ${fmtEndClock(startOf(o) + durationOf(o)!)}${series ? '' : `, ${dayLabel(dateOf(o)).toLowerCase()}`}`;
+  const sub = changed ? changed.sub : row.title === nameOf(o) ? row.sub : row.title; // không tách được thì giữ nguyên câu của máy chủ
+  const answer = (act: () => string | null | void) => {
+    const problem = act();
+    if (problem) return setIssue(problem);
+    approve(m, new Set([o.id]));
+  };
   return (
-    <div className="tro-clash" role="group" aria-label={`${title}, trùng giờ`}>
-      <TenViec ten={title} />
-      {about && <p>{about}</p>}
-      <p className="tro-why">
-        {series || startOf(o) < 0
-          ? clashText(o)
-          : `${dayLabel(dateOf(o))}, ${range(o)} trùng ${conflictsOf(o).map((c) => `“${c.title}”`).join(', ')}`}
-      </p>
+    <div className="tro-hoi">
+      <p>{[when, sub].filter(Boolean).join(' · ')}</p>
+      {changed && <Changes list={changed.changes} />}
+      <p className="tro-why">{clashText(o)}</p>
       {other.map((r) => (
         <p key={r} className="tro-why">
           {r}
         </p>
       ))}
-      {noRoom && <p>{noRoom}</p>}
+      <p>
+        {free === null && canShift(data, o) && (series ? 'Không có giờ nào trống ở mọi buổi. ' : 'Ngày này không còn giờ trống phù hợp. ')}
+        {ask}
+      </p>
+      {issue && (
+        <p role="alert" className="tro-why">
+          {issue}
+        </p>
+      )}
       <div>
         {free !== null && (
-          <button type="button" className="u-btn u-btn--primary" onClick={() => editSlot(msgId, o.id, { ...(dateOf(o) ? { date: dateOf(o) } : {}), start: free, end: free + (durationOf(o) ?? 30) })}>
-            Dời sang {fmtClock(free)}
+          <button type="button" className="u-btn u-btn--primary" onClick={() => answer(() => editSlot(m.id, o.id, shiftSlot(o, free)))}>
+            <span>
+              {move(free)}
+              <small>{series ? 'Buổi nào cũng trống' : 'Giờ này đang trống'}</small>
+            </span>
           </button>
         )}
-        <button type="button" className="tro-link" onClick={() => keepClash(msgId, o.id)}>
-          {keepLabel(o)}
+        <button type="button" className="u-btn u-btn--quiet" onClick={() => answer(() => keepClash(m.id, o.id))}>
+          <span>
+            {keep}
+            <small>Chấp nhận trùng giờ</small>
+          </span>
         </button>
-        {!only && (
-          <button type="button" className="tro-link" onClick={() => dropClash(msgId, o.id)}>
-            Bỏ
-          </button>
-        )}
+        <button type="button" className="tro-link" onClick={() => approve(m, new Set())}>
+          {drop}
+        </button>
       </div>
+    </div>
+  );
+}
+
+/** Các thay đổi, mỗi dòng một thứ: cũ → mới. */
+function Changes({ list }: { list: readonly Change[] }) {
+  return (
+    <span className={'tro-doi' + (list.some((c) => c.label) ? ' co-ten' : '')}>
+      {list.map((c, i) => (
+        <span key={i}>
+          {c.label && <em>{c.label}</em>}
+          <span>
+            {c.old && (
+              <>
+                <s>{c.old}</s>
+                <i aria-label="thành">→</i>
+              </>
+            )}
+            <strong>{c.now}</strong>
+          </span>
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** Hai cách xử lý ngay dưới mục trùng giờ, khi thẻ còn mục khác. */
+function ClashChoices({ msgId, p, o }: { msgId: number; p: Proposal; o: AgentOp }) {
+  const data = useStore((s) => s.data);
+  const free = useMemo(() => nextFree(data, o, othersOf(p, o)), [data, p, o]);
+  return (
+    <div className="tro-chon">
+      {free === null && canShift(data, o) && <p>{isSeriesOp(o) ? 'Không có giờ nào trống ở mọi buổi.' : 'Ngày này không còn giờ trống phù hợp.'}</p>}
+      {free !== null && (
+        <button type="button" className="u-btn u-btn--primary" onClick={() => editSlot(msgId, o.id, shiftSlot(o, free))}>
+          Đổi sang {fmtClock(free)}
+        </button>
+      )}
+      <button type="button" className="u-btn u-btn--quiet" onClick={() => keepClash(msgId, o.id)}>
+        {keepLabel(o)}
+      </button>
     </div>
   );
 }
@@ -126,12 +196,14 @@ function needsText(p: Proposal, ids: readonly string[], on: boolean): string {
   return on ? `Đi kèm ${names} để có chỗ trống.` : `Tích mục này là tích luôn ${names} để có chỗ trống.`;
 }
 
-function OpRow({ msgId, p, o, on, needs = [], shared }: {
-  msgId: number; p: Proposal; o: AgentOp; on: boolean; needs?: readonly string[]; shared?: { end: string; label: string };
+function OpRow({ msgId, p, o, on, clash, needs = [], shared }: {
+  msgId: number; p: Proposal; o: AgentOp; on: boolean; clash: boolean; needs?: readonly string[]; shared?: ReturnType<typeof sharedOf>;
 }) {
   const [editing, setEditing] = useState(false);
   const timeRef = useRef<HTMLButtonElement>(null);
-  const { title, sub } = rowText(o, shared);
+  const labels = useStore((s) => s.data.labels);
+  const changed = changedOf(o, (id) => labels.find((l) => l.id === id)?.name ?? '', shared);
+  const { title, sub } = changed ?? rowText(o, shared);
   const gone = goneReason(p, o);
   const timed = startOf(o) >= 0 && durationOf(o) !== undefined;
   const optIn = needsOptIn(o) && !p.settled?.includes(o.id);
@@ -139,7 +211,7 @@ function OpRow({ msgId, p, o, on, needs = [], shared }: {
   const time = timed && (
     <>
       {fmtClock(startOf(o))}
-      <small>{fmtEndClock(startOf(o) + durationOf(o)!)}</small>
+      <small>đến {fmtEndClock(startOf(o) + durationOf(o)!)}</small>
     </>
   );
   const dropped = !on && !optIn;
@@ -154,7 +226,8 @@ function OpRow({ msgId, p, o, on, needs = [], shared }: {
       ))}
       <div className="tro-name">
         <TenViec ten={title} />
-        {!dropped && (timed || sub) && <span>{[timed ? fmtDuration(durationOf(o)!) : '', sub].filter(Boolean).join(' · ')}</span>}
+        {!dropped && sub && <span>{sub}</span>}
+        {!dropped && changed && <Changes list={changed.changes} />}
         {gone ? <span>Không duyệt được: {gone}.</span> : dropped && <span>{leftText(o)}</span>}
         {!gone && !dropped && reasons.map((r) => (
           <span key={r} className={o.type === 'remember' ? undefined : 'tro-why'}>
@@ -162,13 +235,14 @@ function OpRow({ msgId, p, o, on, needs = [], shared }: {
           </span>
         ))}
         {!gone && needs.length > 0 && <span>{needsText(p, needs, on)}</span>}
-        {!gone && !on && optIn && !isTwinPick(o) && <span>Tích nếu bạn đồng ý.</span>}
+        {!gone && !on && optIn && !clash && !isTwinPick(o) && <span>Tích nếu bạn đồng ý.</span>}
       </div>
-      <button type="button" className="tro-tick" role="checkbox" aria-checked={on} aria-label={title} disabled={Boolean(gone)} onClick={() => pickOps(msgId, [o.id], !on)}>
+      <button type="button" className="tro-tick" role="checkbox" aria-checked={on} aria-label={title} disabled={Boolean(gone)} onClick={() => (clash ? keepClash(msgId, o.id) : pickOps(msgId, [o.id], !on))}>
         <i>
           <Icon name="check" size={16} />
         </i>
       </button>
+      {clash && !gone && !editing && <ClashChoices msgId={msgId} p={p} o={o} />}
       {editing && (
         <TimeEdit
           msgId={msgId}
@@ -243,8 +317,14 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
   const chosen = chosenOf(p);
   const needs = needsOf(data, p);
   const clash = openClashes(p);
-  const rows = p.ops.filter((o) => !clash.includes(o));
-  const live = p.ops.filter((o) => !goneReason(p, o)).length;
+  const solo = soloClash(p);
+  const rows = p.ops.filter((o) => o !== solo);
+  const live = p.ops.filter((o) => !goneReason(p, o));
+  const groups = groupByDay(rows);
+  const notes = [
+    rows.some((o) => canEditTime(o) && !goneReason(p, o)) ? 'Chạm vào giờ để đổi.' : '',
+    stale && live.length && !solo ? STALE_NOTE : '',
+  ].filter(Boolean).join(' ');
   const ref = useRef<HTMLElement>(null);
   const settledCount = p.settled?.length ?? 0;
   // chạm một nút xử lý trùng giờ thì nút đó biến mất: giữ focus trong thẻ cho người dùng bàn phím
@@ -253,23 +333,15 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
   }, [settledCount, clash.length]);
   return (
     <section ref={ref} tabIndex={-1} className="tro-card" aria-label="Đề xuất">
-      <h2>{live ? `${live} đề xuất` : 'Không còn đề xuất chờ duyệt'}</h2>
-      {rows.some((o) => canEditTime(o) && !goneReason(p, o)) && <p className="tro-hint">Chạm vào giờ để đổi giờ hoặc độ dài.</p>}
-      {newer && live > 0 && <p className="tro-hint">{NEWER_PROPOSAL_NOTE}</p>}
-      {stale && live > 0 && <p className="tro-hint">{STALE_NOTE}</p>}
-      {clash.length > 0 && (
-        <div className="tro-clashes">
-          {clash.map((o) => (
-            <ClashRow key={o.id} msgId={m.id} p={p} o={o} only={live === 1} />
-          ))}
-        </div>
-      )}
-      {groupByDay(rows).map(([key, ops]) => {
+      <h2>{solo ? `${nameOf(solo)} bị trùng giờ` : cardHeading(live)}</h2>
+      {newer && live.length > 0 && <p className="tro-hint">{NEWER_PROPOSAL_NOTE}</p>}
+      {solo && <ClashCard key={solo.id} m={m} p={p} o={solo} />}
+      {groups.map(([key, ops]) => {
         const left = groupPickable(p, ops).filter((o) => !chosen.has(o.id));
         return (
           <div key={key} className="tro-group">
             <div className="tro-group-h">
-              <h3>{groupTitle(key, ops)}</h3>
+              {(groups.length > 1 || key !== OTHER_GROUP) && <h3>{groupTitle(key, ops)}</h3>}
               {left.length > 1 && (
                 <button type="button" className="tro-link" onClick={() => pickOps(m.id, left.map((o) => o.id), true)}>
                   Chọn cả {left.length} mục
@@ -278,13 +350,14 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
             </div>
             <ul>
               {ops.map((o) => (
-                <OpRow key={o.id} msgId={m.id} p={p} o={o} on={chosen.has(o.id)} needs={needs.get(o.id)} shared={key === SERIES_GROUP ? sharedOf(ops) : undefined} />
+                <OpRow key={o.id} msgId={m.id} p={p} o={o} on={chosen.has(o.id)} clash={clash.includes(o)} needs={needs.get(o.id)} shared={key === SERIES_GROUP ? sharedOf(ops) : undefined} />
               ))}
             </ul>
           </div>
         );
       })}
-      {inline && live > 0 && <DecideButtons m={m} />}
+      {notes && <p className="tro-ghi">{notes}</p>}
+      {inline && live.length > 0 && <DecideButtons m={m} />}
     </section>
   );
 }

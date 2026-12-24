@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CONSENT_KEY, decideProposal, sendToAgent } from '../../lib/agentActions';
 import type { AgentOp } from '../../lib/agentClient';
@@ -216,18 +216,63 @@ describe('Màn mở đầu', () => {
 });
 
 describe('Độ dài trên thẻ đề xuất', () => {
-  it('hiện độ dài dưới tên việc; bấm 2 giờ thì giờ kết thúc tự đổi', () => {
+  it('giờ hiện từ mấy giờ đến mấy giờ; bấm 2 giờ thì giờ kết thúc tự đổi', () => {
     const d = addDays(today(), 1);
     const add: AgentOp = { id: 'g', type: 'add_task', args: { title: 'Học guitar', date: d, start: 1140, duration: 60 }, preview: 'Thêm Học guitar', risk: 'low' };
     useAssistant.setState({ msgs: [proposalMsg([add])] });
     render(<AgentChat variant="mobile" />);
-    expect(screen.getByText(/^1 giờ/)).toBeInTheDocument();
+    expect(screen.getByText('đến 20:00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Đổi giờ Học guitar/ }));
     expect(screen.getByRole('button', { name: '1 giờ' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '2 giờ' }));
     expect(screen.getByRole('textbox', { name: 'Kết thúc' })).toHaveValue('21:00');
     fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(useAssistant.getState().msgs[0].proposal!.ops[0].args.duration).toBe(120);
+  });
+});
+
+describe('Thẻ trùng giờ', () => {
+  const day = addDays(today(), 1);
+  const clash = (id: string, title: string, start: number): AgentOp => ({
+    id, type: 'add_task', risk: 'medium', preview: 'Thêm',
+    args: { title, date: day, start, duration: 30, user_specified: true, conflicts: [{ title: 'Họp nhóm', time: '10:00–11:00' }] },
+  });
+  const plain: AgentOp = { id: 'ok', type: 'add_task', args: { title: 'Nộp học phí', date: day, start: 540, duration: 20 }, preview: 'Thêm', risk: 'low' };
+  const saved = (title: string) => useStore.getState().data.tasks.find((t) => t.title === title);
+  const show = (ops: AgentOp[]) => {
+    act(() => useStore.getState().change('Họp', (d) => ({ ...d, tasks: [{ ...d.tasks[0]!, id: 'hop', title: 'Họp nhóm', date: day, start: 600, duration: 60, status: 'scheduled' as const }] })));
+    useAssistant.setState({ msgs: [proposalMsg(ops)] });
+    render(<MemoryRouter><AgentChat variant="mobile" /></MemoryRouter>);
+  };
+
+  it('một việc trùng: hỏi một câu, chạm một nút là thêm đúng giờ đó, không có nút duyệt', () => {
+    show([clash('a', 'Gọi mẹ', 615)]);
+    expect(screen.getByRole('heading', { name: 'Gọi mẹ bị trùng giờ' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Duyệt|Tích mục|Bỏ qua/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: /^Thêm lúc / }));
+    const at = saved('Gọi mẹ')!.start!;
+    expect(at + 30 <= 600 || at >= 660).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Đã thêm “Gọi mẹ”' })).toBeInTheDocument();
+  });
+
+  it('một việc trùng: vẫn thêm thì giữ giờ đã nói; không thêm thì không áp gì', () => {
+    show([clash('a', 'Gọi mẹ', 615)]);
+    fireEvent.click(screen.getByRole('button', { name: /^Vẫn thêm lúc 10:15/ }));
+    expect(saved('Gọi mẹ')!.start).toBe(615);
+    act(() => useAssistant.setState({ msgs: [proposalMsg([clash('b', 'Đọc sách', 615)])] }));
+    fireEvent.click(screen.getByRole('button', { name: 'Không thêm' }));
+    expect(saved('Đọc sách')).toBeUndefined();
+    expect(useAssistant.getState().msgs[0].proposal!.state).not.toBe('pending');
+  });
+
+  it('nhiều việc: chọn ngay dưới việc trùng rồi duyệt; việc kia không bị chặn', () => {
+    show([plain, clash('a', 'Gọi mẹ', 615)]);
+    expect(screen.getByRole('heading', { name: 'Thêm 2 việc' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Duyệt 1 mục' })).toBeEnabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Vẫn để 10:15' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt 2 mục' }));
+    expect(saved('Gọi mẹ')!.start).toBe(615);
+    expect(saved('Nộp học phí')!.start).toBe(540);
   });
 });
 

@@ -2,7 +2,7 @@ import { decideProposal, reopenProposal, undoProposal } from './agentActions';
 import type { AgentOp } from './agentClient';
 import { reviewContext } from './agentOps';
 import { snapshotVersion } from './agentSnapshot';
-import { chosenOf, dropClash, editSlot, keepClash, nextFree, pickOps } from './proposalEdit';
+import { chosenOf, editSlot, keepClash, nextFree, pickOps } from './proposalEdit';
 import { addDays, today } from './time';
 import { emptyData } from '../store/seed';
 import type { Task } from '../store/types';
@@ -77,15 +77,11 @@ describe('mục trùng giờ', () => {
     expect(saved('a')).toMatchObject({ date: day, start: 600 });
   });
 
-  it('Giữ thì vẫn áp ở giờ trùng; Bỏ thì không áp', () => {
+  it('Vẫn để thì áp ở giờ trùng', () => {
     clash();
     keepClash(1, 'op-a');
     approve();
     expect(saved('a')).toMatchObject({ date: day, start: 540 });
-    clash();
-    dropClash(1, 'op-a');
-    expect(p().settled).toEqual(['op-a']);
-    expect(chosenOf(p()).size).toBe(0);
   });
 });
 

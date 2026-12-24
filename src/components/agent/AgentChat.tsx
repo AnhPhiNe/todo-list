@@ -20,7 +20,7 @@ import { MeoNhan } from './MeoNhan';
 import { DoanThuyen, LoiChao } from './MoDau';
 import { OverLimitNote, isOverLimit } from './OverLimitNote';
 import { DecideButtons, ProposalCard, isOpen } from './ProposalCard';
-import { dayLabel } from './proposalParts';
+import { dayLabel, soloClash } from './proposalParts';
 import { RichText } from './RichText';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import './tro-ly.css';
@@ -260,7 +260,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
           </div>
           <div className="tro-dock">
             {!busy && !(canh && opening) && (
-              <div className={'tro-shore' + (msgs.length || deciding ? '' : ' swim') + (deciding ? ' co-duyet' : '')}>
+              <div className={'tro-shore' + (msgs.length || deciding ? '' : ' swim') + (deciding && !soloClash(deciding.proposal!) ? ' co-duyet' : '')}>
                 <Duck state={happy ? 'done' : 'idle'} size={60} className={out ? 'sleepy' : undefined} />
                 {deciding && <DecideButtons m={deciding} />}
               </div>

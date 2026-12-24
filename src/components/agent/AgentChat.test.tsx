@@ -122,7 +122,7 @@ describe('AgentChat & ProposalCard', () => {
       ],
     });
     render(<AgentChat />);
-    expect(screen.queryByText(/Lịch đã đổi từ lúc Trợ lý đọc/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Lịch vừa thay đổi/)).not.toBeInTheDocument();
 
     act(() => {
       useStore.getState().change('Thêm nhớ', (cur) => ({
@@ -130,7 +130,7 @@ describe('AgentChat & ProposalCard', () => {
         memories: [{ id: 'mem1', text: 'Ngủ trước 23:00', kind: 'pref', createdAt: '2026-11-22' }, ...cur.memories],
       }));
     });
-    expect(screen.getByText(/Lịch đã đổi từ lúc Trợ lý đọc/)).toBeInTheDocument();
+    expect(screen.getByText(/Lịch vừa thay đổi/)).toBeInTheDocument();
   });
 
   it('hiển thị chữ in đậm và danh sách gạch đầu dòng thay vì xóa dấu sao', () => {

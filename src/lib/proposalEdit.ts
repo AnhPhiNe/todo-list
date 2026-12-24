@@ -331,7 +331,3 @@ export function keepClash(msgId: number, opId: string): void {
     };
   });
 }
-
-export function dropClash(msgId: number, opId: string): void {
-  patchProposal(msgId, (p) => ({ ...p, picked: without(wanted(p), [opId]), settled: add(p.settled ?? [], [opId]) }));
-}

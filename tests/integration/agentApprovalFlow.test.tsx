@@ -270,7 +270,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         expect(outcomeNote(useAssistant.getState().msgs.at(-1)!)).toMatch(/Email.*trùng giờ/);
         return;
       }
-      expect(screen.getByRole('heading', { name: '1 đề xuất' })).toBeInTheDocument();
+      expect(screen.getByRole('heading', { name: /^(Thêm|Xếp giờ|Dời) 1 việc$/ })).toBeInTheDocument();
       expect(useStore.getState().data.tasks).toHaveLength(0);
       if (mode === 'verifyStored') {
         let corrupted = false;

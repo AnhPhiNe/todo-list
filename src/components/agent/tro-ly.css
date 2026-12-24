@@ -54,15 +54,16 @@
 .tro-why{color:var(--tro-warn)!important}
 .tro-group-h{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 6px 0 16px}
 .tro-group-h h3{padding:4px 0;font:600 16px/1.3 var(--sans);color:var(--acc)}
-.tro-row{display:grid;grid-template-columns:68px minmax(0,1fr) 48px;column-gap:12px;align-items:center;padding:5px 6px 5px 14px!important}
+.tro-row{display:grid;grid-template-columns:80px minmax(0,1fr) 48px;column-gap:12px;align-items:start;padding:9px 6px 9px 14px!important}
+.tro-row+.tro-row{border-top:1px solid var(--hair)}
 .tro-row.no-time{grid-template-columns:minmax(0,1fr) 48px;padding-left:16px!important}
-.tro-time{box-sizing:border-box;height:52px;padding:0;border:0;border-radius:11px;background:#ffffff1a;color:var(--ink);font:600 17px/1.2 var(--sans);font-variant-numeric:tabular-nums;text-align:center}
+.tro-time{box-sizing:border-box;height:56px;padding:0;border:0;border-radius:12px;background:#ffffff1a;color:var(--ink);font:600 20px/1.15 var(--sans);font-variant-numeric:tabular-nums;text-align:center}
 button.tro-time{cursor:pointer}
 button.tro-time:is(:hover,[aria-expanded=true]){background:#ffffff33}
 span.tro-time{display:grid;align-content:center;background:none}
 .tro-time small{display:block;font-size:14px;font-weight:500;color:var(--soft)}
-.tro-name{min-width:0;padding:5px 0}
-.tro-name b,.tro-clash .ten-viec{display:block;font-weight:600;font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.tro-name{min-width:0;padding:3px 0}
+.tro-name b{display:block;font-weight:600;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
 .tro-name span{display:block;font-size:15px;line-height:1.4;color:var(--soft);overflow-wrap:anywhere}
 .tro-row.off :is(.tro-time,b){opacity:.72}
 .tro-row.off .tro-name b{text-decoration:line-through;text-decoration-thickness:1px}
@@ -72,14 +73,25 @@ span.tro-time{display:grid;align-content:center;background:none}
 .tro-tick svg.i{width:17px;height:17px;color:#2a1b22;stroke-width:2.6;stroke-dasharray:24;stroke-dashoffset:24;transition:stroke-dashoffset .22s}
 .tro-tick[aria-checked=true] i{background:var(--acc);box-shadow:none}
 .tro-tick[aria-checked=true] svg.i{stroke-dashoffset:0}
-.tro-clashes{margin:8px 10px 0;padding:0 14px;border-radius:14px;box-shadow:inset 0 0 0 1.5px #ffb3a266}
-.tro-clash{padding:13px 0 8px}
-.tro-clash+.tro-clash{border-top:1px solid var(--hair)}
-.tro-clash p{font-size:15px}
-.tro-clash>div:last-child{display:flex;flex-wrap:wrap;gap:6px;margin-top:9px}
-.tro-clash>div:last-child button{flex:1 0 auto;padding:0 8px;border-radius:12px;font-size:15px}
-.tro-clash>div:last-child .u-btn--primary{flex-grow:1.5}
-.tro-clash .tro-link{background:#ffffff14;color:var(--ink)}
+.tro-doi{display:grid!important;gap:3px;margin-top:3px}
+.tro-name .tro-doi span{display:inline;font-size:16px;color:var(--ink)}
+.tro-doi>span{display:block!important}
+.tro-doi.co-ten{grid-template-columns:max-content minmax(0,1fr);gap:4px 14px}
+.tro-doi.co-ten>span{display:contents!important}
+.tro-doi em{font-style:normal;font-size:15px;line-height:1.5;color:var(--dim)}
+.tro-doi s{color:var(--dim);text-decoration-thickness:1px}
+.tro-doi i{padding:0 6px;font-style:normal;font-weight:600;color:var(--acc)}
+.tro-doi strong{font-weight:600;font-variant-numeric:tabular-nums}
+.tro-ghi{padding:8px 16px 0!important;font-size:14px;color:var(--dim)}
+.tro-chon{grid-column:1/-1;max-width:420px;display:flex;flex-wrap:wrap;gap:6px;margin-top:9px;padding-right:8px}
+.tro-chon p{flex-basis:100%;font-size:15px;color:var(--soft)}
+.tro-chon button{flex:1 0 auto;min-height:46px;padding:0 10px}
+.tro-chon .u-btn--primary{flex-grow:1.5}
+.tro-hoi{display:grid;gap:4px;padding:6px 16px 4px}
+.tro-hoi p{font-size:16px}
+.tro-hoi>div{max-width:420px;display:grid;gap:8px;margin-top:12px}
+.tro-hoi>div .u-btn{min-height:54px;padding:7px 14px;font-size:16px;line-height:1.3}
+.tro-hoi>div .u-btn small{display:block;font-size:14px;font-weight:500;opacity:.8}
 .tro-edit{grid-column:1/-1;display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:8px;padding:4px 10px 14px 0;animation:troIn .2s both}
 .tro-edit :is(input,select){box-sizing:border-box;height:44px;border:0;border-radius:11px;background:#ffffff1f;color:var(--ink);font:500 16px var(--sans);padding:0 10px}
 .tro-edit input{width:74px;text-align:center;font-variant-numeric:tabular-nums}
@@ -164,9 +176,6 @@ html[data-phim=trang] .m-nav{display:none}
   .tro-head .tro-link{padding:0 7px;font-size:14px}
   .tro .tro-start>h2{font-size:24px}
   .tro-shore .u-btn{padding:0 13px}
-  .tro-clashes{margin-inline:6px;padding-inline:10px}
-  .tro-clash .u-btn{padding:0 11px}
-  .tro-clash .tro-link{padding:0 7px}
   .tro-edit select{flex-basis:100%}
 }
 

@@ -1,4 +1,4 @@
-import { approveLabel, clashText, dayLabel, groupPickable, hasNewerProposal, initialChoice, keepLabel, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
+import { approveLabel, cardHeading, changedOf, clashText, dayLabel, groupPickable, hasNewerProposal, initialChoice, keepLabel, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
 import { addDays, today } from '../../lib/time';
 import type { AgentOp } from '../../lib/agentClient';
 
@@ -125,7 +125,7 @@ describe('câu chữ trên thẻ khớp với việc sẽ làm', () => {
   const read = { title: 'Đọc sách', first_date: day(0), until: day(27), weekdays: [0, 1, 2, 3, 4, 5, 6], start: 1345, duration: 30 };
 
   it('chuỗi trùng giờ nói đủ số buổi, kể cả khi danh sách bị cắt', () => {
-    expect(clashText(op('add_series', { ...read, conflicts: hits(28) }))).toBe('Trùng với Đi ngủ (22:30) ở cả 28 buổi.');
+    expect(clashText(op('add_series', { ...read, conflicts: hits(28) }))).toBe('Trùng với Đi ngủ (22:30) ở mọi buổi.');
     expect(clashText(op('add_series', { ...read, conflicts: hits(5) }))).toBe('Trùng với Đi ngủ (22:30) ở 5 trong 28 buổi.');
     const two = { conflicts: [...hits(5), ...hits(5, 'Uống thuốc')], conflicts_all: true };
     expect(clashText(op('add_series', { ...read, ...two, conflict_counts: [{ title: 'Đi ngủ', count: 68 }, { title: 'Uống thuốc', count: 68 }] })))
@@ -135,12 +135,30 @@ describe('câu chữ trên thẻ khớp với việc sẽ làm', () => {
   });
 
   it('nút giữ dùng đúng động từ; nút duyệt nói cần làm gì', () => {
-    expect(keepLabel(op('add_series', read))).toBe('Giữ 22:25');
-    expect(keepLabel(op('move_series', { start: 600 }))).toBe('Vẫn dời');
-    expect(keepLabel(op('reschedule_series', { start: 600 }))).toBe('Vẫn đổi');
+    expect(keepLabel(op('add_series', read))).toBe('Vẫn để 22:25');
+    expect(keepLabel(op('move_series', { start: 600 }))).toBe('Vẫn để 10:00');
+    expect(keepLabel(op('reschedule_series', { start: 600 }))).toBe('Vẫn để 10:00');
     expect(keepLabel(op('update_task', { duration: 120 }))).toBe('Vẫn đổi');
-    expect(keepLabel(op('add_task', { start: 600 }))).toBe('Giữ 10:00');
-    expect(approveLabel(0, 1)).toBe('Xử lý mục trùng');
+    expect(keepLabel(op('add_task', { start: 600 }))).toBe('Vẫn để 10:00');
+    expect(approveLabel(1, 1)).toBe('Duyệt');
+    expect(approveLabel(1, 2)).toBe('Duyệt 1 mục');
+  });
+
+  it('dời và sửa việc: mỗi thay đổi một dòng cũ → mới; đọc không ra thì giữ câu của máy chủ', () => {
+    const move = op('move', { title: 'Nộp báo cáo', original_date: day(4), original_start: 780, date: day(4), start: 960, duration: 60, set_duration: 90 });
+    expect(changedOf(move)!.changes).toEqual([{ old: '13:00', now: '16:00' }, { old: '1 giờ', now: '1 giờ 30' }]);
+    const original = { title: 'Nộp báo cáo', duration: 60, label_id: 'hoc' };
+    const edit = op('update_task', { title: 'Nộp báo cáo quý', due: '', urgent: true, original: { ...original, due: day(8) } });
+    expect(changedOf(edit)!.changes.map((c) => [c.label, c.now])).toEqual([['Tên mới', 'Nộp báo cáo quý'], ['Hạn', 'Bỏ hạn'], ['Gấp', 'Có']]);
+    expect(changedOf(op('update_task', { label_id: 'la', original }))).toBeNull();
+    expect(changedOf(op('update_task', { discard: 'task', original }))).toBeNull();
+  });
+
+  it('tiêu đề thẻ nói sẽ làm gì', () => {
+    expect(cardHeading([op('add_task', {}), op('schedule', {})])).toBe('Thêm 2 việc');
+    expect(cardHeading([op('move', {})])).toBe('Dời 1 việc');
+    expect(cardHeading([op('move', {}), op('complete', {})])).toBe('2 thay đổi');
+    expect(cardHeading([])).toBe('Không còn đề xuất chờ duyệt');
   });
 
   it('đổi lịch cả chuỗi: một dòng ngắn, ngày kiểu Việt Nam', () => {
