@@ -69,7 +69,7 @@ Các ca SQL về quyền workspace và hạn mức đã chạy trên project `nh
      - `DEPLOYMENT` = `beta`
      - `FORWARDED_ALLOW_IPS` = chỉ các địa chỉ proxy mà nhà cung cấp xác nhận. Không dùng `*`.
      - `RATE_LIMIT` = `10/minute`
-     - `IP_DAILY_AI_LIMIT` = `40`
+     - `IP_DAILY_AI_LIMIT` = `300` *(hoặc xóa biến để dùng mặc định; phải áp `20261224150000_ai_network_limit_stale_refund.sql` trước, nếu không mọi lượt bị từ chối)*
      - `MAX_ACCOUNTS_PER_DEVICE` = `2`
      - `INPUT_USD_PER_MILLION` và `OUTPUT_USD_PER_MILLION` = giá Standard USD cho mỗi triệu token của model đang dùng. Giá GPT‑6 Luna là `0.10` và `0.50` (tra 21/12/2026 qua các trang trích bảng giá OpenAI). Kiểm lại trên trang giá OpenAI khi đổi model hoặc trước khi mở beta.
      - `CACHED_USD_PER_MILLION` = giá token đầu vào trúng bộ nhớ đệm (gpt-6-luna: `0.01`, kiểm trên trang giá). Để trống thì sổ tính token đệm theo giá đầy đủ, ghi cao hơn chi thực khoảng 2 lần.

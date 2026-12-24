@@ -3,7 +3,7 @@ import { banDangHoc, chuDau, chuTrangThai, dangHoc, docPhong, gioCuaToi, keTen, 
 import { pauseRun, startRun } from '../lib/focus';
 import { phongGia } from '../lib/phongGia';
 import { saveRun } from './focus';
-import { coVu, datMayPhong, guiTrangThai, layLinkCho, moiRa, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, usePhong, vaoPhong, xemLink } from './phong';
+import { coVu, datMayPhong, guiTrangThai, layLinkCho, moiRa, nghePhong, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, usePhong, vaoPhong, xemLink } from './phong';
 
 const MA = '0123456789ab';
 const phien = (minutes = 25, title = 'Ôn chương 3 bí mật') => startRun({ phase: 'work', minutes, title, labelId: 'canhan', work: minutes, brk: 5 }, Date.now());
@@ -90,6 +90,37 @@ describe('phòng học', () => {
     await guiTrangThai();
     expect(toi().state).toBe('study');
     expect(Math.abs(toi().phien! - dau!)).toBeLessThan(50);
+  });
+
+  it('mở lại app mà phòng đã ghi đúng thì không gửi, để cả phòng khỏi tải lại; máy khác vừa đổi thì gửi', async () => {
+    const soLan = () => goi.mock.calls.filter((c: unknown[]) => c[0] === 'study_room_status').length;
+    saveRun(phien());
+    await vaoPhong(MA, 'Linh');
+    const n = soLan();
+    await taiPhong();
+    await guiTrangThai(true);
+    expect(soLan()).toBe(n);
+    await may.goi('study_room_status', { p_state: 'idle', p_today: 0, p_week: 0, p_rank: null, p_stars: null });
+    await taiPhong();
+    await guiTrangThai(true);
+    expect(toi().state).toBe('study');
+  });
+
+  it('đang nghe phòng: gửi trạng thái và tín hiệu của chính nó chỉ tải lại một lần', async () => {
+    await vaoPhong(MA, 'Linh');
+    vi.useFakeTimers();
+    let tin = () => {};
+    vi.spyOn(may, 'nghe').mockImplementation((_id, coDoi) => ((tin = coDoi), () => {}));
+    const bo = nghePhong(usePhong.getState().phong!.id);
+    const dem = () => goi.mock.calls.filter((c: unknown[]) => c[0] === 'study_room_state').length;
+    const n = dem();
+    saveRun(phien());
+    await guiTrangThai();
+    tin();
+    await vi.advanceTimersByTimeAsync(300);
+    expect(dem()).toBe(n + 1);
+    expect(toi().state).toBe('study');
+    bo();
   });
 
   it('phiên đang chạy ở máy khác thì máy này không ghi đè thành chưa học', async () => {

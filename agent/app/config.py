@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     free_ai_credits: int = 0  # lượt thử trọn đời của tài khoản mới, khớp mặc định profiles.ai_credits (0 từ 21/12)
     free_daily_turns: int = 3  # lượt miễn phí mỗi ngày, khớp beta_ai_switch.free_daily_turns
     max_accounts_per_device: int = Field(default=2, ge=1, le=2)
-    ip_daily_ai_limit: int = Field(default=40, ge=1, le=40)
+    ip_daily_ai_limit: int = Field(default=300, ge=1, le=1000)  # cần migration 20261224150000
     require_auth: bool = False
     deployment: Literal["local", "beta"] = "local"
     space_id: str | None = None  # Hugging Face tự đặt cho container

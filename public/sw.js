@@ -121,6 +121,8 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     // ignoreVary: bản cache lúc cài không có header Origin, còn script module của trang thì có
     caches.match(req, { ignoreVary: true }).then((cached) => {
+      // tệp /assets/ có mã băm trong tên: nội dung không bao giờ đổi, có sẵn thì khỏi hỏi lại máy chủ
+      if (cached && new URL(req.url).pathname.startsWith('/assets/')) return cached;
       const networkFetch = fetch(req)
         .then((res) => {
           // file cũ không còn trên máy chủ thì nhận về trang HTML: không lưu dưới tên file đó

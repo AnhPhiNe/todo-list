@@ -8,6 +8,7 @@ create function pg_temp.la(i integer) returns void language sql as $$
   select set_config('request.jwt.claim.sub', '63000000-0000-0000-0000-00000000000' || i, true),
          set_config('request.jwt.claims', json_build_object('sub', '63000000-0000-0000-0000-00000000000' || i, 'role', 'authenticated')::text, true);
 $$;
+create function pg_temp.so_tin() returns bigint language sql security definer as $$ select count(*) from realtime.messages $$;
 create temp table nho (k text primary key, v text);
 grant all on nho to authenticated;
 
@@ -65,7 +66,7 @@ $$;
 
 -- học, cổ vũ
 do $$
-declare s jsonb; m1 uuid; t timestamptz := now() - interval '2 minutes';
+declare s jsonb; m1 uuid; n bigint; t timestamptz := now() - interval '2 minutes';
 begin
   perform pg_temp.la(1);
   if public.study_room_status('study', t, now() + interval '23 minutes', 95, 255, 3, 2) <> 'ok' then raise exception 'status'; end if;
@@ -79,6 +80,14 @@ begin
   if public.study_room_cheer(m1, 4) <> 'invalid' then raise exception 'phrase'; end if;
   if public.study_room_cheer(m1, 1) <> 'ok' or public.study_room_cheer(m1, 2) <> 'ok' then raise exception 'cheer'; end if;
   if not (select (m ->> 'cheered')::boolean from jsonb_array_elements(public.study_room_state() -> 'members') m where m ->> 'id' = m1::text) then raise exception 'cheered flag'; end if;
+  -- gửi lại đúng trạng thái cũ, giờ lệch chút ít: không báo cả phòng, không mất cổ vũ; đổi thật thì có báo
+  perform pg_temp.la(1);
+  n := pg_temp.so_tin();
+  perform public.study_room_status('study', t + interval '40 milliseconds', now() + interval '23 minutes 1 second', 95, 255, 3, 2);
+  if pg_temp.so_tin() <> n then raise exception 'unchanged status pings the room'; end if;
+  if jsonb_array_length(public.study_room_state() -> 'cheers') <> 1 then raise exception 'clock drift drops cheers'; end if;
+  perform public.study_room_status('study', t, now() + interval '23 minutes', 96, 256, 3, 2);
+  if pg_temp.so_tin() <> n + 1 then raise exception 'changed status is silent'; end if;
   perform pg_temp.la(9);
   if public.study_room_cheer(m1, 1) <> 'gone' then raise exception 'outsider cheers'; end if;
   -- xong phiên vẫn thấy ai cổ vũ, đúng một lần; phiên mới thì hết

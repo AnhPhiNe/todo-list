@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { supabase } from '../lib/supabase';
-import { dangHoc, docPhong, gioCuaToi, hangGui, trangThaiPhien, type GuiPhong, type Phong } from '../lib/phong';
+import { dangHoc, docPhong, gioCuaToi, hangGui, trangThaiPhien, type GuiPhong, type Phong, type ThanhVien } from '../lib/phong';
 import { today } from '../lib/time';
 import { useAuth } from './auth';
 import { loadRun } from './focus';
@@ -94,6 +94,8 @@ export async function goi(ham: string, thamSo?: Record<string, unknown>): Promis
 }
 
 let luot = 0;
+/** Có khi đang nghe phòng: hẹn tải lại, gộp với các tín hiệu tới cùng lúc. */
+let henTai: (() => void) | null = null;
 /** đang tự bấm Rời hẳn phòng */
 let tuRoi = false;
 /** Hỏi lại máy chủ. Nhiều lần gọi chồng nhau thì chỉ lần cuối được ghi. */
@@ -185,9 +187,14 @@ export function trangThaiMay(now: number): Pick<GuiPhong, 'state' | 'het' | 'phi
 }
 
 let guiCuoi = '';
+/** Phòng trên máy chủ đã ghi đúng trạng thái này chưa. Giờ lệch dưới 5 giây là do đổi đồng hồ. */
+const daGhi = (t: ThanhVien, v: GuiPhong): boolean => {
+  const gan = (a: number | null, b: number | null) => (a === null || b === null ? a === b : Math.abs(a - b) < 5000);
+  return t.state === v.state && t.today === v.today && t.week === v.week && t.rank === v.rank && t.stars === v.stars && gan(t.het, v.het) && (v.state !== 'study' || gan(t.phien, v.phien));
+};
 /** Báo cho phòng: đang học hay nghỉ, còn bao lâu, số phút hôm nay và tuần này. Không đổi gì thì không gửi. */
 export async function guiTrangThai(ep = false): Promise<void> {
-  const { phong } = usePhong.getState();
+  const { phong, tai } = usePhong.getState();
   if (!phong || !dungDuocPhong()) return;
   const now = Date.now();
   const data = useStore.getState().data;
@@ -198,6 +205,11 @@ export async function guiTrangThai(ep = false): Promise<void> {
   const v = { ...(khac ? { state: toi.state, het: toi.het, phien: toi.phien } : m), ...gioCuaToi(data, today()), ...hangGui(data) };
   const khoa = JSON.stringify([phong.id, v]);
   if (!ep && khoa === guiCuoi) return;
+  // vừa hỏi phòng xong mà máy chủ đã ghi đúng: không gửi, để cả phòng khỏi tải lại
+  if ((ep || guiCuoi === '') && tai === 'xong' && toi && daGhi(toi, v)) {
+    if (!khac) guiCuoi = khoa;
+    return;
+  }
   const iso = (t: number | null) => (t === null ? null : new Date(t + phong.lech).toISOString());
   const { data: r, loi } = await goi('study_room_status', {
     p_state: v.state,
@@ -211,18 +223,23 @@ export async function guiTrangThai(ep = false): Promise<void> {
   if (loi) return; // có mạng lại thì PhongDongBo gửi lại
   if (!khac) guiCuoi = khoa;
   if (r === 'no_room') guiCuoi = '';
-  await taiPhong();
+  // đang nghe phòng thì tín hiệu của chính lần gửi này cũng gọi tải lại: gộp làm một
+  if (henTai) henTai();
+  else await taiPhong();
 }
 
 /** Nghe thay đổi của phòng đang xem; gộp các tín hiệu dồn dập thành một lần hỏi. */
 export function nghePhong(id: string, taiLai: () => Promise<void> = taiPhong): () => void {
   let hen = 0;
-  const bo = may?.nghe(id, () => {
+  const gop = () => {
     window.clearTimeout(hen);
     hen = window.setTimeout(() => void taiLai(), 250);
-  });
+  };
+  const bo = may?.nghe(id, gop);
+  if (taiLai === taiPhong) henTai = gop;
   return () => {
     window.clearTimeout(hen);
+    if (henTai === gop) henTai = null;
     bo?.();
   };
 }

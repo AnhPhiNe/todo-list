@@ -430,6 +430,65 @@ async def test_input_too_large_khong_tinh_buoc_va_duoc_hoan():
     assert meter.model_calls == 0
 
 
+class _Rejected(Exception):
+    def __init__(self, status: int | None, code: str = "rate_limit_exceeded", headers: dict | None = None):
+        super().__init__(code)
+        self.status_code, self.code = status, code
+        self.response = httpx.Response(status or 200, headers=headers)
+
+
+@pytest.mark.parametrize(
+    ("errors", "calls"),
+    [
+        ([_Rejected(429)], 2),
+        ([_Rejected(503, "server_is_overloaded")], 2),
+        ([_Rejected(429), _Rejected(429)], 2),  # chỉ gọi lại một lần
+        ([_Rejected(429, "insufficient_quota")], 1),  # khóa hết tiền
+        ([_Rejected(429, headers={"retry-after": "40"})], 1),  # chờ lâu quá
+        ([_Rejected(500)], 1),
+        ([_Rejected(None)], 1),  # lỗi giữa luồng: có thể đã tốn tiền
+        ([TimeoutError()], 1),
+    ],
+)
+async def test_bi_tu_choi_thi_goi_lai_mot_lan_va_van_la_mot_buoc(monkeypatch, errors, calls):
+    from app import budget
+
+    monkeypatch.setattr(budget, "RETRY_WAIT_S", 0)
+    queue, seen, extended = list(errors), [], []
+
+    class Flaky:
+        def bind_tools(self, tools):
+            return self
+
+        async def ainvoke(self, messages):
+            seen.append(1)
+            if queue:
+                raise queue.pop(0)
+            return AIMessage("xong", usage_metadata=U1)
+
+    async def extend() -> bool:
+        extended.append(1)
+        return True
+
+    meter = TurnMeter(extend)
+    token = budget.current_meter.set(meter)
+    try:
+        bound = budget.MeteredModel(Flaky()).bind_tools([])
+        if calls > len(errors):
+            assert (await bound.ainvoke([])).content == "xong"
+            assert meter.measured_calls == 1
+        else:
+            with pytest.raises(type(errors[-1])):
+                await bound.ainvoke([])
+            assert meter.unmeasured_calls == 1
+        await asyncio.sleep(0)
+    finally:
+        await meter.close()
+        budget.current_meter.reset(token)
+    assert len(seen) == calls
+    assert meter.model_calls == 1 and len(extended) == 1
+
+
 # ---- lượt dừng giữa chừng: tính theo số đo từng bước ----
 
 U1 = {"input_tokens": 2000, "output_tokens": 100, "total_tokens": 2100, "input_token_details": {"cache_read": 1000}}

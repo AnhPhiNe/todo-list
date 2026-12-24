@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import asyncio
 import contextlib
+import logging
+import random
 import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -22,6 +24,8 @@ from langchain_core.messages import AIMessage
 from .config import Settings
 from .telemetry import UsageBreakdown, extract_usage
 
+log = logging.getLogger("nhip.agent")
+
 # Bù phần khung hội thoại/tool mà nhà cung cấp tự thêm vào nội dung JSON.
 PROVIDER_OVERHEAD_TOKENS = 4096
 TURN_TIMEOUT_S = 90
@@ -29,8 +33,12 @@ TURN_TIMEOUT_S = 90
 MODEL_DEADLINE_S = 80
 # Dự trù một bước không được vượt phần này của trần ngày, để nhiều lượt chạy song song được.
 MAX_STEP_SHARE_OF_DAILY_CAP = Decimal("0.25")
-# Bị từ chối gia hạn vì chạm trần chi phí hoặc vì chủ dự án vừa tạm tắt AI: câu trả lời không khẳng định lý do nào.
-BUDGET_STOP_TEXT = "Trợ lý tạm dừng ở đây vì đã chạm giới hạn chi phí hoặc đang được tạm nghỉ. Bạn thử lại sau nhé."
+# Không gia hạn được: chạm trần chi phí, chủ dự án vừa tạm tắt AI, hoặc Supabase không trả lời. Ở đây không biết chắc là
+# lý do nào nên câu trả lời không nêu; chạm trần thật thì lượt gửi sau nhận câu báo riêng (TURN_REJECTIONS).
+BUDGET_STOP_TEXT = "Trợ lý phải dừng giữa chừng nên chưa làm xong. Bạn thử lại sau ít phút nhé."
+# OpenAI từ chối nhận lời gọi (429, 503) thì chờ chừng này giây rồi gọi lại đúng một lần.
+RETRY_WAIT_S = 1.5
+RETRY_WAIT_MAX_S = 6.0
 
 
 # OpenAI tính token ghi vào bộ nhớ đệm 1,25 × giá đầu vào (gpt-5.6 trở lên, đệm mặc định 30 phút). Không cộng thêm:
@@ -197,6 +205,20 @@ def provider_out_of_funds(exc: BaseException) -> bool:
     return False
 
 
+def rejected_wait_s(exc: BaseException) -> float | None:
+    """Số giây nên chờ trước khi gọi lại, hoặc None nếu không nên gọi lại.
+
+    Chỉ nhận mã HTTP 429 và 503: nhà cung cấp từ chối trước khi chạy nên chưa tốn tiền và chưa có chữ nào tới người dùng.
+    Hết giờ, đứt giữa luồng hay lỗi khác có thể đã bị tính tiền nên không gọi lại; khóa hết tiền thì gọi lại cũng vô ích."""
+    if getattr(exc, "status_code", None) not in (429, 503) or provider_out_of_funds(exc):
+        return None
+    wait = RETRY_WAIT_S
+    headers = getattr(getattr(exc, "response", None), "headers", None) or {}
+    with contextlib.suppress(TypeError, ValueError):
+        wait = max(wait, float(headers.get("retry-after")))
+    return wait * random.uniform(1, 1.3) if wait <= RETRY_WAIT_MAX_S else None
+
+
 def turn_micros(settings: Settings, meter: TurnMeter) -> int:
     """Chi phí của lượt theo số đo từng bước: token đo được của các bước đã xong cộng mức xấu nhất cho mỗi bước chưa đo.
 
@@ -224,7 +246,16 @@ class _MeteredRunnable:
             return AIMessage(BUDGET_STOP_TEXT)
         started = time.perf_counter()
         try:
-            resp = await self._inner.ainvoke(messages, *args, **kwargs)
+            try:
+                resp = await self._inner.ainvoke(messages, *args, **kwargs)
+            except Exception as e:
+                wait = rejected_wait_s(e)
+                if wait is None:
+                    raise
+                # lần bị từ chối không tốn tiền nên vẫn là một bước, dùng chung khoản dự trù đã xin
+                log.warning("model_retry status=%s wait_s=%.1f", getattr(e, "status_code", "-"), wait)
+                await asyncio.sleep(wait)
+                resp = await self._inner.ainvoke(messages, *args, **kwargs)
         except ValueError as e:
             # Yêu cầu bị chặn ngay trên máy (quá cỡ) chưa tới nhà cung cấp: không tính là một lần gọi model,
             # để lượt được hoàn và sổ không ghi một bước không tốn tiền.

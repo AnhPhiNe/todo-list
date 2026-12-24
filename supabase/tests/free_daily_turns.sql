@@ -186,4 +186,50 @@ begin
 end;
 $$;
 
+-- Lượt bị đứt vì máy chủ khởi động lại (20261224150000): quá hạn thì hoàn ngay lúc hỏi số lượt, tối đa 2 lần mỗi ngày.
+do $$
+declare
+  c uuid := '64000000-0000-0000-0000-000000000020';
+  dev text := repeat('d', 64);
+  q jsonb;
+  v jsonb;
+begin
+  insert into auth.users (id, email) values (c, 'daily-c@example.invalid');
+  for i in 1..3 loop
+    v := pg_temp.turn(c, dev);
+    if not (v ->> 'ok')::boolean then raise exception 'cut turn % %', i, v; end if;
+    if (public.get_beta_ai_quota(c) ->> 'daily_used')::int <> least(i, 1) + greatest(0, i - 3) then
+      raise exception 'running turn refunded early % %', i, public.get_beta_ai_quota(c);
+    end if;
+    update public.beta_ai_turns set admitted_at = admitted_at - interval '10 minutes', expires_at = expires_at - interval '10 minutes'
+     where user_id = c and settled_at is null;
+    q := public.get_beta_ai_quota(c);
+    if (q ->> 'daily_used')::int <> greatest(0, i - 2) then raise exception 'cut turn % quota %', i, q; end if;
+  end loop;
+  if exists (select 1 from public.beta_ai_turns where user_id = c and (settled_at is null or used_micros <> reserved_micros)) then
+    raise exception 'cut turn left open or cost lost';
+  end if;
+end;
+$$;
+
+-- Giới hạn theo mạng: nhận số trên 40, không đếm lượt đã hoàn.
+do $$
+declare
+  d uuid := '64000000-0000-0000-0000-000000000030';
+  net text := repeat('e', 64);
+  today date := (now() at time zone 'Asia/Ho_Chi_Minh')::date;
+  v jsonb;
+begin
+  insert into auth.users (id, email) values (d, 'daily-d@example.invalid');
+  insert into public.beta_ai_turns (user_id, request_id, lease_id, ip_hash, day, admitted_at, expires_at, reserved_micros, used_micros, settled_at, refunded)
+  select gen_random_uuid(), gen_random_uuid(), gen_random_uuid(), net, today, now(), now(), 0, 0, now(), i > 299 from generate_series(1, 320) i;
+  v := public.reserve_beta_ai_turn(d, gen_random_uuid(), gen_random_uuid(), repeat('f', 64), net, 1000, 2, 299, 1);
+  if v ->> 'reason' is distinct from 'ip_limit' then raise exception 'network limit %', v; end if;
+  v := public.reserve_beta_ai_turn(d, gen_random_uuid(), gen_random_uuid(), repeat('f', 64), net, 1000, 2, 300, 1);
+  if not (v ->> 'ok')::boolean then raise exception 'refunded turns counted %', v; end if;
+  v := public.reserve_beta_ai_turn(d, gen_random_uuid(), gen_random_uuid(), repeat('f', 64), net, 1000, 2, 1001, 1);
+  if v ->> 'reason' is distinct from 'unavailable' then raise exception 'limit bound %', v; end if;
+end;
+$$;
+
 rollback;
