@@ -81,6 +81,12 @@ WRAP_UP_NOTE = (
 TIMEOUT_TEXT = "Việc này mất nhiều thời gian hơn mình được phép trong một lượt. Bạn chia nhỏ ra (một ngày, vài việc) rồi nhắn lại nhé."
 FAILED_TEXT = "Trợ lý gặp trục trặc giữa chừng nên chưa làm xong. Bạn nhắn lại sau ít phút giúp mình nhé."
 EMPTY_TEXT = "Mình chưa soạn được câu trả lời cho câu này. Bạn nhắn lại giúp mình nhé."
+OUT_OF_STEPS_TEXT = "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
+REPEATED_ERROR = {
+    "error": "Lời gọi này đã lỗi hai lần. Đừng gọi lại: hỏi người dùng hoặc trả lời bằng những gì đã có.",
+    "error_code": "REPEATED_ERROR",
+    "retryable": False,
+}
 
 
 def _was_cut(resp: AnyMessage) -> bool:
@@ -169,6 +175,140 @@ def _snap(state: State) -> Snapshot:
     return Snapshot.model_validate(state["snapshot"])
 
 
+def _closing_note(state: State, steps: int, max_steps: int, left: float | None) -> str | None:
+    """Lời nhắc thêm cho lần gọi này: phải chốt câu trả lời, hoặc lần trước bị cắt nên làm tiếp."""
+    if steps > 1 and (steps >= max_steps or (left is not None and left < WRAP_UP_S)):
+        return WRAP_UP_NOTE
+    return CUT_NOTE if state.get("cut") else None
+
+
+def _tool_message(call: dict[str, Any], name: str, result: dict[str, Any]) -> ToolMessage:
+    return ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call.get("id") or "", name=name)
+
+
+def _run_safely(ctx: Ctx, name: str, args: dict[str, Any], failures: dict[str, int]) -> dict[str, Any]:
+    """Chạy một công cụ; bản nháp đổi thì báo thêm bản nháp nào hỏng theo và chỗ trùng nào đã hết."""
+    before = list(ctx.ops)
+    try:
+        result = run_tool(ctx, name, args)
+    except Exception as e:  # noqa: BLE001 — một lời gọi lạ không được làm hỏng cả lượt và các bản nháp đã có
+        log.error("tool_error tool=%s error_type=%s", name, type(e).__name__)
+        ctx.ops[:] = before
+        result = tool_error("TOOL_REJECTED", "Công cụ không xử lý được lời gọi này. Kiểm lại tham số (ngày, giờ) rồi gọi lại.")
+    if ctx.ops != before:
+        failures.clear()  # lịch giả định đã khác: lời gọi từng lỗi (như trùng giờ) giờ có thể đúng
+        if stale := _drafts_now_invalid(ctx.snap, ctx.ops):
+            result["drafts_now_invalid"] = stale
+            result["drafts_note"] = STALE_DRAFTS_NOTE
+        if freed := settled_clashes(ctx):
+            result["clash_settled"] = freed
+            result["clash_note"] = SETTLED_CLASH_NOTE
+    return result
+
+
+def _answer_call(ctx: Ctx, call: dict[str, Any], failures: dict[str, int]) -> ToolMessage:
+    """Kết quả của một lời gọi. Lời gọi y hệt đã lỗi hai lần thì không chạy nữa."""
+    name, args = call["name"], call.get("args") or {}
+    signature = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
+    if failures.get(signature, 0) >= 2:
+        result = REPEATED_ERROR
+    else:
+        result = _run_safely(ctx, name, args, failures)
+    if result.get("error"):
+        failures[signature] = failures.get(signature, 0) + 1
+    return _tool_message(call, name, result)
+
+
+def _run_tools(state: State, snap: Snapshot) -> dict[str, Any]:
+    """Nút tools: chạy mọi lời gọi của câu trả lời vừa rồi, theo thứ tự, trên cùng một bộ bản nháp."""
+    started = time.perf_counter()
+    ctx = Ctx(
+        snap=snap,
+        ops=[Op.model_validate(o) for o in state.get("ops", [])],
+        withdraw_pending=bool(state.get("withdraw_pending")),
+        last_draft_number=state.get("last_draft_number", 0),
+        pending_cards=pending_cards(state["messages"]),
+        withdrawn_ids=list(state.get("withdrawn_ids", [])),
+    )
+    failures = dict(state.get("failures") or {})
+    last = state["messages"][-1]
+    out = [_answer_call(ctx, call, failures) for call in getattr(last, "tool_calls", []) or []]
+    # nhà cung cấp từ chối lời gọi không có kết quả, và mô hình phải biết phần này chưa chạy
+    broken = tool_error("INVALID_ARGUMENT", "Tham số không phải JSON hợp lệ nên lời gọi này CHƯA chạy. Gọi lại cho đúng.")
+    out += [_tool_message(call, call.get("name") or "tool", broken) for call in getattr(last, "invalid_tool_calls", []) or []]
+    return {
+        "messages": out,
+        "failures": failures,
+        "withdrawn_ids": ctx.withdrawn_ids,
+        "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
+        "ops": [o.model_dump() for o in ctx.ops],
+        "withdraw_pending": ctx.withdraw_pending,
+        "last_draft_number": ctx.last_draft_number,
+    }
+
+
+def _unanswered_text(state: State, kept: int, empty: bool) -> str:
+    """Câu thay cho câu trả lời mô hình chưa viết được: hết bước, hết giờ, lỗi, hay để trống."""
+    if kept:
+        text = f"Mình mới soạn được {kept} đề xuất, có thể còn phần chưa làm kịp. Bạn xem bên dưới rồi nhắn mình phần còn thiếu nhé."
+    elif state.get("model_failed"):
+        text = FAILED_TEXT
+    elif state.get("timed_out"):
+        text = TIMEOUT_TEXT
+    elif empty:
+        text = EMPTY_TEXT
+    else:
+        text = OUT_OF_STEPS_TEXT
+    question = _question_before_tools(state["messages"])
+    return f"{question}\n\n{text}" if question else text
+
+
+def _check_drafts(state: State, snap: Snapshot) -> dict[str, Any]:
+    """Nút guard: kiểm lại mọi bản nháp trước khi đưa thẻ, và bảo đảm luôn có câu trả lời khớp với thẻ."""
+    started = time.perf_counter()
+    ops = [Op.model_validate(o) for o in state.get("ops", [])]
+    last = state["messages"][-1]
+    kept, notes = guard_ops(snap, ops)
+    kept_ids = {o.id for o in kept}
+    dropped = [o.preview for o in ops if o.id not in kept_ids]
+    dropped_text = f"\n\n{_dropped_text(dropped, len(kept))}" if dropped else ""
+    said = text_of(last.content) if isinstance(last, AIMessage) and not _calls_tools(last) else None
+    # mô hình dừng mà không viết câu trả lời (hiếm, gặp khi suy luận dài): dùng câu dự phòng như khi hết bước
+    empty = said is not None and not said.strip()
+    answered = said is not None and not empty
+    out_of_budget = said == BUDGET_STOP_TEXT
+
+    update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes, "unfinished": not answered or out_of_budget}
+    if out_of_budget:
+        # hết ngân sách giữa lượt: mô hình chưa kịp nói gì về các bản nháp, không đưa thẻ dở dang cho người dùng
+        update["ops"] = []
+    elif not answered:
+        update["messages"] = [AIMessage(_unanswered_text(state, len(kept), empty) + dropped_text)]
+    elif dropped:
+        # câu trả lời do mô hình viết trước khi mã kiểm lại: nêu tên phần đã bị bỏ khỏi thẻ (cùng id nên thay đúng câu đó)
+        update["messages"] = [AIMessage(said.rstrip() + dropped_text, id=last.id)]
+    if not update["ops"] and (update["unfinished"] or dropped):
+        # mô hình rút mục trên thẻ cũ để thay bằng bản mới, mà bản mới không tới được người dùng: thẻ cũ phải còn nguyên
+        update |= {"withdrawn_ids": [], "withdraw_pending": False}
+    update["guard_ms"] = 1000 * (time.perf_counter() - started)
+    return update
+
+
+def _after_plan(state: State, max_steps: int) -> str:
+    if state.get("timed_out") or state.get("model_failed"):
+        return "guard"
+    if _calls_tools(state["messages"][-1]):
+        # lời gọi ở bước cuối vẫn được chạy để không mất đề xuất, rồi mới sang guard
+        return "tools"
+    if state.get("cut") and state.get("cuts", 0) < MAX_CUTS and state.get("steps", 0) < max_steps:
+        return "plan"
+    return "guard"
+
+
+def _approve(state: State) -> dict[str, Any]:
+    return {"decisions": interrupt({"ops": state["ops"]})}
+
+
 def build_graph(
     model: ChatModel,
     max_steps: int = 10,
@@ -178,8 +318,7 @@ def build_graph(
     ablate: str | None = None,
 ):
     """max_steps: số lần gọi mô hình tối đa mỗi lượt (khớp Settings.max_steps); lời nhắc nói đúng giới hạn này."""
-    schemas = bound_schemas()
-    bound = model.bind_tools(schemas)
+    bound = model.bind_tools(bound_schemas())
 
     def view(state: State) -> Snapshot:
         snap = _snap(state)
@@ -189,16 +328,13 @@ def build_graph(
 
     async def plan(state: State) -> dict[str, Any]:
         turn = [m for m in state["messages"] if not _is_blank(m)]
-        snap = view(state)
         if ablate != "context":
             turn = compact_history(turn)
-        msgs = prompt_messages(snap, turn, max_steps=max_steps, max_input_bytes=max_input_bytes, reasoning_cap=max_output_tokens)
+        msgs = prompt_messages(view(state), turn, max_steps=max_steps, max_input_bytes=max_input_bytes, reasoning_cap=max_output_tokens)
         steps, deadline = state.get("steps", 0) + 1, state.get("deadline")
         left = None if deadline is None else max(0.0, deadline - time.monotonic())
-        if steps > 1 and (steps >= max_steps or (left is not None and left < WRAP_UP_S)):
-            msgs.append(SystemMessage(WRAP_UP_NOTE))
-        elif state.get("cut"):
-            msgs.append(SystemMessage(CUT_NOTE))
+        if note := _closing_note(state, steps, max_steps, left):
+            msgs.append(SystemMessage(note))
         try:
             async with asyncio.timeout(left) as timer:
                 resp = await bound.ainvoke(msgs)
@@ -212,139 +348,24 @@ def build_graph(
             log.error("model_failed_with_drafts error=%s drafts=%s", why, len(state["ops"]))
             return stopped | {"model_failed": why}
         cut = _was_cut(resp)
-        resp = _split_calls(resp, cut)
-        return {"messages": [resp], "steps": steps, "cut": cut, "cuts": state.get("cuts", 0) + cut}
+        return {"messages": [_split_calls(resp, cut)], "steps": steps, "cut": cut, "cuts": state.get("cuts", 0) + cut}
 
+    # các nút dưới là hàm có tên ở đầu tệp; ở đây chỉ gắn ảnh chụp đã lọc và giới hạn bước của đồ thị này
     def tools(state: State) -> dict[str, Any]:
-        started = time.perf_counter()
-        ctx = Ctx(
-            snap=view(state),
-            ops=[Op.model_validate(o) for o in state.get("ops", [])],
-            withdraw_pending=bool(state.get("withdraw_pending")),
-            last_draft_number=state.get("last_draft_number", 0),
-            pending_cards=pending_cards(state["messages"]),
-            withdrawn_ids=list(state.get("withdrawn_ids", [])),
-        )
-        failures = dict(state.get("failures") or {})
-        out: list[ToolMessage] = []
-        calls = getattr(state["messages"][-1], "tool_calls", []) or []
-        for call in calls:
-            name, args = call["name"], call.get("args") or {}
-            signature = hashlib.sha256(json.dumps([name, args], sort_keys=True, ensure_ascii=False).encode()).hexdigest()[:16]
-            if failures.get(signature, 0) >= 2:
-                result = {
-                    "error": "Lời gọi này đã lỗi hai lần. Đừng gọi lại: hỏi người dùng hoặc trả lời bằng những gì đã có.",
-                    "error_code": "REPEATED_ERROR",
-                    "retryable": False,
-                }
-            else:
-                before = list(ctx.ops)
-                try:
-                    result = run_tool(ctx, name, args)
-                except Exception as e:  # noqa: BLE001 — một lời gọi lạ không được làm hỏng cả lượt và các bản nháp đã có
-                    log.error("tool_error tool=%s error_type=%s", name, type(e).__name__)
-                    ctx.ops[:] = before
-                    result = tool_error("TOOL_REJECTED", "Công cụ không xử lý được lời gọi này. Kiểm lại tham số (ngày, giờ) rồi gọi lại.")
-                if ctx.ops != before:
-                    failures.clear()  # lịch giả định đã khác: lời gọi từng lỗi (như trùng giờ) giờ có thể đúng
-                    if stale := _drafts_now_invalid(ctx.snap, ctx.ops):
-                        result["drafts_now_invalid"] = stale
-                        result["drafts_note"] = STALE_DRAFTS_NOTE
-                    if freed := settled_clashes(ctx):
-                        result["clash_settled"] = freed
-                        result["clash_note"] = SETTLED_CLASH_NOTE
-            if result.get("error"):
-                failures[signature] = failures.get(signature, 0) + 1
-            out.append(ToolMessage(content=json.dumps(result, ensure_ascii=False), tool_call_id=call["id"], name=name))
-        for call in getattr(state["messages"][-1], "invalid_tool_calls", []) or []:
-            # nhà cung cấp từ chối lời gọi không có kết quả, và mô hình phải biết phần này chưa chạy
-            broken = tool_error("INVALID_ARGUMENT", "Tham số không phải JSON hợp lệ nên lời gọi này CHƯA chạy. Gọi lại cho đúng.")
-            name = call.get("name") or "tool"
-            out.append(ToolMessage(content=json.dumps(broken, ensure_ascii=False), tool_call_id=call.get("id") or "", name=name))
-        return {
-            "messages": out,
-            "failures": failures,
-            "withdrawn_ids": ctx.withdrawn_ids,
-            "tools_ms": state.get("tools_ms", 0) + 1000 * (time.perf_counter() - started),
-            "ops": [o.model_dump() for o in ctx.ops],
-            "withdraw_pending": ctx.withdraw_pending,
-            "last_draft_number": ctx.last_draft_number,
-        }
-
-    def route(state: State) -> str:
-        last = state["messages"][-1]
-        if state.get("timed_out") or state.get("model_failed"):
-            return "guard"
-        if _calls_tools(last):
-            # lời gọi ở bước cuối vẫn được chạy để không mất đề xuất, rồi mới sang guard
-            return "tools"
-        if state.get("cut") and state.get("cuts", 0) < MAX_CUTS and state.get("steps", 0) < max_steps:
-            return "plan"
-        return "guard"
+        return _run_tools(state, view(state))
 
     def guard(state: State) -> dict[str, Any]:
-        started = time.perf_counter()
-        ops = [Op.model_validate(o) for o in state.get("ops", [])]
-        snap = view(state)
-        messages = state["messages"]
-        kept, notes = guard_ops(snap, ops)
-        update: dict[str, Any] = {"ops": [o.model_dump() for o in kept], "guard_notes": notes}
-        kept_ids = {o.id for o in kept}
-        dropped = [o.preview for o in ops if o.id not in kept_ids]
-        last = messages[-1]
-        answered = isinstance(last, AIMessage) and not _calls_tools(last)
-        empty = answered and not text_of(last.content).strip()
-        if empty:
-            # mô hình dừng mà không viết câu trả lời (hiếm, gặp khi suy luận dài): dùng câu dự phòng như khi hết bước
-            answered = False
-        if answered and text_of(last.content) == BUDGET_STOP_TEXT:
-            # hết ngân sách giữa lượt: mô hình chưa kịp nói gì về các bản nháp, không đưa thẻ dở dang cho người dùng
-            update["ops"] = []
-        elif answered and dropped:
-            # câu trả lời do mô hình viết trước khi mã kiểm lại: nêu tên phần đã bị bỏ khỏi thẻ (cùng id nên thay đúng câu đó)
-            update["messages"] = [AIMessage(f"{text_of(last.content).rstrip()}\n\n{_dropped_text(dropped, len(kept))}", id=last.id)]
-        elif not answered:
-            # hết bước, hết giờ hay bị cắt mãi mà mô hình chưa trả lời: giữ phần đã soạn, không để câu trả lời trống
-            n = len(kept)
-            text = (
-                f"Mình mới soạn được {n} đề xuất, có thể còn phần chưa làm kịp. Bạn xem bên dưới rồi nhắn mình phần còn thiếu nhé."
-                if n
-                else FAILED_TEXT
-                if state.get("model_failed")
-                else TIMEOUT_TEXT
-                if state.get("timed_out")
-                else EMPTY_TEXT
-                if empty
-                else "Việc này cần nhiều bước hơn mình được phép trong một lượt. Bạn hỏi cụ thể hơn (một ngày, vài việc) nhé."
-            )
-            if question := _question_before_tools(messages):
-                text = f"{question}\n\n{text}"
-            if dropped:
-                text = f"{text}\n\n{_dropped_text(dropped, len(kept))}"
-            update["messages"] = [AIMessage(text)]
-        update["unfinished"] = not answered or text_of(last.content) == BUDGET_STOP_TEXT
-        if not update["ops"] and (update["unfinished"] or dropped):
-            # mô hình rút mục trên thẻ cũ để thay bằng bản mới, mà bản mới không tới được người dùng: thẻ cũ phải còn nguyên
-            update |= {"withdrawn_ids": [], "withdraw_pending": False}
-        update["guard_ms"] = 1000 * (time.perf_counter() - started)
-        return update
-
-    def route_after_guard(state: State) -> str:
-        return "approve" if state.get("ops") else END
-
-    def approve(state: State) -> dict[str, Any]:
-        decisions = interrupt({"ops": state["ops"]})
-        return {"decisions": decisions}
+        return _check_drafts(state, view(state))
 
     g = StateGraph(State)
     g.add_node("plan", plan)
     g.add_node("tools", tools)
     g.add_node("guard", guard)
-    g.add_node("approve", approve)
+    g.add_node("approve", _approve)
     g.add_edge(START, "plan")
-    g.add_conditional_edges("plan", route, {"tools": "tools", "plan": "plan", "guard": "guard"})
+    g.add_conditional_edges("plan", lambda s: _after_plan(s, max_steps), {"tools": "tools", "plan": "plan", "guard": "guard"})
     g.add_conditional_edges("tools", lambda s: "guard" if s["steps"] >= max_steps else "plan", {"guard": "guard", "plan": "plan"})
-    g.add_conditional_edges("guard", route_after_guard, {"approve": "approve", END: END})
+    g.add_conditional_edges("guard", lambda s: "approve" if s.get("ops") else END, {"approve": "approve", END: END})
     g.add_edge("approve", END)
     return g.compile(checkpointer=checkpointer or InMemorySaver())
 
