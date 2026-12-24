@@ -308,6 +308,11 @@ def extra_minutes(ctx: Ctx, day: str, cover: list[Ev], lo: int = 0, hi: int = 14
     return total
 
 
+def busy_total(ctx: Ctx, day: str, events: list[Ev]) -> int:
+    """Số phút thật sự bận để NÓI với người dùng: chỗ chồng giờ tính một lần. Trần ngày bận thì đo bằng day_load."""
+    return sum(e - s for s, e in _merge([(e.start, e.start + e.duration) for e in events])) + extra_minutes(ctx, day, events)
+
+
 def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
     """Phút bận trong ngày: khối sẵn có (trừ việc đang được dời đi), các đề xuất đang chờ và phần lịch bổ sung.
     Trần HARD_DAY_CAP ở check_slot, guard và trần mềm của propose_week_plan đều đo bằng hàm này."""

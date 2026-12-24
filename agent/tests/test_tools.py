@@ -209,3 +209,20 @@ def test_find_free_slots_tra_them_gio_co_khoang_tho(snap):
     assert mins(r["suggested_starts"])[0] == 600  # giữ khả năng xếp khít
     assert mins(r["spaced_starts"])[0] == 615  # gợi ý mặc định chừa 15 phút nghỉ sau 09:00–10:00
     assert mins(r["spaced_starts"])[1] - mins(r["spaced_starts"])[0] >= 90
+
+
+def test_busy_minutes_count_overlap_once_everywhere(snap):
+    """Hai việc chồng giờ: xem một ngày, xem lịch và tải tuần phải nói cùng một số phút bận."""
+    day = "2026-12-20"
+    base = next(t for t in snap.tasks if t.status == "scheduled")
+    for i, (start, duration) in enumerate(((600, 60), (630, 60))):
+        extra = {"id": f"chong{i}", "date": day, "start": start, "duration": duration, "repeat_series_id": None, "repeat_on": None}
+        snap.tasks.append(base.model_copy(update=extra))
+    ctx = Ctx(snap)
+    brief = run_tool(ctx, "get_day_brief", {"date": day})["busy_minutes"]
+    calendar = run_tool(ctx, "get_calendar", {"date_from": day, "date_to": day})["days"][0]["busy_minutes"]
+    week = run_tool(ctx, "get_week_load", {"date_from": day, "days": 1})["days"][0]["busy_minutes"]
+    assert brief == calendar == week
+    without = [t for t in snap.tasks if not t.id.startswith("chong")]
+    alone = run_tool(Ctx(snap.model_copy(update={"tasks": without})), "get_day_brief", {"date": day})["busy_minutes"]
+    assert brief - alone <= 90

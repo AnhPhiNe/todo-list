@@ -81,6 +81,31 @@ const firstBrokenRule = (data: AppData, a: AgentOp['args'], dates: readonly IsoD
   }
 };
 
+const isSeriesChange = (o: AgentOp) => o.type === 'reschedule_series' || o.type === 'move_series';
+
+/** Các buổi của chuỗi sau khi đổi; chuỗi không có ngày kết thúc thì xét 12 tuần đầu. */
+const changedDates = (a: AgentOp['args']): IsoDate[] =>
+  newSeriesDates(typeof a.until === 'string' || typeof a.first_date !== 'string' ? a : { ...a, until: addDays(a.first_date, 83) });
+
+/**
+ * Kéo dài một việc mà bị trùng: muốn dời sang giờ khác thì phải là đề xuất dời kèm độ dài mới. Chỉ khi thẻ chỉ đổi độ dài của một
+ * việc thường đang có giờ; còn lại trả null.
+ */
+function asMove(data: AppData, op: AgentOp): AgentOp | null {
+  const a = op.args;
+  const t = data.tasks.find((x) => x.id === a.task_id);
+  const duration = int(a.duration);
+  const more = ['title', 'due', 'label_id', 'urgent', 'remind_before', 'status', 'clear_time', 'discard'].some((k) => a[k] !== undefined && a[k] !== null);
+  if (op.type !== 'update_task' || more || !t || t.repeatSeriesId || t.status !== 'scheduled' || !t.date || t.start === undefined || !duration) return null;
+  return {
+    ...op, type: 'move', preview: `Dời “${t.title}” sang `,
+    args: {
+      task_id: t.id, title: t.title, duration: t.duration, set_duration: duration, date: t.date, start: t.start,
+      original_date: t.date, original_start: t.start, ...(Array.isArray(a.peer_ids) ? { peer_ids: a.peer_ids } : {}), ...(a.group === true ? { group: true } : {}),
+    },
+  };
+}
+
 /** Đề xuất với khung giờ mới, cờ cảnh báo tính lại theo lịch hiện tại. */
 export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[], slot: Slot): AgentOp {
   const a: AgentOp['args'] = { ...op.args };
@@ -88,6 +113,16 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const duration = slot.end - slot.start;
   a.start = slot.start;
   a.user_specified = true;
+  if (isSeriesChange(op)) {
+    const next = { ...op, args: a };
+    const dates = changedDates(a);
+    const rule = firstBrokenRule(data, a, dates, slot.start, slot.end);
+    if (rule) a.breaks_rule = rule;
+    const after = blocksOn(applyOps(withOthers(data, others), [next], today(), () => `tam${++tmp}`, nowMinutes()).data, dates);
+    const busy = dates.filter((d) => after.get(d)!.reduce((sum, b) => sum + b.end - b.start, 0) > 600);
+    if (busy.length) a.over_capacity = busy;
+    return next;
+  }
   if (op.type === 'add_series') {
     // các buổi bỏ vì trùng tính theo giờ cũ: tính lại theo giờ mới
     const world = withOthers(data, others);
@@ -156,12 +191,30 @@ function nextFreeSeries(data: AppData, op: AgentOp, others: readonly AgentOp[], 
     .find((s) => !firstBrokenRule(data, op.args, dates, s, s + duration)) ?? null;
 }
 
+/** Dời hay đổi lịch cả chuỗi: giờ gần nhất mà app áp được trọn vẹn và không trái điều đã nhớ, trong 8:00–22:00. */
+function nextFreeChange(data: AppData, op: AgentOp, others: readonly AgentOp[], duration: number): number | null {
+  const wantedStart = Number(op.args.start);
+  const world = withOthers(data, others);
+  const dates = changedDates(op.args);
+  const args = { ...op.args };
+  for (const k of FLAGS) delete args[k];
+  const starts: number[] = [];
+  for (let s = EARLIEST; s + duration <= LATEST; s += 15) starts.push(s);
+  return starts.sort((x, y) => Math.abs(x - wantedStart) - Math.abs(y - wantedStart)).find((s) => !firstBrokenRule(data, args, dates, s, s + duration)
+    && applyOps(world, [{ ...op, args: { ...args, start: s } }], today(), () => `tam${++tmp}`, nowMinutes()).results[0]?.ok) ?? null;
+}
+
+/** Thẻ đổi được giờ của mục trùng này ngay (nút "Dời sang"). */
+export const canShift = (data: AppData, op: AgentOp): boolean => canEditTime(op) || isSeriesChange(op) || asMove(data, op) !== null;
+
 /**
  * Giờ trống để gợi ý dời khi trùng giờ, xong trước 22:00 và không trái điều đã nhớ. Việc một lần: gần nhất sau giờ bị trùng trong
  * cùng ngày, hết thì lùi về trước (từ 8:00). Chuỗi mới: giờ mọi buổi đều trống.
  */
-export function nextFree(data: AppData, op: AgentOp, others: readonly AgentOp[]): number | null {
+export function nextFree(data: AppData, given: AgentOp, others: readonly AgentOp[]): number | null {
+  const op = asMove(data, given) ?? given;
   const duration = durationOf(op);
+  if (isSeriesChange(op)) return duration === undefined || int(op.args.start) === undefined ? null : nextFreeChange(data, op, others, duration);
   if (op.type === 'add_series') return duration === undefined || int(op.args.start) === undefined ? null : nextFreeSeries(data, op, others, duration);
   const date = op.args.date;
   if (!isPlace(op) || typeof date !== 'string' || duration === undefined || date < today()) return null;
@@ -240,7 +293,7 @@ export function editSlot(msgId: number, opId: string, slot: Slot): string | null
   const op = p?.ops.find((o) => o.id === opId);
   if (!p || !op || p.state !== 'pending') return null;
   const data = useStore.getState().data;
-  const next = withSlot(data, op, othersOf(p, op), slot);
+  const next = withSlot(data, asMove(data, op) ?? op, othersOf(p, op), slot);
   if (isPlace(next)) {
     const rules = clashingRules(data, p.ops, next);
     delete next.args.incompatible_with;

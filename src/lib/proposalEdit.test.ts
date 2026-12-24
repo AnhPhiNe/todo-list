@@ -164,3 +164,50 @@ it('việc một lần: phía sau hết chỗ thì gợi ý giờ trống phía 
   show([task('ngu', { status: 'scheduled', date: day, start: 1290, duration: 90 })], [sched('a', 1300)]);
   expect(nextFree(useStore.getState().data, p().ops[0]!, [])).toBe(1230);
 });
+
+describe('đổi việc hay chuỗi đang có mà trùng giờ: có giờ để dời', () => {
+  const sleep = { id: 'ngu', title: 'Đi ngủ', labelId: 'canhan', firstDate: today(), cadence: 'daily' as const, skipped: [], start: 1350, duration: 15 };
+  const yoga = { id: 'yoga', title: 'Yoga', labelId: 'canhan', firstDate: addDays(today(), -30), until: addDays(day, 60), cadence: 'weekly' as const, weekdays: [0, 2], skipped: [], start: 1080, duration: 60 };
+  const data = () => useStore.getState().data;
+  const at = (id: string) => p().ops.find((o) => o.id === id)!;
+
+  it('kéo dài một việc: dời kèm độ dài mới', () => {
+    const op: AgentOp = {
+      id: 'dai', type: 'update_task', risk: 'medium', preview: 'Sửa “hop”: thời lượng 120 phút',
+      args: { task_id: 'hop', duration: 120, conflicts: [{ title: 'trua' }], original: { duration: 60 } },
+    };
+    show([task('hop', { status: 'scheduled', date: day, start: 600 }), task('trua', { status: 'scheduled', date: day, start: 690, duration: 45 })], [op]);
+    const free = nextFree(data(), op, []);
+    expect(free).toBe(735);
+    expect(editSlot(1, 'dai', { date: day, start: free!, end: free! + 120 })).toBeNull();
+    expect(at('dai').type).toBe('move');
+    approve();
+    expect(p().results?.[0]?.ok).toBe(true);
+    expect(data().tasks.find((t) => t.id === 'hop')).toMatchObject({ date: day, start: 735, duration: 120 });
+  });
+
+  it('kéo dài kèm sửa thứ khác thì không gợi ý, để không làm mất phần sửa', () => {
+    const op: AgentOp = { id: 'dai', type: 'update_task', risk: 'medium', preview: 'x', args: { task_id: 'hop', duration: 120, title: 'Họp dài', conflicts: [{ title: 'trua' }] } };
+    show([task('hop', { status: 'scheduled', date: day, start: 600 })], [op]);
+    expect(nextFree(data(), op, [])).toBeNull();
+  });
+
+  it('đổi giờ cả chuỗi: gợi ý giờ mọi buổi áp được, bấm dời là hết cảnh báo', () => {
+    const op: AgentOp = {
+      id: 'doi', type: 'reschedule_series', risk: 'medium', preview: 'Đổi lịch chuỗi',
+      args: {
+        series_id: 'yoga', title: 'Yoga', from_date: day, first_date: day, until: yoga.until, weekdays: [0, 2], start: 1335, duration: 60,
+        source_cadence: 'weekly', source_duration: 60, source_first_date: yoga.firstDate, source_until: yoga.until, source_start: 1080, source_weekdays: [0, 2],
+        conflicts: [{ date: day, title: 'Đi ngủ', time: '22:30–22:45' }], conflicts_all: true,
+      },
+    };
+    show([], [op], { taskSeries: [sleep, yoga] });
+    const free = nextFree(data(), op, []);
+    expect(free).toBe(1260);
+    expect(editSlot(1, 'doi', { start: free!, end: free! + 60 })).toBeNull();
+    expect(at('doi').args.conflicts).toBeUndefined();
+    approve();
+    expect(p().results?.[0]?.ok).toBe(true);
+    expect(data().taskSeries?.some((s) => s.title === 'Yoga' && s.start === 1260)).toBe(true);
+  });
+});

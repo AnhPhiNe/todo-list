@@ -32,6 +32,7 @@ from ..timeparse import (
 from .base import CLOCK_DESC, DURATION_DESC, MAX_FALLBACK, MAX_LIST, PERIOD_FIELD_DESC, Clock, Ctx, Duration, norm, tool_error
 from .common import (
     busy_events,
+    busy_total,
     candidate_row,
     day_events,
     day_label,
@@ -39,7 +40,6 @@ from .common import (
     day_tasks,
     earliest_today,
     extra_busy,
-    extra_minutes,
     off_hours,
     passed_period_note,
     search_busy,
@@ -329,7 +329,7 @@ def get_calendar(ctx: Ctx, a: GetCalendarArgs) -> dict[str, Any]:
                 "date": iso,
                 "day": day_label(iso, ctx.today),
                 # phút bận của việc chưa xong cộng phần lịch bổ sung không trùng với chúng
-                "busy_minutes": sum(e.duration for e in open_evs) + extra_minutes(ctx, iso, open_evs),
+                "busy_minutes": busy_total(ctx, iso, open_evs),
                 "blocks": [
                     {"id": e.id, "title": e.title, "start": fmt_clock(e.start), "end": fmt_clock(e.start + e.duration), "done": e.done}
                     for e in evs
@@ -452,7 +452,7 @@ def get_day_brief(ctx: Ctx, a: GetDayBriefArgs) -> dict[str, Any]:
                 conflicts.append({"a": ea.title, "b": eb.title, "at": fmt_clock(max(ea.start, eb.start))})
     extra = extra_busy(ctx, a.date)
     open_evs = [e for e in evs if not e.done]
-    busy_minutes = sum(e.duration for e in open_evs) + extra_minutes(ctx, a.date, open_evs)
+    busy_minutes = busy_total(ctx, a.date, open_evs)
     due_on_day = [task_view(ctx, t) for t in ctx.snap.tasks if t.status != "done" and t.due == a.date]
     overdue_tasks = sorted(
         (t for t in ctx.snap.tasks if t.status != "done" and t.due and t.due < a.date),

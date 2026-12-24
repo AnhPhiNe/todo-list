@@ -5,7 +5,7 @@ import type { AgentOp } from '../../lib/agentClient';
 import { APPLIED_TOAST, canUndoProposal, decideProposal, reopenProposal, undoProposal } from '../../lib/agentActions';
 import { selectionConflict } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
-import { canEditTime, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
+import { canEditTime, canShift, chosenOf, dropClash, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
 import { needsOf } from '../../lib/proposalLinks';
 import { fmtClock, fmtDuration, fmtEndClock } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
@@ -81,7 +81,7 @@ function ClashRow({ msgId, p, o, only }: { msgId: number; p: Proposal; o: AgentO
   const { title, sub } = rowText(o);
   const about = [series && startOf(o) >= 0 && durationOf(o) !== undefined ? range(o) : '', sub].filter(Boolean).join(' · ');
   // chỉ các mục đổi được giờ ngay trên thẻ mới nói về giờ trống
-  const noRoom = free !== null || !canEditTime(o) ? '' : series ? 'Không có giờ nào trống ở mọi buổi.' : 'Ngày này không còn giờ trống phù hợp.';
+  const noRoom = free !== null || !canShift(data, o) ? '' : series ? 'Không có giờ nào trống ở mọi buổi.' : 'Ngày này không còn giờ trống phù hợp.';
   return (
     <div className="tro-clash" role="group" aria-label={`${title}, trùng giờ`}>
       <TenViec ten={title} />

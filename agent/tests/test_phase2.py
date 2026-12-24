@@ -53,7 +53,7 @@ def test_get_day_brief_gop_lich_trung_gio_han_chot_va_luat(snap):
 
     brief = run_tool(Ctx(snap=s), "get_day_brief", {"date": TOMORROW})
     assert brief["date"] == TOMORROW
-    assert brief["busy_minutes"] >= 90
+    assert brief["busy_minutes"] == 60  # 9:00–10:00 và 9:30–10:00 chồng nhau: chỉ tính một lần
     assert brief["conflicts"] and brief["conflicts"][0]["at"] == "09:30"
     assert any(t["id"] == "td1" for t in brief["due_on_day"])
     assert any(t["id"] == "tod1" for t in brief["overdue"])
