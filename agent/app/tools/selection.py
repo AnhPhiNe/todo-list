@@ -101,7 +101,26 @@ def task_detail(ctx: Ctx, t: Task, peer_ids: list[str] | None = None) -> str:
     return f" ({' · '.join(parts)})"
 
 
+def is_missed(ctx: Ctx, t: Task) -> bool:
+    """Việc chưa xong mà ngày giờ đã qua: đúng thứ người dùng gọi là việc lỡ."""
+    if t.status == "done" or not t.date:
+        return False
+    if t.date != ctx.snap.today:
+        return t.date < ctx.snap.today
+    return t.start is not None and t.start + t.duration <= ctx.snap.now_minutes
+
+
 def plan_group(ctx: Ctx, t: Task, chosen: set[str] | None) -> bool:
-    """Kế hoạch tuần chọn nhiều việc gồm cả nhóm việc cùng tên (cùng trạng thái giờ), hay để trống task_ids (mọi việc chưa
-    xếp). Kế hoạch chỉ một việc là một lần chọn như propose_schedule."""
-    return chosen is None or (len(chosen) > 1 and all(p.id in chosen for p in distinct_peers(ctx, t, "plan")))
+    """Không phải chọn giữa các việc cùng tên: kế hoạch gồm cả nhóm cùng tên (cùng trạng thái giờ), hay để trống task_ids (mọi
+    việc chưa xếp). Kế hoạch chỉ một việc là một lần chọn như propose_schedule.
+    Dời một loạt việc lỡ: việc cùng tên còn ở phía trước không phải việc lỡ nên không thể nhầm, chỉ xét các bản cũng lỡ."""
+    if chosen is None:
+        return True
+    if len(chosen) < 2:
+        return False
+    same = distinct_peers(ctx, t, "plan")
+    picked = [ctx.task(i) for i in chosen]
+    if all(p is not None and is_missed(ctx, p) for p in picked):
+        # tính cả các buổi lỡ khác của cùng chuỗi lặp: lỡ hai buổi mà chỉ dời một thì vẫn là một lần chọn
+        same = [p for p in peers(ctx, t, "plan", sessions=True) if is_missed(ctx, p)]
+    return all(p.id in chosen for p in same)

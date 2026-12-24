@@ -1,6 +1,7 @@
 """Sổ ngân sách beta: dự trù theo từng bước model, tính chi phí thật và đếm số lần gọi model trong một lượt.
 
-Mỗi lượt chỉ giữ chỗ cho bước đầu tiên. Từ bước thứ hai, `TurnMeter` xin thêm dự trù trước khi gọi model;
+Mỗi lượt chỉ giữ chỗ cho bước đầu tiên. Từ bước thứ hai phải xin thêm dự trù trước khi gọi model; `TurnMeter` xin sẵn
+trong lúc bước trước đang chạy để không bắt người dùng chờ thêm một vòng mạng;
 bị từ chối thì `MeteredModel` trả câu dừng gọn thay vì gọi model, đồ thị đi tiếp tới guard như một câu trả lời thường.
 Mỗi lần gọi model trả kết quả có số token thì `TurnMeter` cộng dồn ngay, nên lượt dừng giữa chừng vẫn tính được
 chi phí thật của các bước đã xong; chỉ bước đã gửi mà chưa đo được mới bị ước theo mức xấu nhất.
@@ -8,6 +9,8 @@ chi phí thật của các bước đã xong; chỉ bước đã gửi mà chưa
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import time
 from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
@@ -96,12 +99,15 @@ def used_micros(settings: Settings, usage: UsageBreakdown, measured: bool) -> in
 class TurnMeter:
     """Đếm số lần gọi model của một lượt và cộng dồn token đo được của từng lần.
 
-    Từ lần thứ hai, gọi `extend` để xin dự trù trước khi gọi model. `model_calls` gồm cả bước đang chạy dở;
+    Từ lần thứ hai, phải có `extend` đồng ý mới gọi model. Lời xin được gửi sẵn khi bước trước bắt đầu (`_ahead`); lượt kết thúc
+    mà không cần tới thì khoản thừa tự trả lại lúc đối soát, và lời từ chối không dùng tới thì không tính là dừng
+    vì ngân sách. `model_calls` gồm cả bước đang chạy dở;
     `measured_calls` chỉ gồm các bước đã trả kết quả kèm số token.
     """
 
     def __init__(self, extend: Callable[[], Awaitable[bool]] | None = None) -> None:
         self._extend = extend
+        self._ahead: asyncio.Task[bool] | None = None
         self.model_seconds = self.quota_seconds = 0.0
         self.model_calls = 0
         self.measured_calls = 0
@@ -113,13 +119,25 @@ class TurnMeter:
             return False
         if self.model_calls and self._extend is not None:
             start = time.perf_counter()
-            extended = await self._extend()
+            ahead, self._ahead = self._ahead, None
+            extended = await (ahead if ahead is not None else self._extend())
             self.quota_seconds += time.perf_counter() - start
             if not extended:
                 self.budget_stopped = True
                 return False
         self.model_calls += 1
+        if self._extend is not None:
+            self._ahead = asyncio.ensure_future(self._extend())
         return True
+
+    async def close(self) -> None:
+        """Lượt đã xong hay dừng: bỏ lời xin còn dở. Lời xin tới sổ sau khi đối soát thì sổ tự từ chối (turn_closed)."""
+        ahead, self._ahead = self._ahead, None
+        if ahead is None:
+            return
+        ahead.cancel()
+        with contextlib.suppress(asyncio.CancelledError, Exception):
+            await ahead
 
     def record_result(self, resp: Any) -> None:
         """Cộng token của một lần gọi model đã trả kết quả. Không có số token thì bước đó vẫn tính là chưa đo."""
@@ -144,6 +162,24 @@ class TurnMeter:
         return max(0, self.model_calls - self.measured_calls)
 
 
+_OUT_OF_FUNDS_CODES = frozenset({"insufficient_quota", "billing_hard_limit_reached"})
+
+
+def provider_error_code(exc: BaseException) -> str:
+    """Mã lỗi ngắn của nhà cung cấp (vd. insufficient_quota) để ghi nhật ký.
+    Không ghi nguyên câu báo lỗi vì có thể lẫn nội dung người dùng."""
+    seen: set[int] = set()
+    cur: BaseException | None = exc
+    while cur is not None and id(cur) not in seen:
+        seen.add(id(cur))
+        body = getattr(cur, "body", None)
+        for value in (getattr(cur, "code", None), *((body.get("code"), body.get("type")) if isinstance(body, dict) else ())):
+            if isinstance(value, str) and value.replace("_", "").isalnum() and len(value) <= 60:
+                return value
+        cur = cur.__cause__ or cur.__context__
+    return "-"
+
+
 def provider_out_of_funds(exc: BaseException) -> bool:
     """OpenAI báo khóa hết tiền/chạm trần chi tiêu (insufficient_quota), kể cả khi lỗi báo giữa luồng."""
     seen: set[int] = set()
@@ -152,7 +188,7 @@ def provider_out_of_funds(exc: BaseException) -> bool:
         seen.add(id(cur))
         code = getattr(cur, "code", None)
         body = getattr(cur, "body", None)
-        if code == "insufficient_quota" or (isinstance(body, dict) and body.get("code") == "insufficient_quota"):
+        if code in _OUT_OF_FUNDS_CODES or (isinstance(body, dict) and body.get("code") in _OUT_OF_FUNDS_CODES):
             return True
         text = str(cur)
         if "insufficient_quota" in text or "exceeded your current quota" in text:

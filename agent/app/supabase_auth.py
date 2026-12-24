@@ -23,12 +23,15 @@ from .telemetry import UsageBreakdown
 log = logging.getLogger("nhip.auth")
 
 _clients: dict[asyncio.AbstractEventLoop, httpx.AsyncClient] = {}
+# Máy chủ AI và Supabase cách nhau nửa vòng trái đất: mở kết nối mới tốn thêm vài vòng đi về. Mặc định httpx chỉ giữ 5 giây,
+# nên lượt nào cũng phải mở lại; giữ 4 phút (Supabase giữ lâu hơn thế).
+_LIMITS = httpx.Limits(max_connections=100, max_keepalive_connections=20, keepalive_expiry=240.0)
 
 
 @asynccontextmanager
 async def connection_pool():
     loop = asyncio.get_running_loop()
-    async with httpx.AsyncClient(timeout=8.0) as client:
+    async with httpx.AsyncClient(timeout=8.0, limits=_LIMITS) as client:
         _clients[loop] = client
         try:
             yield
@@ -46,7 +49,8 @@ async def _client():
             yield client
 
 
-_TOKEN_TTL_S = 60.0
+# App đọc số lượt lúc mở Trợ lý nên token đã được xác thực trước khi người dùng gõ xong câu. Xóa tài khoản thì bỏ cache ngay.
+_TOKEN_TTL_S = 300.0
 _TOKEN_CACHE_MAX = 500
 _token_cache: dict[str, tuple[VerifiedUser, float]] = {}
 
@@ -149,7 +153,7 @@ def _service_headers(settings: Settings) -> dict[str, str]:
 
 
 async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | None:
-    """Xác thực access token của người dùng với Supabase Auth (/auth/v1/user), có cache ngắn 60 giây."""
+    """Xác thực access token của người dùng với Supabase Auth (/auth/v1/user), có cache ngắn 5 phút."""
     if not token or len(token) > 8192:
         return None
     if not settings.supabase_url or not settings.supabase_service_role_key:
@@ -168,7 +172,10 @@ async def verify_user_token(token: str, settings: Settings) -> VerifiedUser | No
     }
     try:
         async with _client() as client:
-            resp = await client.get(url, headers=headers)
+            try:
+                resp = await client.get(url, headers=headers)
+            except httpx.RemoteProtocolError:  # kết nối giữ sẵn vừa bị đầu kia đóng: hỏi lại một lần
+                resp = await client.get(url, headers=headers)
     except httpx.HTTPError as exc:
         log.warning("supabase_auth_network_err err=%s", type(exc).__name__)
         raise AuthUnavailable() from exc

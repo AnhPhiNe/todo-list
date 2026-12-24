@@ -262,3 +262,22 @@ def test_one_session_of_a_series_reaches_the_card_unticked():
     kept, _ = guard_ops(snap, ctx.ops)
     assert kept[0].args["peer_ids"] == args["peer_ids"] and kept[0].args["pick_unconfirmed"] is True
     assert peers(ctx, ctx.task("rp-run:2026-11-24")) == []  # tìm việc: buổi cùng chuỗi không phải việc cùng tên
+
+
+def test_moving_all_missed_tasks_ignores_future_twins(snap):
+    """Dời một loạt việc lỡ: bản cùng tên còn ở phía trước không khiến thẻ hỏi lại; lỡ hai bản mà chỉ dời một thì có."""
+    base = _task(snap, "s1", title="Viết báo cáo tuần", duration=60)
+    late = {"status": "scheduled", "date": "2026-11-18", "start": 540}
+    m1 = base.model_copy(update=late)
+    other = base.model_copy(update={**late, "id": "x1", "title": "Đi chợ", "start": 660})
+    ahead = base.model_copy(update={**late, "id": "s2", "date": "2026-11-26"})
+    plan = {"date_from": "2026-11-23", "date_to": "2026-11-27", "task_ids": ["s1", "x1"]}
+    snap.tasks = [m1, other, ahead]
+    ctx = Ctx(snap=snap)
+    run_tool(ctx, "propose_week_plan", plan)
+    op = next(o for o in ctx.ops if o.args["task_id"] == "s1")
+    assert op.args["group"] is True and op.args["peer_ids"] == ["s2"] and "pick_unconfirmed" not in op.args
+    snap.tasks = [m1, other, ahead.model_copy(update={"date": "2026-11-19"})]
+    ctx = Ctx(snap=snap)
+    run_tool(ctx, "propose_week_plan", plan)
+    assert next(o for o in ctx.ops if o.args["task_id"] == "s1").args["group"] is False

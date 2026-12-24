@@ -78,7 +78,13 @@ describe('chọn đúng việc và luật cần nhớ', () => {
 
   it('dòng việc có bản cùng tên ghi trường phân biệt từ câu của máy chủ', () => {
     const preview = 'Xếp “Gọi mẹ” (chưa có ngày · 30 phút · Cá nhân) vào ngày mai 10:00–10:30';
-    expect(rowText(typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, preview)).title).toBe(preview);
+    expect(rowText(typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, preview)))
+      .toEqual({ title: 'Gọi mẹ', sub: 'chưa có ngày · Cá nhân' });
+    // nhãn việc lạ, không tách được thì giữ nguyên câu
+    expect(rowText(typed('schedule', { title: 'Gọi mẹ', start: 600, duration: 30, peer_ids: ['gm1'] }, 'Xếp việc')).title).toBe('Xếp việc');
+    const move = 'Dời “Tập gym” (Thứ 2 21/12 18:30 · 60 phút · Sức khỏe · buổi lặp) sang ngày mai 18:30–19:30';
+    expect(rowText(typed('move', { title: 'Tập gym', start: 1110, duration: 60, original_date: '2026-12-21', original_start: 1110, peer_ids: ['g:2026-12-23'] }, move)))
+      .toEqual({ title: 'Tập gym', sub: 'dời từ T2 21/12 18:30' });
   });
 
   it('điều cần nhớ và thao tác trên một trong các việc cùng tên không được tích sẵn', () => {
@@ -93,7 +99,7 @@ describe('chọn đúng việc và luật cần nhớ', () => {
     const ids = initialChoice({ threadId: 't', version: 'v', state: 'pending', ops: [{ ...rule, id: 'r' }, { ...pref, id: 'p' }, { ...plainMove, id: 'm' }] });
     expect([...ids]).toEqual(['m']);
     expect(reasonsOf(rule)).toEqual(['Áp cho mọi lần xếp sau.']);
-    expect(reasonsOf(twinMove)[0]).toMatch(/Có việc cùng tên/);
+    expect(reasonsOf(twinMove)[0]).toMatch(/Còn 1 việc hoặc buổi khác cùng tên/);
   });
 
   it('giờ người dùng nói ngoài buổi đã khai: để trống ô chọn và ghi rõ khung', () => {

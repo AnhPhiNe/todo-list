@@ -26,7 +26,7 @@ import {
   groupTitle,
   hasNewerProposal,
   isSeriesOp,
-  needsOptIn,
+  isTwinPick, needsOptIn,
   reasonsOf,
   resultSummary,
   rowText,
@@ -154,7 +154,7 @@ function OpRow({ msgId, p, o, on, needs = [], shared }: {
           </span>
         ))}
         {!gone && needs.length > 0 && <span>{needsText(p, needs, on)}</span>}
-        {!gone && !on && optIn && <span>Tích nếu bạn đồng ý.</span>}
+        {!gone && !on && optIn && !isTwinPick(o) && <span>Tích nếu bạn đồng ý.</span>}
       </div>
       <button type="button" className="tro-tick" role="checkbox" aria-checked={on} aria-label={title} disabled={Boolean(gone)} onClick={() => pickOps(msgId, [o.id], !on)}>
         <i>

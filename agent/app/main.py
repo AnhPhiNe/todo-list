@@ -8,6 +8,7 @@ POST /agent/account/delete xóa tài khoản đang đăng nhập (Supabase Admin
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
 import logging
 import time
@@ -36,6 +37,7 @@ from .budget import (
     MeteredModel,
     TurnMeter,
     current_meter,
+    provider_error_code,
     provider_out_of_funds,
     step_reserve_micros,
     turn_micros,
@@ -485,6 +487,8 @@ async def _run(
     config = trace_config(settings, thread_id, "nhip-turn", run_id)
     stream = _TurnStream(request_start or time.perf_counter())
     completed = settled = False
+    settling: asyncio.Task[QuotaInfo | None] | None = None
+    record: dict[str, Any] | None = None
     try:
         if quota_info is not None:
             yield _sse("quota", quota_info)
@@ -494,27 +498,27 @@ async def _run(
                     yield event
             state = await graph.aget_state(config)
         cost = turn_micros(settings, meter)
+        ms = stream.elapsed_ms()
         if ticket:
-            settle_start = time.perf_counter()
             # lượt dừng dở mà không có đề xuất nào: người dùng chưa nhận được gì nên hoàn lượt (SQL giữ trần số lần hoàn mỗi ngày)
             # Trợ lý chỉ hỏi lại cho rõ thì cũng chưa làm được gì cho họ, nên hoàn như vậy.
             nothing_yet = bool(state.values.get("unfinished")) or asks_back(final_text(state.values.get("messages", [])))
             # AI lỗi giữa chừng là lỗi phía máy chủ: hoàn lượt như trước, kể cả khi phần đã soạn vẫn lên thẻ.
             refund = bool(state.values.get("model_failed")) or (nothing_yet and not state.values.get("ops"))
-            with anyio.CancelScope(shield=True):
-                updated = await settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage)
+            # đối soát chạy song song: người dùng thấy thẻ và câu trả lời ngay, không chờ sổ (nên quota_ms không
+            # gồm bước này). Khối finally bảo đảm nó chạy xong.
+            settling = asyncio.create_task(settle_turn(ticket, cost, refund, settings, model_calls=meter.model_calls, usage=meter.usage))
             settled = True
-            quota_ms += 1000 * (time.perf_counter() - settle_start)
-            if refund and updated:
-                yield _sse("quota", updated.to_dict())
-        ms = stream.elapsed_ms()
+            if refund:  # app nhận số lượt đã hoàn trước câu trả lời cuối
+                with anyio.CancelScope(shield=True):
+                    updated = await settling
+                if updated:
+                    yield _sse("quota", updated.to_dict())
         pending = bool(state.next) and stream.proposal is not None
         settled_micros = cost if ticket else None
         record = _turn_record(
             thread_id, state.values, stream, meter, pending=pending, ms=ms, quota_ms=quota_ms, settled_micros=settled_micros
         )
-        log.info(json.dumps(record, ensure_ascii=False))
-        record_event(settings.telemetry_path, record)
         tokens = record["total_tokens"]
         usage.add(tokens)
         if pending:
@@ -526,14 +530,18 @@ async def _run(
             yield _sse("proposal", {"thread_id": thread_id, "ops": stream.proposal})
         final = _final_event(thread_id, state.values, tokens=tokens, ms=ms, pending=pending, budget_stopped=meter.budget_stopped)
         yield _sse("final", final)
+        if settling is not None:
+            with anyio.CancelScope(shield=True):
+                await settling
     except asyncio.CancelledError:
         log.info(json.dumps({"ev": "cancelled", "thread": thread_id, "tokens": stream.plan_tokens, "model_calls": meter.model_calls}))
         raise
     except Exception as e:  # noqa: BLE001 — máy chủ chỉ gửi thông báo gọn qua SSE
         log.error(
-            "agent_error thread=%s error_type=%s model_calls=%s measured_calls=%s",
+            "agent_error thread=%s error_type=%s code=%s model_calls=%s measured_calls=%s",
             thread_id,
             type(e).__name__,
+            provider_error_code(e),
             meter.model_calls,
             meter.measured_calls,
         )
@@ -550,6 +558,14 @@ async def _run(
                 yield _sse("quota", updated.to_dict())
         yield _sse("error", _error_event(e, thread_id))
     finally:
+        with anyio.CancelScope(shield=True):
+            await meter.close()
+            if settling is not None:
+                with contextlib.suppress(Exception):
+                    await settling
+        if record is not None:
+            log.info(json.dumps(record, ensure_ascii=False))
+            record_event(settings.telemetry_path, record)
         if not completed:
             if stream.plan_tokens:
                 usage.add(stream.plan_tokens)

@@ -15,7 +15,15 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from pydantic import SecretStr
 
 from app import main
-from app.budget import BUDGET_STOP_TEXT, TurnMeter, estimated_micros, provider_out_of_funds, step_reserve_micros, used_micros
+from app.budget import (
+    BUDGET_STOP_TEXT,
+    TurnMeter,
+    estimated_micros,
+    provider_error_code,
+    provider_out_of_funds,
+    step_reserve_micros,
+    used_micros,
+)
 from app.config import Settings
 from app.history import asks_back
 from app.llm import RuleModel, make_model
@@ -236,7 +244,7 @@ async def test_cancel_after_two_model_steps_settles_two_steps_without_refund(pri
     task.cancel()
     with contextlib.suppress(asyncio.CancelledError):
         await task
-    assert ledger.extends == [(REQUEST_ID, STEP)]
+    assert ledger.extends == [(REQUEST_ID, STEP)] * 2  # mỗi bước xin sẵn dự trù cho bước sau
     assert ledger.settles == [{"request_id": REQUEST_ID, "used": 2 * STEP, "refund": False, "model_calls": 2, "usage": None}]
 
 
@@ -287,7 +295,7 @@ async def test_success_settles_measured_cost_with_cached_tokens(priced, ledger, 
     settle = ledger.settles[0]
     assert (settle["used"], settle["refund"], settle["model_calls"]) == (690, False, 1)
     assert settle["usage"] == UsageBreakdown(input_tokens=1000, output_tokens=100, cached_tokens=900, total_tokens=1100)
-    assert ledger.extends == []
+    assert ledger.extends == [(REQUEST_ID, STEP)] * 1  # mỗi bước xin sẵn dự trù cho bước sau
 
 
 async def test_partially_measured_turn_charges_worst_case_only_for_unmeasured_step(priced, ledger, snap):
@@ -360,7 +368,7 @@ async def test_two_parallel_turns_are_both_admitted_and_metered_separately(price
         timeout=10,
     )
     assert (m1.model_calls, m2.model_calls) == (2, 2)
-    assert sorted(ledger.extends) == sorted([(t1.request_id, STEP), (t2.request_id, STEP)])
+    assert sorted(ledger.extends) == sorted([(t1.request_id, STEP), (t2.request_id, STEP)] * 2)  # mỗi bước xin sẵn dự trù cho bước sau
     assert {s["request_id"]: s["used"] for s in ledger.settles} == {t1.request_id: 2 * STEP, t2.request_id: 2 * STEP}
 
 
@@ -488,7 +496,7 @@ async def test_error_at_step_three_charges_measured_steps_plus_one_worst_case(pr
     assert next(d for ev, d in events if ev == "error")["code"] == "agent_error"
     # Trước đây sổ ghi 3 * STEP; giờ chỉ bước 3 (đã gửi, chưa đo) bị tính mức xấu nhất.
     assert ledger.settles == [{"request_id": REQUEST_ID, "used": MEASURED_2 + STEP, "refund": True, "model_calls": 3, "usage": USAGE_2}]
-    assert ledger.extends == [(REQUEST_ID, STEP), (REQUEST_ID, STEP)]
+    assert ledger.extends == [(REQUEST_ID, STEP)] * 3  # mỗi bước xin sẵn dự trù cho bước sau
     # Lỗi phía máy chủ: client nhận số lượt đã hoàn.
     assert [d for ev, d in events if ev == "quota"][-1]["remaining"] == 5
 
@@ -513,6 +521,18 @@ def test_out_of_funds_detects_code_attribute_and_cause():
     wrapped.__cause__ = Err("x")
     assert provider_out_of_funds(wrapped)
     assert not provider_out_of_funds(RuntimeError("Rate limit reached for requests"))
+
+
+def test_provider_error_code_logs_only_short_codes():
+    class Err(Exception):
+        def __init__(self, body):
+            super().__init__("câu dài có nội dung người dùng")
+            self.body = body
+
+    assert provider_error_code(Err({"code": "billing_hard_limit_reached", "type": "x"})) == "billing_hard_limit_reached"
+    assert provider_out_of_funds(Err({"code": "billing_hard_limit_reached"}))
+    assert provider_error_code(Err({"code": None, "type": "server_error"})) == "server_error"
+    assert provider_error_code(Err({"code": "có nội dung người dùng"})) == "-"
 
 
 async def test_input_too_large_after_measured_steps_charges_only_measured_and_refunds(priced, ledger, snap):
@@ -591,3 +611,63 @@ def test_latest_settle_migration_allows_server_fault_refund_after_model_calls():
     assert "v_refund := p_refund and v_turn.trial_charged;" in body
     # Hoàn lượt không được làm giảm sổ chi phí: used_micros vẫn ghi đúng khoản đã tiêu.
     assert "set used_micros = p_used_micros" in body
+
+
+async def test_next_step_budget_is_requested_while_the_model_is_still_thinking():
+    """Lời xin mất 0,2 giây chạy cùng lúc với bước đang chạy 0,2 giây: bước sau không phải chờ thêm."""
+    asked = 0
+
+    async def slow_extend() -> bool:
+        nonlocal asked
+        asked += 1
+        await asyncio.sleep(0.2)
+        return True
+
+    meter = TurnMeter(slow_extend)
+    assert await meter.before_model_call()
+    await asyncio.sleep(0.25)
+    assert await meter.before_model_call()
+    await asyncio.sleep(0)
+    assert meter.quota_seconds < 0.1 and asked == 2
+    await meter.close()
+
+
+async def test_unused_rejection_does_not_mark_the_turn_as_stopped():
+    async def no() -> bool:
+        return False
+
+    meter = TurnMeter(no)
+    assert await meter.before_model_call()
+    await asyncio.sleep(0)
+    await meter.close()
+    assert meter.budget_stopped is False
+    # cần tới bước hai thì vẫn dừng đúng
+    meter = TurnMeter(no)
+    assert await meter.before_model_call()
+    assert not await meter.before_model_call()
+    assert meter.budget_stopped is True
+
+
+async def test_answer_is_sent_before_settling_and_settling_survives_a_disconnect(priced, ledger, snap, monkeypatch):
+    done: list[str] = []
+
+    async def slow_settle(*_a, **_kw):
+        await asyncio.sleep(0.1)
+        done.append("settled")
+        return QuotaInfo("free", 5, 1, 4)
+
+    monkeypatch.setattr(main, "settle_turn", slow_settle)
+    ticket = _ticket()
+    gen = main._run(
+        main.build_agent_graph(ScriptedModel([AIMessage("Chiều nay bạn trống.")])),
+        _payload(snap),
+        "t-fast",
+        ticket=ticket,
+        meter=_meter(ticket),
+    )
+    async for event in gen:
+        if event["event"] == "final":
+            assert done == []
+            break
+    await gen.aclose()  # người dùng đóng app ngay khi thấy câu trả lời: sổ vẫn phải khép
+    assert done == ["settled"]

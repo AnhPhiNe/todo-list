@@ -24,7 +24,7 @@ export const conflictsOf = (o: AgentOp): Conflict[] =>
 const peerIdsOf = (o: AgentOp): string[] =>
   Array.isArray(o.args.peer_ids) ? o.args.peer_ids.filter((x): x is string => typeof x === 'string') : [];
 /** Mục nhắm một trong các việc cùng tên (hay một buổi của việc lặp) mà không phải chọn cả nhóm: người dùng tự tích sau khi xem. */
-const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
+export const isTwinPick = (o: AgentOp) => peerIdsOf(o).length > 0 && o.args.group !== true;
 /** Điều cần nhớ là luật giờ / ngày nghỉ: tự áp lên mọi lần xếp sau này. */
 const isRuleMemory = (o: AgentOp) => o.type === 'remember' && Boolean(o.args.rule);
 
@@ -133,7 +133,17 @@ export function remindText(o: AgentOp): string {
   return ` · nhắc ${m < 60 ? `${m}′` : fmtRemind(m)}`;
 }
 
-/** Tên và dòng phụ của một mục. Khi có việc cùng tên, hay sửa, đánh dấu xong, thì dùng nguyên câu máy chủ viết để nhận ra đúng việc. */
+/** Việc có bản cùng tên: phần máy chủ ghi trong ngoặc sau tên (ngày giờ gốc, nhãn, hạn, ngày tạo) để nhận ra đúng việc; bỏ độ dài vì dòng đã có. */
+function twinDetail(o: AgentOp, name: string): string {
+  if (!peerIdsOf(o).length || !name) return '';
+  const at = o.preview.indexOf(`“${name}” (`);
+  if (at < 0) return '';
+  const from = at + name.length + 4;
+  const parts = o.preview.slice(from, o.preview.indexOf(')', from)).split(' · ');
+  return parts.filter((x) => !/^\d+ phút$/.test(x)).join(' · ');
+}
+
+/** Tên và dòng phụ của một mục. Khi sửa hay đánh dấu xong thì dùng nguyên câu máy chủ viết để nhận ra đúng việc. */
 export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): { title: string; sub: string } {
   const a = o.args;
   const name = typeof a.title === 'string' ? a.title : '';
@@ -150,12 +160,15 @@ export function rowText(o: AgentOp, inGroup?: { end: string; label: string }): {
     const skipped = Array.isArray(o.args.skipped) && o.args.skipped.length ? `bỏ ${o.args.skipped.length} buổi trùng giờ` : '';
     return { title: name, sub: join(seriesRuleText(o), first, untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', skipped, remindText(o), inGroup?.label ? '' : label) };
   }
-  if (!name || o.type === 'forget' || isSeriesOp(o) || o.type === 'update_task' || o.type === 'complete' || peerIdsOf(o).length) return { title: o.preview, sub: '' };
+  if (!name || o.type === 'forget' || isSeriesOp(o) || o.type === 'update_task' || o.type === 'complete') return { title: o.preview, sub: '' };
+  const twin = twinDetail(o, name);
+  if (peerIdsOf(o).length && !twin) return { title: o.preview, sub: '' };
   const from = typeof a.original_date === 'string' ? dayName(a.original_date) : '';
   // thay đổi đi kèm chỗ mới: độ dài cũ để đối chiếu, và hạn, nhãn, tên… (máy chủ viết sẵn thành chữ)
   const old = typeof a.set_duration === 'number' && typeof a.duration === 'number' && a.set_duration !== a.duration ? `trước ${fmtDuration(a.duration)}` : '';
   const also = typeof a.edit_note === 'string' ? a.edit_note : '';
   if (o.type === 'move') return { title: name, sub: join(from ? `dời từ ${from}${typeof a.original_start === 'number' ? ` ${fmtClock(a.original_start)}` : ''}` : 'dời lịch', old, also) };
+  if (twin && o.type === 'schedule') return { title: name, sub: join(twin, old, also) };
   if (o.type === 'schedule') return { title: name, sub: join(from ? `đang ở ${from}, chưa có giờ` : '', old, also) };
   return { title: name, sub: join(startOf(o) >= 0 ? remindText(o) : '', label) };
 }
@@ -169,7 +182,7 @@ export function reasonsOf(o: AgentOp): string[] {
   if (breaksRule(o)) out.push(`Trái điều đã nhớ: ${breaksRule(o)}.`);
   if (conflictsOf(o).length) out.push(conflictText(conflictsOf(o)));
   if (typeof a.outside_window === 'string' && a.outside_window) out.push(`Ngoài khung ${a.outside_window} bạn đã nói.`);
-  if (isTwinPick(o)) out.push('Có việc cùng tên, bạn xem lại giúp mình đúng việc chưa.');
+  if (isTwinPick(o)) out.push(`Còn ${peerIdsOf(o).length} việc hoặc buổi khác cùng tên. Đúng việc này thì tích.`);
   if (a.incompatible_with) out.push('Trái với một luật trong cùng thẻ này.');
   if (isRuleMemory(o)) out.push('Áp cho mọi lần xếp sau.');
   if (Array.isArray(a.over_capacity) && a.over_capacity.length) out.push(`${a.over_capacity.length} ngày sẽ bận hơn 10 giờ.`);
