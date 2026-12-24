@@ -11,7 +11,7 @@ const DAI = [[15, '15 phút'], [30, '30 phút'], [60, '1 giờ'], [120, '2 giờ
 const endClock = (s: string) => (/^24([:h.]?00?)?$/.test(s.trim()) ? 1440 : parseClockLoose(s));
 
 /** Đổi ngày và giờ của một mục ngay trên thẻ đề xuất. */
-export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDone: () => void }) {
+export function TimeEdit({ msgId, o, onDone, saveLabel = 'Xong' }: { msgId: number; o: AgentOp; onDone: (saved: boolean) => void; saveLabel?: string }) {
   const first = startOf(o);
   const length = durationOf(o) ?? 30;
   const [day, setDay] = useState(dateOf(o));
@@ -31,7 +31,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
     if (b <= a) return setError('Giờ kết thúc phải sau giờ bắt đầu.');
     const issue = editSlot(msgId, o.id, { ...(day ? { date: day } : {}), start: a, end: b });
     if (issue) return setError(issue);
-    onDone();
+    onDone(true);
   };
   const doiTu = (next: string) => {
     setFrom(next);
@@ -52,7 +52,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
     } else if (e.key === 'Escape') {
       e.preventDefault();
       e.stopPropagation();
-      onDone();
+      onDone(false);
     }
   };
 
@@ -88,7 +88,7 @@ export function TimeEdit({ msgId, o, onDone }: { msgId: number; o: AgentOp; onDo
         onChange={(e) => doiToi(e.target.value)}
       />}
       <button type="button" className="u-btn u-btn--quiet" onClick={save}>
-        Xong
+        {saveLabel}
       </button>
       <div className="tro-dai" role="group" aria-label="Làm trong bao lâu">
         {DAI.map(([phut, ten]) => (

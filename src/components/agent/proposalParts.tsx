@@ -360,6 +360,29 @@ export function clashQuestion(o: AgentOp, free: boolean): { ask: string; move: (
   return { ask: free ? 'Bạn muốn dời sang lúc nào?' : 'Bạn vẫn muốn dời chứ?', move: (s) => `Dời sang ${fmtClock(s)}`, keep: `Vẫn dời sang ${at}`, drop: 'Không dời' };
 }
 
+/** Tên thẻ một mục trùng giờ: "Đọc sách trùng giờ với Đi ngủ"; trùng nhiều việc thì không kể tên. */
+export function clashHeading(o: AgentOp): string {
+  const names = new Set(conflictsOf(o).map((c) => c.title));
+  return names.size === 1 ? `${nameOf(o)} trùng giờ với ${[...names][0]}` : `${nameOf(o)} bị trùng giờ`;
+}
+
+/** "việc" khi mọi mục đều là việc, thẻ lẫn nhiều kiểu thì "mục". */
+export const nounOf = (ops: readonly AgentOp[]): string => (cardHeading(ops).endsWith(' việc') ? 'việc' : 'mục');
+
+/** Mục có cảnh báo hoặc phải tự tích: không được giấu sau "Xem N việc còn lại". */
+export const needsLook = (o: AgentOp): boolean => o.type !== 'remember' && (needsOptIn(o) || reasonsOf(o).length > 0);
+
+const LONG_CARD = 7;
+/** Thẻ dài: mục cần người dùng chọn lên đầu, hiện thêm vài mục, còn lại thu gọn. Điều cần nhớ luôn hiện. */
+export function foldRows(ops: readonly AgentOp[], pinned: (o: AgentOp) => boolean): { top: AgentOp[]; shown: AgentOp[]; hidden: AgentOp[] } {
+  if (ops.length < LONG_CARD) return { top: [], shown: [...ops], hidden: [] };
+  const top = groupByDay(ops.filter((o) => o.type !== 'remember' && pinned(o))).flatMap(([, x]) => x);
+  const rest = groupByDay(ops.filter((o) => !top.includes(o) && o.type !== 'remember')).flatMap(([, x]) => x);
+  const room = Math.max(3, 4 - top.length);
+  const cut = rest.length - room > 1 ? room : rest.length; // giấu đúng một mục thì không gọn hơn
+  return { top, shown: [...rest.slice(0, cut), ...ops.filter((o) => o.type === 'remember')], hidden: rest.slice(cut) };
+}
+
 /** Mục trùng giờ người dùng chưa quyết. */
 export const openClashes = (p: Proposal): AgentOp[] => p.ops.filter((o) => conflictsOf(o).length > 0 && !goneReason(p, o) && !p.settled?.includes(o.id));
 
@@ -389,8 +412,8 @@ export function hasNewerProposal(msgs: readonly Msg[], m: Msg): boolean {
 }
 
 /** Nhãn nút duyệt nói rõ số mục; chưa tích mục nào thì nút tắt và nói cần làm gì trước. */
-export const approveLabel = (chosen: number, total = 0): string =>
-  chosen ? (total === 1 ? 'Duyệt' : `Duyệt ${chosen} mục`) : 'Tích mục muốn duyệt';
+export const approveLabel = (chosen: number, total = 0, noun = 'mục'): string =>
+  chosen ? (total === 1 ? 'Duyệt' : `Duyệt ${chosen} ${noun}`) : 'Tích mục muốn duyệt';
 
 /** Tóm tắt sau khi duyệt: "Đã thêm 3 việc vào lịch", "Đã nhớ thêm 1 điều", những mục không thêm kèm lý do. */
 export function resultSummary(p: Proposal): { heading: string; lines: string[]; day: string } {

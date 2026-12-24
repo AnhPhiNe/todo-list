@@ -84,7 +84,7 @@ describe('AgentChat & ProposalCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chọn cả 2 mục' }));
     expect(box('Việc hợp lệ 1')).toBeChecked();
     expect(box('Việc vừa trễ hạn vừa trái luật')).not.toBeChecked();
-    expect(screen.getByRole('button', { name: 'Duyệt 3 mục' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Duyệt 3 việc' })).toBeEnabled();
   });
 
   it('xóa cả lịch dạy: mục dừng chuỗi để trống sẵn, một chạm chọn hết', () => {

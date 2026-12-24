@@ -141,7 +141,8 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const out = configured && Boolean(user) && remainingCredits(profile) <= 0;
   const last = msgs.at(-1);
   const newest = msgs.filter((m) => m.proposal).at(-1);
-  const deciding = ready && !busy && isOpen(newest) ? newest : undefined;
+  // máy tính: nút duyệt nằm trong thẻ; điện thoại và khung bên: cạnh ô nhập để luôn thấy
+  const deciding = variant !== 'page' && ready && !busy && isOpen(newest) ? newest : undefined;
   const choices = !busy && !out && last?.role === 'assistant' && !last.error && !last.proposal ? parseChoices(last.text) : null;
   const happy = useJustDone(last);
   const trang = variant === 'page' || variant === 'mobile';

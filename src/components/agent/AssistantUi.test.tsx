@@ -221,7 +221,7 @@ describe('Độ dài trên thẻ đề xuất', () => {
     const add: AgentOp = { id: 'g', type: 'add_task', args: { title: 'Học guitar', date: d, start: 1140, duration: 60 }, preview: 'Thêm Học guitar', risk: 'low' };
     useAssistant.setState({ msgs: [proposalMsg([add])] });
     render(<AgentChat variant="mobile" />);
-    expect(screen.getByText('đến 20:00')).toBeInTheDocument();
+    expect(screen.getByText('20:00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Đổi giờ Học guitar/ }));
     expect(screen.getByRole('button', { name: '1 giờ' })).toHaveAttribute('aria-pressed', 'true');
     fireEvent.click(screen.getByRole('button', { name: '2 giờ' }));
@@ -239,15 +239,15 @@ describe('Thẻ trùng giờ', () => {
   });
   const plain: AgentOp = { id: 'ok', type: 'add_task', args: { title: 'Nộp học phí', date: day, start: 540, duration: 20 }, preview: 'Thêm', risk: 'low' };
   const saved = (title: string) => useStore.getState().data.tasks.find((t) => t.title === title);
-  const show = (ops: AgentOp[]) => {
+  const show = (ops: AgentOp[], variant: 'mobile' | 'page' = 'mobile') => {
     act(() => useStore.getState().change('Họp', (d) => ({ ...d, tasks: [{ ...d.tasks[0]!, id: 'hop', title: 'Họp nhóm', date: day, start: 600, duration: 60, status: 'scheduled' as const }] })));
     useAssistant.setState({ msgs: [proposalMsg(ops)] });
-    render(<MemoryRouter><AgentChat variant="mobile" /></MemoryRouter>);
+    render(<MemoryRouter><AgentChat variant={variant} /></MemoryRouter>);
   };
 
   it('một việc trùng: hỏi một câu, chạm một nút là thêm đúng giờ đó, không có nút duyệt', () => {
     show([clash('a', 'Gọi mẹ', 615)]);
-    expect(screen.getByRole('heading', { name: 'Gọi mẹ bị trùng giờ' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gọi mẹ trùng giờ với Họp nhóm' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt|Tích mục|Bỏ qua/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Thêm lúc / }));
     const at = saved('Gọi mẹ')!.start!;
@@ -268,11 +268,58 @@ describe('Thẻ trùng giờ', () => {
   it('nhiều việc: chọn ngay dưới việc trùng rồi duyệt; việc kia không bị chặn', () => {
     show([plain, clash('a', 'Gọi mẹ', 615)]);
     expect(screen.getByRole('heading', { name: 'Thêm 2 việc' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Duyệt 1 mục' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Duyệt 1 việc' })).toBeEnabled();
     fireEvent.click(screen.getByRole('button', { name: 'Vẫn để 10:15' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Duyệt 2 mục' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt 2 việc' }));
     expect(saved('Gọi mẹ')!.start).toBe(615);
     expect(saved('Nộp học phí')!.start).toBe(540);
+  });
+
+  const pickOther = (from: string) => {
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn giờ khác' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Bắt đầu' }), { target: { value: from } });
+    fireEvent.click(screen.getByRole('button', { name: 'Thêm' }));
+  };
+
+  it('cảnh báo về giờ nằm ở ô giờ đang trùng, không đứng chung cho cả giờ gợi ý', () => {
+    const o = clash('a', 'Gọi mẹ', 615);
+    show([{ ...o, args: { ...o.args, outside_window: '14:00–17:00' } }]);
+    expect(screen.getByRole('button', { name: /^Vẫn thêm lúc 10:15/ })).toHaveTextContent('Ngoài khung 14:00–17:00');
+    expect(screen.getAllByText(/Ngoài khung/)).toHaveLength(1);
+  });
+
+  it('chọn giờ khác: giờ trống thì thêm luôn', () => {
+    show([clash('a', 'Gọi mẹ', 615)]);
+    pickOther('14:00');
+    expect(saved('Gọi mẹ')!.start).toBe(840);
+  });
+
+  it('chọn giờ khác mà vẫn trùng thì chưa thêm, thẻ hỏi lại với giờ mới', () => {
+    show([clash('a', 'Gọi mẹ', 615)]);
+    pickOther('10:20');
+    expect(saved('Gọi mẹ')).toBeUndefined();
+    expect(screen.getByRole('button', { name: /^Vẫn thêm lúc 10:20/ })).toBeInTheDocument();
+  });
+
+  it('thẻ dài: việc trùng lên đầu, phần còn lại thu gọn nhưng vẫn được duyệt đủ', () => {
+    const many = Array.from({ length: 11 }, (_, i): AgentOp => ({ ...plain, id: `v${i}`, args: { title: `Việc ${i}`, date: addDays(day, 1 + Math.floor(i / 3)), start: 540 + (i % 3) * 60, duration: 30 } }));
+    show([...many, clash('a', 'Gọi mẹ', 615)], 'page');
+    expect(screen.getAllByRole('checkbox').map((x) => x.getAttribute('aria-label'))).toEqual(['Gọi mẹ', 'Việc 0', 'Việc 1', 'Việc 2']);
+    expect(screen.getByRole('button', { name: 'Duyệt 11 việc' }).closest('.tro-card')).not.toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Vẫn để 10:15' }));
+    expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Gọi mẹ'); // đã chọn xong vẫn đứng yên chỗ cũ
+    fireEvent.click(screen.getByRole('button', { name: /^Xem 8 việc còn lại, tới / }));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Duyệt 12 việc' }));
+    expect(useStore.getState().data.tasks).toHaveLength(13);
+  });
+
+  it('thẻ dài: việc bị cảnh báo không bao giờ nằm trong phần thu gọn', () => {
+    const many = Array.from({ length: 9 }, (_, i): AgentOp => ({ ...plain, id: `v${i}`, args: { title: `Việc ${i}`, date: addDays(day, i), start: 540, duration: 30, ...(i === 8 && { long_duration: 300 }) } }));
+    show(many);
+    expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Việc 8');
+    expect(screen.getByText('Dài 5 giờ.')).toBeInTheDocument();
   });
 });
 
