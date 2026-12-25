@@ -7,12 +7,15 @@ import { doneTask } from '../../store/hopViec';
 import type { Task } from '../../store/types';
 import { dong, VatForm } from '../../components/task-form/moi';
 import { TaskRow } from './TaskRow';
-import { HI } from './icons';
+import { CanhHo } from '../../components/canh-ho/CanhHo';
 import type { CaptureApi } from './Capture';
 import type { Hop } from './useHop';
-import { useState, type RefObject } from 'react';
+import { useEffect, useRef, useState, type RefObject } from 'react';
 
 const SEEDS: Array<[string, string]> = [['Gửi email cho thầy về đề cương #đồán', 'Gửi email cho thầy #đồán'], ['Mua quà sinh nhật Mai trước thứ 5', 'Mua quà sinh nhật Mai'], ['Học 20 từ vựng 20 phút', 'Học 20 từ vựng 20 phút']];
+
+/** Cảnh mừng việc đầu tiên hiện bao lâu */
+const DAU_MS = 3200;
 
 interface Props {
   h: Hop;
@@ -48,6 +51,17 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
     }, 520);
   };
 
+  // vừa thêm việc đầu tiên vào hộp trống: thuyền chạy ra với vịt một lát rồi nhường chỗ cho danh sách
+  const troi = useRef(false);
+  const [dau, setDau] = useState(false);
+  useEffect(() => {
+    if (!pending.length || !troi.current) return;
+    troi.current = false;
+    setDau(true);
+    const id = setTimeout(() => setDau(false), DAU_MS);
+    return () => clearTimeout(id);
+  }, [pending.length]);
+
   if (!pending.length) {
     const sch = data.tasks.filter((t) => t.status === 'scheduled' && t.date && t.date >= today).length;
     const doneToday = data.tasks.filter((t) => t.status === 'done' && t.doneAt === today).length;
@@ -65,18 +79,20 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
         </div>
       );
     }
+    troi.current = true;
     return (
-      <div className="hv-empty">
-        <VatForm qua={0.6} yen />
-        <h3>Mặt hồ đang lặng.</h3>
+      <div className="hv-empty moi">
+        <CanhHo vit="cho" />
+        <h3>Chưa có việc nào ở đây</h3>
         <p>
-          <span className="hv-lg">Chợt nhớ ra việc gì, cứ thả vào ô phía trên. Chưa cần biết làm lúc nào, xếp lịch sau cũng được.</span>
-          <span className="hv-sm">Nhớ việc gì, thả vào ô trên. Xếp giờ sau cũng được.</span>
+          <span className="hv-lg">Nhớ ra việc gì thì gõ vào ô phía trên. Chưa cần biết làm lúc nào, xếp giờ sau cũng được.</span>
+          <span className="hv-sm">Nhớ ra việc gì thì gõ vào ô trên. Xếp giờ sau cũng được.</span>
         </p>
+        <p className="hv-goiy">Hoặc thử một việc</p>
         <div className="hv-seeds">
           {SEEDS.map(([s, short]) => (
             <button key={s} type="button" onClick={() => cap.current?.fill(s)}>
-              <HI name="plus" size={16} />
+              <i aria-hidden="true" />
               <span className="hv-lg">{s}</span>
               <span className="hv-sm">{short}</span>
             </button>
@@ -89,6 +105,12 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
 
   return (
     <div className="hv-list">
+      {dau && (
+        <div className="hv-dau" role="status">
+          <CanhHo vit="mung" thuyen />
+          <h3>Đã thêm việc đầu tiên</h3>
+        </div>
+      )}
       {!filtered.length && (
         <div className="hv-none">
           <p>Không có việc nào{filter.avail ? ` vừa ${fmtDuration(filter.avail)}` : ' hợp bộ lọc này'}.</p>

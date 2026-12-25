@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * Tiếng sóng nền, sinh bằng WebAudio (không có file âm thanh): nhiễu lọc thấp, nhịp sóng lên xuống, vòng lặp 12 giây, âm lượng nhỏ.
- * Chỉ bật khi người dùng bấm, và tắt khi rời trang (gọi `stopSong()`). Lựa chọn lưu ở localStorage `nhip-song` ('1' bật, '0' tắt),
+ * Chỉ bật khi người dùng bấm; đổi trang vẫn chạy (nút loa còn hiện để tắt), `stopSong()` khi âm nền của Tập trung bắt đầu. Lựa chọn lưu ở localStorage `nhip-song` ('1' bật, '0' tắt),
  * không nằm trong schema dữ liệu; trình duyệt chặn phát tiếng khi chưa có thao tác nên lần mở sau vẫn đợi người dùng bấm.
  */
 export const SONG_KEY = 'nhip-song';
@@ -80,7 +80,7 @@ export async function toggleSong(): Promise<'on' | 'off' | 'error'> {
   }
 }
 
-/** Tắt hẳn và nhả bộ nhớ âm thanh (rời Hôm nay). Không đổi lựa chọn đã lưu. */
+/** Tắt hẳn và nhả bộ nhớ âm thanh. Không đổi lựa chọn đã lưu. */
 export function stopSong(): void {
   if (!audio) return;
   const a = audio;

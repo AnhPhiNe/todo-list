@@ -266,6 +266,7 @@ body.nhip-phong .fcv-pk[aria-pressed=true]{background:#ffd9a8;color:var(--chu);f
 body.nhip-phong .fcv-ket :is(.nut,.chu)>.u-btn:not(.u-btn--primary){background:var(--o);color:var(--chu)}
 body.nhip-phong .fcv-ket :is(.nut,.chu)>.u-btn:not(.u-btn--primary):is(:hover,:active):not(:disabled){background:var(--o2)}
 body.nhip-phong .fcv-ket .u-sheet-h>button{color:#fff}
+body.nhip-phong .fcv-ket{--the:#fbeed8}
 
 /* ---- chọn phòng: mỗi phòng là một ô cửa ---- */
 .phg-nen{position:absolute;inset:0;background:#1d100d bottom/cover no-repeat;background-size:cover,cover,cover;background-position:center,50% 100%,50% 0}

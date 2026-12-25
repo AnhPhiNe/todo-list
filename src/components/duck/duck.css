@@ -57,4 +57,8 @@
 .ndk.done .spk path:nth-child(2){animation-delay:-.5s}.ndk.done .spk path:nth-child(3){animation-delay:-1s}
 @keyframes nd-dot{0%,100%{opacity:.25}40%{opacity:1}}
 @keyframes nd-wave{0%,100%{transform:rotate(-46deg)}50%{transform:rotate(-24deg)}}
+/* đang nghe nhạc: lắc lư, cười tít mắt */
+.ndk.nghe .eyes{opacity:0;animation:none}.ndk.nghe .happy{opacity:1}
+.ndk.nghe .duck{animation:nd-nghe 1.15s ease-in-out infinite}
+@keyframes nd-nghe{0%,100%{transform:rotate(-4deg)}50%{transform:rotate(4deg) translateY(1px)}}
 @media (prefers-reduced-motion:reduce){.ndk *{animation:none!important}}

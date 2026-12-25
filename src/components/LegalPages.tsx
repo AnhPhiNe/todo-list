@@ -124,6 +124,12 @@ export function PrivacyPolicyPage() {
           </p>
         </Muc>
 
+        <Muc hoi="Nghe nhạc thì có gửi gì đi không?" dap="Nhạc phát từ SoundCloud. Bạn chưa bật nhạc thì Nhịp chưa kết nối tới đó.">
+          <p>
+            Khi bạn bật nhạc, trình phát của <b>SoundCloud</b> được mở trong Nhịp. SoundCloud nhận địa chỉ mạng, loại trình duyệt và có thể lưu cookie của họ theo chính sách riêng của họ. Nhịp không gửi cho SoundCloud tên, email, việc hay Nhật ký của bạn. Bài đang nghe và chỗ nghe dở chỉ lưu trên máy này.
+          </p>
+        </Muc>
+
         <Muc hoi="Nhịp có theo dõi tôi không?" dap="Chỉ ghi cách bạn dùng app để cải thiện, không dùng cookie theo dõi.">
           <p>
             Nhịp ghi lại hoạt động sử dụng, như ngày dùng và tính năng đã mở, để cải thiện app (có dùng Vercel Analytics). Tên việc và nội dung bạn nhập không nằm trong đó. Khi bạn gửi góp ý, Nhịp chỉ lưu email hoặc @Threads nếu bạn tự điền để được trả lời.

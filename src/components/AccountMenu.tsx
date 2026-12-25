@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { useNavigate } from 'react-router-dom';
-import { toggleSong, useSongOn } from '../lib/tiengSong';
+import { moAmThanh, useCoTieng } from './am-thanh/AmThanh';
 import { SYNC_LABEL, remainingCredits, useAuth } from '../store/auth';
 import { useStore } from '../store/store';
 import { promptInstall, useInstall } from '../lib/install';
@@ -46,7 +46,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
   const openAuth = useAuth((s) => s.openAuthModal);
   const signOut = useAuth((s) => s.signOut);
   const say = useStore((s) => s.say);
-  const song = useSongOn();
+  const coTieng = useCoTieng();
   const canInstall = useInstall((s) => Boolean(s.deferred) && !s.installed);
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ left: number; bottom: number; width: number } | null>(null);
@@ -64,16 +64,12 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     if (restoreFocus) triggerRef.current?.focus();
   };
 
-  // Tiếng sóng (mockup khung.js account()): bật hoặc tắt từ menu tài khoản, ở mọi trang
-  const songItem: Item = {
-    key: 'song',
-    label: song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng',
-    icon: song ? 'sound' : 'mute',
-    run: () => {
-      void toggleSong().then((r) => {
-        if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
-      });
-    },
+  // Nhạc và tiếng sóng: mở hộp Âm thanh từ menu tài khoản, ở mọi trang
+  const amItem: Item = {
+    key: 'am-thanh',
+    label: 'Âm thanh',
+    icon: coTieng ? 'sound' : 'mute',
+    run: moAmThanh,
   };
 
   // chỉ có khi trình duyệt cho cài (Chrome, Edge) và chưa cài: chỗ tìm lại sau khi bấm "Để sau" ở thẻ mời
@@ -84,7 +80,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
   const items: Item[] = user
     ? [
         { key: 'goi', label: 'Lượt Trợ lý', icon: 'spark', hint: profile && !profile.aiTrialExempt && profile.plan !== 'pro' ? `${remainingCredits(profile)}` : undefined, run: () => navigate('/goi') },
-        songItem,
+        amItem,
         ...installItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },
@@ -105,7 +101,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
         },
       ]
     : [
-        songItem,
+        amItem,
         ...installItem,
         { key: 'cai-dat', label: 'Cài đặt', icon: 'gear', run: onSettings },
         { key: 'gop-y', label: 'Góp ý', icon: 'chat', dot: gopyNews, run: () => navigate('/gop-y') },

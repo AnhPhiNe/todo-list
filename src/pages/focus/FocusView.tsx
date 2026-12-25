@@ -843,6 +843,7 @@ export function FocusView() {
           phien={phienKet}
           data={data}
           tomTat={`Hôm nay ${stats.total}/${goal} phút`}
+          mucTieu={{ tong: stats.total, dich: goal }}
           coVu={coVuToi}
           dangNghi={isBrk && !ended ? fmtTimer(left) : undefined}
           buoc={buocKet}

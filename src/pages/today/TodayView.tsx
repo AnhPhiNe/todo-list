@@ -16,7 +16,8 @@ import { unscheduledTasks } from '../../lib/agentViews';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { fmtHm, isLate, isLive } from '../../lib/todayState';
 import { haptic } from '../../lib/useDragMove';
-import { stopSong, toggleSong, useSongOn } from '../../lib/tiengSong';
+import { daHoiNhac } from '../../lib/nhac';
+import { LoiMoiNhac, NutLoa } from '../../components/am-thanh/AmThanh';
 import { useAuth } from '../../store/auth';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
@@ -73,7 +74,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
   const setNgam = useTodayUi((s) => s.setNgam);
   const scenePanel = useTodayUi((s) => s.scenePanel);
   const setScenePanel = useTodayUi((s) => s.setScenePanel);
-  const song = useSongOn();
+  const [hoiNhac, setHoiNhac] = useState(() => !daHoiNhac());
   const [listOpen, setListOpen] = useState(false);
   /** mở từ thẻ trên hồ: chỉ hiện đúng nhóm việc của thẻ đó */
   const [nhom, setNhom] = useState<NhomViec | null>(null);
@@ -87,7 +88,6 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
   useEffect(() => {
     clearOldTodayKeys();
     return () => {
-      stopSong();
       useTodayUi.getState().setNgam(false);
       useTodayUi.getState().setScenePanel(false);
     };
@@ -223,10 +223,6 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
     planToday,
   };
 
-  const toggleSound = async () => {
-    const r = await toggleSong();
-    if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
-  };
   const cycleLevel = () => {
     const nextLevel = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]!;
     chonTay(nextLevel);
@@ -299,6 +295,9 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
 
   const editing = editId ? <TaskForm taskId={editId} onClose={() => setEditId(null)} /> : null;
 
+  // người đã dùng Nhịp từ trước khi có nhạc: mời một lần, khi hồ đang yên
+  const moiNhac = hoiNhac && !guide.visible && !m.session && !ngam;
+
   // chạm mặt nước thì gợn sóng, chạm cành hoa thì rụng cánh (bấm trúng nút thì thôi)
   const trong = (e: { target: EventTarget }) => !(e.target as Element).closest('button,a,input,form,[role=dialog]');
   const cham = (e: MouseEvent<HTMLElement>) => {
@@ -319,9 +318,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
             <button type="button" className="hn-glass ico" onClick={() => setNgam(true)} aria-label="Ngắm cảnh">
               <Icon name="eye" />
             </button>
-            <button type="button" className="hn-glass ico" aria-pressed={song} aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'} onClick={toggleSound}>
-              <Icon name={song ? 'sound' : 'mute'} />
-            </button>
+            <NutLoa className="hn-glass ico" />
             <button type="button" className="hn-glass ico" data-level={level} aria-label={`${LEVEL_TEXT[level]}. Bấm để đổi`} onClick={cycleLevel}>
               <Icon name="wind" />
             </button>
@@ -371,7 +368,12 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
           <BatDauStrip />
           {mobile && !guide.visible && !m.session && m.tasks.length > 1 && <MeoNho id="ho-thuyen">Mỗi chiếc trên hồ là một việc. Chạm để xem.</MeoNho>}
           {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
-          {loiMoi && <div className="hn-inst">{loiMoi}</div>}
+          {(loiMoi || moiNhac) && (
+            <div className="hn-inst">
+              {loiMoi}
+              {moiNhac && <LoiMoiNhac onXong={() => setHoiNhac(false)} />}
+            </div>
+          )}
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
             {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}
@@ -386,18 +388,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
         Hiện lại
       </button>
       {ngam && (
-        <button
-          type="button"
-          className="hn-glass ico hn-ngam-sound"
-          aria-pressed={song}
-          aria-label={song ? 'Tắt tiếng sóng' : 'Bật tiếng sóng'}
-          onClick={(e) => {
-            e.stopPropagation();
-            void toggleSound();
-          }}
-        >
-          <Icon name={song ? 'sound' : 'mute'} />
-        </button>
+        <NutLoa className="hn-glass ico hn-ngam-sound" />
       )}
 
       <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} onNgam={mobile ? () => setNgam(true) : undefined} />

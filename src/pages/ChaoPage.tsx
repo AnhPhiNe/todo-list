@@ -1,7 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { InAppBrowserNotice } from '../components/InAppBrowserNotice';
+import { CotNhac } from '../components/am-thanh/AmThanh';
+import { MepNuoc } from '../components/canh-ho/CanhHo';
+import { Duck } from '../components/duck/Duck';
 import { hoBus, useHoFeed } from '../components/ho/feed';
+import { Icon } from '../components/Icon';
 import { canhGhiDe, canhHienTai, type Canh } from '../lib/canh';
+import { dungNhac, ghiDaHoi, phatNhac, useNhac } from '../lib/nhac';
 import { closeGuide, startGuide } from '../lib/onboarding';
 import { parseQuickAdd } from '../lib/quickadd';
 import { nowMinutes, today } from '../lib/time';
@@ -31,8 +36,8 @@ export function markWelcomed(): void {
 export const CHAO_NAME_MAX = 24;
 /** Việc đầu tiên tối đa 120 ký tự. */
 export const CHAO_TASK_MAX = 120;
-/** Thời gian của khoảnh khắc thả (mili giây): 2,9 giây, rút còn 1,3 giây khi bật giảm chuyển động. */
-export const THA_MS = 2900;
+/** Khoảnh khắc vịt đẩy thuyền (tối là đèn) ra hồ, mili giây; chạm vào là bỏ qua. Rút còn 1,3 giây khi bật giảm chuyển động. */
+export const THA_MS = 3500;
 export const THA_MS_REDUCED = 1300;
 
 const reducedMotion = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -69,8 +74,12 @@ export function releaseFirstTask(text: string): string | null {
 
 type Step = 1 | 2 | 3;
 
+/** Vịt còn vẫy cánh chào bao lâu sau khi bơi vào */
+const VAY_MS = 2700;
+
 /**
- * Chào lần đầu, ba bước trên tranh tràn màn: tên gọi, cách bắt đầu, thả việc đầu tiên.
+ * Chào lần đầu, ba bước trên tranh tràn màn: tên gọi (kèm chọn có nhạc hay không), cách bắt đầu, thả việc đầu tiên.
+ * Vịt con đậu trên mép thẻ dẫn đường (mockup chao-vit-25-12.html, duyệt 25/12).
  * Không thanh bên, không thanh dưới, không bẫy bàn phím (Esc = Bỏ qua). Dùng chung máy tính và điện thoại.
  */
 export function ChaoPage({ onDone }: { onDone: () => void }) {
@@ -90,6 +99,16 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
   const taskRef = useRef<HTMLInputElement>(null);
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined);
   const finished = useRef(false);
+  /** đã chọn "có nhạc" ở bước 1: các bước sau có dòng tắt, bật nhạc */
+  const [coNhac, setCoNhac] = useState(false);
+  const phat = useNhac((s) => s.phat);
+  const cho = useNhac((s) => s.cho);
+  const tenBai = useNhac((s) => s.bai[s.i].ten);
+  const [vay, setVay] = useState(true);
+  useEffect(() => {
+    const id = setTimeout(() => setVay(false), VAY_MS);
+    return () => clearTimeout(id);
+  }, []);
 
   const finish = useCallback(
     (kind: 'blank' | 'sample', nm: string, taskText?: string) => {
@@ -123,6 +142,7 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
 
   const skip = useCallback(() => {
     if (tha !== null) return;
+    ghiDaHoi();
     finish('blank', name.trim().slice(0, CHAO_NAME_MAX));
   }, [finish, name, tha]);
 
@@ -162,23 +182,45 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
   }, []);
   useEffect(() => {
     if (tha === null || !pos || settled) return;
-    const id = setTimeout(() => hoBus.poke?.(pos.x, pos.y, false), reducedMotion() ? 0 : 900);
+    const id = setTimeout(() => hoBus.poke?.(pos.x, pos.y, false), reducedMotion() ? 0 : 2300);
     return () => clearTimeout(id);
   }, [tha, pos, settled]);
 
   const go = (n: Step) => setStep(n);
+  const batDau = (nhac: boolean) => {
+    ghiDaHoi();
+    setCoNhac(nhac);
+    // bật ngay trong cú chạm này thì trình duyệt mới cho phát tiếng; không mở được thì thôi, không chặn đường vào app
+    if (nhac) phatNhac({ im: true, dan: true });
+    else if (phat || cho) dungNhac();
+    go(2);
+  };
+  const goiTen = name.trim();
+  const loi = step === 1 ? (goiTen ? `Chào ${goiTen}!` : 'Chào bạn, mình là Nhịp!') : step === 2 ? (phat ? 'Có nhạc rồi, đi tiếp nhé!' : cho ? 'Mình mở nhạc nhé…' : 'Mình đi tiếp nhé!') : 'Mình đưa ra hồ cho nhé!';
+  const dangVay = step === 1 && !phat && (vay || goiTen !== '');
   const vat = ['dawn', 'day', 'rain'].includes(canh) ? 'thuyen' : 'den';
 
+  /** việc đang thả, để chạm một cái là vào app luôn */
+  const xongTha = (v: string) => {
+    clearTimeout(timer.current);
+    finish('blank', name.trim().slice(0, CHAO_NAME_MAX), v);
+  };
   const release = (value: string) => {
     const v = value.trim().slice(0, CHAO_TASK_MAX);
     if (!v || tha !== null) return;
     setTha(v);
-    timer.current = setTimeout(() => finish('blank', name.trim().slice(0, CHAO_NAME_MAX), v), reducedMotion() ? THA_MS_REDUCED : THA_MS);
+    timer.current = setTimeout(() => xongTha(v), reducedMotion() ? THA_MS_REDUCED : THA_MS);
   };
 
   return (
-    <div className={'chao' + (tha !== null ? ' tha' : '') + (settled ? ' fin' : '')} data-canh={canh} data-vat={vat} role="dialog" aria-modal="false" aria-labelledby="chaoTi">
-      <div className="chaoCard" hidden={false}>
+    <div className={'chao' + (tha !== null ? ' tha' : '') + (settled ? ' fin' : '')} data-canh={canh} data-vat={vat} role="dialog" aria-modal="false" aria-labelledby="chaoTi" onClick={tha !== null && !settled ? () => xongTha(tha) : undefined}>
+      <div className="chaoGoi" data-buoc={step}>
+      <div className="chaoVit" aria-hidden="true">
+        <Duck canh="day" state={dangVay ? 'done' : 'idle'} className={phat ? 'nghe' : undefined} size={128} />
+      </div>
+      <p className="chaoNoi" key={loi} aria-live="polite">{loi}</p>
+      <div className="chaoCard">
+        <MepNuoc />
         <div className="chaoTop">
           {step > 1 ? (
             <button type="button" className="txt" onClick={() => go((step - 1) as Step)}>
@@ -200,23 +242,30 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
         <div className="chaoBody">
           {step === 1 && (
             <>
-              <h1 id="chaoTi">Chào bạn</h1>
-              <p className="lead">Mình là Nhịp.</p>
+              <h1 id="chaoTi">Mình gọi bạn là gì?</h1>
               <InAppBrowserNotice />
               <form
                 autoComplete="off"
                 onSubmit={(e) => {
                   e.preventDefault();
-                  go(2);
+                  batDau(true);
                 }}
               >
                 <label className="fld">
-                  <span>Mình gọi bạn là gì?</span>
-                  <input ref={nameRef} maxLength={CHAO_NAME_MAX} placeholder="Để trống cũng được" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="next" />
+                  <input ref={nameRef} aria-label="Tên của bạn" maxLength={CHAO_NAME_MAX} placeholder="Để trống cũng được" value={name} onChange={(e) => setName(e.target.value)} enterKeyHint="next" />
                 </label>
-                <div className="chaoAct">
+                <div className="chaoHoi">
+                  <b>Bạn muốn nghe nhạc nhẹ khi dùng Nhịp không?</b>
+                  <small>Tắt hoặc bật lại bất cứ lúc nào ở nút loa.</small>
+                </div>
+                <div className="chaoAct hai">
                   <button type="submit" className="cta">
-                    Tiếp
+                    <Icon name="sound" />
+                    Bắt đầu, có nhạc
+                  </button>
+                  <button type="button" className="cta2" onClick={() => batDau(false)}>
+                    <Icon name="mute" />
+                    Bắt đầu, không nhạc
                   </button>
                 </div>
               </form>
@@ -235,12 +284,7 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
                     setTimeout(() => go(3), 160);
                   }}
                 >
-                  <span className="pv blank" aria-hidden="true">
-                    <i />
-                    <i />
-                    <i />
-                    <i />
-                  </span>
+                  <span className="pv" aria-hidden="true" style={{ backgroundImage: `url(/ho/${canh}-900.webp)` }} />
                   <span>
                     <b>Trang trắng</b>
                     <small>Tự thêm việc của bạn</small>
@@ -255,19 +299,10 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
                     setTimeout(() => finish('sample', name.trim().slice(0, CHAO_NAME_MAX)), 160);
                   }}
                 >
-                  <span className="pv rows" aria-hidden="true">
-                    <div>
-                      <b />
-                      <i style={{ width: '68%' }} />
-                    </div>
-                    <div>
-                      <b />
-                      <i style={{ width: '52%' }} />
-                    </div>
-                    <div className="fin">
-                      <b />
-                      <i style={{ width: '60%' }} />
-                    </div>
+                  <span className="pv" aria-hidden="true" style={{ backgroundImage: `url(/ho/${canh}-900.webp)` }}>
+                    <i />
+                    <i />
+                    <i />
                   </span>
                   <span>
                     <b>Xem thử dữ liệu mẫu</b>
@@ -312,6 +347,18 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
             </button>
           </p>
         )}
+        {step > 1 && coNhac && (
+          <p className="chaoNghe">
+            <CotNhac chay={phat} />
+            <span>{phat ? `Đang phát ${tenBai}` : cho ? 'Đang mở nhạc…' : 'Nhạc đang tắt'}</span>
+            {(phat || !cho) && (
+              <button type="button" className="txt" onClick={() => (phat ? dungNhac() : phatNhac())}>
+                {phat ? 'Tắt nhạc' : 'Bật nhạc'}
+              </button>
+            )}
+          </p>
+        )}
+      </div>
       </div>
 
       {tha !== null && pos && (
@@ -325,9 +372,10 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
               <i className="rl" />
               <i className="rl" />
             </div>
-            <div className="lanDrift">
-              <div className="lan"></div>
+            <div className="lanVit">
+              <Duck canh="day" className={phat ? 'nghe' : undefined} size={108} />
             </div>
+            <div className="lan" />
           </div>
         </div>
       )}

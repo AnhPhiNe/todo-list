@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
+import { AM_EVENT, NHAC_EVENT } from '../nhac/suKien';
 import { stopSong } from '../tiengSong';
 import { renderAm, type AmKey } from './gen';
+import { AM_KEY } from './khoa';
 
 export type { AmKey } from './gen';
 
@@ -15,7 +17,7 @@ export const AM_LIST: ReadonlyArray<{ key: AmKey; ten: string; mo: string }> = [
 export const isAmKey = (v: unknown): v is AmKey => AM_LIST.some((a) => a.key === v);
 
 /** Lựa chọn lưu ở localStorage (không thuộc dữ liệu đồng bộ): âm đang chọn, âm lượng 0–100, nhỏ dần khi hết phiên. */
-export const AM_KEY = 'nhip-am-nen';
+export { AM_KEY };
 export interface AmPrefs { key: AmKey | null; vol: number; fade: boolean }
 const DEFAULT: AmPrefs = { key: null, vol: 40, fade: true };
 
@@ -157,6 +159,7 @@ export async function playAm(key: AmKey): Promise<'on' | 'off' | 'error'> {
   set({ prefs });
   wanted = true;
   stopSong(); // không chồng với tiếng sóng của Hôm nay
+  window.dispatchEvent(new Event(AM_EVENT)); // và không chồng với nhạc
   try {
     await startSource(key);
     applyGain();
@@ -226,6 +229,9 @@ const subscribe = (cb: () => void) => {
   return () => listeners.delete(cb);
 };
 export const useAmNen = (): State => useSyncExternalStore(subscribe, () => state, () => state);
+
+// bật nhạc thì âm nền tự tắt
+if (typeof window !== 'undefined') window.addEventListener(NHAC_EVENT, () => wanted && stopAm());
 
 /** chỉ cho test */
 export function __resetAmForTest(): void {

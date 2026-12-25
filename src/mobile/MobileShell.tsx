@@ -32,6 +32,7 @@ import { Duck } from '../components/duck/Duck';
 import { useStore } from '../store/store';
 import { BottomSheet } from './BottomSheet';
 import { Icon } from '../components/Icon';
+import { NutLoa } from '../components/am-thanh/AmThanh';
 import { MIcon, type MIconName } from './MobileIcons';
 import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
@@ -264,6 +265,7 @@ export function MobileShell() {
               Nhịp
             </div>
             <div className="m-head-acts">
+              <NutLoa className="m-head-btn" size={21} chiKhiCo={!isToday} />
               {sceneBtns && (
                 <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
                   <Icon name="canh" size={21} />

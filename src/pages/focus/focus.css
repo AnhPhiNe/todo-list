@@ -224,10 +224,11 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 
 /* hộp hết phiên (HopKet): cảnh đang dùng phủ mép trên, chữ và nút canh giữa */
 .fcv-ket{position:relative;isolation:isolate;text-align:center;color:#fff}
-.fcv-ket:not(.sua) .u-sheet-h{padding-top:118px;padding-bottom:0}
+.u-sheet--mid.fcv-ket:not(.sua),.m-sheet-surface:has(.fcv-ket:not(.sua)){background:var(--the)}
+.fcv-ket:not(.sua) .u-sheet-h{padding-top:8px;padding-bottom:0}
+.fcv-ket .canh-ho{border-radius:20px 20px 0 0}
 .fcv-ket .u-sheet-h{justify-content:center;text-align:center}
-.fcv-ket .u-sheet-h>button{position:absolute;top:10px;right:10px;background:#0a0a2066;border-radius:12px}
-.fcv-ket:not(.sua)::before{content:'';position:absolute;z-index:-1;inset:0 0 auto;height:132px;border-radius:inherit;background:var(--ket-anh) 50% 60%/cover;-webkit-mask:linear-gradient(#000 55%,#0000);mask:linear-gradient(#000 55%,#0000)}
+.fcv-ket .u-sheet-h>button{position:absolute;z-index:3;top:10px;right:10px;background:#0a0a2066;border-radius:12px}
 .fcv-ket .u-sheet-b{align-items:center;gap:12px;font-size:16px;line-height:1.5}
 .fcv-ket p{margin:0;text-wrap:balance}
 .fcv-ket .suag{position:relative;padding:0 2px;border:0;background:none;color:var(--acc);font:600 16px var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
@@ -240,6 +241,12 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 .fcv-ket .sao .on{animation:ketSao .6s .35s cubic-bezier(.2,1.6,.4,1) both}
 @keyframes ketSao{from{scale:0;rotate:-60deg}}
 .fcv-ket .tt{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:center;gap:0 12px;margin-top:-6px}
+.fcv-ket .u-sheet-b>*{flex:none}
+.fcv-ket .viec{max-width:100%;margin-top:-6px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcv-ket .tt:has(+.muc){justify-content:space-between;width:100%;margin-top:0;font-weight:600}
+.fcv-ket .tt:has(+.muc) .suag{color:#fff;font-weight:500}
+.fcv-ket .muc{width:100%;margin-top:-10px;text-align:left}
+.fcv-ket .muc small{display:block;font-size:14px;color:var(--soft)}
 .fcv-ket blockquote{display:grid;gap:4px;width:100%;margin:2px 0 4px;padding:14px 0 0;border-top:1px solid var(--hair)}
 .fcv-ket blockquote p{font:400 19px/1.4 var(--serif)}
 .fcv-ket cite{font-style:normal;font-size:14px;color:var(--soft)}
@@ -254,17 +261,17 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 .fcv-ket .u-sheet-f{justify-content:center}
 .fcv-ket .suag:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (max-width:900px){
-  .fcv-ket:not(.sua) .u-sheet-h{padding-top:80px}
-  .fcv-ket:not(.sua)::before{top:-24px;height:124px;border-radius:0}
+  .fcv-ket .canh-ho{margin-top:-24px}
+  .fcv-ket:not(.sua) .u-sheet-h{min-height:0;padding:8px 18px 0}
   .m-sheet-surface:has(.fcv-ket) .m-sheet-grip{z-index:1;clip-path:inset(0 32%)}
   :root .fcv-ket:not(.sua) .u-sheet-h>button{top:-14px;right:8px}
   .fcv-ket:not(.sua) .u-sheet-h>button svg{filter:drop-shadow(0 1px 3px #000c)}
 }
 @media (max-width:900px) and (max-height:700px){
-  .fcv-ket:not(.sua) .u-sheet-h{padding-top:52px}
-  .fcv-ket:not(.sua)::before{height:96px}
+  .fcv-ket .canh-ho{height:112px}
   .fcv-ket .u-sheet-b{gap:9px}
-  .fcv-ket blockquote p{font-size:18px}
+  .fcv-ket blockquote{padding-top:10px}
+  .fcv-ket blockquote p{font-size:17px}
 }
 @media (max-width:350px){.fcv-ket .nut{gap:2px 0}.fcv-ket .nut .u-btn--text{padding-inline:8px;font-size:15px}}
 @media (prefers-reduced-motion:reduce){.fcv-ket .sao .on{animation:none}}

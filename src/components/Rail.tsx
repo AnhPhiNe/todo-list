@@ -12,6 +12,7 @@ import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
 import { NhipGlyph } from './NhipMark';
 import { isWelcomed } from '../pages/ChaoPage';
+import { moAmThanh, useCoTieng } from './am-thanh/AmThanh';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
 import { RAIL_GROUPS, ROUTES } from './routes';
@@ -75,6 +76,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
 
   const phong = useSoBanHoc();
+  const coTieng = useCoTieng();
   const bangMo = useCoBang();
 
   const extra = (key: string) => {
@@ -139,6 +141,13 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
           </div>
         ))}
       </div>
+      {/* Hôm nay đã có nút loa ở góc; trang khác chỉ hiện khi đang có tiếng, để tắt được ngay */}
+      {coTieng && !pathname.startsWith('/hom-nay') && (
+        <button type="button" className="nv at-loa co" data-am-thanh="" aria-haspopup="dialog" title={gon ? 'Âm thanh' : undefined} aria-label="Âm thanh, đang bật" onClick={moAmThanh}>
+          <Icon name="sound" />
+          <span className="nv-t">Âm thanh</span>
+        </button>
+      )}
       {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
       <AccountMenu onSettings={onSettings} />
     </nav>

@@ -1,0 +1,32 @@
+/* Cảnh hồ nhỏ, mép gợn nước, đường sóng tiến độ (mockup ba-hop-25-12.html, duyệt 25/12).
+ * Chỉ dùng cho lời chào, lời mời và khoảnh khắc vui; hộp dùng hằng ngày giữ mép phẳng. */
+:root{--the:#1c2352;--vat-anh:url(/ho/form-den.webp)}
+@supports (color:rgb(from red r g b)){:root{--the:rgb(from var(--panel) r g b / 1)}}
+:root:is([data-canh=day],[data-canh=dawn],[data-canh=rain]){--vat-anh:url(/ho/form-thuyen.webp)}
+
+.mep-nuoc{position:absolute;left:0;right:0;bottom:calc(100% - 1px);width:100%;height:12px;overflow:hidden;pointer-events:none}
+.mep-nuoc .day{fill:var(--the)}
+.mep-nuoc .vien{fill:none;stroke:#eaf0ff8c;stroke-width:1.4}
+
+.canh-ho{position:relative;flex:none;height:156px;overflow:hidden;background:var(--ket-anh) 50% 62%/cover}
+.canh-ho .mep-nuoc{bottom:-1px;z-index:2}
+.ch-vit{position:absolute;z-index:1;left:50%;bottom:-4px;width:108px;height:108px;margin-left:-54px}
+.ch-vit .ndk{width:100%;height:100%}
+.ch-vat{position:absolute;left:50%;bottom:4px;width:108px;height:108px;margin-left:-54px;background:var(--vat-anh) 100% 0/600% 100%}
+/* có thuyền: vịt bơi bên cạnh, thân dưới khuất sau mép nước */
+.canh-ho:has(.ch-vat) .ch-vit{bottom:-17px;width:88px;height:88px;margin-left:44px}
+.canh-ho:has(.ch-vat) .ch-vit :is(.refl,.rp){display:none}
+
+.song-td{position:relative;height:30px}
+.song-td svg{position:absolute;inset:0;width:100%;height:100%;fill:none;stroke-width:2.4}
+.song-td .nen{stroke:#ffffff47}
+.song-td .cu{stroke:#ffffffb8;clip-path:inset(0 calc(100% - var(--a)*100%) 0 0)}
+.song-td .moi{stroke:var(--acc);clip-path:inset(0 calc(100% - var(--b)*100%) 0 calc(var(--a)*100%))}
+@media (prefers-reduced-motion:no-preference){
+  .ch-vat{animation:chToi 1.7s cubic-bezier(.2,.7,.3,1) both,chNhap 3.6s 1.7s ease-in-out infinite}
+  .canh-ho:has(.ch-vat) .ch-vit{animation:chToi 1.9s cubic-bezier(.2,.7,.3,1) both}
+  .song-td .moi{animation:chThem 1.3s 1.1s ease-out backwards}
+}
+@keyframes chToi{from{transform:translateX(-340px)}}
+@keyframes chNhap{50%{transform:translateY(2.5px) rotate(1deg)}}
+@keyframes chThem{from{clip-path:inset(0 calc(100% - var(--a)*100%) 0 calc(var(--a)*100%))}}

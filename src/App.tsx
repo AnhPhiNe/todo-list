@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom';
 import { BootSplash, MoMan } from './components/BootSplash';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
+import { HopAmThanh, LoaTrongPhong } from './components/am-thanh/AmThanh';
 import { PhongDongBo } from './components/PhongDongBo';
 import { TheoDoi } from './components/TheoDoi';
 import { XepHangDongBo } from './components/XepHangDongBo';
@@ -12,6 +13,7 @@ import { initAuthAndSync } from './lib/cloudSync';
 import { warmAgent } from './lib/agentClient';
 import { hasConsent } from './lib/agentConsent';
 import { laApp } from './lib/laApp';
+import { ngheTiep } from './lib/nhac';
 import { ChunkBoundary, whenIdle } from './lib/lazyRoute';
 import { prefetchWhenIdle } from './lib/routeChunks';
 import { MOBILE_Q, useMedia } from './lib/useMedia';
@@ -41,6 +43,7 @@ export function App() {
   useEffect(() => {
     initAuthAndSync();
   }, []);
+  useEffect(() => ngheTiep(), []);
   const isMobile = useMedia(MOBILE_Q);
   const [params] = useSearchParams();
   const ready = useAuth((s) => s.ready);
@@ -75,6 +78,8 @@ export function App() {
         <PwaUpdateBanner />
         <SaveFailBanner />
         <GuestImportPrompt />
+        <HopAmThanh />
+        <LoaTrongPhong />
         <ChunkBoundary>
           <Suspense fallback={<BootSplash />}>{isMobile ? <MobileRoutes /> : <DesktopRoutes />}<MoMan /></Suspense>
           {params.has('editTask') && <Suspense fallback={null}><LinkedTaskEditor mobile={isMobile} /></Suspense>}

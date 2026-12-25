@@ -15,6 +15,7 @@ import {
   type FocusRun,
 } from '../lib/focus';
 import { laApp } from '../lib/laApp';
+import { langNhac } from '../lib/nhac';
 import { showLocalNotification } from '../lib/notify';
 import { notifyOf, reminderIconFor, skyBannerForHour } from '../lib/reminders';
 import { breakChime, chime, flowPing } from '../pages/focus/audio';
@@ -30,6 +31,7 @@ import {
   RUN_EVENT,
   RUN_KEY,
 } from '../store/focus';
+import { AM_KEY } from '../lib/amNen/khoa';
 import { useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
 
@@ -41,12 +43,37 @@ const sound = (fn: () => void) => {
   if (loadPrefs().chime) fn();
 };
 
+/** Đang nghỉ, đang chờ sang nghỉ hoặc đã hết phiên. */
+const dangNghi = (run: FocusRun | null) => Boolean(run && (run.ended || run.phase === 'break' || isInGrace(run)));
+/** Lựa chọn "Nhỏ dần khi hết phiên" ở trang Tập trung, mặc định bật. */
+const nhoDan = () => {
+  try {
+    return (JSON.parse(localStorage.getItem(AM_KEY) ?? '{}') as { fade?: unknown } | null)?.fade !== false;
+  } catch {
+    return true;
+  }
+};
+
 /**
  * Theo dõi phiên tập trung ở mọi trang: hết giờ thì ghi phiên hoặc mở 10s chờ / đếm dư flow,
  * đổ chuông và báo dù người dùng đang ở trang khác hoặc tab nằm nền. Trên các trang khác, tiêu đề tab hiện đồng hồ.
  */
 export function useFocusWatcher(): void {
   const onFocusPage = useLocation().pathname.startsWith('/tap-trung');
+
+  // nhạc nhỏ dần rồi nghỉ khi hết phiên, vào phiên mới thì phát lại; chỉ làm lúc chuyển, nên bật nhạc giữa giờ nghỉ vẫn nghe được
+  useEffect(() => {
+    let nghi = dangNghi(loadRun());
+    const xem = () => {
+      const run = loadRun();
+      const nay = dangNghi(run);
+      if (!run || nay === nghi) return;
+      nghi = nay;
+      langNhac(nay && nhoDan());
+    };
+    window.addEventListener(RUN_EVENT, xem);
+    return () => window.removeEventListener(RUN_EVENT, xem);
+  }, []);
 
   useEffect(() => {
     let timer: number | undefined;

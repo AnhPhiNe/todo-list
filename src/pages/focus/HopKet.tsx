@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { CanhHo, SongTienDo } from '../../components/canh-ho/CanhHo';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { DANH_NGON } from '../../lib/danhNgon';
 import { HANG, PHIEN_TOI_THIEU, hangBat, hangCua, phienThem } from '../../lib/hang';
@@ -18,12 +19,14 @@ export interface BuocKe {
  * Hộp hết phiên: bao nhiêu phút, câu danh ngôn, sửa giờ và bước tiếp theo.
  * Phiên đã ghi rồi, nên đóng hộp cũng không mất gì; còn mở là còn bớt giờ được.
  */
-export function HopKet({ ket, phien, data, tomTat, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
+export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
   ket: KetPhien;
   phien: FocusSession;
   data: AppData;
   /** "Hôm nay 45/120 phút" */
   tomTat: string;
+  /** phút đã tập trung hôm nay (gồm cả phiên này) và mục tiêu ngày; có thì vẽ đường sóng tiến độ */
+  mucTieu?: { tong: number; dich: number };
   /** tên bạn cùng phòng đã cổ vũ phiên này */
   /** tên người đã cổ vũ, hoặc chỉ số người khi ở phòng mở */
   coVu?: readonly string[] | number;
@@ -81,7 +84,8 @@ export function HopKet({ ket, phien, data, tomTat, coVu, dangNghi, buoc, phu, on
   /** đồng hồ nghỉ nằm ngay trong nút Nghỉ tiếp, khỏi thêm một dòng riêng */
   const nhan = (n: BuocKe) => (dangNghi && n.chu === 'Nghỉ tiếp' ? <>{n.chu} <span className="dem">{dangNghi}</span></> : n.chu);
   return (
-    <Sheet open onClose={onDong} title={`Xong ${fmtDuration(phien.minutes)}`} mid={440} className="fcv-ket">
+    <Sheet open onClose={onDong} title={`Xong ${fmtDuration(phien.minutes)}`} mid={440} className="fcv-ket" tren={<CanhHo vit="mung" thuyen />}>
+      {ket.title.trim() && <p className="viec">{ket.title}</p>}
       <p className="tt">
         {tomTat}
         {suaDuoc && (
@@ -90,6 +94,12 @@ export function HopKet({ ket, phien, data, tomTat, coVu, dangNghi, buoc, phu, on
           </button>
         )}
       </p>
+      {mucTieu && mucTieu.dich > 0 && (
+        <div className="muc">
+          <SongTienDo cu={Math.max(0, mucTieu.tong - phien.minutes)} moi={phien.minutes} dich={mucTieu.dich} />
+          <small>{mucTieu.tong >= mucTieu.dich ? 'Đủ mục tiêu hôm nay rồi!' : `Còn ${fmtDuration(mucTieu.dich - mucTieu.tong)} nữa là đủ mục tiêu.`}</small>
+        </div>
+      )}
       {bat && !len && them.themSao && (
         <p className="hangm sao">
           <Sao n={hang.sao} />

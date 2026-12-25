@@ -1,7 +1,8 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import type { User } from '@supabase/supabase-js';
 import { useAuth } from '../store/auth';
+import { useHopAmThanh } from './am-thanh/AmThanh';
 import { useStore } from '../store/store';
 import { AccountMenu, accountSubline } from './AccountMenu';
 import { Rail } from './Rail';
@@ -51,7 +52,7 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(btn);
     expect(btn).toHaveAttribute('aria-expanded', 'true');
     const items = screen.getAllByRole('menuitem').map((e) => e.textContent);
-    expect(items).toEqual(['Lượt Trợ lý62 lượt', 'Bật tiếng sóng', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
+    expect(items).toEqual(['Lượt Trợ lý62 lượt', 'Âm thanh', 'Cài đặt', 'Góp ý', 'Hỗ trợ, báo lỗi gấp', 'Đăng xuất']);
     expect(screen.getByRole('menuitem', { name: /Lượt Trợ lý/ })).toHaveFocus();
     fireEvent.keyDown(screen.getByRole('menu'), { key: 'Escape' });
     expect(screen.queryByRole('menu')).toBeNull();
@@ -64,7 +65,7 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
     const menu = screen.getByRole('menu');
     fireEvent.keyDown(menu, { key: 'ArrowDown' });
-    expect(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' })).toHaveFocus();
+    expect(screen.getByRole('menuitem', { name: 'Âm thanh' })).toHaveFocus();
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     fireEvent.keyDown(menu, { key: 'ArrowUp' });
     expect(screen.getByRole('menuitem', { name: 'Đăng xuất' })).toHaveFocus();
@@ -101,21 +102,21 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     expect(screen.queryByRole('menu')).toBeNull();
   });
 
-  it('chưa đăng nhập: hàng Đăng nhập, menu chỉ có Tiếng sóng, Cài đặt và Góp ý', () => {
+  it('chưa đăng nhập: hàng Đăng nhập, menu chỉ có Âm thanh, Cài đặt và Góp ý', () => {
     useAuth.setState({ user: null, profile: null });
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Đăng nhập/ }));
     expect(useAuth.getState().authModalOpen).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /menu Cài đặt và Góp ý/ }));
-    expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Bật tiếng sóng', 'Cài đặt', 'Góp ý']);
+    expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Âm thanh', 'Cài đặt', 'Góp ý']);
   });
 
-  it('Bật tiếng sóng nằm trong menu; trình duyệt không mở được âm thanh thì báo bằng toast', async () => {
+  it('Âm thanh trong menu mở hộp nhạc và tiếng sóng', () => {
+    useHopAmThanh.setState({ mo: false });
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));
-    fireEvent.click(screen.getByRole('menuitem', { name: 'Bật tiếng sóng' }));
-    // jsdom không có AudioContext
-    await waitFor(() => expect(useStore.getState().toast?.message).toMatch(/Không bật được tiếng sóng/));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Âm thanh' }));
+    expect(useHopAmThanh.getState().mo).toBe(true);
   });
 
   it('thanh bên không còn chip lượt, nút Cài đặt và Góp ý rời nhau', () => {
