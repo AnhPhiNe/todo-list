@@ -423,3 +423,22 @@ html[data-ngam] .agent-fab-wrap{display:none}
   .hn-work:has(.hn-when--link) .hn-actions{gap:6px}
   .hn-work:has(.hn-when--link) .hn-actions>:is(.u-btn,.hn-text){flex:0 1 auto;padding:0 9px;font-size:14px;gap:5px}
 }
+
+/* ---------- điện thoại xoay ngang: giờ, lời chào và số việc chung một dòng để tên việc và nút nằm trọn trên thanh dưới ---------- */
+/* nội dung cao hơn màn thì trang cuộn, không chui xuống dưới thanh */
+.hn[data-mobile] .hn-main{flex:1 0 auto}
+@media (max-height:520px) and (orientation:landscape){
+  .hn[data-mobile] .hn-hero:has(#work){display:grid;grid-template:auto auto auto 1fr/minmax(0,1fr) auto;column-gap:18px;padding:0 0 4px}
+  .hn[data-mobile] .hn-hero:has(#work)>*{grid-column:1/-1}
+  .hn[data-mobile] .hn-hero:has(#work)>.hn-chao{grid-area:1/1;display:flex;align-items:center;max-width:none;min-width:0}
+  .hn[data-mobile] .hn-hero:has(#work)>.hn-sub{grid-area:1/2;flex-wrap:nowrap;margin:0;padding:0;white-space:nowrap}
+  .hn[data-mobile] .hn-hero:has(#work) .hn-gio{flex:none;display:flex;width:auto;margin:0 14px 0 0;padding:0 14px 0 0;border-right:1.5px solid #ffffff80;font-size:22px;line-height:1.1}
+  .hn[data-mobile] .hn-hero:has(#work) h1{max-width:none;font-size:20px;line-height:1.2;letter-spacing:0}
+  .hn[data-mobile] .hn-hero:has(#work) h1>*{display:inline}
+  .hn[data-mobile] .hn-hero:has(#work)>.hn-work{grid-row:4;align-self:end;width:min(620px,100%);margin:0;padding-top:10px}
+  .hn[data-mobile] .hn-hero:has(#work) .hn-title{margin-bottom:10px;font-size:28px;line-height:1.15}
+  .hn[data-mobile] .hn-actions>:is(.u-btn,.hn-text){flex:none;min-height:48px}
+  /* thẻ gộp trên hồ sẽ đè tên việc; cả danh sách vẫn mở từ dòng số việc */
+  .hn[data-mobile] .hn-hits .hn-hon{display:none}
+}
+@media (max-height:520px) and (max-width:780px) and (orientation:landscape){.hn[data-mobile] .hn-gio.nho span{display:none}}
