@@ -137,6 +137,8 @@ export function moMan(): void {
         clearTimeout(nghi);
         hoBus.ho?.pause(true);
         bay(mo, ho, ve);
+        // ô cửa vừa hé: vẽ lại vài khung khi hồ đã lộ ra, không thì có máy chỉ thấy một khoảng đen cho tới lúc hồ chạy lại
+        for (const ms of [0, 60, 160]) setTimeout(() => dangMo() && hoBus.ho?.veLai(), ms);
       }
     };
     ve.san();

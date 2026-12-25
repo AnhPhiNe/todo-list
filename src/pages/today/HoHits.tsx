@@ -77,12 +77,17 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
         const el = els.current.get(h.id);
         if (!el) continue;
         con.delete(h.id);
-        el.style.visibility = h.show ? 'visible' : 'hidden';
-        if (!h.show) continue;
+        if (!h.show) {
+          el.style.visibility = 'hidden';
+          continue;
+        }
         el.classList.toggle('dang-di', Boolean(h.di));
         el.style.transform = `translate(${h.x.toFixed(1)}px,${h.y.toFixed(1)}px)`;
         el.style.width = `${Math.round(h.w)}px`;
         el.style.height = `${Math.round(h.h)}px`;
+        // có chỗ rồi mới dựng chữ: máy chậm từng vẽ lớp chữ ở góc màn hình trước khi vị trí kịp áp vào
+        el.dataset.dat = '1';
+        el.style.visibility = 'visible';
       }
       for (const id of con) els.current.get(id)!.style.visibility = 'hidden';
       datThe(more, xong);

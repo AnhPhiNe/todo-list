@@ -137,6 +137,8 @@ export interface Ho {
   canh: (h: number, rain: boolean) => void;
   level: (v: HieuUng) => void;
   pause: (v: boolean) => void;
+  /** Vẽ lại đúng khung đang dừng. Khung vẽ lúc hồ còn bị che kín có thể bị trình duyệt bỏ, hiện ra chỉ thấy đen. */
+  veLai: () => void;
   /** nền trang làm việc: lặng dần rồi đứng yên */
   yen: (v: boolean) => void;
   poke: (x: number, y: number, move: boolean) => void;
@@ -1414,6 +1416,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       level = v;
       doTre.n = doTre.ms = doTre.lien = 0;
       chay();
+    },
+    veLai() {
+      if (ready && !huy) ve(1e-4);
     },
     pause(v) {
       if (v === dung) return;
