@@ -10,7 +10,8 @@ import { BUOI, CanhPhong } from './CanhPhong';
 import { Hop } from './Hop';
 import { nhoCua } from './moCua';
 import { OPhong } from './OPhong';
-import { NhapMa, TaoPhong } from './PhongPage';
+import { NhapMa } from './NhapMa';
+import { TaoPhong } from './TaoPhong';
 
 const HOI_LAI_MS = 20_000;
 /** Dưới số này thì phòng chung không nói mấy người đang học, kẻo trông vắng. */

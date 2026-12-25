@@ -81,6 +81,7 @@ export function quenPhong(): void {
   guiCuoi = '';
   daDay = false;
   window.clearTimeout(henDo);
+  henDo = 0;
   useDo.setState({ cho: null });
   usePhong.setState({ tai: 'chua', phong: null, sang: 0, vua: null });
 }
@@ -168,33 +169,59 @@ export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_roo
 
 /* Bộ đồ: máy chủ giữ bản chính để đổi máy vẫn còn; máy này nhớ thêm một bản cho lúc chưa có máy chủ. */
 const DO_KEY = 'nhip-nhan-vat';
+/** bộ trên máy này còn chờ gửi (mất mạng, hoặc đóng app ngay sau khi đổi) */
+const CHUA_KEY = 'nhip-nhan-vat-cho';
+const conCho = () => doc<boolean>(CHUA_KEY) === true;
 /** vừa đổi mà máy chủ chưa nhận xong; hiện ngay cho người đổi thấy */
 export const useDo = create<{ cho: NhanVat | null }>(() => ({ cho: null }));
 /** Bộ đang hiện của mình: vừa chọn, rồi máy chủ, rồi máy này, rồi con phát sẵn. */
-export const nhanVatToi = (m: Pick<ThanhVien, 'nv' | 'daChon'>, cho: NhanVat | null): NhanVat => cho ?? (m.daChon ? m.nv : (docNhanVat(doc<string>(DO_KEY)) ?? m.nv));
+export const nhanVatToi = (m: Pick<ThanhVien, 'nv' | 'daChon'>, cho: NhanVat | null): NhanVat => cho ?? (m.daChon && !conCho() ? m.nv : (docNhanVat(doc<string>(DO_KEY)) ?? m.nv));
 let henDo = 0;
 let lanDo = 0;
 export function doiDo(nv: NhanVat): void {
   useDo.setState({ cho: nv });
   ghi(DO_KEY, ghiNhanVat(nv));
+  ghi(CHUA_KEY, true);
   // bấm thử nhiều món liền nhau thì chỉ gửi bộ cuối
   window.clearTimeout(henDo);
-  henDo = window.setTimeout(() => void guiDo(nv), 900);
+  henDo = window.setTimeout(() => {
+    henDo = 0;
+    void guiDo(nv);
+  }, 900);
 }
+/** Tải lại phòng mở đang ngồi, trả về mình trong đó (phongMo.ts đăng ký, vì nó dùng lại tệp này). */
+let taiMo: () => Promise<ThanhVien | undefined> = async () => undefined;
+export const datTaiMo = (f: typeof taiMo): void => {
+  taiMo = f;
+};
+let dangGui = 0;
 async function guiDo(nv: NhanVat): Promise<void> {
   const l = ++lanDo;
   const tk = workspaceAccount();
-  const { data } = await goi('set_room_look', { p_look: ghiNhanVat(nv) });
-  // máy chủ đã nhận: để trạng thái phòng mang bộ này về rồi mới thôi giữ
-  if (data !== 'ok' || tk !== workspaceAccount()) return;
+  const ma = ghiNhanVat(nv);
+  dangGui++;
+  const { data, loi } = await goi('set_room_look', { p_look: ma }).finally(() => dangGui--);
+  // mất mạng thì vẫn ghi là chưa gửi, lần tải phòng sau dayDo gửi lại
+  if (loi === 'loi' || tk !== workspaceAccount()) return;
+  if (doc<string>(DO_KEY) === ma) ghi(CHUA_KEY, null);
+  if (data !== 'ok') return;
+  // máy chủ đã nhận: để phòng đang xem mang bộ này về rồi mới thôi giữ, kẻo nháy về bộ cũ
+  const moi = await taiMo();
   if (usePhong.getState().phong) await taiPhong();
+  if (moi && ghiNhanVat(moi.nv) !== ma) return;
   if (l === lanDo && useDo.getState().cho === nv) useDo.setState({ cho: null });
 }
 let daDay = false;
-/** Đã chọn đồ từ trước khi máy chủ biết nhớ: gửi lên một lần. */
+/** Bộ trên máy này máy chủ chưa có: chọn từ trước khi máy chủ biết nhớ (gửi một lần), hoặc lần gửi trước bị hỏng (gửi tới khi được). */
 export function dayDo(toi: ThanhVien | undefined): void {
   const nho = docNhanVat(doc<string>(DO_KEY));
-  if (!toi || toi.daChon || !nho || daDay || useDo.getState().cho) return;
+  if (!toi || !nho || henDo || dangGui) return;
+  if (conCho()) {
+    const nv = useDo.getState().cho ?? nho;
+    useDo.setState({ cho: nv });
+    return void guiDo(nv);
+  }
+  if (toi.daChon || daDay || useDo.getState().cho) return;
   daDay = true;
   void guiDo(nho);
 }

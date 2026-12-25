@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { dangHoc, docDanhSach, docPhong, hangGui, tenChuDe, type DanhSachPhong, type Phong } from '../lib/phong';
-import { dayDo, goi, trangThaiMay, type KetQua, type TaiPhong } from './phong';
+import { datTaiMo, dayDo, goi, trangThaiMay, type KetQua, type TaiPhong } from './phong';
 import { useStore } from './store';
 
 /** Phòng có người lạ: phòng chung máy chủ tự xếp chỗ, hoặc một phòng theo chủ đề. Có chỗ khi đang mở trang, rời trang là trả chỗ. */
@@ -53,9 +53,11 @@ export const moPhong = (chuDe: number): Promise<string | null> =>
 
 /** Xin chỗ ở phòng đang muốn ngồi. */
 async function xin(): Promise<boolean> {
-  const { data, loi } = await (dich ? goi('open_room_sit', { p_room: dich }) : goi('open_room_join'));
-  if (!o) return false;
-  if (dich && (data === 'full' || data === 'gone' || data === 'out')) {
+  const d = dich;
+  const { data, loi } = await (d ? goi('open_room_sit', { p_room: d }) : goi('open_room_join'));
+  // đã chọn phòng khác trong lúc chờ: câu trả lời này không còn dùng
+  if (!o || d !== dich) return false;
+  if (d && (data === 'full' || data === 'gone' || data === 'out')) {
     o = false;
     useMo.setState({ ...DAU, het: data });
     return false;
@@ -88,8 +90,9 @@ export function roiMo(): Promise<void> {
 
 /** Đọc phòng. false khi mất mạng hoặc máy chủ báo không còn chỗ. */
 async function tai(): Promise<boolean> {
+  const d = dich;
   const { data, loi } = await goi('open_room_state');
-  if (!o) return false;
+  if (!o || d !== dich) return false;
   if (loi) {
     useMo.setState({ tai: loi });
     return false;
@@ -138,6 +141,12 @@ export function capNhatMo(): Promise<void> {
     if ((await xin()) && (await tai())) await gui();
   });
 }
+
+datTaiMo(async () => {
+  if (!o) return;
+  await capNhatMo();
+  return useMo.getState().phong?.members.find((m) => m.me);
+});
 
 /** Phiên hoặc hạng vừa đổi: báo cho phòng, không đổi gì thì không gửi. */
 export const guiMo = (): Promise<void> =>

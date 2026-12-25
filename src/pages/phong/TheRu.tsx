@@ -21,7 +21,7 @@ function ThanhDem({ luc }: { luc: number }) {
 }
 
 /** Mình đang rủ, hoặc đã bấm vào cùng: đếm lùi và xem ai vào. */
-export function TheDem({ cuaToi, ten, phut, luc, khach, onThoi, onChay }: { cuaToi: boolean; /** người rủ */ ten: string; phut: number; luc: number; khach: { m: ThanhVien; co: boolean }[]; onThoi: () => void; onChay: () => void }) {
+export function TheDem({ cuaToi, ten, phut, luc, khach, dang, onThoi, onChay }: { cuaToi: boolean; /** người rủ */ ten: string; phut: number; luc: number; khach: { m: ThanhVien; co: boolean }[]; /** đang gửi lệnh thôi rủ */ dang: boolean; onThoi: () => void; onChay: () => void }) {
   const now = useNhip();
   const con = Math.max(0, luc - now);
   return (
@@ -49,10 +49,10 @@ export function TheDem({ cuaToi, ten, phut, luc, khach, onThoi, onChay }: { cuaT
       <div className="nuts">
         {cuaToi ? (
           <>
-            <Button variant="quiet" onClick={onThoi}>
+            <Button variant="quiet" disabled={dang} onClick={onThoi}>
               Thôi
             </Button>
-            <Button onClick={onChay}>Bắt đầu luôn</Button>
+            <Button disabled={dang} onClick={onChay}>Bắt đầu luôn</Button>
           </>
         ) : (
           <Button variant="quiet" onClick={onThoi}>

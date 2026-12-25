@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { phongGia } from '../../lib/phongGia';
-import { datMayPhong, layLinkCho, quenPhong, roiPhong, taiPhong, usePhong, vaoPhong } from '../../store/phong';
+import { datMayPhong, layLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, usePhong, vaoPhong } from '../../store/phong';
 import { useStore } from '../../store/store';
 import { loadRun, saveRun } from '../../store/focus';
 import { PhongPage } from './PhongPage';
@@ -171,6 +171,53 @@ describe('trang phòng học', () => {
     } finally {
       Date.now = that;
     }
+  });
+
+  it('máy ngủ trong lúc đếm lùi: nhóm học lâu rồi thì không bắt đầu phiên', async () => {
+    datMayPhong(phongGia(4));
+    await vaoPhong(MA, 'Minh');
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Rủ cả phòng' }));
+    await screen.findByRole('button', { name: 'Bắt đầu luôn' });
+    const that = Date.now;
+    Date.now = () => that() + 30 * 60_000;
+    try {
+      // thức dậy: bộ hẹn chạy lại với giờ đã trôi qua
+      act(() => usePhong.setState((s) => ({ phong: { ...s.phong!, ru: { ...s.phong!.ru!, luc: s.phong!.ru!.luc - 1 } } })));
+      await waitFor(() => expect(JSON.stringify(useStore.getState().toast)).toContain('Nhóm đã bắt đầu từ lâu'));
+      expect(loadRun()).toBeNull();
+    } finally {
+      Date.now = that;
+    }
+  });
+
+  it('Thôi rủ lúc mất mạng: giữ thẻ và nói rõ; có mạng thì thôi được', async () => {
+    const may = phongGia(4);
+    datMayPhong(may);
+    await vaoPhong(MA, 'Minh');
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: 'Rủ cả phòng' }));
+    const thoi = await screen.findByRole('button', { name: 'Thôi' });
+    may.mang = false;
+    fireEvent.click(thoi);
+    await waitFor(() => expect(JSON.stringify(useStore.getState().toast)).toContain('Chưa gửi được'));
+    may.mang = true;
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Thôi' })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Thôi' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Bắt đầu luôn' })).toBeNull());
+    expect(usePhong.getState().phong!.ru).toBeNull();
+    expect(loadRun()).toBeNull();
+  });
+
+  it('đổi link mời xong thì dòng báo vẫn còn khi hộp Mời bạn mở lại', async () => {
+    datMayPhong(phongGia(0));
+    await taoPhong('Ôn thi', 'Minh');
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('button', { name: /Mời bạn/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đổi mã và link mời' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Đổi' }));
+    await screen.findByRole('button', { name: 'Đổi mã và link mời' });
+    expect(useStore.getState().toast?.message).toBe('Đã đổi mã và link mời.');
   });
 
   it('hẹn giờ học cho cả phòng, rồi bỏ hẹn', async () => {

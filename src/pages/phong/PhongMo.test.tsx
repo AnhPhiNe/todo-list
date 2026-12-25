@@ -2,10 +2,11 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testi
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { startRun } from '../../lib/focus';
+import { docNhanVat } from '../../lib/nhanVat';
 import { phongGia } from '../../lib/phongGia';
 import { loadRun, saveRun } from '../../store/focus';
-import { datMayPhong, layLinkCho, quenPhong, usePhong, vaoPhong } from '../../store/phong';
-import { capNhatMo, useMo } from '../../store/phongMo';
+import { datMayPhong, doiDo, layLinkCho, nhanVatToi, quenPhong, useDo, usePhong, vaoPhong } from '../../store/phong';
+import { capNhatMo, roiMo, useMo, vaoMo } from '../../store/phongMo';
 import { useStore } from '../../store/store';
 import { PhongPage } from './PhongPage';
 
@@ -174,6 +175,66 @@ describe('phòng mở', () => {
     await act(() => capNhatMo());
     expect(await screen.findByRole('heading', { name: 'Chọn phòng' })).toBeInTheDocument();
     expect(JSON.stringify(useStore.getState().toast)).toContain('Phòng đó đã đóng');
+  });
+
+  it('vào phòng theo chủ đề lúc mất mạng: Thử lại vẫn vào đúng phòng đã chọn', async () => {
+    const { m, dem } = may(4);
+    m.mang = false;
+    mo('/phong/mo?p=cua-1');
+    const nut = await screen.findByRole('button', { name: 'Thử lại' });
+    m.mang = true;
+    fireEvent.click(nut);
+    expect(await screen.findByRole('heading', { name: 'Lập trình', level: 1 })).toBeInTheDocument();
+    expect(dem('open_room_join')).toHaveLength(0);
+  });
+
+  it('đổi phòng khi phòng trước chưa trả lời: câu trả lời cũ không làm mất chỗ ở phòng mới', async () => {
+    const { m } = may(4);
+    const that = m.goi;
+    let tra = () => {};
+    m.goi = (ham, t) => (ham === 'open_room_sit' && t?.p_room === 'da-dong' ? new Promise((x) => (tra = () => x({ data: 'gone', error: null }))) : that(ham, t));
+    const cu = vaoMo('da-dong');
+    await waitFor(() => expect(tra.toString()).toContain('gone'));
+    void roiMo();
+    const moi = vaoMo('cua-1');
+    tra();
+    await Promise.all([cu, moi]);
+    expect(useMo.getState()).toMatchObject({ het: null, tai: 'xong', phong: { id: 'cua-1' } });
+    await roiMo();
+  });
+
+  it('máy chủ không cho mời ra thì không báo là đã mời', async () => {
+    const { m } = may(4);
+    mo('/phong');
+    fireEvent.click((await screen.findAllByRole('button', { name: 'Tạo phòng' }))[0]!);
+    const hop = within(await screen.findByRole('dialog', { name: 'Tạo phòng' }));
+    fireEvent.click(hop.getByRole('button', { name: /^Ai cũng vào được/ }));
+    fireEvent.click(hop.getByRole('button', { name: 'Tạo phòng' }));
+    await screen.findByRole('heading', { name: 'Ôn thi', level: 1 });
+    act(() => m.vaoMo());
+    const that = m.goi;
+    m.goi = (ham, t) => (ham === 'open_room_kick' ? Promise.resolve({ data: 'not_owner', error: null }) : that(ham, t));
+    fireEvent.click(await screen.findByRole('button', { name: /^Sóng Êm/ }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mời Sóng Êm ra khỏi phòng' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Mời ra' }));
+    await waitFor(() => expect(JSON.stringify(useStore.getState().toast)).toContain('Chưa mời Sóng Êm ra được'));
+    expect(useMo.getState().phong?.members).toHaveLength(2);
+  });
+
+  it('đổi đồ ở phòng công khai: bộ mới không nháy về bộ cũ', async () => {
+    may(3);
+    const [cu, moi] = ['vit,vang,hoa,do,khong,trang,yem,cham', 'gau,nau,la,reu,khong,khan,khong,mo'].map((x) => docNhanVat(x)!);
+    await vaoMo();
+    const loai: string[] = [];
+    const bo = [useDo, useMo].map((k) => k.subscribe(() => { const t = useMo.getState().phong?.members.find((x) => x.me); if (t) loai.push(nhanVatToi(t, useDo.getState().cho).loai); }));
+    doiDo(cu!);
+    await waitFor(() => expect(useDo.getState().cho).toBeNull(), { timeout: 3000 });
+    loai.length = 0;
+    doiDo(moi!);
+    await waitFor(() => expect(useDo.getState().cho).toBeNull(), { timeout: 3000 });
+    bo.forEach((f) => f());
+    expect(new Set(loai)).toEqual(new Set(['gau']));
+    await roiMo();
   });
 
   it('chưa đăng nhập: đăng nhập xong vào thẳng phòng mở', async () => {

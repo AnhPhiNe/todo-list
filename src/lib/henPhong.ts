@@ -25,6 +25,9 @@ export function lanHen(h: HenPhong, tu: number, den: number): number[] {
 /** Lần hẹn vừa tới, còn trong lúc chờ. */
 export const henVuaToi = (h: HenPhong | null | undefined, now: number): number | null => (h ? (lanHen(h, now - CHO_MS, now + 1).pop() ?? null) : null);
 
+/** Màn phòng bạn bè tự hiện thẻ mời lúc tới giờ. Chọn phòng, phòng mở và link mời thì không, nên vẫn phải nhắc. */
+export const phongTuMoi = (duong: string): boolean => /^\/phong\/?$/.test(duong);
+
 /** "20", "20h", "8:5", "20.30" thành "20:30"; không ra giờ thì null. */
 export function docGioHen(v: string): string | null {
   const m = /^\s*(\d{1,2})(?:\s*[:h.\s]\s*(\d{1,2})?)?\s*$/i.exec(v);

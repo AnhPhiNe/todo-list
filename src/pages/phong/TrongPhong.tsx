@@ -30,13 +30,15 @@ import { HopRa } from './HopRa';
 import { CungAi, TheDem, TheMoi } from './TheRu';
 import { tanRa, useTruot } from '../../ui/truot';
 import { useLang, useToan } from '../../ui/toanManHinh';
-import { NhapMa } from './PhongPage';
+import { NhapMa } from './NhapMa';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
 
 const PHUT: readonly number[] = PHUT_PHONG;
 const TRONG: Pick = { title: '', labelId: '' };
+/** Vào cùng được tới 2 phút sau khi nhóm bắt đầu; thêm một phút cho mạng chậm. */
+const VAO_MUON_MS = 3 * 60_000;
 const HONG_MANG = 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.';
 
 const ngheMang = (fn: () => void) => {
@@ -213,19 +215,32 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const nguoiRu = ru && phong.members.find((m) => m.id === ru.by);
   const daVao = !!ru && (cuaToi || ru.joined.includes(toi?.id ?? ''));
   const ranh = !hoc && !cho && !them && !dung;
+  const [thoiRu, setThoiRu] = useState('');
   const chayChung = useRef(batDauChung);
   chayChung.current = batDauChung;
   useEffect(() => {
-    if (!ru || !daVao) return;
+    if (!ru || !daVao || thoiRu === ru.id) return;
     const { id, minutes, luc: tu } = ru;
     const hen = window.setTimeout(() => {
       danhXong(id);
+      // máy ngủ trong lúc đếm lùi: nhóm đã học lâu rồi thì thôi
+      if (Date.now() - tu > VAO_MUON_MS) return say('Nhóm đã bắt đầu từ lâu rồi. Bạn rủ lại hoặc tự học nhé.');
       // đang học dở phiên khác thì không đè lên
       if (ranh) chayChung.current(minutes, tu);
     }, Math.max(0, tu - Date.now()));
     return () => window.clearTimeout(hen);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ru?.id, ru?.luc, daVao, ranh]);
+  }, [ru?.id, ru?.luc, daVao, ranh, thoiRu]);
+  /** Thôi rủ: máy chủ nhận rồi mới cất thẻ, kẻo mình tưởng đã thôi mà cả phòng vẫn học. */
+  const thoiKhongRu = async (id: string, tu: number) => {
+    setThoiRu(id);
+    const r = await ketRu(id, false);
+    const hong = r === 'loi' || r === 'chuaMo';
+    const tre = Date.now() >= tu;
+    if (!hong || tre) danhXong(id);
+    if (hong) say(tre ? 'Chưa báo được cho cả phòng nên các bạn có thể vẫn vào học.' : HONG_MANG);
+    setThoiRu('');
+  };
   const henLuc = mo || active ? null : henVuaToi(phong.hen, luc);
   const khoaHen = henLuc === null ? '' : `hen-${henLuc}`;
   const toiHen = henLuc !== null && khoaHen !== xong;
@@ -329,10 +344,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
             phut={ru.minutes}
             luc={ru.luc}
             khach={khach}
-            onThoi={() => {
-              danhXong(ru.id);
-              if (cuaToi) void ketRu(ru.id, false);
-            }}
+            dang={thoiRu === ru.id}
+            onThoi={() => (cuaToi ? void thoiKhongRu(ru.id, ru.luc) : danhXong(ru.id))}
             onChay={() => void ketRu(ru.id, true).then((r) => r === 'loi' && say(HONG_MANG))}
           />
         ) : ru && ranh && nguoiRu ? (
@@ -519,8 +532,11 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
             phong.owner
               ? async () => {
                   const r = await (mo ? moiRaMo : moiRa)(nguoi.id);
-                  if (r === 'loi') return say(HONG_MANG);
+                  // đóng hẳn hộp: hộp mở lại sẽ xóa mất dòng báo
                   setXem(null);
+                  if (r === 'loi') return say(HONG_MANG);
+                  if (r !== 'ok' && r !== 'gone') return say(`Chưa mời ${nguoi.name} ra được. Bạn thử lại nhé.`);
+                  if (r === 'gone') return say(`${nguoi.name} vừa ra khỏi phòng.`);
                   say(`Đã mời ${nguoi.name} ra.${mo ? '' : ' Mã và link cũ không dùng được nữa.'}`);
                 }
               : undefined

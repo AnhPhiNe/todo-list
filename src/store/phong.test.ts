@@ -3,7 +3,8 @@ import { banDangHoc, tenGon, chuDau, chuTrangThai, dangHoc, docPhong, gioCuaToi,
 import { pauseRun, startRun } from '../lib/focus';
 import { phongGia } from '../lib/phongGia';
 import { saveRun } from './focus';
-import { coVu, datMayPhong, guiTrangThai, layLinkCho, moiRa, nghePhong, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, timMa, usePhong, vaoPhong, xemLink } from './phong';
+import { docNhanVat, ghiNhanVat } from '../lib/nhanVat';
+import { coVu, datMayPhong, doiDo, guiTrangThai, layLinkCho, moiRa, nghePhong, nhanVatToi, nhoLinkCho, quenPhong, roiPhong, taiPhong, taoPhong, timMa, useDo, usePhong, vaoPhong, xemLink } from './phong';
 
 const MA = '0123456789ab';
 const phien = (minutes = 25, title = 'Ôn chương 3 bí mật') => startRun({ phase: 'work', minutes, title, labelId: 'canhan', work: minutes, brk: 5 }, Date.now());
@@ -149,6 +150,28 @@ describe('phòng học', () => {
     await guiTrangThai();
     expect(usePhong.getState().tai).toBe('xong');
     expect(toi().state).toBe('study');
+  });
+
+  it('đổi đồ lúc mất mạng: mở lại app vẫn thấy bộ vừa chọn, có mạng thì gửi bù một lần', async () => {
+    const [cu, moi] = ['vit,vang,hoa,do,khong,trang,yem,cham', 'gau,nau,la,reu,khong,khan,khong,mo'];
+    const lan = () => goi.mock.calls.filter((c: unknown[]) => c[0] === 'set_room_look').length;
+    await may.goi('set_room_look', { p_look: cu });
+    await vaoPhong(MA, 'Linh');
+    may.mang = false;
+    doiDo(docNhanVat(moi)!);
+    await vi.waitFor(() => expect(lan()).toBe(2), 3000);
+    // tải lại app: bộ nhớ tạm mất, máy chủ vẫn giữ bộ cũ
+    quenPhong();
+    await taiPhong();
+    expect(ghiNhanVat(nhanVatToi(toi(), useDo.getState().cho))).toBe(moi);
+    may.mang = true;
+    await taiPhong();
+    expect(ghiNhanVat(nhanVatToi(toi(), useDo.getState().cho))).toBe(moi);
+    await vi.waitFor(() => expect(useDo.getState().cho).toBeNull());
+    expect(ghiNhanVat(toi().nv)).toBe(moi);
+    expect(lan()).toBe(3);
+    await taiPhong();
+    expect(lan()).toBe(3);
   });
 
   it('cổ vũ một lần; được cổ vũ khi đang học thì đèn sáng thêm', async () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { chuNgayHen, dichGio, docGioHen, henVuaToi, lanHen, nhacHen } from './henPhong';
+import { chuNgayHen, dichGio, docGioHen, henVuaToi, lanHen, nhacHen, phongTuMoi } from './henPhong';
 
 const hen = { time: '20:00', days: [1, 3, 5], minutes: 25 };
 /** thứ Hai 28/12/2026, 20:00 giờ Việt Nam */
@@ -31,4 +31,8 @@ describe('hẹn giờ học của phòng', () => {
     expect(chuNgayHen([0, 5, 1])).toBe('T2 T6 CN');
     expect(chuNgayHen([0, 1, 2, 3, 4, 5, 6])).toBe('mỗi ngày');
   });
+});
+
+it('chỉ màn phòng bạn bè tự mời, các màn phòng khác vẫn phải nhắc giờ hẹn', () => {
+  expect(['/phong', '/phong/', '/phong/mo', '/phong/chon', '/phong/ab12cd34ef56', '/hom-nay'].map(phongTuMoi)).toEqual([true, true, false, false, false, false]);
 });

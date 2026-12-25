@@ -9,6 +9,7 @@ import { pushReminders, subscribePush, unsubscribePush, VAPID_PUBLIC_KEY } from 
 import { dueReminders, noticePayloadForReminder, notificationText, notifyOf, type Reminder } from '../lib/reminders';
 import { focusUrl } from '../lib/focus';
 import { giuNhac } from '../lib/nhacDaBao';
+import { phongTuMoi } from '../lib/henPhong';
 import { today } from '../lib/time';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
@@ -374,8 +375,8 @@ export function ReminderEngine() {
               fired.current.add(r.key);
               if (!keys.has(r.key)) continue;
               if (document.visibilityState === 'visible') {
-                // đang ở trong phòng thì phòng tự mời, không báo chồng
-                if (r.kind === 'phong' && document.body.classList.contains('nhip-phong')) continue;
+                // đang ở trong phòng bạn bè thì phòng tự mời, không báo chồng
+                if (r.kind === 'phong' && phongTuMoi(window.location.pathname)) continue;
                 useLiveReminders.getState().push(r);
               }
               if (perm === 'granted' && !pushActive) void showLocalNotification(noticePayloadForReminder(r, new Date().getHours()));

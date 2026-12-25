@@ -66,7 +66,7 @@ export function PhongMo({ canh, onVe }: { canh: Canh; onVe: () => void }) {
         <Hop title={tai === 'loi' ? 'Chưa vào được phòng' : 'Phần này chưa mở'} onClose={onVe}>
           <p>{tai === 'loi' ? 'Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.' : 'Học cùng mọi người đang được chuẩn bị. Bạn quay lại sau nhé.'}</p>
           <div className="nut">
-            {tai === 'loi' && <Button onClick={() => void vaoMo()}>Thử lại</Button>}
+            {tai === 'loi' && <Button onClick={() => void vaoMo(p)}>Thử lại</Button>}
             <Button variant={tai === 'loi' ? 'quiet' : 'primary'} onClick={onVe}>
               Về Tập trung
             </Button>
