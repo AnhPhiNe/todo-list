@@ -69,7 +69,7 @@ it('hiện luôn các việc không còn chỗ hôm nay bên dưới việc dờ
   const data = { ...initial.data, tasks: [{ ...task('Học TOEIC', 1035), duration: 135 }, task('Đọc sách', 1080)], memories: [] };
   useStore.setState({ data });
   render(<ReplanDialog date={date} onClose={() => {}} />);
-  expect(await screen.findByText('Không còn chỗ hôm nay · 1')).toBeInTheDocument();
+  expect(await screen.findByText('Không còn chỗ hôm nay')).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Dời 1 việc' })).toBeVisible();
   expect(screen.getByRole('button', { name: 'Chỉnh lịch Học TOEIC' })).toBeInTheDocument();
   expect(useStore.getState().data.tasks).toEqual(data.tasks);

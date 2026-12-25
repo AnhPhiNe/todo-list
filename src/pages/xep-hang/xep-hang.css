@@ -186,3 +186,11 @@ button.xh-minh:hover{filter:brightness(1.08)}
   .xh-cho-toi.dau .xh-dg.toi{display:grid;grid-template-columns:1fr;place-content:center;min-height:64px;padding:10px 16px;text-align:center}
   .xh-cho-toi.dau .xh-dg>:is(em,.xh-kh,strong){display:none}
 }
+/* 25/12: màn chưa đăng nhập: huy hiệu lớn hơn, khung ôm vừa nội dung */
+@media (min-width:901px){
+  .xh-khung:has(.xh-moi){flex:0 1 auto}
+  .xh-moi{min-height:0;padding:20px 16px 26px;gap:8px}
+  .xh-moi ol{max-width:none;gap:20px 4px;margin:20px 0 24px}
+  .xh-moi li img{width:clamp(64px,11vh,96px);height:clamp(64px,11vh,96px);margin-bottom:6px}
+  .xh-moi li{font-size:16px}
+}

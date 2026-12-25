@@ -66,11 +66,24 @@ export function useCaoEm(trong: RefObject<HTMLElement | null>) {
     if (!bang) return;
     const dangCo = chay.current?.playState === 'running' ? bang.offsetHeight : 0;
     chay.current?.cancel();
+    delete bang.dataset.dangCao;
     const moi = bang.offsetHeight;
     const tu = dangCo || cao.current;
     cao.current = moi;
-    if (tu && Math.abs(moi - tu) > 3) chay.current = dong(bang, [{ height: `${tu}px` }, { height: `${moi}px` }], { duration: 280 });
+    if (tu && Math.abs(moi - tu) > 3) {
+      const a = dong(bang, [{ height: `${tu}px` }, { height: `${moi}px` }], { duration: 280 });
+      chay.current = a;
+      if (!a) return;
+      // đang cao dần thì khóa cuộn, không thì thanh cuộn nháy lên rồi mất
+      bang.dataset.dangCao = '';
+      a.onfinish = () => delete bang.dataset.dangCao;
+    }
   });
+}
+
+/** Cuộn tới phần vừa mở. Máy tính: chờ bảng cao xong (useCaoEm) mới cuộn, hai chuyển động cùng lúc thì nội dung vọt lên rồi lùi lại. */
+export function cuonToiPhan(tim: () => Element | null | undefined, block: ScrollLogicalPosition) {
+  window.setTimeout(() => tim()?.scrollIntoView?.({ block, behavior: 'smooth' }), window.innerWidth > 900 ? 300 : 16);
 }
 
 /** Chiếc thuyền (tối là hoa đăng) đậu trên mép form. Thuyền luôn căng buồm, đèn luôn sáng; `qua` 0..1 là đèn sáng thêm tới đâu. */

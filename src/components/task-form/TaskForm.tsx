@@ -36,7 +36,7 @@ import { validRepeat } from '../RepeatPicker';
 import { DateInput } from '../DateTimeFields';
 import { NutGio, useCham } from '../../ui/GioXoay';
 import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
-import { CauViec, dong as chuyen, HangNgay, LichThang, ngayGan, phanDaHieu, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from './moi';
+import { CauViec, cuonToiPhan, dong as chuyen, HangNgay, LichThang, ngayGan, phanDaHieu, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from './moi';
 import { RepeatSection } from './RepeatSection';
 import { dmy, looseClock, parseDmy } from './text';
 import './task-form.css';
@@ -304,7 +304,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     if (n.has(k)) n.delete(k);
     else {
       n.add(k);
-      requestAnimationFrame(() => bodyRef.current?.querySelector(`[data-row="${k}"]`)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' }));
+      cuonToiPhan(() => bodyRef.current?.querySelector(`[data-row="${k}"]`), 'nearest');
     }
     return n;
   });
@@ -1056,7 +1056,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         {durKey === 'other' && errP('duration', result.errors.duration)}
       </FormGroup>
 
-      <FormGroup label="Nhãn">
+      <FormGroup label="Nhãn" phu={labels.find((l) => l.id === draft.labelId)?.name}>
         <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => {
           cham('lab');
           set('labelId', id);
@@ -1065,7 +1065,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
       <DetailsFold open={open} onToggle={() => {
         setOpen((v) => !v);
-        if (!open) requestAnimationFrame(() => bodyRef.current?.querySelector('.tf-more')?.scrollIntoView?.({ block: 'start', behavior: 'smooth' }));
+        // máy tính: bảng tự cao lên vừa đủ, chỉ cuộn khi màn thấp không chứa hết
+        if (!open) cuonToiPhan(() => bodyRef.current?.querySelector(window.innerWidth > 900 ? '.tf-morebox' : '.tf-more'), window.innerWidth > 900 ? 'nearest' : 'start');
       }} summary={summary} empty="Hạn, nhắc, lặp lại, ghi chú">
         {row('due', 'Hạn chót', dueDate ? `${fmtDateShort(dueDate)}${eff.dueTime ? ' ' + eff.dueTime : ''}` : 'Không', Boolean(dueDate), <>
         <FormGroup label="Hạn chót" optional>

@@ -63,17 +63,19 @@ export function Archive({ h, onPlan }: Props) {
         <button type="button" className="hv-name" onClick={() => setOpenId(t.id)}>{t.title}</button>
         <div className="hv-meta">
           <span className="hv-lab"><i style={{ background: label(t)?.color }} />{label(t)?.name ?? 'Chưa có nhãn'}</span>
-          <span className="hv-dm">{fmtDuration(t.duration)}</span>
           {kind === 'later' && <span>tạo {fmtDateShort(t.date ?? t.createdAt, today)}</span>}
         </div>
       </div>
+      <span className="hv-adm">{fmtDuration(t.duration)}</span>
       {kind === 'later' ? (
         <button type="button" className="hv-ibtn" aria-label={`${ACT_BACK_INBOX}: ${t.title}`} title={ACT_BACK_INBOX} onClick={() => act(t, () => backToInbox(t))}>
           <HI name="undo" size={20} />
+          <span aria-hidden="true">Đưa về</span>
         </button>
       ) : (
         <button type="button" className="hv-ibtn" aria-label={`${ACT_REOPEN}: ${t.title}`} title={ACT_REOPEN} onClick={() => act(t, () => reopenTask(t, today))}>
           <HI name="reopen" size={20} />
+          <span aria-hidden="true">Mở lại</span>
         </button>
       )}
     </li>
@@ -104,7 +106,7 @@ export function Archive({ h, onPlan }: Props) {
           {!done.shown && <p className="hv-none1">Chưa xong việc nào hôm nay.</p>}
           {days.map((d) => (
             <section key={d.day} className="hv-grp" aria-label={dayName(d.day, today)}>
-              <div className="hv-gh"><h3>{dayName(d.day, today)}<small>{d.tasks.length}</small></h3></div>
+              <div className="hv-gh"><h3>{dayName(d.day, today)}<small>{d.tasks.length}</small></h3><span className="hv-atong">{fmtDuration(d.tasks.reduce((s, t) => s + t.duration, 0))}</span></div>
               <ul>{d.tasks.map((t) => row(t, 'done'))}</ul>
             </section>
           ))}

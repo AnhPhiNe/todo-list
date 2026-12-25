@@ -442,3 +442,40 @@ html[data-ngam] .agent-fab-wrap{display:none}
   .hn[data-mobile] .hn-hits .hn-hon{display:none}
 }
 @media (max-height:520px) and (max-width:780px) and (orientation:landscape){.hn[data-mobile] .hn-gio.nho span{display:none}}
+/* hộp Thói quen: bên phải là tuần này (T2 tới CN) và chuỗi ngày, thay cho nửa hộp để trống */
+.hn-htuan{flex:none;display:grid;justify-items:end;gap:5px}
+.hn-htuan>span{display:flex;gap:6px}
+.hn-htuan i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff59}
+.hn-htuan i.on{background:var(--acc);box-shadow:none}
+.hn-htuan i.toi{box-shadow:inset 0 0 0 1px #ffffff26}
+.hn-htuan i.nay:not(.on){box-shadow:inset 0 0 0 1.5px var(--acc)}
+.hn-htuan small{font-size:13px;font-weight:400;color:var(--soft)}
+@media (max-width:360px){.hn-htuan>span{gap:4px}.hn-htuan i{width:8px;height:8px}}
+/* dấu tích và chấm theo màu nhãn, như Hộp việc và trang Thói quen: nhìn màu là biết loại việc */
+.hn-hrow .hn-hck{border-color:var(--c)}
+.hn-hrow.on .hn-hck{background:var(--c);border-color:var(--c);color:#1b1430}
+.hn-hrow .hn-htuan i.on{background:var(--c)}
+.hn-hrow .hn-htuan i.nay:not(.on){box-shadow:inset 0 0 0 1.5px var(--c)}
+.hn-row .hn-tick::before{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
+.hn-row .hn-tick:hover::before{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 45%,transparent)}
+.hn-row .hn-tick.on::before{background:var(--c);box-shadow:none}
+.hn-row .hn-tick.on{color:#1b1430}
+/* Lịch trình hôm nay: dòng khít hơn để thấy hết việc mà không phải cuộn; vùng bấm vẫn đủ 44px */
+.hn-day .u-li.hn-row,.hn-day .hn-row{min-height:52px;padding-top:2px;padding-bottom:2px}
+.hn-day .u-sheet-b{gap:10px}
+.hn-day .hn-grp+.hn-grp{margin-top:6px;padding-top:8px}
+/* kẻ mảnh giữa các dòng, bắt đầu từ tên việc, như danh sách ở Hộp việc */
+:is(.hn-day,.hn-habit-sheet) .u-li{position:relative}
+:is(.hn-day,.hn-habit-sheet) .u-li+.u-li::after{content:'';position:absolute;left:50px;right:8px;top:0;height:1px;background:#ffffff1f;pointer-events:none}
+/* thẳng hàng: vòng tròn sát lề như tên nhóm, đường kẻ bắt đầu đúng chỗ chữ và dừng đúng lề phải */
+:is(.hn-day,.hn-habit-sheet) .u-li :is(.hn-row,.hn-hrow),:is(.hn-day,.hn-habit-sheet) .u-li:is(.hn-row,.hn-hrow){padding-left:0;padding-right:0;gap:0}
+.hn-day .hn-tick{margin-left:-11px;margin-right:3px}
+.hn-day .hn-row-b{padding-left:0;padding-right:0}
+.hn-habit-sheet .hn-hrow .hn-hck{margin-right:12px}
+:is(.hn-day,.hn-habit-sheet) .u-li+.u-li::after{left:36px;right:0}
+.hn-row.is-chosen{position:relative;background:none}
+.hn-row.is-chosen::before{content:'';position:absolute;z-index:-1;inset:0 -10px;border-radius:10px;background:#ffffff0d}
+:is(.hn-day,.hn-habit-sheet) .u-li{isolation:isolate}
+.hn-day .hn-grp-a{padding-right:0}
+/* giữa hai nhóm chỉ dùng khoảng trống: tên nhóm đã đủ tách, kẻ thêm thì rối */
+.hn-day .hn-grp+.hn-grp{margin-top:14px;padding-top:0;border-top:0}

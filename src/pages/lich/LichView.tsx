@@ -199,7 +199,7 @@ function NowText({ L }: { L: Lich }) {
   if (missed.length) {
     bits.push(
       <button key="miss" type="button" className="nt miss" aria-label={`${missed.length} việc bị lỡ, dời vào giờ trống`} onClick={api.rescue}>
-        {missed.length} việc bị lỡ<u> · Dời vào giờ trống</u>
+        {missed.length} việc bị lỡ <u>Dời vào giờ trống</u>
       </button>,
     );
   }

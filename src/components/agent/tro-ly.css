@@ -411,3 +411,5 @@ html:is([data-canh=sunset],[data-canh=night]) .meo-doan i{background-image:url(/
 .tro-period button[aria-pressed=true]{color:var(--acc);font-weight:600;border-color:var(--acc)}
 .tro-period button:focus-visible{outline:2px solid var(--acc)}
 @media (prefers-reduced-motion:reduce){.tro *,.tro-meo *,.agent-panel{animation:none!important;transition:none!important}}
+/* 25/12: thẻ ví dụ cùng màu tấm kính với cả app, không còn là khối đen; vạch thẻ mảnh hơn */
+.tro:not(.tro--panel) .tro-gt-the{background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge),0 18px 44px -18px #0009}

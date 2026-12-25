@@ -54,6 +54,7 @@ export function DayListSheet({
 }) {
   const [editId, setEditId] = useState<string | null>(null);
   const [showDone, setShowDone] = useState(filter === "done");
+  const labels = useStore((s) => s.data.labels);
   useEffect(() => {
     if (!open) setEditId(null);
     else setShowDone(filter === "done");
@@ -75,7 +76,7 @@ export function DayListSheet({
       {list.map((t) => {
         const done = t.status === "done";
         return (
-          <Row key={t.id} className={"hn-row" + (t.id === focusId ? " is-chosen" : "")}>
+          <Row key={t.id} className={"hn-row" + (t.id === focusId ? " is-chosen" : "")} style={{ ["--c" as string]: labels.find((l) => l.id === t.labelId)?.color ?? "var(--acc)" }}>
             <button
               type="button"
               className={"hn-tick" + (done ? " on" : "")}
@@ -137,7 +138,7 @@ export function DayListSheet({
           {lateTasks.length > 0 && (
             <section className="hn-grp" aria-label="Đã lỡ">
               <div className="hn-grp-h">
-                <h3>Đã lỡ · {lateTasks.length}</h3>
+                <h3>Đã lỡ<small>{lateTasks.length}</small></h3>
                 <button
                   type="button"
                   className="hn-grp-a"
@@ -156,7 +157,7 @@ export function DayListSheet({
             <section className="hn-grp" aria-label="Còn lại">
               {lateTasks.length > 0 && (
                 <div className="hn-grp-h">
-                  <h3>Còn lại · {rest.length}</h3>
+                  <h3>Còn lại<small>{rest.length}</small></h3>
                 </div>
               )}
               {rows(rest)}
@@ -165,7 +166,7 @@ export function DayListSheet({
           {doneTasks.length > 0 && (
             <section className="hn-grp" aria-label="Đã xong">
               <button type="button" className="hn-grp-h hn-grp-t" aria-expanded={showDone} onClick={() => setShowDone((v) => !v)}>
-                <h3>Đã xong · {doneTasks.length}</h3>
+                <h3>Đã xong <small>{doneTasks.length}</small></h3>
                 <span className="hn-grp-chev" aria-hidden="true">
                   <Icon name="chevR" />
                 </span>

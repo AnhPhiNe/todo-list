@@ -105,7 +105,7 @@ export function ReplanDialog({ date, onClose }: { date: string; onClose: () => v
         </ul>
       </section>}
       {unplaced.length > 0 && <section aria-labelledby="replan-later" className="rp-sec">
-        <h3 id="replan-later" className="rp-h">Không còn chỗ hôm nay · {unplaced.length}</h3>
+        <h3 id="replan-later" className="rp-h">Không còn chỗ hôm nay<small>{unplaced.length}</small></h3>
         <ul className="rp-list">
           {unplaced.map((m) => {
             const next = nextDay?.get(m.id);

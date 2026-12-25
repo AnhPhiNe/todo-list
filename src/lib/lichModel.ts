@@ -114,8 +114,9 @@ export interface MovePatch {
  * Dời hết việc lỡ vào giờ trống đầu tiên hôm nay (không sớm hơn bây giờ); hết chỗ thì sang mai, hết chỗ nữa thì sang ngày kế.
  * Mỗi việc được xếp vào chỗ vừa tìm được nên hai việc không đè nhau.
  */
-export function rescuePlan(tasks: readonly Task[], today: IsoDate, now: number): MovePatch[] {
-  const miss = missedList(tasks, today, now);
+export function rescuePlan(tasks: readonly Task[], today: IsoDate, now: number, chi?: ReadonlySet<string>): MovePatch[] {
+  // `chi`: chỉ dời đúng các việc này (Nhìn lại một ngày), không động tới việc lỡ của ngày khác
+  const miss = missedList(tasks, today, now).filter((t) => !chi || chi.has(t.id));
   const ids = new Set(miss.map((t) => t.id));
   const taken = new Map<IsoDate, Array<{ start: number; duration: number }>>();
   const blocksOn = (d: IsoDate) => {

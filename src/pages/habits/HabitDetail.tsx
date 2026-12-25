@@ -5,7 +5,7 @@ import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
 import { MILESTONES, nextMilestoneFor } from '../../lib/habitTrends';
 import type { Goal, Habit, Label } from '../../store/types';
-import { Bar, Fold } from './s3';
+import { Bar } from './s3';
 import { dm, WL, WN } from './parts';
 
 interface Props {
@@ -37,7 +37,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   const wn = weekCount(h, today);
   const gridRef = useRef<HTMLDivElement>(null);
   const [tabDate, setTabDate] = useState<string | null>(null);
-  const [theoThu, setTheoThu] = useState(false);
   const tabStop = tabDate ?? today;
   const mobile = useMedia(MOBILE_Q);
   const [xemO, setXemO] = useState<string | null>(null);
@@ -266,19 +265,35 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           </button>
         </div>
       )}
-        <Fold title="Hay làm vào thứ mấy" summary="" open={theoThu} onToggle={() => setTheoThu((v) => !v)}>
-          <div className="wd">
+        {!mobile && (
+          <div className="sec">
+            <div className="eyebrow">Hay làm vào thứ mấy</div>
+            <div className="wd">
             {byDay.map((d, i) => (
-              <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>
+                <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>
                 <span>{d.name}</span>
                 <Bar pct={d.pc} />
                 <b className="num">
                   {d.k}/{d.n}
                 </b>
               </div>
-            ))}
+              ))}
+            </div>
           </div>
-        </Fold>
+        )}
+        {!mobile && (
+          <div className="sec">
+            <div className="eyebrow">Mốc chuỗi ngày</div>
+            <ol className="hdMoc" aria-label="Các mốc chuỗi ngày">
+              {MILESTONES.slice(0, 5).map((m) => (
+                <li key={m} className={best >= m ? 'dat' : m === ms.target ? 'toi' : undefined} aria-label={`${m} ngày, ${best >= m ? 'đã đạt' : 'chưa đạt'}`}>
+                  <i aria-hidden="true">{best >= m && <Icon name="check" />}</i>
+                  <span className="num">{m}</span>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
       </div>
       </div>
 

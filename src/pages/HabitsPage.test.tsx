@@ -112,7 +112,9 @@ describe('Trang Thói quen (mockup v2)', () => {
     expect(within(detail).getAllByRole('button', { pressed: false }).length).toBeGreaterThan(0);
     const grid = within(detail).getByRole('group', { name: /12 tuần gần nhất/ });
     expect(grid.querySelectorAll('.hc').length).toBeGreaterThan(70);
-    expect(within(detail).getByRole('button', { name: /^Hay làm vào thứ mấy/ })).toBeInTheDocument();
+    // cột phải luôn mở sẵn, không phải bấm mới thấy
+    expect(within(detail).getByText('Hay làm vào thứ mấy')).toBeInTheDocument();
+    expect(within(detail).getByRole('list', { name: 'Các mốc chuỗi ngày' })).toBeInTheDocument();
 
     fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
     expect(habits()).toHaveLength(n);

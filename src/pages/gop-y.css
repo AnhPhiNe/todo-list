@@ -130,3 +130,5 @@
 @media (max-width:360px){:root .pg-gopy .gy-mood{font-size:11.5px;letter-spacing:-.01em}}
 @media (max-width:900px){.pg-gopy .gy-foot{flex-wrap:wrap}.pg-gopy .gy-foot .gy-hoi{order:2;width:100%;height:44px;background:none;font-size:15px;font-weight:500}.pg-gopy .gy-foot #gy-kem{order:3}.pg-gopy .gy-foot .u-btn{width:100%}}
 @media (max-width:400px){.pg-gopy .gy-seg{grid-template-columns:auto auto auto}.pg-gopy .gy-seg button{gap:6px;padding:0 6px;font-size:14.5px;white-space:nowrap}}
+.pg-gopy .gy-news{background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
+@media (hover:hover){.pg-gopy .gy-news:hover{background:color-mix(in srgb,var(--panel) 90%,#fff)}}

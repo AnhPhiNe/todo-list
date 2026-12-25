@@ -214,3 +214,8 @@
 .st--mobile .notify-sec>.notify-row,.st--mobile .st-sec .notify-sec>.notify-row:not(:first-child){min-height:62px;margin:0;padding:12px 16px;border:0;border-radius:16px;background:#ffffff0f;box-shadow:inset 0 0 0 1px #ffffff14}
 .st--mobile .notify-sec>:is(.b,.m-btn,button){min-height:50px;margin:0;border:0;border-radius:12px;background:#ffffff1c;font-size:16px}
 .st--mobile .notify-sec .notify-hint{margin:0 2px;font-size:14.5px;line-height:1.45}
+/* 25/12: chưa đăng nhập thì nói rõ đăng nhập được gì, thay cho trang gần như trống */
+.st-duoc{display:grid;gap:4px;margin:18px 0 0;padding:0;list-style:none}
+.st-duoc li{display:flex;align-items:center;gap:16px;min-height:62px;padding:0 4px}
+.st-duoc li+li{border-top:1px solid #ffffff12}
+.st-duoc svg{flex:none;color:var(--acc)}

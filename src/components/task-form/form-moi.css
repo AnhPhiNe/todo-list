@@ -95,3 +95,28 @@
 .tf-vat.yen::after{content:'';position:absolute;left:8%;right:8%;bottom:14px;height:12px;border:1.5px solid #ffffff4d;border-top-color:#0000;border-radius:50%}
 @media (max-width:360px){.tf-vat.yen{width:120px;height:120px}}
 :root .fm-ch input:focus-visible{outline:0;box-shadow:none;border-radius:0;border-bottom-color:var(--acc)}
+
+/* ===== rà form 25/12 ===== */
+/* tên nhãn đang chọn nằm cùng dòng tên nhóm, như "còn 13 tuần" ở Hạn chót */
+.tf-lab:has(.tf-phu){display:flex!important;align-items:baseline;gap:10px}
+.tf-phu{min-width:0;margin-left:auto;overflow:hidden;font-weight:500;color:#ffffffd9;text-overflow:ellipsis;white-space:nowrap}
+.fm-t span{overflow:hidden;text-overflow:ellipsis}
+.u-sheet[data-dang-cao] .u-sheet-b{overflow:hidden!important}
+@media (min-width:901px){
+  /* chừa đủ chỗ trên cho câu gõ: thiếu .u-sheet thì ui.css nạp sau đè mất, tên bị lớp mờ cắt nửa chữ */
+  .u-sheet.tf-new .u-sheet-b{padding-top:46px;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
+  /* câu mẫu: chỉ hiện những câu vừa một hàng */
+  .fm-thu{flex-wrap:wrap;height:40px;overflow:hidden}
+  .fm-thu button{min-height:40px;font-size:14.5px}
+  /* Thêm chi tiết: hai cột nên form không phải cao gấp đôi; dòng đang mở chiếm trọn hàng */
+  .tf-new .tf-morebox:not([hidden]){display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-flow:dense;gap:0 28px;align-items:start}
+  .tf-new .tf-morebox>:not([data-row]),.tf-new .tf-morebox>:has([aria-expanded=true]){grid-column:1/-1}
+}
+:root .tf-cols[data-gon][data-gon]{padding-bottom:2px!important}
+@media (min-width:901px){.tf-new .tf-morebox>[data-row]:nth-child(2) .tf-row{border-top:0}}
+@media (min-width:901px){
+  .u-sheet.u-sheet--mid.tf-new{margin-top:72px;max-height:min(100vh - 96px,820px)}
+  .tf-new .tf-more{min-height:44px;margin-top:0!important}
+  .tf-new .tf-morebox .tf-row-h{min-height:44px}
+}
+.fm-g:has(>.tf-cols)+.fm-gap{margin-top:16px}

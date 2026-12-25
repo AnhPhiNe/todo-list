@@ -577,7 +577,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                 </button>
                 <Xo open={isOpen}>
                   <div className="tasks">
-                    {conLai.length > 0 && <ul>{conLai.map(hang)}</ul>}
+                    {conLai.length > 0 && <ul data-ngan={conLai.length > 2 && conLai.every((t) => !t.suggested && targetOf(m.id, t).title.length <= 22) ? '' : undefined}>{conLai.map(hang)}</ul>}
                     {daXong.length > 0 && (
                       <Xo open={moXong}>
                         <ul>{daXong.map(hang)}</ul>

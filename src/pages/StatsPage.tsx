@@ -1,3 +1,4 @@
+import { Icon } from '../components/Icon';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
@@ -30,6 +31,7 @@ import {
   type Period,
   type RecapKind,
 } from '../lib/recap';
+import { MISSED_DAYS, rescuePlan } from '../lib/lichModel';
 import { doneKey } from '../lib/hopViec';
 import { longestStreak, streak, worstDay } from '../lib/habits';
 import { buildSeries, minutesByDay } from '../lib/stats';
@@ -42,7 +44,7 @@ import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
 import { HabitWeekdays } from './StatsHabits';
 import { WL as WEEKDAY_LONG } from './habits/parts';
-import { Habits3, HourCols, LabelSplit, MonthHeat, Notes, WeekStack, type Note } from './recap/v3';
+import { ChuaLam, Habits3, LabelSplit, MonthHeat, NhanNgay, Notes, WeekStack, type Note } from './recap/v3';
 import './recap/base.css';
 import './stats.css';
 import './recap/v3.css';
@@ -53,19 +55,18 @@ const KINDS: Array<[RecapKind, string]> = [
   ['thang', 'Tháng'],
 ];
 
-function Delta({ cur, prev, fmt, what }: { cur: number; prev: number; fmt: (n: number) => string; what: string }) {
+/** Giờ tập trung hơn hay kém kỳ trước: chỗ so sánh duy nhất của trang, đứng cạnh biểu đồ nó nói tới. */
+function SoSanh({ cur, prev, text }: { cur: number; prev: number; text: string }) {
   const d = cur - prev;
   if (d === 0) return null;
   return (
-    <em className={d > 0 ? 'up' : ''}>
-      <span aria-hidden="true">
-        {d > 0 ? '+' : '−'}
-        {fmt(Math.abs(d))}
-      </span>
-      <span className="sr-only">
-        {d > 0 ? 'nhiều hơn' : 'ít hơn'} {fmt(Math.abs(d))} {what}
-      </span>
-    </em>
+    <span className={'r3So' + (d > 0 ? ' up' : '')}>
+      <svg viewBox="0 0 10 10" aria-hidden="true">
+        <path d={d > 0 ? 'M5 1.5 9 8.5H1z' : 'M5 8.5 1 1.5h8z'} fill="currentColor" />
+      </svg>
+      <span className="sr-only">{d > 0 ? 'nhiều hơn' : 'ít hơn'}</span>
+      <b className="num">{fmtG(Math.abs(d))}</b> <span>{text}</span>
+    </span>
   );
 }
 
@@ -221,6 +222,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
   const missed = useMemo(() => missedIn(data.tasks, p, today, now), [data.tasks, p, today, now]);
 
   const showDelta = prev.any;
+  const soVoi = cmp.text.replace('So với', 'so với').replace(', cùng số ngày', '');
   const habitText = tot.habitTotal ? `${tot.habitMet}/${tot.habitTotal}` : '–';
 
   const reschedule = (id: string) =>
@@ -232,45 +234,49 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
 
   const summary = (
     <section className="vSec">
-      <p className="vSay">{say}</p>
+      <p className="vSay">
+        {say.split(', nhiều nhất cho ')[0].replace(/\.$/, '')}
+        {say.includes(', nhiều nhất cho ') && <span className="r3Duoi">, nhiều nhất cho {say.split(', nhiều nhất cho ')[1].replace(/\.$/, '')}</span>}.
+      </p>
       <div className="vNums">
         <div className="vNum">
           <b className="num">{tot.done}</b>
-          <small>việc xong</small>
-          {showDelta && <Delta cur={tot.done} prev={prev.done} fmt={(x) => String(x)} what="việc" />}
+          <small>
+            <Icon name="check" />
+            việc xong
+          </small>
         </div>
         <div className="vNum">
           <b className="num">{fmtG(tot.minutes)}</b>
-          <small>tập trung</small>
-          {showDelta && <Delta cur={tot.minutes} prev={prev.minutes} fmt={fmtG} what="tập trung" />}
+          <small>
+            <Icon name="timer" />
+            tập trung
+          </small>
         </div>
         <div className="vNum">
           <b className="num">{habitText}</b>
-          <small>thói quen đạt</small>
-          {showDelta && tot.habitTotal > 0 && <Delta cur={tot.habitMet} prev={prev.habitMet} fmt={(x) => String(x)} what="thói quen đạt" />}
+          <small>
+            <Icon name="leaf" />
+            thói quen đạt
+          </small>
         </div>
       </div>
-      {showDelta && <p className="vNote">{cmp.text}</p>}
     </section>
   );
 
   const timeHead = (aside: string) => (
     <div className="vSecHd">
       <h2>Thời gian đi đâu</h2>
-      <span className="num">{aside}</span>
+      {tot.minutes && showDelta ? <SoSanh cur={tot.minutes} prev={prev.minutes} text={soVoi} /> : <span className="num">{aside}</span>}
     </div>
   );
 
   /* ----- đáng chú ý ----- */
   const notes: Note[] = [];
   const titles = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, 2).join(', ')}…` : xs.join(', '));
-  const nowHour = p.kind === 'ngay' && p.isCurrent ? Math.floor(now / 60) : null;
   const hours = useMemo(() => (p.kind === 'ngay' ? hourlyIn(data.focus, p) : []), [data.focus, p]);
 
   if (p.kind === 'ngay') {
-    if (p.isCurrent && missed.length) {
-      notes.push({ key: 'lo', icon: 'clock', color: '#ff9e88', title: `${missed.length} việc bị lỡ hôm nay`, sub: titles(missed.map((m) => m.title)), action: { label: 'Dời vào giờ trống', to: '/lich' } });
-    }
     const tt = hours.map((h) => h.reduce((a, x) => a + x.minutes, 0));
     const mx = Math.max(0, ...tt);
     if (mx >= 20) {
@@ -279,21 +285,18 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
       while (a > 0 && tt[a - 1] >= mx * 0.75) a--;
       let b = pk;
       while (b < tt.length - 1 && tt[b + 1] >= mx * 0.75) b++;
-      const sum = tt.slice(a, b + 1).reduce((x, y) => x + y, 0);
       notes.push({
         key: 'vang',
         icon: 'sun',
         color: '#7fdcb7',
         title: `Giờ vàng ${HOUR_FIRST + a}–${HOUR_FIRST + b + 1}h`,
-        sub: `${fmtG(sum)} tập trung, nhiều nhất trong ngày`,
+        sub: 'Tập trung nhiều nhất',
         action: p.isCurrent ? { label: 'Xem lịch mai', to: '/lich' } : undefined,
       });
     }
   } else {
     if (p.kind === 'tuan' && p.isCurrent) {
-      if (missed.length) {
-        notes.push({ key: 'do', icon: 'repeat', color: '#ff9e88', title: `${missed.length} việc còn dở`, sub: titles(missed.map((m) => m.title)), action: { label: 'Xếp sang tuần tới', onClick: () => planAll() } });
-      } else if (planned > 0) {
+      if (!missed.length && planned > 0) {
         notes.push({ key: 'do', icon: 'check', color: '#7fdcb7', title: `Đã xếp ${planned} việc sang tuần tới` });
       }
     }
@@ -329,52 +332,47 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
     setPlanned(ids.length);
   };
 
+  /* ----- đã xếp mà chưa làm ----- */
+  const loIds = new Set(missed.flatMap((m) => m.ids));
+  const loPhut = data.tasks.reduce((a, t) => (loIds.has(t.id) ? a + t.duration : a), 0);
+  const loViec = missed.map((m) => ({ key: m.key, title: m.title, minutes: data.tasks.reduce((a, t) => (m.ids.includes(t.id) ? a + t.duration : a), 0) }));
+  const doiHet = () => {
+    const by = new Map(rescuePlan(data.tasks, today, now, loIds).map((x) => [x.id, x]));
+    if (!by.size) {
+      useStore.getState().say('7 ngày tới đã kín giờ, chưa dời được');
+      return;
+    }
+    useStore.getState().change(`Đã dời ${by.size} việc vào giờ trống`, (d) => ({
+      ...d,
+      tasks: d.tasks.map((t) => (by.has(t.id) ? { ...t, date: by.get(t.id)!.date, start: by.get(t.id)!.start } : t)),
+    }));
+  };
+  const chuaLam = (max: number, action?: { label: string; onClick: () => void }) =>
+    missed.length > 0 && <ChuaLam count={loIds.size} minutes={loPhut} max={max} viec={loViec} action={action} />;
+
   const habits = <Habits3 stats={stats} p={p} today={today} colorOf={colorOf} labelOf={(h) => h.labelId} />;
 
   /* ----- ngày ----- */
   if (p.kind === 'ngay') {
     const sess = focusIn(data.focus, p);
     const done = tasksDoneIn(data.tasks, p);
-    const doneShown = moreDang ? done : done.slice(0, 5);
+    const doneShown = moreDang ? done : done.slice(0, 6);
     const sessOf = (title: string) => sess.filter((f) => f.title.trim().toLowerCase() === title.trim().toLowerCase()).length;
     return (
       <div className="vCols">
         <div>
           {summary}
           <section className="vSec">
-            {timeHead(tot.minutes ? `${fmtG(tot.minutes)} tập trung` : 'chưa có phiên')}
-            <HourCols hours={hours} order={order} colorOf={colorOf} nowHour={nowHour} />
-            <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
-          </section>
-          <section className="vSec">
-            <SecHead title="Đã xong" aside={`${done.length} việc`} />
-            {done.length ? (
-              <>
-                <ul className="r3Habs">
-                  {doneShown.map((t) => {
-                    const n = sessOf(t.title);
-                    const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
-                    return (
-                      <li key={t.id} className="r3Hab done">
-                        <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
-                          <svg viewBox="0 0 24 24">
-                            <path d="M5 12.5l4.5 4.5L19 7.5" />
-                          </svg>
-                        </span>
-                        <span className="nm">{t.title}</span>
-                        {meta && <span className="st num">{meta}</span>}
-                      </li>
-                    );
-                  })}
-                </ul>
-                {done.length > 5 && (
-                  <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
-                    {moreDang ? 'Thu gọn' : `Xem thêm ${done.length - 5}`}
-                  </button>
-                )}
-              </>
+            {timeHead(tot.minutes ? '' : 'chưa có phiên')}
+            {sess.length || missed.length ? (
+              <NhanNgay key={p.start} focus={sess} alloc={alloc} lo={loPhut} colorOf={colorOf} nameOf={nameOf}>
+                {chuaLam(Math.max(loPhut, ...alloc.map((x) => x.minutes)), p.off > -MISSED_DAYS ? { label: 'Dời vào giờ trống', onClick: doiHet } : undefined)}
+              </NhanNgay>
             ) : (
-              <p className="vOk dim">Chưa có việc nào xong.</p>
+              <p className="r3Trong">
+                {p.isCurrent ? 'Bắt đầu một phiên, việc bạn học sẽ hiện ở đây.' : 'Ngày này không có phiên tập trung nào.'}
+                {p.isCurrent && <Link to="/tap-trung">Tập trung ngay</Link>}
+              </p>
             )}
           </section>
         </div>
@@ -391,6 +389,37 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
             </section>
           )}
         </div>
+        <section className="vSec r3Xong">
+          <SecHead title="Đã xong" aside={`${done.length} việc`} />
+          {done.length ? (
+            <>
+              <ul className="r3Habs">
+                {doneShown.map((t) => {
+                  const n = sessOf(t.title);
+                  const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
+                  return (
+                    <li key={t.id} className="r3Hab done">
+                      <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
+                        <svg viewBox="0 0 24 24">
+                          <path d="M5 12.5l4.5 4.5L19 7.5" />
+                        </svg>
+                      </span>
+                      <span className="nm">{t.title}</span>
+                      {meta && <span className="st num">{meta}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+              {done.length > 6 && (
+                <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
+                  {moreDang ? 'Thu gọn' : `Xem thêm ${done.length - 6}`}
+                </button>
+              )}
+            </>
+          ) : (
+            <p className="vOk dim">Chưa có việc nào xong.</p>
+          )}
+        </section>
       </div>
     );
   }
@@ -413,7 +442,8 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
             <MonthHeat p={p} minutes={minutesByDay(focusIn(data.focus, p))} today={today} />
           </>
         )}
-        <LabelSplit alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
+        <LabelSplit gon={p.kind === 'tuan'} alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
+        {p.kind === 'tuan' && missed.length > 0 && <ul className="r3Viec r3Lo">{chuaLam(Math.max(tot.minutes, loPhut), p.isCurrent ? { label: 'Xếp sang tuần tới', onClick: planAll } : undefined)}</ul>}
       </section>
     </div>
   );

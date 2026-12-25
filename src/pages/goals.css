@@ -181,3 +181,13 @@
   .pg-goals .gSide .pb{height:6px}
 }
 @media (max-width:360px){.pg-goals .gKeN>*{min-width:0;padding:0 10px!important}}
+/* 25/12: giờ tập trung và thói quen kèm nằm một hàng ngang trên danh sách chặng; để riêng cột phải thì trống gần hết */
+@media (min-width:901px){
+  .pg-goals .gCols{display:flex;flex-direction:column;gap:0}
+  .pg-goals .gSide{order:-1;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px 36px;padding:18px 0 20px;border-top:0;border-bottom:1px solid #ffffff1c}
+}
+@media (min-width:901px) and (max-width:1240px){
+  .pg-goals .gKe{flex-wrap:wrap}
+  .pg-goals .gKeT{flex:1 1 calc(100% - 60px)}
+  .pg-goals .gKeN{flex:1 0 100%;padding-left:10px}
+}

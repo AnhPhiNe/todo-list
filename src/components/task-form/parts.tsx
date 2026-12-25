@@ -13,12 +13,14 @@ import { NewLabelSheet } from '../NewLabelSheet';
  */
 
 /** Một nhóm trường: nhãn nhỏ in hoa giãn chữ, tag "· không bắt buộc" tùy chọn, ghi chú nhỏ bên dưới. */
-export function FormGroup({ label, optional, tag, hint, children, className }: {
+export function FormGroup({ label, optional, tag, hint, phu, children, className }: {
   label: string;
   optional?: boolean;
   /** thay "không bắt buộc" bằng chữ khác (vd "trước giờ bắt đầu") */
   tag?: string;
   hint?: ReactNode;
+  /** giá trị đang chọn, nằm bên phải tên nhóm */
+  phu?: string;
   children: ReactNode;
   className?: string;
 }) {
@@ -27,6 +29,7 @@ export function FormGroup({ label, optional, tag, hint, children, className }: {
       <span className="tf-lab">
         {label}
         {(optional || tag) && <em className="tf-tag">· {tag ?? 'không bắt buộc'}</em>}
+        {phu && <span className="tf-phu">{phu}</span>}
       </span>
       {children}
       {hint && <small className="tf-hint">{hint}</small>}
@@ -90,7 +93,7 @@ export function LabelSwatches({ labels, value, onChange }: {
   const [adding, setAdding] = useState(false);
   return (
     <>
-      <div className="tf-cols" role="radiogroup" aria-label="Nhãn" data-ten={labels.find((l) => l.id === value)?.name}>
+      <div className="tf-cols" role="radiogroup" aria-label="Nhãn" data-gon="">
         {labels.map((l) => (
           <button key={l.id} type="button" role="radio" aria-checked={value === l.id} title={tenKhiRe(l.name)} style={{ ['--c' as string]: l.color }} onClick={() => onChange(l.id)}>
             <i className="tf-sw" />

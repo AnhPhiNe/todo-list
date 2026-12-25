@@ -527,6 +527,18 @@ export function hourlyIn(focus: FocusSession[], p: Period): LabelSlice[][] {
   return out;
 }
 
+/** Phiên tập trung gộp theo tên việc, nhiều phút trước. */
+export function theoViec(focus: FocusSession[]): Array<{ key: string; title: string; labelId: string; minutes: number }> {
+  const map = new Map<string, { key: string; title: string; labelId: string; minutes: number }>();
+  for (const f of [...focus].sort((a, b) => a.start - b.start)) {
+    const key = f.title.trim().toLowerCase();
+    const cur = map.get(key);
+    if (!cur) map.set(key, { key, title: f.title.trim(), labelId: f.labelId, minutes: f.minutes });
+    else cur.minutes += f.minutes;
+  }
+  return [...map.values()].sort((a, b) => b.minutes - a.minutes);
+}
+
 /** Phút tập trung từng ngày trong kỳ (từ start tới end), chia theo nhãn. */
 export function dailyIn(focus: FocusSession[], p: Period): Array<{ date: IsoDate; slices: LabelSlice[] }> {
   const out = Array.from({ length: p.days }, (_, i) => ({ date: addDays(p.start, i), slices: [] as LabelSlice[] }));

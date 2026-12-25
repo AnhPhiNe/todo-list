@@ -21,6 +21,7 @@ import './ui/ui.css';
 import './styles/chat-rieng.css';
 import './styles/goi-thong-bao.css';
 import './styles/form-canh.css';
+import './styles/chuan-danh-sach.css';
 import './styles/hieu-ung.css';
 
 applyResetParam();

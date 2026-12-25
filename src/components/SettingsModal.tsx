@@ -9,7 +9,7 @@ import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
 import { laApp } from '../lib/laApp';
 import { notifyOf } from '../lib/reminders';
-import { SYNC_LABEL, trialQuotaLabel, useAuth } from '../store/auth';
+import { SYNC_LABEL, trialQuotaLabel, FREE_DAILY_TURNS, useAuth } from '../store/auth';
 import { emptyData } from '../store/seed';
 import { goi } from '../store/phong';
 import { useStore } from '../store/store';
@@ -280,6 +280,21 @@ export function SettingsContent({
             </div>
             <button type="button" className="u-btn u-btn--primary" onClick={() => { onClose(); openAuth(); }}>Đăng nhập Google</button>
           </div>
+        )}
+        {!user && (
+          <ul className="st-duoc" aria-label="Đăng nhập rồi bạn có">
+            {([
+              ['repeat', 'Mở máy nào cũng thấy', 'Việc, lịch, thói quen giống nhau trên điện thoại và máy tính.'],
+              ['cloud', 'Đổi máy không mất', 'Bây giờ dữ liệu chỉ nằm trong trình duyệt này.'],
+              ['spark', 'Dùng Trợ lý', `Miễn phí ${FREE_DAILY_TURNS} lượt mỗi ngày.`],
+              ['user', 'Học cùng bạn và xếp hạng', 'Vào phòng học chung, xem ai chăm nhất tuần.'],
+            ] as const).map(([icon, ten, chu]) => (
+              <li key={ten}>
+                <Icon name={icon} size={20} />
+                <span className="st-t"><b>{ten}</b><small>{chu}</small></span>
+              </li>
+            ))}
+          </ul>
         )}
         {user && (
           <div className="st-row">

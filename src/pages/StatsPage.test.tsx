@@ -65,7 +65,7 @@ describe.each([
     expect(screen.getByText('tập trung')).toBeInTheDocument();
     expect(screen.getByText('thói quen đạt')).toBeInTheDocument();
     // CN là ngày cuối tuần: so với trọn tuần trước, không còn dòng chú thích mũi tên
-    expect(screen.getByText('So với tuần trước')).toBeInTheDocument();
+    expect(screen.getByText('so với tuần trước')).toBeInTheDocument();
     expect(screen.queryByText(/Mũi tên là/)).not.toBeInTheDocument();
     expect(screen.getByText('Thời gian đi đâu')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: 'T3: 1h40' })).toBeInTheDocument();
@@ -110,15 +110,48 @@ describe.each([
     expect(useStore.getState().data.habits[0].log['2026-12-13']).toBe(true);
   });
 
-  it('Đáng chú ý: việc còn dở, Xếp sang tuần tới chuyển mọi việc lỡ sang tuần 14–20/12 và hoàn tác được', () => {
+  it('Thời gian đi đâu: việc đã xếp mà chưa làm, Xếp sang tuần tới chuyển mọi việc lỡ sang tuần 14–20/12 và hoàn tác được', () => {
     open(view());
-    expect(screen.getByText('5 việc còn dở')).toBeInTheDocument();
+    expect(screen.getByText('5 việc đã xếp mà chưa làm')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xếp sang tuần tới' }));
     const dates = useStore.getState().data.tasks.filter((t) => t.id.startsWith('p')).map((t) => t.date);
     expect(dates).toEqual(['2026-12-15', '2026-12-16', '2026-12-17', '2026-12-18', '2026-12-19']);
     expect(screen.getByText('Đã xếp 5 việc sang tuần tới')).toBeInTheDocument();
     useStore.getState().undo();
     expect(useStore.getState().data.tasks.find((t) => t.id === 'p1')?.date).toBe('2026-12-08');
+  });
+
+  it('Ngày: mỗi nhãn một dòng, bấm mới hiện việc; dời việc lỡ của đúng ngày đó và hoàn tác được', () => {
+    const base = useStore.getState().data.tasks.find((t) => t.id === 'p1')!;
+    load({
+      focus: [
+        { id: 'a', date: '2026-12-13', start: 480, minutes: 25, title: 'Học tiếng Anh', labelId: 'hoc' },
+        { id: 'b', date: '2026-12-13', start: 510, minutes: 25, title: 'học tiếng anh', labelId: 'hoc' },
+        { id: 'c', date: '2026-12-13', start: 540, minutes: 20, title: '', labelId: 'hoc' },
+      ],
+      tasks: [
+        { ...base, id: 'nay', title: 'Lỡ hôm nay', date: '2026-12-13', start: 420, duration: 45 },
+        { ...base, id: 'cu', title: 'Lỡ hôm trước', date: '2026-12-11', start: 600, duration: 30 },
+      ],
+    });
+    open(view());
+    fireEvent.click(screen.getByRole('tab', { name: 'Ngày' }));
+    const nhan = screen.getByRole('button', { name: /2 việc\s*1h10/ });
+    expect(screen.getByText('Học tiếng Anh')).not.toBeVisible();
+    fireEvent.click(nhan);
+    expect(nhan).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('Học tiếng Anh').parentElement).toHaveTextContent('50p');
+    expect(screen.getByText('Tập trung tự do').parentElement).toHaveTextContent('20p');
+    fireEvent.keyDown(nhan, { key: 'Escape' });
+    expect(nhan).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.getByRole('button', { name: /1 việc đã xếp mà chưa làm\s*45p/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Dời vào giờ trống' }));
+    const viec = (id: string) => useStore.getState().data.tasks.find((t) => t.id === id)!;
+    expect([viec('nay').date, viec('nay').start]).not.toEqual(['2026-12-13', 420]);
+    expect(viec('cu').date).toBe('2026-12-11');
+    expect(screen.queryByText('1 việc đã xếp mà chưa làm')).toBeNull();
+    useStore.getState().undo();
+    expect([viec('nay').date, viec('nay').start]).toEqual(['2026-12-13', 420]);
   });
 
   it('Chi tiết: bấm Xếp lại ở việc lỡ mở trình sửa việc đó (?editTask)', () => {

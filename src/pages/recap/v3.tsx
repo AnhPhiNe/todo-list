@@ -1,8 +1,11 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtG, HOUR_COUNT, HOUR_FIRST, type HabitStat, type LabelSlice, type Period } from '../../lib/recap';
+import { fmtG, theoViec, type HabitStat, type LabelSlice, type Period } from '../../lib/recap';
 import { addDays, fromIso, WEEKDAY_SHORT } from '../../lib/time';
+import { mondayOf, streak, weekStates } from '../../lib/habits';
 import { toggleHabitDay } from '../../store/habits';
+import { useStore } from '../../store/store';
+import type { FocusSession } from '../../store/types';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
 
@@ -13,42 +16,77 @@ const total = (s: LabelSlice[]) => s.reduce((a, x) => a + x.minutes, 0);
 /** khúc lớn nhất nằm dưới cùng; khúc trên cùng bo tròn */
 const ordered = (s: LabelSlice[], order: string[]) => [...s].sort((a, b) => order.indexOf(a.labelId) - order.indexOf(b.labelId));
 
-/** Ngày: 18 cột theo giờ 6g–23g, cao theo phút trong giờ đó, chia màu theo nhãn. */
-export function HourCols({ hours, order, colorOf, nowHour }: { hours: LabelSlice[][]; order: string[]; colorOf: ColorOf; nowHour: number | null }) {
-  const PX = 96; // 60 phút
+export interface ViecCon {
+  key: string;
+  title: string;
+  minutes: number;
+}
+
+/**
+ * Một dòng thời gian: tên, số phút, thanh dài ngắn. Việc cụ thể nằm trong hộp nhỏ: rê chuột, chạm hoặc Enter thì hiện.
+ * Điện thoại không có rê chuột nên hộp bung ngay dưới dòng (CSS).
+ */
+function Dong({ ten, minutes, max, mau, viec, lo, children }: { ten: string; minutes: number; max: number; mau?: string; viec: ViecCon[]; lo?: boolean; children?: ReactNode }) {
+  const [mo, setMo] = useState<'' | 're' | 'ghim'>('');
+  const id = useId();
+  const them = viec.length - 8;
   return (
-    <div className="r3Hours">
-      <div className="r3Hrs" role="img" aria-label={hours.map((h, i) => (total(h) ? `${HOUR_FIRST + i} giờ: ${fmtG(total(h))}` : '')).filter(Boolean).join(', ') || 'Chưa có phiên tập trung'}>
-        {hours.map((h, i) => {
-          const hr = HOUR_FIRST + i;
-          const t = total(h);
-          const cls = ['h', t ? '' : 'e', nowHour !== null && hr > nowHour ? 'fut' : '', hr === nowHour ? 'now' : ''].filter(Boolean).join(' ');
-          return (
-            <span key={hr} className={cls}>
-              {t > 0 && (
-                <>
-                  <b className="num" style={{ bottom: Math.round((t / 60) * PX) + 4 }}>
-                    {fmtG(t)}
-                  </b>
-                  <span className="stk">
-                    {ordered(h, order).map((x) => (
-                      <i key={x.labelId} style={css({ height: Math.max(3, Math.round((x.minutes / 60) * PX)), '--c': colorOf(x.labelId) })} />
-                    ))}
-                  </span>
-                </>
-              )}
-            </span>
-          );
-        })}
-      </div>
-      <div className="r3Hx" aria-hidden="true">
-        {[6, 9, 12, 15, 18, 21].map((h) => (
-          <span key={h} className={nowHour !== null && h <= nowHour && nowHour < h + 3 ? 'nw' : ''}>
-            {h}h
-          </span>
+    <li
+      className={(lo ? 'lo' : '') + (mo ? ' mo' : '')}
+      style={mau ? css({ '--c': mau }) : undefined}
+      onPointerLeave={(e) => e.pointerType === 'mouse' && setMo((x) => (x === 're' ? '' : x))}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMo('')}
+      onKeyDown={(e) => {
+        if (e.key !== 'Escape' || !mo) return;
+        e.stopPropagation();
+        setMo('');
+      }}
+    >
+      <button type="button" className="hg" aria-expanded={!!mo} aria-controls={id} onPointerEnter={(e) => e.pointerType === 'mouse' && setMo((x) => x || 're')} onClick={() => setMo((x) => (x === 'ghim' ? '' : 'ghim'))}>
+        <b>{ten}</b>
+        {!lo && <small>{viec.length} việc</small>}
+        <b className="num">{fmtG(minutes)}</b>
+        <i aria-hidden="true">
+          <u style={{ width: `${Math.min(100, (minutes / Math.max(1, max)) * 100)}%` }} />
+        </i>
+      </button>
+      <ul id={id} className="hop" hidden={!mo}>
+        {viec.slice(0, 8).map((v) => (
+          <li key={v.key}>
+            <span>{v.title || 'Tập trung tự do'}</span>
+            <span className="num">{fmtG(v.minutes)}</span>
+          </li>
         ))}
-      </div>
-    </div>
+        {them > 0 && <li>và {them} việc nữa</li>}
+      </ul>
+      {children}
+    </li>
+  );
+}
+
+/** Ngày: giờ thật sự đã tập trung cho từng nhãn, nhiều nhất ở trên. `lo` là số phút đã xếp mà chưa làm, để hai loại chung một thước. */
+export function NhanNgay({ focus, alloc, lo, colorOf, nameOf, children }: { focus: FocusSession[]; alloc: LabelSlice[]; lo: number; colorOf: ColorOf; nameOf: NameOf; children?: ReactNode }) {
+  const max = Math.max(1, lo, ...alloc.map((x) => x.minutes));
+  return (
+    <ul className="r3Viec">
+      {alloc.map((x) => (
+        <Dong key={x.labelId} ten={nameOf(x.labelId)} minutes={x.minutes} max={max} mau={colorOf(x.labelId)} viec={theoViec(focus.filter((f) => f.labelId === x.labelId))} />
+      ))}
+      {children}
+    </ul>
+  );
+}
+
+/** Việc đã tự xếp lịch mà chưa làm: thanh viền đứt đứng cạnh giờ đã tập trung, kèm nút sửa ngay. Chỉ nói điều app biết chắc, không gọi là lãng phí. */
+export function ChuaLam({ count, minutes, max, viec, action }: { count: number; minutes: number; max: number; viec: ViecCon[]; action?: { label: string; onClick: () => void } }) {
+  return (
+    <Dong lo ten={`${count} việc đã xếp mà chưa làm`} minutes={minutes} max={max} viec={viec}>
+      {action && (
+        <button type="button" className="sua" onClick={action.onClick}>
+          {action.label}
+        </button>
+      )}
+    </Dong>
   );
 }
 
@@ -100,7 +138,7 @@ export function WeekStack({ days, order, colorOf, goal, today }: { days: Array<{
 export function MonthHeat({ p, minutes, today }: { p: Period; minutes: Map<string, number>; today: string }) {
   const lead = (fromIso(p.start).getDay() + 6) % 7;
   const max = Math.max(60, ...minutes.values());
-  const lv = (m: number) => (m <= 0 ? 0 : m < max * 0.34 ? 1 : m < max * 0.67 ? 2 : 3);
+  const lv = (m: number) => (m <= 0 ? 0 : Math.min(4, Math.ceil((m / max) * 4)));
   const cells: ReactNode[] = [];
   for (let i = 0; i < lead; i++) cells.push(<span key={`x${i}`} className="d x" />);
   for (let i = 0; i < p.days; i++) {
@@ -129,6 +167,7 @@ export function MonthHeat({ p, minutes, today }: { p: Period; minutes: Map<strin
         <i className="l1" />
         <i className="l2" />
         <i className="l3" />
+        <i className="l4" />
         <span>nhiều</span>
       </div>
     </div>
@@ -136,15 +175,18 @@ export function MonthHeat({ p, minutes, today }: { p: Period; minutes: Map<strin
 }
 
 /** Thanh chia theo nhãn + chú thích có số giờ. */
-export function LabelSplit({ alloc, colorOf, nameOf }: { alloc: LabelSlice[]; colorOf: ColorOf; nameOf: NameOf }) {
+/** `gon`: chỉ chú thích màu, khi biểu đồ phía trên đã chia màu sẵn. */
+export function LabelSplit({ alloc, colorOf, nameOf, gon }: { alloc: LabelSlice[]; colorOf: ColorOf; nameOf: NameOf; gon?: boolean }) {
   if (!alloc.length) return null;
   return (
     <>
-      <div className="r3Split" aria-hidden="true">
-        {alloc.map((a) => (
-          <i key={a.labelId} style={css({ flex: a.minutes, '--c': colorOf(a.labelId) })} />
-        ))}
-      </div>
+      {!gon && (
+        <div className="r3Split" aria-hidden="true">
+          {alloc.map((a) => (
+            <i key={a.labelId} style={css({ flex: a.minutes, '--c': colorOf(a.labelId) })} />
+          ))}
+        </div>
+      )}
       <ul className="r3Legend">
         {alloc.map((a) => (
           <li key={a.labelId} style={css({ '--c': colorOf(a.labelId) })}>
@@ -174,7 +216,7 @@ export function Notes({ notes }: { notes: Note[] }) {
       </div>
       <ul className="r3Notes">
         {notes.map((n) => (
-          <li key={n.key} className="r3Note">
+          <li key={n.key} data-k={n.key} className="r3Note">
             <span className="ic" style={css({ '--c': n.color })}>
               <Icon name={n.icon} />
             </span>
@@ -228,24 +270,7 @@ export function Habits3({ stats, p, today, colorOf, labelOf }: { stats: HabitSta
           const c = colorOf(labelOf(h));
           if (p.kind === 'ngay') {
             return (
-              <li key={h.id} className="r3Hab">
-                <span className="nm">{h.name}</span>
-                <button
-                  type="button"
-                  className={'chk' + (h.met ? ' on' : '')}
-                  style={css({ '--c': c })}
-                  aria-pressed={h.met}
-                  aria-label={`${h.name}: ${h.met ? 'đã làm' : 'chưa làm'}`}
-                  disabled={p.start > today}
-                  onClick={() => toggleHabitDay(h.id, p.start, today)}
-                >
-                  {h.met && (
-                    <svg viewBox="0 0 24 24" aria-hidden="true">
-                      <path d="M5 12.5l4.5 4.5L19 7.5" />
-                    </svg>
-                  )}
-                </button>
-              </li>
+              <HangNgay key={h.id} id={h.id} ten={h.name} met={h.met} mau={c} ngay={p.start} today={today} />
             );
           }
           if (p.kind === 'tuan') {
@@ -280,5 +305,31 @@ export function Habits3({ stats, p, today, colorOf, labelOf }: { stats: HabitSta
         })}
       </ul>
     </section>
+  );
+}
+
+/** Một thói quen ở Nhìn lại theo ngày: bấm cả hàng là tích. Bảy chấm và chuỗi ngày tính tới đúng ngày đang xem, giống hộp Thói quen ở Hôm nay. */
+function HangNgay({ id, ten, met, mau, ngay, today }: { id: string; ten: string; met: boolean; mau: string; ngay: string; today: string }) {
+  const h = useStore((s) => s.data.habits.find((x) => x.id === id));
+  const chuoi = h ? streak(h, ngay) : 0;
+  return (
+    <li className="r3Ngay">
+      <button type="button" className={met ? 'on' : ''} style={css({ '--c': mau })} aria-pressed={met} aria-label={`${ten}: ${met ? 'đã làm' : 'chưa làm'}`} disabled={ngay > today} onClick={() => toggleHabitDay(id, ngay, today)}>
+        <i className="ck" aria-hidden="true">
+          {met && <Icon name="check" />}
+        </i>
+        <span className="nm">{ten}</span>
+        {h && (
+          <span className="tuan" aria-hidden="true">
+            <span>
+              {weekStates(h, mondayOf(ngay), ngay).map((x) => (
+                <i key={x.date} className={x.state === 'done' ? 'on' : x.state === 'future' ? 'toi' : x.date === ngay ? 'nay' : ''} />
+              ))}
+            </span>
+            <small>{chuoi ? `${chuoi} ngày liền` : 'chưa có chuỗi'}</small>
+          </span>
+        )}
+      </button>
+    </li>
   );
 }

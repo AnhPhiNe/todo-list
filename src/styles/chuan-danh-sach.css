@@ -1,0 +1,86 @@
+/* CHUẨN DANH SÁCH (chốt 25/12, lấy từ Hộp việc). Trang hay hộp mới có danh sách thì theo tệp này, không tự đặt kiểu riêng.
+ *
+ * Ba vai chữ, mỗi vai một kiểu ở mọi nơi:
+ *   - Tên hộp, tên trang: Newsreader đứng, lớn (ui.css).
+ *   - Tên NHÓM việc ("Đã lỡ", "Hôm nay", "Cần gấp"): Newsreader nghiêng 20px, màu kem mơ. Số đếm nhỏ, không chân, đứng sau.
+ *   - Còn lại (tên việc, giờ, nhãn của ô nhập như "Hạn chót"): DM Sans.
+ *     Nhãn ô nhập KHÔNG dùng chữ nghiêng: đó là chỗ để điền, không phải nhóm việc.
+ *
+ * Khoảng cách: trên tên nhóm 14px, dưới 4px. Giữa hai nhóm chỉ có khoảng trống, không kẻ.
+ * Đường kẻ: chỉ giữa các việc cùng nhóm, bắt đầu đúng chỗ chữ, dừng ở lề phải.
+ * Phòng học (body.nhip-phong) có bộ màu gỗ riêng nên chỉ theo khoảng cách, không theo màu. */
+:root{--ds-nhom:italic 400 20px/26px var(--serif);--ds-nhom-mau:#ffe2bd;--ds-ke:#ffffff1f}
+
+:root .hn-day .hn-grp-h h3,
+:root .fcv-pick .fcv-grp,
+:root .xn-ngay h3,
+:root .rp .rp-h,
+:root .keys-sec h3,
+:root .s3 .grpH .eyebrow{margin:0;padding:0;border:0;font:var(--ds-nhom);letter-spacing:0;text-transform:none;color:var(--ds-nhom-mau)}
+:root .hn-day .hn-grp-h h3 small,:root .rp .rp-h small{margin-left:9px;font:400 13px var(--sans);color:var(--dim)}
+
+/* tên việc và phần phụ */
+:root .hn-day .hn-row-t,:root .hn-habit-sheet .hn-hrow-n,:root .fcv-pk .nm,:root .rp .rp-t{font-size:16.5px;font-weight:600;color:var(--ink)}
+:root .hn-day .hn-row-t.done{color:var(--soft);font-weight:500;text-decoration:none}
+:root .hn-day .hn-row-s,:root .fcv-pk .val,:root .rp .rp-v{font-size:14.5px;color:var(--soft)}
+:root .hn-day .hn-row-s.late{color:#ffb3a3}
+
+/* Lịch trình hôm nay */
+:root .hn-day .u-sheet-b{gap:0;padding-top:2px}
+:root .hn-day .hn-grp+.hn-grp{margin-top:14px}
+:root .hn-day .hn-grp-h{min-height:36px}
+:root .hn-day .hn-row{min-height:52px;padding-top:0;padding-bottom:0}
+:root .hn-day .hn-row-b{min-height:52px}
+
+/* Chọn việc để tập trung */
+:root .fcv-pick .u-sheet-b{gap:0}
+:root .fcv-pick .fcv-grp{margin:14px 0 4px}
+:root .fcv-pick .fcv-grp:first-child{margin-top:0}
+:root .fcv-pk{position:relative;min-height:50px}
+:root .fcv-pk+.fcv-pk::before{content:'';position:absolute;left:32px;right:10px;top:0;height:1px;background:var(--ds-ke)}
+/* chỗ cho dấu chọn chỉ có khi việc đang được chọn, không thì giờ bị lùi khỏi lề phải */
+:root .fcv-pk:not([aria-pressed=true]) .i{display:none}
+
+/* Xếp nhanh, Dời việc lỡ, Phím tắt, Thói quen */
+:root .xn-ngay h3{padding:14px 0 4px}
+:root .rp .rp-h{margin-bottom:4px}
+:root .rp .rp-row{border-top-color:var(--ds-ke)}
+:root .keys-sec+.keys-sec{margin-top:14px}
+:root .s3 .grpH{align-items:baseline;padding-top:14px;padding-bottom:2px}
+
+@media (max-width:900px){:root .hn-day .hn-row-t,:root .hn-habit-sheet .hn-hrow-n,:root .fcv-pk .nm,:root .rp .rp-t{font-size:16px}:root .hn-day .hn-row-s{font-size:14px}}
+
+:root body.nhip-phong .fcv-pick :is(.fcv-grp,.nm,.val){color:inherit}
+
+/* Nhìn lại theo ngày: thói quen, cùng dáng với hộp Thói quen ở Hôm nay */
+.r3Ngay{position:relative}
+.r3Ngay+.r3Ngay::before{content:"";position:absolute;left:44px;right:0;top:0;height:1px;background:var(--ds-ke)}
+.r3Ngay button{display:flex;align-items:center;width:100%;min-height:54px;padding:0;border:0;background:none;color:var(--ink);font:600 16px/1.3 var(--sans);text-align:left;cursor:pointer}
+.r3Ngay button:focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
+.r3Ngay button:disabled{cursor:default;opacity:.6}
+.r3Ngay .ck{flex:none;display:grid;place-items:center;width:24px;height:24px;margin-right:12px;border-radius:50%;box-shadow:inset 0 0 0 2px var(--c)}
+.r3Ngay .on .ck{background:var(--c);box-shadow:none;color:#1b1430}
+.r3Ngay .ck svg{width:14px;height:14px;stroke-width:2.6}
+.r3Ngay .nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.r3Ngay .on .nm{color:var(--soft)}
+.r3Ngay .tuan{flex:none;display:grid;justify-items:end;gap:5px;margin-left:12px}
+.r3Ngay .tuan>span{display:flex;gap:6px}
+.r3Ngay .tuan i{width:10px;height:10px;border-radius:50%;box-shadow:inset 0 0 0 1.5px #ffffff59}
+.r3Ngay .tuan i.on{background:var(--c);box-shadow:none}
+.r3Ngay .tuan i.toi{box-shadow:inset 0 0 0 1px #ffffff26}
+.r3Ngay .tuan i.nay{box-shadow:inset 0 0 0 1.5px var(--c)}
+.r3Ngay .tuan small{font-size:13px;font-weight:400;color:var(--soft)}
+
+/* Mục tiêu: việc trong chặng. Tên ngắn mà khung rộng thì hai cột, để tên và nút Xếp lịch không cách nhau cả gang */
+:root .pg-goals .det .tasks{container-type:inline-size}
+:root .pg-goals .det .tasks .tsk{position:relative}
+:root .pg-goals .det .tasks .tsk+.tsk::after{content:'';position:absolute;left:48px;right:0;top:0;height:1px;background:var(--ds-ke);pointer-events:none}
+@container (min-width:520px){
+  :root .pg-goals .det .tasks ul[data-ngan]{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:44px}
+  :root .pg-goals .det .tasks ul[data-ngan]>.tsk:nth-child(2)::after{display:none}
+}
+/* vòng tròn sát lề như tên chặng, màu theo nhãn mục tiêu */
+:root .pg-goals .det .tasks .tsk,:root .pg-goals .det .gKe>.tk{margin-left:0}
+:root .pg-goals .det :is(.tsk,.gKe) .tk:not(.on) i{border-color:var(--lc)}
+:root .pg-goals .det .tsk .wh.act{padding-right:0}
+@media (min-width:901px){:root .pg-goals .det .gKe{margin-left:0}}

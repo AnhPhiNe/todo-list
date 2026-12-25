@@ -221,3 +221,9 @@
 :root[data-canh=day]{--ket-anh:url(/canh/day-900.webp)}
 :root[data-canh=rain]{--ket-anh:url(/canh/rain-900.webp)}
 :root[data-canh=night]{--ket-anh:url(/canh/night-900.webp)}
+/* phím tắt: hai cột trên máy tính, phím nằm gần tên, không còn một cột dài hết màn */
+@media (min-width:901px){
+  .keys-sheet{--mid-w:680px!important}
+  .keys-sec dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}
+  .keys-sec dl>div{min-height:40px;border-bottom:1px solid #ffffff12}
+}
