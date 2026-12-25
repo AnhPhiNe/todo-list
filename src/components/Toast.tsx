@@ -2,6 +2,7 @@ import { useEffect, useRef } from 'react';
 import { useStore } from '../store/store';
 import { useAnyDialogOpen } from './useDialogFocus';
 import { useGiuLai } from '../ui/truot';
+import { NutTat, useVuotTat } from '../ui/tatNhanh';
 import { Duck } from './duck/Duck';
 
 /** Lời nhắn báo làm xong việc gì đó: kèm vịt con ở trạng thái Xong. Lời báo lỗi, xóa hay hoàn tác thì không. */
@@ -31,6 +32,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
   const dismiss = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
   const over = useAnyDialogOpen();
+  const vuot = useVuotTat(dismiss);
 
   useEffect(() => {
     if (!toast || ra) return;
@@ -40,7 +42,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
 
   if (hidden || (quiet && isBarToast(toast))) return null;
   return (
-    <div className={'toast' + (toast && !ra ? ' show' : '') + (over ? ' toast--over' : toast?.message.startsWith('Nhịp vừa cập nhật') ? ' toast--tin' : '')} role="status" aria-live="polite">
+    <div className={'toast' + (toast && !ra ? ' show' : '') + (over ? ' toast--over' : '')} role="status" aria-live="polite" {...vuot}>
       {isWinToast(toast?.message) && <Duck key={toast?.message} state="done" size={40} className="toast-duck" />}
       <span>{toast?.message}</span>
       {toast?.undoable && (
@@ -59,6 +61,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
           {toast.action.label}
         </button>
       )}
+      {toast && <NutTat tat={dismiss} />}
       {toast?.undoable && <ToastDem toast={toast} />}
     </div>
   );

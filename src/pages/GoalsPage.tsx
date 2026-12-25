@@ -1,5 +1,6 @@
 import { useSapLai } from '../ui/sapLai';
 import { useCoGoc } from '../lib/coGoc';
+import { useLuiRa } from '../ui/truot';
 import { VatForm } from '../components/task-form/moi';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -369,7 +370,8 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
     return () => window.clearTimeout(id);
   }, [vuaXong, nxId]);
 
-  useCoGoc('co-chi-tiet', open);
+  const { lui, ra } = useLuiRa(det, onBack);
+  useCoGoc('co-chi-tiet', open && !ra);
   const nutSua = (
     <>
       <button type="button" className="gBut" onClick={onEdit} aria-label={`Sửa mục tiêu ${g.title}`} title="Sửa">
@@ -387,7 +389,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
     <div ref={det} className={'det' + (open ? ' open' : '')} style={{ ['--lc' as string]: c }} aria-label="Chi tiết mục tiêu" role="region">
       {mobile && (
         <div className="dTop">
-          <button type="button" className="back" onClick={onBack}>
+          <button type="button" className="back" onClick={lui}>
             <Icon name="chevL" />
             Mục tiêu
           </button>

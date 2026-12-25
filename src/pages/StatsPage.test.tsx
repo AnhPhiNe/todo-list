@@ -95,7 +95,7 @@ describe.each([
     expect(screen.getByText('Đã xong')).toBeInTheDocument();
     expect(screen.getByText('Xong hai')).toBeInTheDocument();
     expect(screen.getByText('Thói quen hôm nay')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /Viết nhật ký hôm nay/ })).toHaveAttribute('href', '/nhat-ky');
+    expect(screen.queryByRole('link', { name: /nhật ký/ })).toBeNull();
     fireEvent.click(screen.getByRole('tab', { name: 'Tháng' }));
     expect(screen.getByText('Tháng 12/2026')).toBeInTheDocument();
     expect(screen.getByRole('img', { name: /Giờ tập trung từng ngày/ })).toBeInTheDocument();

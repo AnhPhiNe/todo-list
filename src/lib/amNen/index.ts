@@ -1,6 +1,5 @@
 import { useSyncExternalStore } from 'react';
 import { AM_EVENT, NHAC_EVENT } from '../nhac/suKien';
-import { stopSong } from '../tiengSong';
 import { renderAm, type AmKey } from './gen';
 import { AM_KEY } from './khoa';
 
@@ -158,7 +157,6 @@ export async function playAm(key: AmKey): Promise<'on' | 'off' | 'error'> {
   save(prefs);
   set({ prefs });
   wanted = true;
-  stopSong(); // không chồng với tiếng sóng của Hôm nay
   window.dispatchEvent(new Event(AM_EVENT)); // và không chồng với nhạc
   try {
     await startSource(key);

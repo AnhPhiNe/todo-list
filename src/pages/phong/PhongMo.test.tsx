@@ -46,6 +46,11 @@ describe('phòng mở', () => {
     expect(await screen.findByText(/^4 người đang học, còn 3 chỗ/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Vào học ngay: Học cùng mọi người' }));
     expect(await screen.findByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
+    // mã phòng nằm ngay dưới tên, bấm vào là hộp mời; phòng người lạ không có chuông cửa và nút đổi mã
+    fireEvent.click(await screen.findByRole('button', { name: 'Mã phòng 615 208' }));
+    expect(screen.getByRole('img', { name: 'Mã phòng 6 1 5 2 0 8' })).toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: /Chuông/ })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
     expect(screen.getByText('4 trong 6 người đang học')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bạn, Đổi nhân vật' }));
     expect(await screen.findByText(/mọi người gọi bạn là Thuyền Xanh/)).toBeInTheDocument();

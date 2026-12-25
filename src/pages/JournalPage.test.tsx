@@ -72,8 +72,9 @@ describe('trang Nhật ký', () => {
     expect(screen.getByText('Nháp tự lưu trên máy')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nhật ký' }));
     expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 3, answers: ['Xong việc sớm', '', ''] }]);
-    expect(screen.getByRole('button', { name: 'Lưu cập nhật' })).toBeDisabled();
-    expect(screen.getByText(/Đã khép lại ✓/)).toBeInTheDocument();
+    // lưu rồi thì chỉ báo Đã lưu, không để nút mờ nằm đó
+    expect(screen.queryByRole('button', { name: /^Lưu/ })).toBeNull();
+    expect(screen.getByText('✓ Đã lưu')).toBeInTheDocument();
     act(() => useStore.getState().undo());
     expect(useStore.getState().data.journal).toHaveLength(0);
     expect(screen.getByLabelText('Điều vui')).toHaveValue('Xong việc sớm');
@@ -117,6 +118,7 @@ describe('trang Nhật ký', () => {
     act(() => screen.getByLabelText('Điều vui').focus());
     fireEvent.click(screen.getByRole('button', { name: 'Xong việc đúng hạn' }));
     expect(screen.getByLabelText('Điều vui')).toHaveValue('Xong việc đúng hạn');
+    expect(screen.queryByRole('button', { name: 'Xong việc đúng hạn' })).toBeNull(); // đã thêm thì thôi gợi ý
   });
 
   it('lịch tâm trạng: chạm một ngày hiện tóm tắt một dòng, Đọc mở trang, Sửa và Xóa có hoàn tác', () => {

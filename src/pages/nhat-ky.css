@@ -214,3 +214,23 @@
   .v2pg .nkAdd{margin-top:8px}
 }
 @media (prefers-reduced-motion:reduce){.nkMood .fc{transition:none}}
+
+/* ===== 25/12 gợi ý còn lại có dấu +, lưu rồi thì gọn một dòng; điện thoại viết trong khung bo góc thay cho dòng kẻ ===== */
+.v2pg .nkChips button span{color:var(--acc);margin-right:3px}
+.nkAct.xong{flex-direction:row;align-items:center}
+.nkAct.xong .nkWhy{flex:1;font-size:15px}
+.v2pg .nkAct.xong .nkDel{margin:0 0 0 auto;align-self:center}
+@media (max-width:900px){
+  .v2pg textarea.nkTa,.v2pg textarea.nkTa:focus{min-height:58px;padding:14px 16px;border-radius:14px;background:#ffffff12;font:400 17px/1.55 var(--sans);box-shadow:inset 0 0 0 1px #ffffff1c}
+  .v2pg textarea.nkTa[rows="3"]{min-height:104px}
+  .v2pg textarea.nkTa:focus{box-shadow:inset 0 0 0 1.5px var(--acc)}
+  .v2pg textarea.nkTa::placeholder{font-style:normal;color:#ffffff94}
+  .v2pg .nkLb{margin-bottom:8px;font-size:15px}
+  .v2pg .nkLb label{color:#fff}
+  .v2pg .nkQ{font-size:16px;color:#fff}
+  .nkMn{font-size:13px;color:#d9cfe4}
+  .v2pg .nkChips{gap:8px;margin-top:10px}
+  .v2pg .nkChips button,.v2pg .nkChips button:hover{min-height:40px;padding:0 14px;border-radius:12px;font-size:14.5px;color:#f4eef8}
+  .v2pg .nkWh{text-align:center}
+}
+@media (max-width:360px){.nkMn{font-size:11.5px}}

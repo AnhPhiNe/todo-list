@@ -1,5 +1,5 @@
 import { useTruot } from '../../ui/truot';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
 import { bietMeo, useDaBiet } from '../../ui/MeoNho';
@@ -31,7 +31,10 @@ import { HabitSheet } from './HabitSheet';
 import { DayListSheet, LightenSheet, ScenePanel, type DayFilter, type NhomViec } from './TodaySheets';
 import { toDayTask, useToday, type TodayModel } from './useToday';
 import { WorkBlock, type WorkActions } from './WorkBlock';
+import { coTinMoi } from '../../lib/updates';
 import './today.css';
+
+const UpdatesDialog = lazy(() => import('../GopYPage').then((m) => ({ default: m.UpdatesDialog })));
 
 /** Khóa localStorage của bản Hôm nay cũ (đồng hồ mặt trời kéo được, vườn cây, gợi ý): xóa một lần khi mở Hôm nay. */
 const OLD_KEYS = ['nhip_today_v1', 'nhip_sky_t', 'nhip.hint.today-garden'];
@@ -115,6 +118,9 @@ export function TodayView({ mobile }: { mobile: boolean }) {
 
   // ----- Xong: việc cũ trượt mờ trái, việc kế tiếp nổi lên; thanh "Xong · tên việc  Hoàn tác" thay thông báo nổi -----
   const workRef = useRef<HTMLDivElement>(null);
+  // bản cập nhật: nút nhỏ cạnh ngày, xem rồi thì mất
+  const [coTin, setCoTin] = useState(coTinMoi);
+  const [xemTin, setXemTin] = useState(false);
   // chọn chiếc khác trên hồ: tên việc hiện dần thay vì đổi chữ cái rụp; xong việc thì đã có chuyển động riêng bên dưới
   const vuaChon = useRef('');
   if (picked) vuaChon.current = picked;
@@ -270,6 +276,12 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const inboxN = m.key === 'trong' ? data.tasks.filter((t) => t.status === 'inbox').length : 0;
   const d = fromIso(m.today);
   const dateText = mobile ? `${WEEKDAY_NAME[weekday(m.today)]} ${d.getDate()}/${d.getMonth() + 1}` : `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
+  const tinMoi = coTin && (
+    <button type="button" className="hn-tin" onClick={() => setXemTin(true)}>
+      <i aria-hidden="true" />
+      Có gì mới
+    </button>
+  );
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
   const { h: gio, rain } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
   const openN = day.total - day.doneCount;
@@ -339,6 +351,17 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       )}
 
       <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} goi={meo && !bar} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
+      {xemTin && (
+        <Suspense fallback={null}>
+          <UpdatesDialog
+            open
+            onClose={() => {
+              setXemTin(false);
+              setCoTin(false);
+            }}
+          />
+        </Suspense>
+      )}
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
@@ -346,6 +369,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
               <p className="hn-gio nho">
                 <time>{fmtClock(m.now)}</time>
                 <span>{dateText}</span>
+                {tinMoi}
               </p>
             ) : (
               <time className="hn-gio">{fmtClock(m.now)}</time>
@@ -356,6 +380,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
           </div>
           <div className="hn-sub">
             {!mobile && <span>{dateText}</span>}
+            {!mobile && tinMoi}
             {showSummary && (
               <button type="button" onClick={() => openList(summaryFilter)} aria-label={`${summary} · Xem lịch hôm nay`}>
                 {day.doneCount}/{day.total} việc

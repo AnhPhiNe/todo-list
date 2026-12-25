@@ -70,7 +70,6 @@ describe('Cài đặt thông báo', () => {
     const existing = useStore.getState().data;
     const onClose = vi.fn();
     const { container } = render(<SettingsModal open onClose={onClose} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu' }));
     const picker = container.querySelector('input[type="file"]')!;
     const backup = new File([], 'nhip-test.json', { type: 'application/json' });
     Object.defineProperty(backup, 'text', { value: async () => JSON.stringify({ app: 'nhip', version: 1, data: emptyData() }) });
@@ -266,7 +265,7 @@ describe('Cài đặt thông báo', () => {
       },
     });
     render(<SettingsModal open onClose={vi.fn()} />);
-    fireEvent.click(screen.getByRole('button', { name: /Cá nhân/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Theo ý bạn/ }));
     const input = screen.getByLabelText('Tên gọi');
     expect(input).toHaveValue(longName);
     fireEvent.focus(input);
@@ -291,7 +290,7 @@ describe('Cài đặt thông báo', () => {
       expect(screen.queryByText(/cần đăng nhập/)).toBeNull();
 
       // 1. Mục tiêu tập trung -> chọn Khác -> nhập 2 giờ 15 phút (135p)
-      fireEvent.click(screen.getByRole('button', { name: /Cá nhân/ }));
+      fireEvent.click(screen.getByRole('button', { name: /Theo ý bạn/ }));
       fireEvent.click(screen.getByRole('button', { name: /nhập mục tiêu tùy chỉnh/i }));
       fireEvent.change(screen.getByLabelText('Số giờ mục tiêu'), { target: { value: '2' } });
       fireEvent.change(screen.getByLabelText('Số phút mục tiêu'), { target: { value: '15' } });
@@ -315,9 +314,9 @@ describe('Cài đặt thông báo', () => {
       expect(useStore.getState().data.settings.notify).toMatchObject({ digestMinutes: 375, extraNotify: 'custom-ok' });
       expect(screen.getByRole('button', { name: '06:15' })).toHaveAttribute('aria-pressed', 'true');
 
-      // 4. Mục Dữ liệu chưa mở thì chưa thấy nút phá hủy
+      // 4. Mục Tài khoản và dữ liệu chưa mở thì chưa thấy nút phá hủy
       expect(screen.queryByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeNull();
-      fireEvent.click(screen.getByRole('button', { name: 'Dữ liệu' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Tài khoản và dữ liệu' }));
       expect(screen.getByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();

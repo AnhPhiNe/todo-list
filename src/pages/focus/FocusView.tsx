@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type MouseEvent, type ReactElement } from 'react';
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
@@ -322,6 +322,12 @@ export function FocusView() {
     document.body.classList.toggle('nhip-tt-chay', an);
     return () => document.body.classList.remove('nhip-tt-chay');
   }, [an]);
+  // có phiên hoặc toàn màn hình: đồng hồ đứng giữa cả màn, không lệch theo thanh bên
+  const giua = !!run || zen;
+  useLayoutEffect(() => {
+    document.body.classList.toggle('nhip-tt-giua', giua);
+    return () => document.body.classList.remove('nhip-tt-giua');
+  }, [giua]);
   useEffect(() => {
     if (!hien) return;
     const id = window.setTimeout(() => setHien(false), 5000);

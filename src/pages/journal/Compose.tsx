@@ -184,9 +184,13 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
 
   const saved = Boolean(entry);
   const noMood = draft.mood === null;
+  const daLuu = isToday && saved && !dirty && !noMood;
   const lock = noMood || (saved && !dirty);
   const label = noMood ? 'Chọn cảm xúc để lưu' : saved ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Lưu nhật ký' : 'Lưu trang này';
   const why = noMood ? '' : saved && !dirty ? 'Chưa có gì thay đổi' : saved ? 'Có thay đổi chưa lưu, nháp đã được giữ' : 'Nháp tự lưu trên máy';
+
+  /** gợi ý đã có trong ô thì thôi, khỏi hiện hai lần cùng một câu */
+  const conGoiY = (i: number) => CHIPS[i].filter((t) => !draft.answers[i].toLowerCase().includes(t.toLowerCase()));
 
   const field = (i: number, extra?: ReactNode) => (
     <div className="nkF" key={i}>
@@ -212,25 +216,22 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         }}
         onBlur={() => setFocus((f) => (f === i ? null : f))}
       />
-      {CHIPS[i].length > 0 && goiY === i && (
+      {goiY === i && conGoiY(i).length > 0 && (
         <div className="nkChips" role="group" aria-label={`Gợi ý cho ${LABELS[i]}`}>
-          {CHIPS[i].map((t) => {
-            const on = draft.answers[i].toLowerCase().includes(t.toLowerCase());
-            return (
-              <button
-                key={t}
-                type="button"
-                aria-pressed={on}
-                onMouseDown={(e) => e.preventDefault()}
-                onClick={() => {
-                  if (!on) setAnswer(i, addChip(draft.answers[i], t));
-                  refs.current[i]?.focus();
-                }}
-              >
-                {t}
-              </button>
-            );
-          })}
+          {conGoiY(i).map((t) => (
+            <button
+              key={t}
+              type="button"
+              onMouseDown={(e) => e.preventDefault()}
+              onClick={() => {
+                setAnswer(i, addChip(draft.answers[i], t));
+                // máy cảm ứng: không bật bàn phím lên che chữ vừa thêm
+                if (!touch) refs.current[i]?.focus();
+              }}
+            >
+              <span aria-hidden="true">+</span> {t}
+            </button>
+          ))}
         </div>
       )}
     </div>
@@ -351,13 +352,15 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
         <p className="nkHint">{focus !== null && !touch ? (focus === 3 ? 'Ctrl+Enter để lưu' : 'Enter qua ô tiếp · Ctrl+Enter lưu') : ''}</p>
       </div>
 
-      <div className="nkAct">
-        <button type="button" className="vCta" disabled={lock} onClick={finish}>
-          {label}
-        </button>
+      <div className={'nkAct' + (daLuu ? ' xong' : '')}>
+        {/* đã lưu và chưa sửa gì: chỉ báo đã lưu, sửa chữ nào thì nút Lưu mới hiện lại */}
+        {!daLuu && (
+          <button type="button" className="vCta" disabled={lock} onClick={finish}>
+            {label}
+          </button>
+        )}
         <span className="nkWhy" role="status">
-          {saved && !dirty && <b>Đã khép lại ✓ · </b>}
-          {why}
+          {daLuu ? <b>✓ Đã lưu</b> : why}
         </span>
         {isToday && entry && (
           <button type="button" className="nkDel" onClick={() => deleteEntry(date, 'Đã xóa nhật ký hôm nay')}>

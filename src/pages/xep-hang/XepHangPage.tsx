@@ -144,7 +144,9 @@ export function XepHangPage() {
                 </p>
               )
             ) : !rows.length ? (
-              <Trong ten="Chưa thuyền nào rời bến" chu={x.tuan ? 'Tuần mới vừa bắt đầu. Bạn mở màn nhé.' : 'Chưa ai có tên trên bảng này. Bạn mở màn nhé.'} />
+              <Trong ten="Chưa thuyền nào rời bến" chu="Học một phiên từ 10 phút là bạn đứng đầu bảng.">
+                <Button onClick={() => navigate('/tap-trung')}>Bắt đầu học</Button>
+              </Trong>
             ) : (
               <DanhSach key={loai} loai={loai} rows={rows} up={b.up} onXem={xem} />
             )}
@@ -178,7 +180,7 @@ export function XepHangPage() {
               <i>Đổi tên</i>
             </button>
           )}
-          {b && toi?.joined && !toi.banned && !toi.renamed && !coToi && (
+          {b && toi?.joined && !toi.banned && !toi.renamed && !coToi && rows.length > 0 && (
             <div className="xh-minh">
               <span>
                 <b>{toi.name}</b>

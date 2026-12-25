@@ -57,11 +57,11 @@ describe('trang phòng học', () => {
     mo('/phong');
     fireEvent.click((await screen.findAllByRole('button', { name: 'Nhập mã phòng' }))[0]!);
     await screen.findByRole('dialog', { name: 'Nhập mã phòng' });
-    go('Có mã phòng của bạn bè?', '111 111');
+    go('Có mã phòng?', '111 111');
     expect(await screen.findByText(/Không có phòng nào dùng mã này/)).toBeInTheDocument();
-    go('Có mã phòng của bạn bè?', '000000');
+    go('Có mã phòng?', '000000');
     expect(await screen.findByText(/Đợi 10 phút/)).toBeInTheDocument();
-    go('Có mã phòng của bạn bè?', '482 915');
+    go('Có mã phòng?', '482 915');
     expect(await screen.findByRole('dialog', { name: 'Minh Anh mời bạn vào phòng “Ôn thi cuối kỳ”' })).toBeInTheDocument();
   });
 

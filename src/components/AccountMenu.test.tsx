@@ -111,7 +111,7 @@ describe('Thẻ tài khoản ở thanh bên', () => {
     expect(screen.getAllByRole('menuitem').map((e) => e.textContent)).toEqual(['Âm thanh', 'Cài đặt', 'Góp ý']);
   });
 
-  it('Âm thanh trong menu mở hộp nhạc và tiếng sóng', () => {
+  it('Âm thanh trong menu mở hộp nhạc', () => {
     useHopAmThanh.setState({ mo: false });
     setup();
     fireEvent.click(screen.getByRole('button', { name: /Tài khoản Minh Anh/ }));

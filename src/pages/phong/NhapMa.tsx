@@ -33,7 +33,7 @@ export function NhapMa({ focus }: { focus?: boolean }) {
         void tim(ma);
       }}
     >
-      <label htmlFor="phg-ma">Có mã phòng của bạn bè?</label>
+      <label htmlFor="phg-ma">Có mã phòng?</label>
       <div>
         <input
           id="phg-ma"

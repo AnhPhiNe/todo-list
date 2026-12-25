@@ -349,3 +349,6 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 /* hỏi lại: "Thôi" nằm đúng chỗ vừa chạm, chạm nhầm hai lần không mất gì */
 .fcv-ket .nut.hoi{margin-top:8px}
 .fcv-ket .nut.hoi>.u-btn--quiet{order:-1;color:#ffb9a8}
+/* có phiên hoặc toàn màn hình: đồng hồ đứng giữa cả màn */
+@media (min-width:1100px){body.nhip-tt-giua .page{left:0!important}}
+@media (min-width:901px) and (max-width:1099px){body:is(.nhip-tt-chay,.nhip-zen) .page{left:0!important}}

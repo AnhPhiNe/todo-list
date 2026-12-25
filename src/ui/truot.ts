@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { flushSync } from 'react-dom';
 
 const giam = () => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const EM_TRUOT = 'cubic-bezier(.22,.8,.28,1)';
@@ -56,9 +57,25 @@ const bac = (p: string) => {
 /** Chuyển trang: tab bên phải hoặc trang sâu hơn thì vào từ phải, quay về thì vào từ trái. */
 export const huongTrang = (tu: string, den: string) => Math.sign(bac(den) - bac(tu));
 
-/** Màn phủ kín (phòng học) mờ dần rồi mới sang trang, để không bị cắt phụt. */
-export function tanRa(el: Element | null, xong: () => void) {
-  if (!el || typeof el.animate !== 'function') return xong();
-  const a = el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 240, easing: 'ease-in', fill: 'forwards' });
-  a.onfinish = xong;
+/**
+ * Điện thoại: lùi khỏi trang chi tiết phủ kín màn. Trang trượt và mờ đi TRÊN danh sách đã hiện sẵn bên dưới (`ra` để nơi gọi
+ * thôi ẩn danh sách); đợi trượt xong mới hiện danh sách thì cả màn chớp một cái.
+ */
+export function useLuiRa(ref: RefObject<HTMLElement | null>, dong: () => void) {
+  const [ra, setRa] = useState(false);
+  const lui = () => {
+    const el = ref.current;
+    if (ra) return;
+    if (giam() || !el || typeof el.animate !== 'function') return dong();
+    setRa(true);
+    const a = el.animate([{ transform: 'none', opacity: 1 }, { transform: 'translateX(34%)', opacity: 0 }], { duration: 230, easing: 'cubic-bezier(.4,0,.8,.7)', fill: 'forwards' });
+    a.onfinish = () => {
+      flushSync(() => {
+        dong();
+        setRa(false);
+      });
+      a.cancel();
+    };
+  };
+  return { lui, ra };
 }

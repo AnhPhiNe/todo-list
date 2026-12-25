@@ -18,7 +18,7 @@ const BAN: Array<[string, number, number, number, number, number]> = [
   ['Hà My', 33, 50, 190, 5, 2],
   ['Tuấn', 12, 30, 60, 1, 1],
 ];
-const DO_GIA = ['meo,trang,tai,do,khong,trang,len,reu', 'raica,xam,khong,mo,ram,khong,mua,do', 'vit,hong,noi,tim,tron,nocol,len,kem', 'vit,vang,hoa,do,khong,trang,yem,cham', 'gau,nau,la,reu,khong,khan,khong,mo', 'gau,trang,no,tim,khong,khan,khong,do', 'raica,nau,len,kem,vuong,khan,yem,reu'];
+const DO_GIA = ['meo,trang,tai,do,khong,trang,len,reu', 'raica,xam,khong,mo,ram,khong,mua,do', 'vit,hong,noi,tim,tron,nocol,len,kem', 'vit,vang,hoa,do,khong,trang,yem,cham', 'gau,nau,la,reu,khong,khan,khong,mo', 'tho,trang,no,tim,khong,khan,khong,do', 'cao,cam,len,kem,vuong,khan,yem,reu'];
 const banGia = (n: number): Nguoi[] =>
   BAN.slice(0, n).map(([name, con, today, week, rank, stars], i) => ({ id: `ban-${i}`, name, state: con ? 'study' : 'idle', ends_at: con ? phut(con) : null, session_at: con ? phut(con - 50) : null, today, week, rank, stars, cheered: false, look: DO_GIA[i] }));
 
@@ -147,7 +147,7 @@ export function phongGia(soBan = 4, soMo: number | null = 4): MayPhong & { coVuM
           ghe ??= nguoiMoi('Thuyền Xanh');
           return ok('ok');
         case 'open_room_state':
-          return ok(ghe && { id: phongMo?.id ?? 'mo-thu', topic: phongMo?.topic ?? null, owner: phongMo?.mine ?? false, now: phut(0), cheer_count: soCoVu, members: [...trongMo().map((x) => ({ ...x, me: false })), { ...ghe, look, me: true }].map(({ today: _t, week: _w, ...x }) => x) });
+          return ok(ghe && { id: phongMo?.id ?? 'mo-thu', topic: phongMo?.topic ?? null, pin: '615208', owner: phongMo?.mine ?? false, now: phut(0), cheer_count: soCoVu, members: [...trongMo().map((x) => ({ ...x, me: false })), { ...ghe, look, me: true }].map(({ today: _t, week: _w, ...x }) => x) });
         case 'open_room_status':
           if (!ghe) return ok('no_room');
           if (t.p_state === 'study' && t.p_session_at !== ghe.session_at) soCoVu = 0;

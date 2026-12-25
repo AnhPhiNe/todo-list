@@ -194,3 +194,5 @@ button.xh-minh:hover{filter:brightness(1.08)}
   .xh-moi li img{width:clamp(64px,11vh,96px);height:clamp(64px,11vh,96px);margin-bottom:6px}
   .xh-moi li{font-size:16px}
 }
+
+@media (min-width:901px){.xh-ds>.xh-trong{min-height:100%;box-sizing:border-box;align-content:center;padding-bottom:60px}}

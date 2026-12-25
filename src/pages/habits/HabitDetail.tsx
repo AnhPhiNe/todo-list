@@ -1,5 +1,6 @@
 import { useCoGoc } from '../../lib/coGoc';
-import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useLuiRa } from '../../ui/truot';
+import { memo, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
@@ -94,15 +95,30 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
 
   /** điện thoại: trang chi tiết trượt ra rồi mới đóng */
   const khung = useRef<HTMLElement>(null);
-  useCoGoc('co-chi-tiet', open);
-  const lui = () => {
-    const a = mobile && !matchMedia('(prefers-reduced-motion: reduce)').matches && khung.current?.animate?.([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 240, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' });
-    if (!a) return onBack();
-    a.onfinish = () => {
-      onBack();
-      requestAnimationFrame(() => a.cancel());
-    };
-  };
+  const { lui, ra } = useLuiRa(khung, onBack);
+  useCoGoc('co-chi-tiet', open && !ra);
+  // hỏi lại nằm ngay dưới thanh trên cùng: đang cuộn ở giữa thì đưa về đầu cho thấy
+  useEffect(() => {
+    if (mobile && confirmDelete) khung.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
+  }, [mobile, confirmDelete]);
+  /* máy tính: nằm dưới bảng 12 tuần, cột này thấp hơn cột bên phải; điện thoại: nút ở thanh trên cùng, cạnh Sửa */
+  const xoa = confirmDelete ? (
+    <div className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancelDelete())}>
+      Xóa thói quen <b>“{h.name}”</b>? Chuỗi {now} ngày và toàn bộ lịch sử sẽ mất. Bạn vẫn có thể Hoàn tác ngay sau đó.
+      <div className="row">
+        <button type="button" className="tbtn lte" onClick={onConfirmDelete}>
+          Xóa thói quen
+        </button>
+        <button type="button" className="tbtn" onClick={onCancelDelete}>
+          Giữ lại
+        </button>
+      </div>
+    </div>
+  ) : (
+    <button type="button" className="hdDel" onClick={onRequestDelete}>
+      Xóa thói quen
+    </button>
+  );
   return (
     <aside
       ref={khung}
@@ -123,7 +139,14 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           <Icon name="pen" />
           Sửa
         </button>
+        {mobile && (
+          <button type="button" className="tbtn" onClick={confirmDelete ? onCancelDelete : onRequestDelete} aria-expanded={confirmDelete} aria-label={`Xóa thói quen ${h.name}`}>
+            <Icon name="trash" />
+            Xóa
+          </button>
+        )}
       </div>
+      {mobile && confirmDelete && xoa}
       <h2>{h.name}</h2>
       <p className="dueLn">
         <span className="hdNhan">
@@ -247,6 +270,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           <p className="hmChi">{mobile ? 'Ô màu là đã làm. Chạm một ô để xem ngày đó.' : 'Ô màu là đã làm. Quên tích thì bấm để bù.'}</p>
         )}
       </div>
+      {!mobile && xoa}
       </div>
       <div className="hdSide">
       {worst && (
@@ -297,23 +321,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
       </div>
       </div>
 
-      {confirmDelete ? (
-        <div className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancelDelete())}>
-          Xóa thói quen <b>“{h.name}”</b>? Chuỗi {now} ngày và toàn bộ lịch sử sẽ mất. Bạn vẫn có thể Hoàn tác ngay sau đó.
-          <div className="row">
-            <button type="button" className="tbtn lte" onClick={onConfirmDelete}>
-              Xóa thói quen
-            </button>
-            <button type="button" className="tbtn" onClick={onCancelDelete}>
-              Giữ lại
-            </button>
-          </div>
-        </div>
-      ) : (
-        <button type="button" className="hdDel" onClick={onRequestDelete}>
-          Xóa thói quen
-        </button>
-      )}
     </aside>
   );
 });

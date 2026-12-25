@@ -67,7 +67,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
         const v = moi.current;
         const e = taoHo(cv.current, fx.current, {
           level: v.level,
-          left: () => document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
+          left: () => document.body.classList.contains('nhip-tt-giua') && window.innerWidth >= 1100 ? 0 : document.querySelector('.rail')?.getBoundingClientRect().right ?? 0,
           khe: () => {
             const o = (c: string) => document.querySelector(c)?.getBoundingClientRect();
             const ctl = o('.fcv-ctl');
@@ -135,7 +135,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
   }, [dialog]);
 
   return (
-    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden' } : undefined} aria-hidden="true">
+    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .36s' } : undefined} aria-hidden="true">
       <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
       <div className="ho-diu" />
       {!hong && (

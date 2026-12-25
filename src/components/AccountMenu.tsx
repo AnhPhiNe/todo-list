@@ -62,7 +62,7 @@ export function AccountMenu({ onSettings }: { onSettings: () => void }) {
     if (restoreFocus) triggerRef.current?.focus();
   };
 
-  // Nhạc và tiếng sóng: mở hộp Âm thanh từ menu tài khoản, ở mọi trang
+  // Nhạc: mở hộp Âm thanh từ menu tài khoản, ở mọi trang
   const amItem: Item = {
     key: 'am-thanh',
     label: 'Âm thanh',

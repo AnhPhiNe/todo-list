@@ -5,7 +5,7 @@ import type { Canh } from '../../lib/canh';
 import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak } from '../../lib/focus';
 import { hangBat, hangCua } from '../../lib/hang';
 import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
-import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
+import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuPin, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, stopRun } from '../../store/focus';
@@ -29,10 +29,10 @@ import { HopMoi } from './HopMoi';
 import { HopNguoi } from './HopNguoi';
 import { HopRa } from './HopRa';
 import { CungAi, TheDem, TheMoi } from './TheRu';
-import { tanRa, useTruot } from '../../ui/truot';
+import { useTruot } from '../../ui/truot';
 import { coToan, useLang, useToan } from '../../ui/toanManHinh';
 import { NhapMa } from './NhapMa';
-import { quaToi } from './moCua';
+import { quaToi, raNgoai } from './moCua';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
@@ -270,7 +270,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   }, [sang, phong, toi]);
 
   // phòng mở không giữ chỗ nên ra là ra luôn, không cần hỏi lại
-  const roi = () => tanRa(document.querySelector('.phg'), () => navigate('/tap-trung'));
+  const roi = () => raNgoai(() => navigate('/tap-trung'));
   const raMo = () => {
     // đang học thì về nơi có đồng hồ; chưa học thì về chọn phòng khác
     if (!active) return quaToi(() => navigate(`/phong/${MA_CHON}`));
@@ -304,7 +304,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
       <header className={'phg-dau' + (phong.name.length > (active ? 10 : 16) ? ' dai' : '') + (active || mo ? ' it' : ' nhieu')}>
         <div>
           <h1>{phong.name}</h1>
-          <p aria-live="polite">{dong}</p>
+          <p>
+            <span aria-live="polite">{dong}</span>
+            {phong.pin && !taiBan && (
+              <button type="button" className="phg-so" aria-haspopup="dialog" onClick={() => setBang('moi')}>
+                Mã phòng <b>{chuPin(phong.pin)}</b>
+              </button>
+            )}
+          </p>
         </div>
         {active ? (
           <Button variant="quiet" className="phg-goc" onClick={() => setVeBan((v) => !v)}>
@@ -483,7 +490,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
 
       <ChonViec open={bang === 'viec'} onClose={() => setBang(null)} data={data} td={td} chon={pick} ghiChu="Chỉ mình bạn thấy việc này." onChon={(p) => { setPick(p); setBang(null); }} />
       {hoi && <HoiLai c={hoi} onThoi={() => setHoi(null)} />}
-      {!hoi && bang === 'moi' && <HopMoi phong={phong} onHoi={setHoi} onDong={() => setBang(null)} />}
+      {!hoi && bang === 'moi' && <HopMoi phong={phong} mo={mo} onHoi={setHoi} onDong={() => setBang(null)} />}
       {!hoi && bang === 'ra' && <HopRa phong={phong} nv={nv} hoc={active} onVe={roi} onMa={() => setBang('ma')} onHoi={setHoi} onDong={() => setBang(null)} />}
       {!hoi && bang === 'ma' && (
         <Hop title="Vào phòng khác" onClose={() => setBang(null)}>

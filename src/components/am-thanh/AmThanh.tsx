@@ -3,7 +3,7 @@ import { useLocation } from 'react-router-dom';
 import { create } from 'zustand';
 import { DS_TRANG } from '../../lib/nhac/danhSach';
 import { baiSau, baiTruoc, chonBai, datVol, doiLap, doiTron, dungNhac, ghiDaHoi, phatNhac, tuaNhac, useNhac } from '../../lib/nhac';
-import { toggleSong, useSongOn } from '../../lib/tiengSong';
+import { useCanh } from '../../lib/useCanh';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { useStore } from '../../store/store';
 import { Sheet } from '../../ui/Sheet';
@@ -17,12 +17,8 @@ export const useHopAmThanh = create<{ mo: boolean }>(() => ({ mo: false }));
 export const moAmThanh = (): void => useHopAmThanh.setState({ mo: true });
 const dong = () => useHopAmThanh.setState({ mo: false });
 
-/** Có tiếng gì đang phát không: nhạc hoặc tiếng sóng. */
-export function useCoTieng(): boolean {
-  const nhac = useNhac((s) => s.phat);
-  const song = useSongOn();
-  return nhac || song;
-}
+/** Nhạc có đang phát không. */
+export const useCoTieng = (): boolean => useNhac((s) => s.phat);
 
 /** Nút loa: đang có tiếng thì đổi màu nhấn, không hiện chữ. Bấm vào mới mở hộp. `chiKhiCo`: chỉ hiện khi đang có tiếng. */
 export function NutLoa({ className, size, chiKhiCo }: { className: string; size?: number; chiKhiCo?: boolean }) {
@@ -126,14 +122,26 @@ function DanhSach() {
   );
 }
 
+/** Bìa của hộp nhạc: mặt hồ lúc này, vịt con ngồi nghe. */
+function Tranh({ phat }: { phat: boolean }) {
+  const canh = useCanh();
+  return (
+    <div className={'at-tranh' + (phat ? ' co-nhac' : '')} aria-hidden="true">
+      <img src={`/ho/${canh}-900.webp`} alt="" />
+      <span className="not">♪</span>
+      <span className="not">♫</span>
+      <Duck canh="day" state={phat ? 'idle' : 'done'} className={phat ? 'nghe' : undefined} size={104} />
+    </div>
+  );
+}
+
 export function NoiDung({ mobile }: { mobile: boolean }) {
   const b = useNhac((s) => s.bai[s.i]);
   const { phat, cho, tron, lap, vol, loi } = useNhac();
-  const song = useSongOn();
-  const say = useStore((s) => s.say);
   return (
     <div className="at" data-am-thanh="">
-      <div>
+      <div className="at-trai">
+        {!mobile && <Tranh phat={phat} />}
         <h3 className="at-ten">{b.ten}</h3>
         <p className="at-ai" aria-live="polite">{cho ? 'Đang mở nhạc…' : b.ai}</p>
         <ThanhGio />
@@ -147,22 +155,17 @@ export function NoiDung({ mobile }: { mobile: boolean }) {
           <button type="button" className="phu" aria-pressed={lap} aria-label="Lặp bài này" title="Lặp bài này" onClick={doiLap}><Icon name="lapMot" /></button>
         </div>
         {loi && <p className="at-loi" role="alert">{loi}</p>}
+        {!mobile && (
+          <label className="at-vol" style={{ ['--v' as string]: `${vol}%` } as CSSProperties}>
+            <Icon name={vol ? 'sound' : 'mute'} />
+            <input type="range" min={0} max={100} value={vol} aria-label="Âm lượng" onChange={(e) => datVol(Number(e.target.value))} />
+          </label>
+        )}
       </div>
-      <DanhSach />
-      <button
-        type="button" role="switch" aria-checked={song} className="at-hang"
-        onClick={() => void toggleSong().then((r) => { if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.'); })}
-      >
-        <span><b>Tiếng sóng</b><small>Bật cùng nhạc được</small></span>
-        <i className="at-sw" aria-hidden="true" />
-      </button>
-      {!mobile && (
-        <label className="at-vol">
-          <span>Âm lượng nhạc</span>
-          <input type="range" min={0} max={100} value={vol} onChange={(e) => datVol(Number(e.target.value))} />
-        </label>
-      )}
-      <p className="at-chan"><span>Phát từ SoundCloud</span><a href={b.link || DS_TRANG} target="_blank" rel="noopener noreferrer">Xem bài gốc</a></p>
+      <div className="at-phai">
+        <DanhSach />
+        <p className="at-chan"><span>Phát từ SoundCloud</span><a href={b.link || DS_TRANG} target="_blank" rel="noopener noreferrer">Xem bài gốc</a></p>
+      </div>
     </div>
   );
 }
@@ -171,7 +174,7 @@ export function HopAmThanh() {
   const mo = useHopAmThanh((s) => s.mo);
   const mobile = useMedia(MOBILE_Q);
   return (
-    <Sheet open={mo} onClose={dong} title="Âm thanh" className="at-hop" mid={400}>
+    <Sheet open={mo} onClose={dong} title="Âm thanh" className="at-hop" mid={800}>
       <NoiDung mobile={mobile} />
     </Sheet>
   );

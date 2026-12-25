@@ -358,6 +358,41 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
     const done = tasksDoneIn(data.tasks, p);
     const doneShown = moreDang ? done : done.slice(0, 6);
     const sessOf = (title: string) => sess.filter((f) => f.title.trim().toLowerCase() === title.trim().toLowerCase()).length;
+    /* cột trái dài (nhiều nhãn) thì việc đã xong nằm ở cột phải cho hai cột cân nhau, ít nhãn thì trải ngang bên dưới */
+    const lap = alloc.length + (missed.length ? 1 : 0) > 3;
+    const xong = (
+      <section className={'vSec' + (lap ? '' : ' r3Xong')}>
+        <SecHead title="Đã xong" aside={`${done.length} việc`} />
+        {done.length ? (
+          <>
+            <ul className="r3Habs">
+              {doneShown.map((t) => {
+                const n = sessOf(t.title);
+                const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
+                return (
+                  <li key={t.id} className="r3Hab done">
+                    <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
+                      <svg viewBox="0 0 24 24">
+                        <path d="M5 12.5l4.5 4.5L19 7.5" />
+                      </svg>
+                    </span>
+                    <span className="nm">{t.title}</span>
+                    {meta && <span className="st num">{meta}</span>}
+                  </li>
+                );
+              })}
+            </ul>
+            {done.length > 6 && (
+              <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
+                {moreDang ? 'Thu gọn' : `Xem thêm ${done.length - 6}`}
+              </button>
+            )}
+          </>
+        ) : (
+          <p className="vOk dim">Chưa có việc nào xong.</p>
+        )}
+      </section>
+    );
     return (
       <div className="vCols">
         <div>
@@ -379,47 +414,9 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
         <div>
           <Notes notes={shownNotes} />
           {habits}
-          {p.off === 0 && (
-            <section className="vSec r3Jr">
-              <Link className="vLink" to="/nhat-ky">
-                {IC.book}
-                Viết nhật ký hôm nay
-                {IC.next}
-              </Link>
-            </section>
-          )}
+          {lap && xong}
         </div>
-        <section className="vSec r3Xong">
-          <SecHead title="Đã xong" aside={`${done.length} việc`} />
-          {done.length ? (
-            <>
-              <ul className="r3Habs">
-                {doneShown.map((t) => {
-                  const n = sessOf(t.title);
-                  const meta = [t.start !== undefined ? fmtClock(t.start) : '', n > 1 ? `${n} phiên` : ''].filter(Boolean).join(' · ');
-                  return (
-                    <li key={t.id} className="r3Hab done">
-                      <span className="chk on" style={{ '--c': colorOf(t.labelId) } as React.CSSProperties} aria-hidden="true">
-                        <svg viewBox="0 0 24 24">
-                          <path d="M5 12.5l4.5 4.5L19 7.5" />
-                        </svg>
-                      </span>
-                      <span className="nm">{t.title}</span>
-                      {meta && <span className="st num">{meta}</span>}
-                    </li>
-                  );
-                })}
-              </ul>
-              {done.length > 6 && (
-                <button type="button" className="vMore" onClick={() => setMoreDang((v) => !v)}>
-                  {moreDang ? 'Thu gọn' : `Xem thêm ${done.length - 6}`}
-                </button>
-              )}
-            </>
-          ) : (
-            <p className="vOk dim">Chưa có việc nào xong.</p>
-          )}
-        </section>
+        {!lap && xong}
       </div>
     );
   }

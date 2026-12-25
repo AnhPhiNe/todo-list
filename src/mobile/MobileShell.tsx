@@ -15,6 +15,7 @@ import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
 import { haptic } from '../lib/useDragMove';
 import { SettingsContent, SettingsStatus } from '../components/SettingsModal';
+import { NutTat, useVuotTat } from '../ui/tatNhanh';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
 import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
@@ -80,6 +81,7 @@ export function MobileShell() {
 
   const data = useStore((s) => s.data);
   const { v: toast, ra: toastRa } = useGiuLai(useStore((s) => s.toast));
+  const vuot = useVuotTat(useStore((s) => s.dismissToast));
   const dialogOpen = useAnyDialogOpen();
   const dismissToast = useStore((s) => s.dismissToast);
   const undo = useStore((s) => s.undo);
@@ -415,9 +417,10 @@ export function MobileShell() {
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && raNgoai(
         <div
           aria-hidden={toastRa || undefined}
-          className={`m-toast${toastRa ? ' m-toast--ra' : ''}${dialogOpen ? ' m-toast--over' : toast.message.startsWith('Nhịp vừa cập nhật') ? ' m-toast--tin' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${toastRa ? ' m-toast--ra' : ''}${dialogOpen ? ' m-toast--over' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
+          {...vuot}
         >
           {isWinToast(toast.message) && <Duck key={toast.message} state="done" size={40} className="toast-duck" />}
           <span>{toast.message}</span>
@@ -437,6 +440,7 @@ export function MobileShell() {
               {toast.action.label}
             </button>
           )}
+          <NutTat tat={dismissToast} />
           {toast.undoable && <ToastDem toast={toast} />}
         </div>,
       )}

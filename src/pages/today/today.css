@@ -479,3 +479,11 @@ html[data-ngam] .agent-fab-wrap{display:none}
 .hn-day .hn-grp-a{padding-right:0}
 /* giữa hai nhóm chỉ dùng khoảng trống: tên nhóm đã đủ tách, kẻ thêm thì rối */
 .hn-day .hn-grp+.hn-grp{margin-top:14px;padding-top:0;border-top:0}
+
+/* bản cập nhật chưa xem: chữ nhỏ cạnh ngày, có chấm mơ */
+.hn .hn-gio .hn-tin{align-items:center;gap:7px;min-height:44px;margin:-12px 0;padding:0 4px}
+.hn .hn-sub .hn-tin i{display:none}
+.hn .hn-tin{display:inline-flex;align-items:center;font:600 15px var(--sans);color:var(--acc);white-space:nowrap;text-decoration:none}
+.hn .hn-tin i{flex:none;width:7px;height:7px;border-radius:50%;background:var(--acc)}
+.hn .hn-gio .hn-tin{align-self:center}
+.hn .hn-tin:hover{text-decoration:underline;text-underline-offset:4px}

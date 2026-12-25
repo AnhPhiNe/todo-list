@@ -12,6 +12,10 @@ export interface AppUpdate {
 }
 
 export const UPDATES: AppUpdate[] = [
+  { id: '2026-12-26-nhan-vat', date: '26/12', title: 'Thêm thỏ và cáo', body: 'Vào Học cùng bạn, bấm Đổi nhân vật để thử. Cả sáu con đều thon gọn hơn, có thêm quả quýt đội đầu.' },
+  { id: '2026-12-25-gon', date: '25/12', title: 'Cài đặt và Âm thanh gọn hơn', body: 'Cài đặt còn bốn mục. Hộp Âm thanh nằm giữa màn hình, chọn bài nhanh hơn.', thanks: true },
+  { id: '2026-12-25-nhan', date: '25/12', title: 'Nhìn lại theo nhãn', body: 'Mỗi nhãn một thanh, thấy ngay giờ của bạn dành cho việc gì.', thanks: true },
+  { id: '2026-12-25-phong', date: '25/12', title: 'Học cùng mọi người', body: 'Vào học ngay, không cần rủ trước. Chọn vịt, mèo, gấu hoặc rái cá rồi ngồi xuống bàn.' },
   { id: '2026-12-20-gop-y', date: '20/12', title: 'Trang Góp ý mới', body: 'Xem lại góp ý đã gửi, biết Nhịp đang làm tới đâu và đọc câu trả lời.', thanks: true },
   { id: '2026-12-20-mau', date: '20/12', title: 'Một màu nhấn chung cho mọi cảnh', body: 'Nút chính dễ thấy hơn, nhất là cảnh đêm. Form và menu gọn, dễ bấm hơn.' },
   { id: '2026-12-18-keo', date: '18/12', title: 'Kéo việc vào Lịch trên điện thoại', body: 'Giữ một việc trong khay Chưa xếp giờ rồi thả vào giờ trống.', thanks: true },
@@ -19,7 +23,6 @@ export const UPDATES: AppUpdate[] = [
 ];
 
 const SEEN_KEY = 'nhip-updates-seen';
-const NOTICED_KEY = 'nhip-updates-noticed';
 
 export const latestUpdate = (): AppUpdate | undefined => UPDATES[0];
 
@@ -46,22 +49,7 @@ export function hasUnseenUpdate(): boolean {
 export function markUpdatesSeen() {
   const l = latestUpdate();
   if (l) write(SEEN_KEY, l.id);
-  write(NOTICED_KEY, l?.id ?? '');
 }
 
-/**
- * Có nên hiện thông báo nhỏ "Nhịp vừa cập nhật" một lần không.
- * Người mới (chưa từng mở app trước bản này) không cần: ghi nhận luôn là đã xem để khỏi làm phiền.
- */
-export function takeUpdateNotice(isNewUser: boolean): AppUpdate | null {
-  const l = latestUpdate();
-  if (!l) return null;
-  if (isNewUser) {
-    write(SEEN_KEY, l.id);
-    write(NOTICED_KEY, l.id);
-    return null;
-  }
-  if (read(SEEN_KEY) === l.id || read(NOTICED_KEY) === l.id) return null;
-  write(NOTICED_KEY, l.id);
-  return l;
-}
+/** Có nên hiện nút "Có gì mới" ở trang Hôm nay không. Người chưa qua màn chào thì chưa có gì để gọi là mới. */
+export const coTinMoi = (): boolean => read('nhip-welcomed') === '1' && hasUnseenUpdate();

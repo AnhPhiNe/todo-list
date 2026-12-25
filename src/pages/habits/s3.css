@@ -691,7 +691,7 @@
 /* ===== chi tiết trên điện thoại (23/12): thanh trên dính và chừa thanh trạng thái, nền tối hơn, mỗi phần một tấm ===== */
 @media (max-width:900px){
   .s3 .det.open{padding:0 16px calc(28px + env(safe-area-inset-bottom))!important;border-radius:0;background:#11153a!important;box-shadow:none!important}
-  .s3 .det :is(.dTop,.detTop){position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0;margin:0 -16px 8px;padding:calc(env(safe-area-inset-top) + 4px) 8px 4px 12px;min-height:48px;background:#11153a}
+  .s3 .det :is(.dTop,.detTop){position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:0;margin:0 -16px 16px;padding:calc(env(safe-area-inset-top) + 4px) 8px 4px 12px;min-height:48px;background:#11153a}
   .s3 .det :is(.dTop,.detTop) .back{margin:0 auto 0 0}
   .s3 .det .detTop .grow{display:none}
   .s3 .det .detTop .tbtn{min-height:44px;font-size:15.5px}
@@ -755,3 +755,5 @@
   .pg-habits .det .hdDone{grid-column:3;grid-row:3/span 2;align-self:end;margin:0}
   .pg-habits .det>.hdCols{margin-top:0}
 }
+
+@media (max-width:900px){.s3 .det.open .detTop+.conf{margin:0 0 20px}}

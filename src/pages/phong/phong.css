@@ -179,6 +179,8 @@ body.nhip-phong .m-sheet-surface:has(.fcv-pick) .m-sheet-grip::before{background
 .phg-hop .chon .phg-mnv{--c:66px;margin:3px auto 6px;border-radius:14px;background:none}
 .phg-hop .chon .phg-mnv canvas{left:-45%;top:-7%;width:190%;height:190%}
 .phg-hop .chon.than .phg-mnv canvas{top:-64%}
+/* đuôi mèo, cáo dài quá ô thì mờ dần, không bị cắt vuông */
+.phg-hop .chon.than .phg-mnv{-webkit-mask:linear-gradient(90deg,#000 80%,#0000 97%);mask:linear-gradient(90deg,#000 80%,#0000 97%)}
 .phg-hop .chon.loai .phg-mnv{--c:84px}
 .phg-hop .chon .mau{padding:4px 0;background:none;box-shadow:none}
 .phg-hop .chon .mau:hover{background:var(--o)}
@@ -406,7 +408,10 @@ body.phg-lang .phg{cursor:none}
   .phg-hop .chong>*{gap:14px}
   .phg-hop .chon{gap:6px}
   .phg-hop .chon .phg-mnv{--c:58px;margin:0 auto 3px}
-  .phg-hop .chon.loai .phg-mnv{--c:78px}
+  /* sáu con một hàng để Màu lông không bị khuất */
+  .phg-hop .chon.loai{--c:6!important}
+  .phg-hop .chon.loai .phg-mnv{--c:50px}
+  .phg-hop .chon button:has(.phg-mnv){font-size:13px;white-space:nowrap}
   .phg-hop .mau i{width:32px;height:32px;margin:3px auto 5px}
 }
 @media (max-width:900px) and (orientation:portrait){
@@ -477,14 +482,15 @@ body.phg-lang .phg{cursor:none}
   .phg-day .u-btn{padding:0 8px}
   .phg-dau.dai .phg-hen{padding:0 9px}
   .phg-dau.dai .phg-hen .i{display:none}
-  .phg-hop .chon.loai .phg-mnv{--c:60px}
+  .phg-hop .chon.loai .phg-mnv{--c:38px}
   .phg-dau h1{font-size:23px}
   .phg-dau.it.dai h1{font-size:20px}
   .phg-dau .u-btn{padding:0 10px}
   .phg-ng{font-size:12.5px}
   .phg-ng b{font-size:13.5px}
   .phg-thanh .u-btn{font-size:15px}
-  .phg-hop .chon button{font-size:13px}
+  .phg-hop .chon button,.phg-hop .chon button:has(.phg-mnv){font-size:12.5px;letter-spacing:-.02em;white-space:normal}
+  .phg-hop .chon.loai button{white-space:nowrap}
   .phg-hop .chon .phg-mnv{--c:46px}
   .phg-hop .giohen input{font-size:54px}
   .phg-hop .phg-pin{gap:5px}
@@ -496,3 +502,12 @@ body.phg-lang .phg{cursor:none}
   .phg-hop .nut .u-btn{padding:0 6px;font-size:15px}
 }
 @media (prefers-reduced-motion:reduce){:is(.phg,.phg *,.phg-hop,.phg-hop *,.phg-hop *::after,.phg *::after){animation:none!important;transition:none!important}}
+/* 25/12 tối: vào ra không giật. Thanh bên chỉ ẩn khi màn phòng đã phủ kín, danh sách phòng hiện dần lên */
+body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:visibility 0s .36s}
+:is(.phg-chonp,.phg-day){animation:phgVao .35s ease-out}
+/* mã phòng ngay dưới tên phòng: chạm để rủ bạn */
+.phg-dau p .phg-so{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-10px 0 -10px 12px;padding:0;border:0;background:none;color:var(--chu);font:inherit;text-decoration:underline;text-decoration-color:#fff6e880;text-underline-offset:5px;cursor:pointer}
+.phg-dau p .phg-so b{font-weight:600;letter-spacing:.04em;font-variant-numeric:tabular-nums}
+.phg-dau p .phg-so:hover{text-decoration-color:currentColor}
+.phg-dau p .phg-so:focus-visible{outline:2px solid #ffd2a1;outline-offset:2px;border-radius:6px}
+@media (max-width:900px){.phg-dau p{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}.phg-dau p .phg-so{margin-left:0}}

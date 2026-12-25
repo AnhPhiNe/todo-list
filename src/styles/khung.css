@@ -376,4 +376,3 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 /* Ô giờ trên máy cảm ứng (TimeInput dùng bộ chọn giờ của máy): chiếm hết chiều ngang như ô chữ trước đây */
 .vi-date.vi-clock{display:grid;width:100%}
 /* 25/12: báo bản mới nằm góc dưới bên phải, không che nút ở đầu trang */
-@media (min-width:901px){:root .toast.toast--tin{top:auto;bottom:88px;right:24px}}

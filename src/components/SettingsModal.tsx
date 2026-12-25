@@ -3,8 +3,7 @@ import { hangBat } from '../lib/hang';
 import { batHang } from '../store/focus';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
-import { CANH_LIST, isCanh } from '../lib/canh';
-import { toggleSong, useSongOn } from '../lib/tiengSong';
+import { CANH_LIST } from '../lib/canh';
 import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
 import { laApp } from '../lib/laApp';
@@ -17,6 +16,7 @@ import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
+import { NutTat } from '../ui/tatNhanh';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { MemorySection } from './MemorySection';
@@ -75,27 +75,26 @@ export function SettingsHeader({ onClose }: { onClose: () => void }) {
 export function SettingsStatus() {
   const toast = useStore((s) => s.toast);
   const undo = useStore((s) => s.undo);
+  const tat = useStore((s) => s.dismissToast);
   if (!toast) return null;
   return (
     <footer className="settings-status">
       <span role="status">{toast.message}</span>
       {toast.undoable && <button type="button" onClick={undo}>Hoàn tác</button>}
+      <NutTat tat={tat} />
     </footer>
   );
 }
 
-type Panel = 'account' | 'personal' | 'scene' | 'notifications' | 'memory' | 'data' | 'support';
+type Panel = 'account' | 'personal' | 'notifications' | 'memory';
 
 const NAV: ReadonlyArray<{ key: Panel; label: string; icon: IconName }> = [
-  { key: 'account', label: 'Tài khoản', icon: 'cloud' },
-  { key: 'personal', label: 'Cá nhân', icon: 'leaf' },
-  { key: 'scene', label: 'Cảnh & âm thanh', icon: 'sun' },
+  { key: 'account', label: 'Tài khoản và dữ liệu', icon: 'cloud' },
+  { key: 'personal', label: 'Theo ý bạn', icon: 'leaf' },
   { key: 'notifications', label: 'Thông báo', icon: 'bell' },
   { key: 'memory', label: 'Nhịp nhớ gì', icon: 'spark' },
-  { key: 'data', label: 'Dữ liệu', icon: 'inbox' },
-  { key: 'support', label: 'Hỗ trợ', icon: 'chat' },
 ];
-/** Điện thoại (23/12): tài khoản là thẻ đầu trang (gộp cả Dữ liệu), cảnh và tiếng sóng chỉnh ngay tại chỗ; Hỗ trợ đã có ở tab Tất cả. */
+/** Điện thoại (23/12): tài khoản là thẻ đầu trang (gộp cả Dữ liệu), cảnh chỉnh ngay tại chỗ; Hỗ trợ đã có ở tab Tất cả. */
 const MOBILE_NAV: typeof NAV = [
   { key: 'notifications', label: 'Thông báo', icon: 'bell' },
   { key: 'personal', label: 'Tên gọi và mục tiêu', icon: 'leaf' },
@@ -107,14 +106,10 @@ function Switch({ on, label, onChange }: { on: boolean; label: string; onChange:
   return <button type="button" role="switch" aria-checked={on} aria-label={label} className={`st-sw${on ? ' on' : ''}`} onClick={onChange}><i /></button>;
 }
 
-/** Ô Góp ý trong Hỗ trợ: mở trang Góp ý (chỉ khi nằm trong router, như ở app thật). */
-function GopYTile({ onBeforeOpen }: { onBeforeOpen: () => void }) {
+/** Góp ý ở chân cột mục: mở trang Góp ý (chỉ khi nằm trong router, như ở app thật). */
+function NutGopY({ onBeforeOpen }: { onBeforeOpen: () => void }) {
   const navigate = useNavigate();
-  return (
-    <button type="button" className="st-tile" onClick={() => { onBeforeOpen(); navigate('/gop-y'); }}>
-      <Icon name="chat" size={19} /><span>Góp ý<small>Xem lại góp ý đã gửi</small></span>
-    </button>
-  );
+  return <button type="button" className="st-phu" onClick={() => { onBeforeOpen(); navigate('/gop-y'); }}>Góp ý</button>;
 }
 
 /** Điện thoại: mỗi trang con cao vừa nội dung của nó, bảng co giãn êm khi qua lại thay vì nhảy bậc hay để trống cả mảng. */
@@ -155,7 +150,6 @@ export function SettingsContent({
   const signOut = useAuth((s) => s.signOut);
   const [panel, setPanel] = useState<Panel | null>(() => syncState === 'conflict' || syncState === 'error' || variant === 'desktop' ? 'account' : null);
   const inRouter = useInRouterContext();
-  const song = useSongOn();
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   const [signingOut, setSigningOut] = useState(false);
   const [confirm, setConfirm] = useState<'clear' | 'reset' | null>(null);
@@ -189,19 +183,11 @@ export function SettingsContent({
     if (v === canhChon) return;
     change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
   };
-  const flipSong = () => {
-    void toggleSong().then((r) => {
-      if (r === 'error') say('Không bật được tiếng sóng trên thiết bị này.');
-    });
-  };
   const summary: Record<Panel, string> = {
     account: accountName ? `${accountName} · ${SYNC_LABEL[syncState]}` : 'Chưa đăng nhập, dữ liệu ở máy này',
     personal: `Tập trung ${fmtGoalLong(goal)} mỗi ngày`,
-    scene: `${isCanh(canhChon) ? CANH_LIST.find((c) => c.key === canhChon)?.ten : 'Tự đổi theo giờ'} · Tiếng sóng ${song ? 'bật' : 'tắt'}`,
     notifications: notify.enabled ? 'Đang bật' : 'Đang tắt',
     memory: data.memories.length ? `Đang nhớ ${data.memories.length} điều` : 'Dặn một lần, Nhịp tự xếp đúng ý',
-    data: 'Sao lưu, nhập tệp, làm mới',
-    support: 'Góp ý, báo lỗi gấp',
   };
 
   const exportSnapshot = (snapshot: AppData, suffix = '') => {
@@ -258,6 +244,98 @@ export function SettingsContent({
     }
   };
 
+  const canhHo = (
+    <div className="st-canh" role="group" aria-label="Chọn cảnh">
+      <button type="button" aria-pressed={canhChon === 'auto'} onClick={() => pickCanh('auto')}>
+        <i className="nua"><img src="/ho/day-900.webp" alt="" width={160} height={90} /><img src="/ho/night-900.webp" alt="" width={160} height={90} /></i>
+        <span>Theo giờ</span>
+      </button>
+      {CANH_LIST.map((c) => (
+        <button key={c.key} type="button" aria-pressed={canhChon === c.key} onClick={() => pickCanh(c.key)}>
+          <i><img src={`/ho/${c.key}-900.webp`} alt="" width={160} height={90} /></i>
+          <span>{c.ten}</span>
+        </button>
+      ))}
+    </div>
+  );
+
+  const duLieu = (
+    <>
+      <div className="st-doi">
+      <section className="st-grp">
+      <h4>Sao lưu</h4>
+      <div className="st-tiles">
+        <button type="button" className="st-tile" onClick={exportData}><Icon name="download" size={19} /><span>Tải bản sao<small>Tệp JSON về máy</small></span></button>
+        <button type="button" className="st-tile" onClick={() => file.current?.click()}><Icon name="upload" size={19} /><span>Nhập từ tệp<small>Xem trước rồi mới thay</small></span></button>
+        <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => {
+          const selected = e.currentTarget.files?.[0];
+          e.currentTarget.value = '';
+          void inspectBackup(selected);
+        }} />
+      </div>
+      </section>
+      <section className="st-grp">
+        <h4>Làm mới</h4>
+        {confirm ? (
+          <div className="st-confirm">
+            <p role="status">{confirm === 'clear' ? 'Xóa dữ liệu để bắt đầu lại?' : 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?'}</p>
+            <div className="st-tiles">
+              <button type="button" className="st-tile" autoFocus onClick={() => setConfirm(null)}>Hủy</button>
+              <button type="button" className="st-tile st-tile--warn" onClick={() => reset(confirm)}>
+                {confirm === 'clear' ? 'Xóa dữ liệu' : 'Thay bằng dữ liệu mẫu'}
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="st-tiles">
+            <button type="button" className="st-tile" onClick={() => reset('clear')}><Icon name="trash" size={19} /><span>Xóa hết để bắt đầu lại<small>Việc, thói quen, mục tiêu, nhật ký</small></span></button>
+            <button type="button" className="st-tile" onClick={() => reset('reset')}><Icon name="undo" size={19} /><span>Dùng dữ liệu mẫu<small>Thay dữ liệu hiện tại bằng ví dụ</small></span></button>
+          </div>
+        )}
+        <p className="st-note">{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác ngay sau khi làm mới.'}</p>
+      </section>
+      </div>
+      {backup && (
+        <section className="settings-import-preview" aria-label="Xem trước bản sao lưu">
+          <h4 tabIndex={-1} ref={backupHeading}>Xem trước bản sao lưu</h4>
+          <p className="settings-import-name">{backup.name}</p>
+          <p>{user
+            ? 'Tệp này sẽ thay dữ liệu đang lưu của tài khoản. Thay đổi sẽ cập nhật trên các thiết bị khi đồng bộ.'
+            : 'Tệp này sẽ thay dữ liệu hiện tại trong máy này.'}</p>
+          <table>
+            <thead><tr><th scope="col">Dữ liệu</th><th scope="col">Hiện tại</th><th scope="col">Trong tệp</th></tr></thead>
+            <tbody>
+              {([
+                ['Việc', data.tasks.length, backup.data.tasks.length],
+                ['Chuỗi lặp', data.taskSeries?.length ?? 0, backup.data.taskSeries?.length ?? 0],
+                ['Thói quen', data.habits.length, backup.data.habits.length],
+                ['Mục tiêu', data.goals.length, backup.data.goals.length],
+                ['Trang nhật ký', data.journal.length, backup.data.journal.length],
+                ['Phiên tập trung', data.focus.length, backup.data.focus.length],
+                ['Nhãn', data.labels.length, backup.data.labels.length],
+                ['Trí nhớ', data.memories.length, backup.data.memories.length],
+              ] as const).map(([label, current, incoming]) => (
+                <tr key={label}><th scope="row">{label}</th><td>{current}</td><td>{incoming}</td></tr>
+              ))}
+            </tbody>
+          </table>
+          <div className="settings-actions">
+            <button type="button" className={btn} onClick={cancelImport}>Hủy nhập</button>
+            <button type="button" className={primary} onClick={() => restoreBackup(backup)}>Thay dữ liệu</button>
+          </div>
+        </section>
+      )}
+      <div className="st-grp">
+        <h4>Quyền riêng tư</h4>
+        <details className="st-more">
+          <summary>Dữ liệu của bạn được lưu thế nào</summary>
+          <PrivacyNote className="st-privacy" />
+        </details>
+        <DeleteAccount buttonClass={`${btn} st-danger`} onDone={onClose} />
+      </div>
+    </>
+  );
+
   const sections: Record<Panel, ReactNode> = {
     account: (
       <>
@@ -271,6 +349,13 @@ export function SettingsContent({
               {user.email && user.email !== accountName && <small>{user.email}</small>}
               <span className={`st-sync st-sync--${syncState}`}>{SYNC_LABEL[syncState]}</span>
             </div>
+            {!mobile && (
+              <button type="button" className="st-ra" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOutNow()}>
+                <Icon name="logout" size={18} />
+                {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
+            )}
+            <p className="st-luot"><Icon name="spark" size={18} /><span>Trợ lý</span><b>{trialQuotaLabel(profile)}</b></p>
           </div>
         ) : (
           <div className="st-me st-me--guest">
@@ -296,14 +381,9 @@ export function SettingsContent({
             ))}
           </ul>
         )}
-        {user && (
-          <div className="st-row">
-            <div className="st-t"><b>Trợ lý</b><small>{trialQuotaLabel(profile)}</small></div>
-          </div>
-        )}
         {plans}
         <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
-        {user && (
+        {user && mobile && (
           <div className="st-tiles st-tiles--top">
             <button type="button" className="st-tile" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOutNow()}>
               <Icon name="logout" size={19} /><span>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
@@ -324,131 +404,22 @@ export function SettingsContent({
               ...d, settings: { ...d.settings, focusGoalMinutes: minutes },
             }))
           } />
-          <p className="st-note">Vòng tiến độ ở Tập trung và Nhìn lại tính theo mục tiêu này.</p>
         </div>
         <div className="st-row">
           <div className="st-t"><b>Hiện hạng tập trung</b><small>Huy hiệu và sao ở trang Tập trung, tính từ số giờ bạn đã tập trung.</small></div>
           <Switch on={hangBat(data)} label="Hiện hạng tập trung" onChange={() => batHang(!hangBat(data))} />
         </div>
         {user && <AnhVoiMoiNguoi />}
-      </>
-    ),
-    scene: (
-      <>
-        <h4 className="st-h4">Cảnh bên hồ</h4>
-        <div className="st-scenes" role="group" aria-label="Chọn cảnh">
-          {CANH_LIST.map((c) => (
-            <button key={c.key} type="button" className="st-scene" aria-pressed={canhChon === c.key} onClick={() => pickCanh(c.key)}>
-              <img src={`/ho/${c.key}-900.webp`} alt="" loading="lazy" width={160} height={90} />
-              <span>{c.ten}</span>
-            </button>
-          ))}
-        </div>
-        <div className="st-row st-row--box">
-          <Icon name="clock" size={18} />
-          <div className="st-t"><b>Tự đổi theo giờ trong ngày</b></div>
-          <Switch on={canhChon === 'auto'} label="Tự đổi cảnh theo giờ" onChange={() => pickCanh(canhChon === 'auto' ? CANH_LIST[0].key : 'auto')} />
-        </div>
-        <div className="st-grp">
-          <h4>Âm thanh</h4>
-          <div className="st-row">
-            <div className="st-t"><b>Tiếng sóng</b><small>Tiếng nước nhỏ, phát ở mọi trang</small></div>
-            <Switch on={song} label="Tiếng sóng" onChange={flipSong} />
+        {!mobile && (
+          <div className="st-grp">
+            <h4>Cảnh bên hồ</h4>
+            {canhHo}
           </div>
-        </div>
+        )}
       </>
     ),
     notifications: <NotifySettings variant={variant} />,
     memory: <MemorySection onMo={onClose} />,
-    data: (
-      <>
-        <h4 className="st-h4">Sao lưu</h4>
-        <div className="st-tiles">
-          <button type="button" className="st-tile" onClick={exportData}><Icon name="download" size={19} /><span>Tải bản sao<small>Tệp JSON về máy</small></span></button>
-          <button type="button" className="st-tile" onClick={() => file.current?.click()}><Icon name="upload" size={19} /><span>Nhập từ tệp<small>Xem trước rồi mới thay</small></span></button>
-          <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => {
-            const selected = e.currentTarget.files?.[0];
-            e.currentTarget.value = '';
-            void inspectBackup(selected);
-          }} />
-        </div>
-        {backup && (
-          <section className="settings-import-preview" aria-label="Xem trước bản sao lưu">
-            <h4 tabIndex={-1} ref={backupHeading}>Xem trước bản sao lưu</h4>
-            <p className="settings-import-name">{backup.name}</p>
-            <p>{user
-              ? 'Tệp này sẽ thay dữ liệu đang lưu của tài khoản. Thay đổi sẽ cập nhật trên các thiết bị khi đồng bộ.'
-              : 'Tệp này sẽ thay dữ liệu hiện tại trong máy này.'}</p>
-            <table>
-              <thead><tr><th scope="col">Dữ liệu</th><th scope="col">Hiện tại</th><th scope="col">Trong tệp</th></tr></thead>
-              <tbody>
-                {([
-                  ['Việc', data.tasks.length, backup.data.tasks.length],
-                  ['Chuỗi lặp', data.taskSeries?.length ?? 0, backup.data.taskSeries?.length ?? 0],
-                  ['Thói quen', data.habits.length, backup.data.habits.length],
-                  ['Mục tiêu', data.goals.length, backup.data.goals.length],
-                  ['Trang nhật ký', data.journal.length, backup.data.journal.length],
-                  ['Phiên tập trung', data.focus.length, backup.data.focus.length],
-                  ['Nhãn', data.labels.length, backup.data.labels.length],
-                  ['Trí nhớ', data.memories.length, backup.data.memories.length],
-                ] as const).map(([label, current, incoming]) => (
-                  <tr key={label}><th scope="row">{label}</th><td>{current}</td><td>{incoming}</td></tr>
-                ))}
-              </tbody>
-            </table>
-            <div className="settings-actions">
-              <button type="button" className={btn} onClick={cancelImport}>Hủy nhập</button>
-              <button type="button" className={primary} onClick={() => restoreBackup(backup)}>Thay dữ liệu</button>
-            </div>
-          </section>
-        )}
-        <div className="st-grp">
-          <h4>Làm mới</h4>
-          {confirm ? (
-            <div className="st-confirm">
-              <p role="status">{confirm === 'clear' ? 'Xóa dữ liệu để bắt đầu lại?' : 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?'}</p>
-              <div className="st-tiles">
-                <button type="button" className="st-tile" autoFocus onClick={() => setConfirm(null)}>Hủy</button>
-                <button type="button" className="st-tile st-tile--warn" onClick={() => reset(confirm)}>
-                  {confirm === 'clear' ? 'Xóa dữ liệu' : 'Thay bằng dữ liệu mẫu'}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <div className="st-tiles">
-              <button type="button" className="st-tile" onClick={() => reset('clear')}><Icon name="trash" size={19} /><span>Xóa hết để bắt đầu lại<small>Việc, thói quen, mục tiêu, nhật ký</small></span></button>
-              <button type="button" className="st-tile" onClick={() => reset('reset')}><Icon name="undo" size={19} /><span>Dùng dữ liệu mẫu<small>Thay dữ liệu hiện tại bằng ví dụ</small></span></button>
-            </div>
-          )}
-          <p className="st-note">{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác ngay sau khi làm mới.'}</p>
-        </div>
-        <div className="st-grp">
-          <h4>Quyền riêng tư</h4>
-          <details className="st-more">
-            <summary>Dữ liệu của bạn được lưu thế nào</summary>
-            <PrivacyNote className="st-privacy" />
-          </details>
-          <DeleteAccount buttonClass={`${btn} st-danger`} onDone={onClose} />
-        </div>
-      </>
-    ),
-    support: (
-      <>
-        <div className="st-tiles">
-          {inRouter && <GopYTile onBeforeOpen={onClose} />}
-          <button type="button" className="st-tile" onClick={() => { onClose(); openUrgentBug(); }}>
-            <Icon name="flag" size={19} /><span>Báo lỗi gấp<small>Nhịp xem trong ngày</small></span>
-          </button>
-          {CONTACT_THREADS_URL && (
-            <a className="st-tile" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">
-              <Icon name="link" size={19} /><span>Nhắn qua Threads<small>Trò chuyện trực tiếp</small></span>
-            </a>
-          )}
-        </div>
-        {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
-        <ChanTrang />
-      </>
-    ),
   };
 
   const current = NAV.find((n) => n.key === panel);
@@ -456,12 +427,12 @@ export function SettingsContent({
   useCaoTrang(than, panel);
 
   if (mobile) {
-    const mCurrent = current?.key === 'account' ? { ...current, label: 'Tài khoản & dữ liệu' } : (MOBILE_NAV.find((n) => n.key === panel) ?? current);
+    const mCurrent = MOBILE_NAV.find((n) => n.key === panel) ?? current;
     const body = (k: Panel) =>
       k === 'account' ? (
         <>
           {sections.account}
-          <div className="st-merge" aria-label="Dữ liệu" role="group">{sections.data}</div>
+          <div className="st-merge" aria-label="Dữ liệu" role="group">{duLieu}</div>
           {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
         <ChanTrang />
         </>
@@ -500,23 +471,7 @@ export function SettingsContent({
               {!user && <button type="button" className="u-btn u-btn--primary st-vao" onClick={() => { onClose(); openAuth(); }}>Đăng nhập Google</button>}
 
               <h4 className="st-h4">Cảnh bên hồ</h4>
-              <div className="st-canh" role="group" aria-label="Chọn cảnh">
-                <button type="button" aria-pressed={canhChon === 'auto'} onClick={() => pickCanh('auto')}>
-                  <i className="nua"><img src="/ho/day-900.webp" alt="" width={160} height={90} /><img src="/ho/night-900.webp" alt="" width={160} height={90} /></i>
-                  <span>Theo giờ</span>
-                </button>
-                {CANH_LIST.map((c) => (
-                  <button key={c.key} type="button" aria-pressed={canhChon === c.key} onClick={() => pickCanh(c.key)}>
-                    <i><img src={`/ho/${c.key}-900.webp`} alt="" width={160} height={90} /></i>
-                    <span>{c.ten}</span>
-                  </button>
-                ))}
-              </div>
-              <div className="st-the st-song">
-                <Icon name="sound" size={20} />
-                <span className="st-t"><b>Tiếng sóng</b></span>
-                <Switch on={song} label="Tiếng sóng" onChange={flipSong} />
-              </div>
+              {canhHo}
 
               <h4 className="st-h4">Theo ý bạn</h4>
               <nav className="st-list" aria-label="Mục cài đặt">
@@ -545,6 +500,12 @@ export function SettingsContent({
             <span>{n.label}</span>
           </button>
         ))}
+        <div className="st-chan">
+          {inRouter && <NutGopY onBeforeOpen={onClose} />}
+          <button type="button" className="st-phu" onClick={() => { onClose(); openUrgentBug(); }}>Báo lỗi gấp</button>
+          {CONTACT_THREADS_URL && <a className="st-phu" href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">Nhắn qua Threads</a>}
+          <ChanTrang />
+        </div>
       </nav>
       <div className="st-pane">
         <button type="button" className="st-icon st-close" aria-label="Đóng" onClick={onClose}>
@@ -554,6 +515,8 @@ export function SettingsContent({
           <section className="st-sec" aria-label={current.label}>
             <h3>{current.label}</h3>
             {sections[current.key]}
+            {current.key === 'account' && duLieu}
+            {current.key === 'account' && laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
           </section>
         )}
         <SettingsStatus />
@@ -566,7 +529,7 @@ export function SettingsContent({
 function ChanTrang() {
   return (
     <p className="st-note st-legal">
-      <span className="st-tg">Nhịp do <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">A Fee</a> làm</span> · <a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a>
+      <span className="st-tg">Nhịp do <a href={CONTACT_THREADS_URL} target="_blank" rel="noopener noreferrer">A Fee</a> làm</span> <a href="/dieu-khoan">Điều khoản</a> · <a href="/chinh-sach-rieng-tu">Riêng tư</a>
     </p>
   );
 }

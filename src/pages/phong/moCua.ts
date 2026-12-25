@@ -94,6 +94,14 @@ export function quaToi(sang: () => void): void {
   batDau(el, a.finished.catch(() => undefined), sang);
 }
 
+/** Ra hẳn khỏi phòng: tối xuống, đổi trang ở phía sau, trang mới xếp xong mới sáng lên. */
+export function raNgoai(sang: () => void): void {
+  quaToi(() => {
+    sang();
+    window.setTimeout(vaoXong, 280);
+  });
+}
+
 /** Trang mới đã sẵn sàng: hình phủ tan đi. */
 export function vaoXong(): void {
   const l = lop;

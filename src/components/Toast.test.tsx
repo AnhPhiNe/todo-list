@@ -1,4 +1,4 @@
-import { act, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { Toast } from './Toast';
 import { useDialogFocus } from './useDialogFocus';
@@ -34,5 +34,23 @@ describe('Toast không đè lên bảng đang mở', () => {
     expect(screen.getByRole('status')).toHaveClass('toast--over'); // dời lên đầu màn hình, không che bảng
     act(() => screen.getByText('đóng và báo').click());
     expect(screen.getByText('Đã xếp xong')).toBeInTheDocument();
+  });
+
+  it('dấu ✕ hoặc vuốt ngang là tắt ngay, vuốt ngắn thì ở lại', () => {
+    render(<Toast />);
+    act(() => useStore.getState().say('Đã lưu'));
+    act(() => screen.getByRole('button', { name: 'Tắt thông báo' }).click());
+    expect(useStore.getState().toast).toBeNull();
+    act(() => useStore.getState().say('Đã lưu'));
+    const vuot = (xa: number) => {
+      const o = screen.getByRole('status');
+      fireEvent.pointerDown(o, { clientX: 200, button: 0 });
+      fireEvent.pointerMove(o, { clientX: 200 + xa });
+      fireEvent.pointerUp(o, { clientX: 200 + xa });
+    };
+    vuot(20);
+    expect(useStore.getState().toast).not.toBeNull();
+    vuot(120);
+    expect(useStore.getState().toast).toBeNull();
   });
 });

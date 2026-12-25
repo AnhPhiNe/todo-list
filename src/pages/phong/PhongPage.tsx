@@ -10,11 +10,11 @@ import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
 import { LOI_MANG, OTen, useGui, useTenToi } from './bieuMau';
 import { CanhPhong } from './CanhPhong';
-import { ChonPhong } from './ChonPhong';
+import { ChonPhong, Nen } from './ChonPhong';
 import { Hop, type San } from './Hop';
 import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
-import { tanRa } from '../../ui/truot';
+import { raNgoai } from './moCua';
 import '../focus/focus.css';
 import './phong.css';
 
@@ -32,7 +32,7 @@ export function PhongPage() {
   const { tai, phong } = usePhong();
   const vao = useAuth((s) => !!s.user) || usePhong((s) => s.gia);
   const openAuth = useAuth((s) => s.openAuthModal);
-  const ve = () => tanRa(document.querySelector('.phg'), () => navigate(TAP_TRUNG));
+  const ve = () => raNgoai(() => navigate(TAP_TRUNG));
   const [lai, setLai] = useState(false);
 
   useEffect(() => {
@@ -90,7 +90,7 @@ export function PhongPage() {
 
   return createPortal(
     <main className="phg">
-      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : <CanhPhong canh={canh} members={[]} now={0} />}
+      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <CanhPhong canh={canh} members={[]} now={0} />}
       {hop}
     </main>,
     document.body,

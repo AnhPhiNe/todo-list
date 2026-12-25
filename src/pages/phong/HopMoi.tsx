@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Icon } from '../../components/Icon';
 import { copyText } from '../../lib/clipboard';
-import { PHONG_TOI_DA, chuPin, linkPhong, type Phong } from '../../lib/phong';
+import { MA_MO, PHONG_TOI_DA, chuPin, linkPhong, type Phong } from '../../lib/phong';
 import { duongQr, maQr, QR_CO } from '../../lib/qr';
 import { chuongPhong, datChuongPhong, doiLink } from '../../store/phong';
 import { useStore } from '../../store/store';
@@ -13,9 +13,9 @@ import { NutHoi, type CauHoi } from './hoiLai';
 const HONG_MANG = 'Chưa gửi được. Bạn kiểm tra mạng rồi thử lại nhé.';
 
 /** Mời bạn: mã sáu số, link, mã QR. */
-export function HopMoi({ phong, onDong, onHoi }: { phong: Phong; onDong: () => void; onHoi: (c: CauHoi) => void }) {
+export function HopMoi({ phong, mo = false, onDong, onHoi }: { phong: Phong; /** phòng có người lạ: ai có mã cũng vào được, không có chuông và đổi mã */ mo?: boolean; onDong: () => void; onHoi: (c: CauHoi) => void }) {
   const say = useStore((s) => s.say);
-  const link = linkPhong(phong.code);
+  const link = linkPhong(mo ? `${MA_MO}?p=${phong.id}` : phong.code);
   const [chep, setChep] = useState<'ma' | 'link' | null>(null);
   const qr = useMemo(() => maQr(link), [link]);
   const loi = `Vào phòng “${phong.name}” học cùng mình nhé${phong.pin ? `. Mã phòng: ${chuPin(phong.pin)}` : ''}`;
@@ -55,8 +55,8 @@ export function HopMoi({ phong, onDong, onHoi }: { phong: Phong; onDong: () => v
           <p>Hoặc quét mã này để vào.</p>
         </div>
       )}
-      <ChuongCua />
-      {phong.owner && (
+      {!mo && <ChuongCua />}
+      {phong.owner && !mo && (
         <div className="nut">
           <NutHoi
             onHoi={onHoi}

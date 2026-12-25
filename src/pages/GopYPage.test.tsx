@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { GopYPage } from './GopYPage';
-import { UPDATES, hasUnseenUpdate, takeUpdateNotice } from '../lib/updates';
+import { UPDATES, hasUnseenUpdate, coTinMoi, markUpdatesSeen } from '../lib/updates';
 import { isFresh, type MyFeedback } from '../lib/feedbackInbox';
 import { useAuth } from '../store/auth';
 import { useStore } from '../store/store';
@@ -60,12 +60,13 @@ describe('Trang Góp ý', () => {
 });
 
 describe('Thông báo bản mới và góp ý vừa đổi', () => {
-  it('người mới không bị báo; người cũ được báo đúng một lần', () => {
-    expect(takeUpdateNotice(true)).toBeNull();
-    expect(hasUnseenUpdate()).toBe(false);
+  it('nút Có gì mới ở Hôm nay: người chưa qua màn chào không thấy; người cũ thấy tới khi xem', () => {
     localStorage.clear();
-    expect(takeUpdateNotice(false)?.id).toBe(UPDATES[0].id);
-    expect(takeUpdateNotice(false)).toBeNull();
+    expect(coTinMoi()).toBe(false);
+    localStorage.setItem('nhip-welcomed', '1');
+    expect(coTinMoi()).toBe(true);
+    markUpdatesSeen();
+    expect(coTinMoi()).toBe(false);
   });
 
   it('góp ý chỉ là "mới" khi đổi sau lần gửi và sau lần xem trước', () => {

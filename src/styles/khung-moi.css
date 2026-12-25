@@ -96,8 +96,6 @@
 .toast.show{opacity:1;transform:none;pointer-events:auto}
 /* có hộp thoại đang mở: lên góc phải trên, không che nội dung hộp thoại */
 .toast.toast--over{bottom:auto;top:20px}
-/* tin bản mới tự hiện lúc vào app: nằm phía trên, khỏi che ô nhắn và các nút ở dưới */
-html .toast.toast--tin{bottom:auto;top:76px}
 .toast button{flex:none;min-height:44px;padding:0 12px;border-radius:8px;background:none;color:var(--acc);font:650 15px var(--sans);white-space:nowrap}
 .toast button:hover{background:#ffffff14}
 @media (prefers-reduced-motion:reduce){.toast{transition:none;transform:none}}
@@ -215,3 +213,10 @@ html .toast.toast--tin{bottom:auto;top:76px}
 @media (min-width:901px) and (max-height:600px){.rail{--hang:31px}.rail .rail-create{margin-bottom:2px}.rail .rail-create .rail-add{min-height:36px}}
 /* có thêm hàng Cài app trên laptop màn thấp: các hàng khít lại để mục cuối không bị cụt */
 @media (min-width:901px) and (max-height:700px){.rail:has(.rail-cai){--hang:32px}.rail:has(.rail-cai) .rail-ten{height:21px}.rail .rail-cai{margin-top:2px}}
+
+/* tắt nhanh: dấu ✕ cuối thông báo, hoặc vuốt ngang */
+.toast,.m-toast{touch-action:none}
+:root :is(.toast,.m-toast,.settings-status) .toast-tat{flex:none;display:grid;place-items:center;width:44px;min-width:44px;min-height:44px;padding:0;color:#ffffffb8}
+:root .toast .toast-tat{margin:0 -4px 0 -10px}
+:root :is(.toast,.m-toast,.settings-status) .toast-tat:hover{color:#fff}
+:root body.nhip-phong :is(.toast,.m-toast) .toast-tat{color:#6b4a30}

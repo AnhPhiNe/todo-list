@@ -24,6 +24,7 @@ import { fmtClock, fmtDurationShort, parseClockLoose, today } from '../lib/time'
 import { useAuth } from '../store/auth';
 import { extendRepeatingTasks } from '../store/repeat';
 import { useStore } from '../store/store';
+import { Icon } from './Icon';
 import { DIGEST_TIMES, NOTIFY_LEADS, type NotifySettings as NotifyValue } from '../store/types';
 import { dismissInstall } from '../lib/install';
 import { InstallGuide, InstallGuideSheet } from './InstallPrompt';
@@ -243,6 +244,22 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
         <button type="button" className={btn} onClick={() => void allow()}>
           Cho phép
         </button>
+      )}
+
+      {!notify.enabled && (
+        <ul className="st-duoc" aria-label="Bật lên thì Nhịp nhắc bạn">
+          {([
+            ['clock', 'Trước giờ mỗi việc', 'Bạn chọn báo trước bao lâu.'],
+            ['sun', 'Bản tin sáng', 'Hôm nay có việc gì, gói trong một thông báo.'],
+            ['leaf', 'Thói quen có giờ nhắc', 'Đúng giờ bạn đã đặt.'],
+            ['timer', 'Hết phiên tập trung', 'Để bạn biết lúc nào nên nghỉ.'],
+          ] as const).map(([icon, ten, chu]) => (
+            <li key={ten}>
+              <Icon name={icon} size={20} />
+              <span className="st-t"><b>{ten}</b><small>{chu}</small></span>
+            </li>
+          ))}
+        </ul>
       )}
 
       {active && (

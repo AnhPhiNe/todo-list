@@ -187,7 +187,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
 }
 
 /** Căn phòng mờ phía sau, chỉ là tranh tĩnh để máy dành sức vẽ các ô cửa. */
-function Nen({ canh }: { canh: Canh }) {
+export function Nen({ canh }: { canh: Canh }) {
   const b = BUOI[canh];
   return <div className="phg-nen" style={{ backgroundImage: `linear-gradient(#160b08c4 0 0),url(/phong/ban-${b}.webp),url(/phong/rong-${b}.webp)` }} aria-hidden="true" />;
 }
