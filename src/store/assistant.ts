@@ -36,6 +36,12 @@ export interface Msg {
   text: string;
   steps: Step[];
   streaming?: boolean;
+  /** đề xuất đang soạn, chỉ để xem trong lúc chờ (không duyệt được, không giữ lại sau lượt) */
+  draft?: AgentOp[];
+  /** thẻ duyệt thay cho bản nháp đang hiện: đổi tại chỗ, không trượt vào lại */
+  tuNhap?: boolean;
+  /** độ dài chữ lúc gọi công cụ gần nhất: dài hơn nghĩa là đang viết câu trả lời */
+  textAt?: number;
   error?: string;
   proposal?: Proposal;
   meta?: { tokens: number; ms: number };
@@ -151,7 +157,7 @@ export function loadChat(now = Date.now()): void {
   try {
     const raw = JSON.parse(localStorage.getItem(workspaceKey(CHAT_KEY)) ?? 'null') as { msgs?: unknown; draft?: unknown; savedAt?: unknown } | null;
     if (!raw || typeof raw.savedAt !== 'number' || now - raw.savedAt > KEEP_MS) return;
-    const msgs = (Array.isArray(raw.msgs) ? raw.msgs.filter(isMsg) : []).map((m): Msg =>
+    const msgs = (Array.isArray(raw.msgs) ? raw.msgs.filter(isMsg) : []).map(({ draft: _bo, tuNhap: _cu, ...m }): Msg =>
       m.streaming ? { ...m, streaming: false, ...(m.text || m.proposal || m.error ? {} : { error: INTERRUPTED }) } : m);
     seq = Math.max(seq, ...msgs.map((m) => m.id));
     paused = true;

@@ -113,8 +113,11 @@ export async function sendToAgent(raw: string): Promise<void> {
             if (i >= 0) steps[i] = { ...steps[i], done: true, ok: ev.ok, error: ev.error };
             else steps.push({ tool: ev.tool, done: true, ok: ev.ok, error: ev.error ?? ev.notes?.join('; ') });
           }
-          return { ...m, steps };
+          return { ...m, steps, ...(ev.phase === 'start' ? { textAt: m.text.length } : {}) };
         });
+      } else if (ev.type === 'draft') {
+        const ops = dropSettledClashes(baseline, ev.ops);
+        patch(id, (m) => ({ ...m, draft: ops }));
       } else if (ev.type === 'proposal') {
         draft = ev;
       } else if (ev.type === 'final') {
@@ -124,6 +127,8 @@ export async function sendToAgent(raw: string): Promise<void> {
           const meanwhile = appliedMeanwhile(ops, id, sentAt);
           patch(id, (m) => ({
             ...m,
+            draft: undefined,
+            tuNhap: Boolean(m.draft?.length),
             proposal: {
               threadId: ev.thread_id, ops, version: snapshot.version, state: 'pending',
               proposalMs: Math.max(0, Date.now() - sentAt),
@@ -139,7 +144,7 @@ export async function sendToAgent(raw: string): Promise<void> {
         if (ids.length) closeWithdrawn(id, ids);
         else if (ev.withdraw_pending) closeOlderProposals(id, null, WITHDRAWN);
         patch(id, (m) => ({
-          ...m, text: ev.text || m.text, streaming: false, meta: { tokens: ev.tokens, ms: ev.ms },
+          ...m, text: ev.text || m.text, streaming: false, draft: undefined, meta: { tokens: ev.tokens, ms: ev.ms },
         }));
       } else if (ev.type === 'error') {
         if (!shouldKeepAgentRequest(ev.code)) request.finish();
@@ -148,7 +153,7 @@ export async function sendToAgent(raw: string): Promise<void> {
         if (ev.code === 'auth_required') useAuth.getState().openAuthModal();
         // chỉ nói "chưa bị trừ lượt" khi máy chủ gửi lại số lượt và số đó không giảm
         const refunded = Boolean(ev.quota) && remainingCredits(useAuth.getState().profile) >= leftBefore;
-        patch(id, (m) => ({ ...m, error: ev.message, streaming: false, ...(refunded ? { refunded } : {}) }));
+        patch(id, (m) => ({ ...m, error: ev.message, streaming: false, draft: undefined, ...(refunded ? { refunded } : {}) }));
       }
     }
   } catch (e) {
@@ -161,6 +166,7 @@ export async function sendToAgent(raw: string): Promise<void> {
       const answer = a.msgs.find((m) => m.id === id);
       // chưa kịp trả lời gì thì trả câu về ô nhập để sửa rồi gửi lại
       if (controller === abort && answer && !answer.text && !answer.proposal) {
+        if (answer.draft?.length) useStore.getState().say('Đã dừng. Chưa lưu gì vào lịch.');
         useAssistant.setState({ msgs: a.msgs.filter((m) => m.id !== id && m.id !== askedId), draft: a.draft || message });
       }
     }
@@ -168,7 +174,7 @@ export async function sendToAgent(raw: string): Promise<void> {
   } finally {
     tokens.flush();
     if (abort === controller) {
-      patch(id, (m) => ({ ...m, streaming: false }));
+      patch(id, (m) => ({ ...m, streaming: false, draft: undefined }));
       setBusy(false);
       abort = null;
     }

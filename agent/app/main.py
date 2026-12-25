@@ -45,10 +45,11 @@ from .budget import (
 )
 from .config import get_settings
 from .graph import build_graph
+from .guard import guard_ops
 from .history import asks_back, final_text, history_messages, text_of
 from .llm import RuleModel, make_model
 from .prompts import PROMPT_VERSION
-from .schemas import ChatRequest, ResumeRequest
+from .schemas import ChatRequest, Op, ResumeRequest, Snapshot
 from .supabase_auth import (
     AuthUnavailable,
     QuotaInfo,
@@ -358,8 +359,11 @@ async def _settle_unfinished(ticket: TurnTicket, meter: TurnMeter, *, server_fau
 class _TurnStream:
     """Đổi các bước của đồ thị thành sự kiện SSE, đồng thời ghi số liệu của lượt cho nhật ký."""
 
-    def __init__(self, started: float) -> None:
+    def __init__(self, started: float, snapshot: dict[str, Any] | None = None) -> None:
         self.started = started
+        self.snapshot = snapshot
+        self.draft: list[dict] = []
+        self.draft_ms: int | None = None
         self.first_token_ms: int | None = None
         self.proposal_ms: int | None = None
         self.proposal: list[dict] | None = None
@@ -385,6 +389,7 @@ class _TurnStream:
                 yield from self._tool_starts(update.get("messages", []))
             elif node == "tools" and update:
                 yield from self._tool_ends(update.get("messages", []))
+                yield from self._draft(update.get("ops"))
             elif node == "guard" and update and update.get("guard_notes"):
                 yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
 
@@ -393,6 +398,24 @@ class _TurnStream:
             if self.first_token_ms is None:
                 self.first_token_ms = self.elapsed_ms()
             yield _sse("token", {"text": text})
+
+    def _draft(self, ops: list[dict] | None) -> Iterator[dict[str, str]]:
+        """Bản nháp tới lúc này, chỉ để người dùng xem trong lúc chờ. Lọc bằng đúng bước kiểm cuối nên không khoe mục sẽ bị bỏ;
+        thẻ duyệt vẫn chỉ gửi ở cuối lượt. Lỗi ở đây không được làm hỏng lượt."""
+        if ops is None or self.snapshot is None:
+            return
+        try:
+            kept, _ = guard_ops(Snapshot.model_validate(self.snapshot), [Op.model_validate(o) for o in ops])
+        except Exception as e:  # noqa: BLE001
+            log.warning("draft_preview_failed error_type=%s", type(e).__name__)
+            return
+        draft = [o.model_dump() for o in kept]
+        if draft == self.draft:
+            return
+        self.draft = draft
+        if self.draft_ms is None:
+            self.draft_ms = self.elapsed_ms()
+        yield _sse("draft", {"ops": draft})
 
     def _tool_starts(self, messages: list[Any]) -> Iterator[dict[str, str]]:
         for m in messages:
@@ -437,6 +460,7 @@ def _turn_record(
         "latency_ms": ms,
         "first_token_ms": stream.first_token_ms,
         "proposal_ready_ms": stream.proposal_ms,
+        "draft_ready_ms": stream.draft_ms,
         "quota_ms": round(quota_ms + 1000 * meter.quota_seconds),
         "model_ms": round(1000 * meter.model_seconds),
         "tools_ms": round(values.get("tools_ms", 0)),
@@ -519,7 +543,7 @@ async def _run(
     current_meter.set(meter)
     run_id = uuid.uuid4()
     config = trace_config(settings, thread_id, "nhip-turn", run_id)
-    stream = _TurnStream(request_start or time.perf_counter())
+    stream = _TurnStream(request_start or time.perf_counter(), payload.get("snapshot") if isinstance(payload, dict) else None)
     completed = settled = False
     settling: asyncio.Task[QuotaInfo | None] | None = None
     record: dict[str, Any] | None = None

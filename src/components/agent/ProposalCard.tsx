@@ -39,8 +39,8 @@ import {
   rowText,
   sharedOf,
   startOf,
-  type Change,
 } from './proposalParts';
+import { Changes } from './Changes';
 import { TimeEdit } from './TimeEdit';
 import { TenViec } from '../../ui/TenViec';
 
@@ -176,28 +176,6 @@ function ClashCard({ m, p, o }: { m: Msg; p: Proposal; o: AgentOp }) {
       </div>
       {editing && <TimeEdit msgId={m.id} o={o} saveLabel={move(0).split(' ')[0]!} onDone={typed} />}
     </div>
-  );
-}
-
-/** Các thay đổi, mỗi dòng một thứ: cũ → mới. */
-function Changes({ list }: { list: readonly Change[] }) {
-  return (
-    <span className={'tro-doi' + (list.some((c) => c.label) ? ' co-ten' : '')}>
-      {list.map((c, i) => (
-        <span key={i}>
-          {c.label && <em>{c.label}</em>}
-          <span>
-            {c.old && (
-              <>
-                <s>{c.old}</s>
-                <i aria-label="thành">→</i>
-              </>
-            )}
-            <strong>{c.now}</strong>
-          </span>
-        </span>
-      ))}
-    </span>
   );
 }
 

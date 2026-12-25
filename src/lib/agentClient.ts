@@ -87,6 +87,8 @@ type AgentEvent =
   | ({ type: 'quota' } & AgentQuota)
   | { type: 'token'; text: string }
   | { type: 'step'; tool: string; phase: 'start' | 'end'; ok?: boolean; error?: string | null; notes?: string[]; args?: Record<string, unknown> }
+  /** bản nháp tới lúc này, chỉ để xem trong lúc chờ; thẻ duyệt vẫn lấy từ 'proposal' */
+  | { type: 'draft'; ops: AgentOp[] }
   | { type: 'proposal'; thread_id: string; ops: AgentOp[] }
   | {
       type: 'final'; text: string; thread_id: string; tokens: number; ms: number; pending: boolean;

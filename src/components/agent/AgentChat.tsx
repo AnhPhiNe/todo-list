@@ -16,6 +16,7 @@ import { useStore } from '../../store/store';
 import { anMung } from '../../ui/anMung';
 import { EnableAssistant, SignInAssistant } from './AssistantIntro';
 import { errorText, retryAgent } from './agentErrors';
+import { BanNhap, DangNghi, dangViet } from './BanNhap';
 import { parseChoices } from './choices';
 import { MeoNhan } from './MeoNhan';
 import { DoanThuyen, LoiChao } from './MoDau';
@@ -23,7 +24,6 @@ import { OverLimitNote, isOverLimit } from './OverLimitNote';
 import { DecideButtons, ProposalCard, isOpen } from './ProposalCard';
 import { dayLabel, soloClash } from './proposalParts';
 import { RichText } from './RichText';
-import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 import './tro-ly.css';
 
 /** page: trang Trợ lý trên máy tính; panel: khung bên phải; mobile: trang trên điện thoại; sheet: bảng trượt trên điện thoại. */
@@ -39,44 +39,38 @@ const UNDO_NEW_MS = 8000;
 /** Cách đáy bao nhiêu px thì vẫn coi là đang ở cuối cuộc trò chuyện. */
 const NEAR_BOTTOM = 80;
 
-/** Trợ lý đang làm gì, nói bằng chữ thường. */
-function thinkingLabel(m: Msg): string {
-  const running = m.steps.find((s) => !s.done);
-  if (running) return runningLabel(running.tool);
-  if (m.text) return 'Đang trả lời…';
-  return m.steps.length ? UNKNOWN_RUNNING : 'Đang xem lịch của bạn…';
-}
-
 /**
  * Theo cuộc trò chuyện: có chữ mới thì xuống cuối nếu người dùng đang ở gần cuối; có thẻ đề xuất thì dừng ở đầu thẻ
- * để đọc từ trên xuống. Tích, sửa giờ trên thẻ không làm danh sách nhảy.
+ * để đọc từ trên xuống. Có bản nháp thì dừng ở đầu câu trả lời để vừa thấy trạng thái vừa thấy việc hiện dần. Tích, sửa giờ trên thẻ không làm danh sách nhảy.
  */
 function useFollow(listRef: RefObject<HTMLElement | null>, msgs: readonly Msg[]) {
   const last = msgs.at(-1);
   const stick = useRef(true);
-  const seen = useRef({ count: 0, card: 0, first: true });
+  const seen = useRef({ count: 0, card: 0, nhap: 0, first: true });
   const cancel = useRef<(() => void) | null>(null);
   const card = last?.proposal ? last.id : 0;
+  const nhap = last?.draft?.length ?? 0;
   useEffect(() => {
     const was = seen.current;
     const grew = msgs.length > was.count;
     const newCard = card !== 0 && card !== was.card && last?.proposal?.state === 'pending';
-    seen.current = { count: msgs.length, card, first: false };
+    seen.current = { count: msgs.length, card, nhap, first: false };
     if (grew) stick.current = true;
+    const theoNhap = stick.current && (nhap > 0 || (newCard && Boolean(last?.tuNhap)));
     if (newCard) stick.current = false;
-    if (!newCard && !stick.current) return;
+    if (!theoNhap && (newCard ? last?.tuNhap : !stick.current)) return; // thẻ thay bản nháp tại chỗ: người dùng đang đọc đâu thì yên đó
     cancel.current?.();
     cancel.current = nextFrame(() => {
       cancel.current = null;
       const el = listRef.current;
       if (!el) return;
-      const target = newCard ? el.querySelector<HTMLElement>(`[data-msg="${card}"]`) : null;
+      const target = el.querySelector<HTMLElement>(theoNhap ? `[data-dau="${last?.id}"]` : newCard ? `[data-msg="${card}"]` : '[data-khong]');
       const top = target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : el.scrollHeight;
-      el.scrollTo?.({ top, behavior: was.first || last?.streaming ? 'auto' : 'smooth' });
+      el.scrollTo?.({ top, behavior: was.first || (last?.streaming && nhap === was.nhap) ? 'auto' : 'smooth' });
     });
     // chỉ theo nội dung câu cuối, không theo mọi thay đổi của thẻ
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [msgs.length, last?.text, last?.steps, last?.streaming, last?.error, card, listRef]);
+  }, [msgs.length, last?.text, last?.steps, last?.streaming, last?.error, last?.draft, card, listRef]);
   useEffect(() => () => cancel.current?.(), []);
   return useCallback(() => {
     const el = listRef.current;
@@ -416,16 +410,17 @@ const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg
     <>
       {m.note && <p className="tro-mark">{m.note}</p>}
       {text && (
-        <div className="tro-say">
+        <div className="tro-say" data-dau={m.id}>
           <RichText text={text} />
         </div>
       )}
-      {m.streaming && (
-        <div className="tro-say tro-think" role="status">
-          <Duck state="think" size={52} />
-          <span>{thinkingLabel(m)}</span>
+      {/* có bản nháp thì chữ trả lời thế chỗ dòng trạng thái, để danh sách bên dưới không nhảy hai lần */}
+      {m.streaming && !(m.draft?.length && dangViet(m)) && (
+        <div className="tro-cho" data-dau={text ? undefined : m.id}>
+          <DangNghi m={m} />
         </div>
       )}
+      {m.streaming && Boolean(m.draft?.length) && <BanNhap ops={m.draft!} />}
       {m.error && (
         <div className="tro-card small" role="alert">
           <p>{errorText(m.error, m.refunded)}</p>
@@ -439,7 +434,7 @@ const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg
         </div>
       )}
       {m.proposal && (
-        <div data-msg={m.id} className="tro-slot">
+        <div data-msg={m.id} className={'tro-slot' + (m.tuNhap ? ' tu-nhap' : '')}>
           <ProposalCard m={m} inline={inline} />
         </div>
       )}

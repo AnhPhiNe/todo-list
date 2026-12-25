@@ -320,6 +320,32 @@ def test_fit_messages_cat_lich_su_va_tool_cu_giu_luot_hien_tai():
     assert json.loads(trimmed_tools[-1].content) == {"habits": ["h1"]}
 
 
+def test_ban_nhap_den_truoc_the_duyet_va_khop_voi_the(snap, monkeypatch):
+    recorded = []
+    monkeypatch.setattr(main, "record_event", lambda _, event: recorded.append(event))
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
+    body = {"message": "Xếp việc sửa lỗi", "snapshot": snap.model_dump(by_alias=True)}
+    events = sse_events(TestClient(main.app).post("/agent/chat", json=body).text)
+    names = [name for name, _ in events]
+    assert names.count("draft") == 1  # bước chỉ đọc lịch không gửi bản nháp rỗng
+    assert names.index("draft") < names.index("proposal")
+    draft, proposal = (next(data for name, data in events if name == want) for want in ("draft", "proposal"))
+    assert draft["ops"] == proposal["ops"]
+    assert "thread_id" not in draft  # không duyệt được từ bản nháp
+    assert 0 <= recorded[0]["draft_ready_ms"] <= recorded[0]["proposal_ready_ms"]
+
+
+def test_ban_nhap_hong_khong_lam_hong_luot(snap, monkeypatch):
+    def broken(*_):
+        raise ValueError("hỏng")
+
+    monkeypatch.setattr(main, "guard_ops", broken)
+    main.app.state.graph = main.build_agent_graph(ScriptedModel(xep_t1_script()))
+    body = {"message": "Xếp việc sửa lỗi", "snapshot": snap.model_dump(by_alias=True)}
+    names = [name for name, _ in sse_events(TestClient(main.app).post("/agent/chat", json=body).text)]
+    assert "draft" not in names and names[-2:] == ["proposal", "final"]
+
+
 def test_chat_records_stage_times_and_client_approval(snap, monkeypatch):
     recorded = []
     monkeypatch.setattr(main, "record_event", lambda _, event: recorded.append(event))

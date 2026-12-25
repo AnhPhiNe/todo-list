@@ -40,12 +40,35 @@
 .tro-think{display:flex;align-items:center;gap:10px;padding:4px 18px 4px 10px;font-weight:500}
 .tro .tro-think>*+*{margin:0}
 .tro-think .ndk{flex:none}
+.tro-cho{align-self:flex-start;max-width:100%}
+.tro-think>div{display:grid;gap:1px;min-width:0}
+.tro-think>div>*{animation:troIn .35s both}
+.tro-think small{font-size:14px;font-weight:400;line-height:1.4;color:var(--soft)}
 .tro-mark{align-self:center;font-size:14px;color:var(--soft);text-align:center}
 .tro-choices{display:grid;gap:8px;max-width:600px}
 .tro-choices button{min-height:52px;padding:9px 16px;border:0;border-radius:14px;background:var(--tro-glass);box-shadow:inset 0 0 0 1px #ffffff3d;color:var(--ink);font-size:16px;font-weight:600;line-height:1.35;text-align:left;cursor:pointer;animation:troIn .35s both}
 .tro-choices button:hover{background:#ffffff1f}
 .tro-slot{align-self:stretch}
 @keyframes troIn{from{opacity:0;transform:translateY(8px)}}
+
+/* bản nháp hiện dần trong lúc chờ (mockup cho-tro-ly-25-12.html): cùng khung với thẻ duyệt để đổi tại chỗ */
+.tro-card.nhap{align-self:stretch}
+.nhap h2{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:0 12px}
+.nhap h2 small{font:500 15px/1.4 var(--sans);color:var(--soft)}
+.nhap .song{height:6px;margin:8px 16px 0;background:var(--acc);-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x}
+.nhap .tro-row{animation:troNhapVao .5s var(--em) both}
+.nhap .tro-row:nth-child(2){animation-delay:.12s}
+.nhap .tro-row:nth-child(n+3){animation-delay:.24s}
+.nhap .tro-time.doi{animation:troDoiGio 2.6s both}
+@keyframes troNhapVao{from{opacity:0;transform:translateY(14px)}}
+@keyframes troDoiGio{0%,60%{color:var(--acc)}}
+.tu-nhap .tro-card{animation:none}
+@media (prefers-reduced-motion:no-preference){
+  .nhap .song{animation:troSong 1.3s linear infinite}
+  .tu-nhap .tro-tick i{animation:troTich .3s both}
+}
+@keyframes troSong{to{-webkit-mask-position:18px 0;mask-position:18px 0}}
+@keyframes troTich{from{transform:scale(.5);opacity:0}}
 
 /* thẻ đề xuất */
 .tro-card{border-radius:18px;background:var(--tro-card);box-shadow:inset 0 0 0 1px var(--tro-edge);padding-bottom:10px;outline:0;animation:troIn .4s both}
@@ -224,7 +247,9 @@ html[data-phim=trang] .m-nav{display:none}
 .tro-canh{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tro-doan{position:absolute;z-index:2;left:50%;top:var(--nuoc);display:flex;align-items:flex-end;translate:-50% 0;animation:troVao 2.4s cubic-bezier(.2,.7,.2,1) both}
 @keyframes troVao{from{transform:translateX(-46vw);opacity:0}}
-.tro-vit{flex:none;margin-left:-6px;pointer-events:auto;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* chỉ thân vịt nhận chạm: ô vuông quanh vịt lấn xuống nút bên dưới */
+.tro-vit{flex:none;margin-left:-6px;-webkit-tap-highlight-color:transparent}
+.tro-vit .duck *{pointer-events:auto;cursor:pointer}
 .tro-vit .ndk{width:var(--v);height:var(--v)}
 .tro-thuyen{position:relative;flex:none;width:var(--t);height:var(--t);margin:0 -1px calc(var(--v)*.17);animation:troNhap 3.8s ease-in-out infinite;transition:translate 2.4s cubic-bezier(.5,0,.4,1),opacity .7s 1.7s}
 .tro-thuyen:nth-last-of-type(2){animation-delay:-1.3s;scale:.93}
