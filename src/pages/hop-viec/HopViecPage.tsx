@@ -1,3 +1,4 @@
+import { useCoGoc } from '../../lib/coGoc';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as PhimKhoi, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { PlanSheet } from '../../components/PlanSheet';
@@ -215,6 +216,8 @@ export function HopViecPage() {
     return () => document.removeEventListener('keydown', on);
   });
 
+  useCoGoc('hv-dang-chon', h.isSelecting);
+  useCoGoc('hv-dang-keo', Boolean(keo.drag) && tren === null);
   const selectingM = mobile && xem === 'cho' && view === 'list' && h.isSelecting;
   const allSel = order.length > 0 && order.every((t) => h.sel.has(t.id));
   const menuTask = byId(menuId);

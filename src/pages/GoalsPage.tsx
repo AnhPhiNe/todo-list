@@ -1,3 +1,4 @@
+import { useCoGoc } from '../lib/coGoc';
 import { VatForm } from '../components/task-form/moi';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -365,6 +366,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
     return () => window.clearTimeout(id);
   }, [vuaXong, nxId]);
 
+  useCoGoc('co-chi-tiet', open);
   const nutSua = (
     <>
       <button type="button" className="gBut" onClick={onEdit} aria-label={`Sửa mục tiêu ${g.title}`} title="Sửa">

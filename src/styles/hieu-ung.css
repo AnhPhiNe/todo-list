@@ -74,4 +74,4 @@
 
 /* Máy rất yếu (lib/mayYeu.ts): các chuyển động lặp chỉ chạy một lượt rồi nghỉ, bỏ kính mờ. Vịt đang nghĩ vẫn động để biết Trợ lý đang làm. */
 :root[data-may=yeu] :not(.think,.think *){animation-iteration-count:1!important}
-:root[data-may=yeu] *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+:root:is([data-may=yeu],[data-may=mem]) *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}

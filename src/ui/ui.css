@@ -124,7 +124,7 @@ html[data-phim] .tmSheet{padding-bottom:10px}
 /* điện thoại: chi tiết Mục tiêu/Thói quen phủ kín màn hình; ẩn mọi thứ bên dưới, chỉ để cảnh hồ thấy qua lớp nền */
 @media (max-width:900px){
   .s3 .det.open{background-color:var(--panel)!important;border-radius:0!important;box-shadow:none!important}
-  :root:has(.s3 .det.open) :is(.m-head,.m-nav,.m-topfade,.rail,.s3 .head,.s3 .cols){visibility:hidden}
+  html.co-chi-tiet :is(.m-head,.m-nav,.m-topfade,.rail,.s3 .head,.s3 .cols){visibility:hidden}
   :root .s3 .det.open{visibility:visible}
   .s3 .det .stick{background:rgb(from var(--panel) r g b)!important}}
 /* giờ bắt đầu – kết thúc: hai ô nhỏ có viền, gõ tay 24h; thời lượng tự tính bên cạnh */

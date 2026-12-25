@@ -19,9 +19,12 @@ export function splitLines(text: string): string[] {
   return text.split(/\r?\n/).map(stripBullet).filter(Boolean);
 }
 
+/** So hai mốc ngày giờ dạng ISO: so thẳng ký tự là đủ, khỏi nạp bảng chữ cái như localeCompare. */
+export const soMoc = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0);
+
 /** Việc đang chờ: trong Hộp việc, cộng việc đã có ngày mà chưa có giờ (không để việc biến mất). */
 export function pendingTasks(tasks: readonly Task[], today?: IsoDate): Task[] {
-  return unscheduledTasks(tasks, today).sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  return unscheduledTasks(tasks, today).sort((a, b) => soMoc(b.createdAt, a.createdAt));
 }
 
 export const ageDays = (t: Task, today: IsoDate) => Math.max(0, diffDays(today, t.createdAt));
@@ -79,9 +82,9 @@ export function groupInbox(tasks: readonly Task[], today: IsoDate, now: number):
     else if (t.due && diffDays(t.due, today) <= 3) sapHan.push(t);
     else g.conLai.push(t);
   }
-  sapHan.sort((a, b) => (a.due as string).localeCompare(b.due as string));
+  sapHan.sort((a, b) => soMoc(a.due, b.due));
   g.gap = [...quaHan, ...g.gap, ...sapHan];
-  g.conLai.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+  g.conLai.sort((a, b) => soMoc(b.createdAt, a.createdAt));
   return (Object.keys(GROUP_NAMES) as GroupKey[])
     .filter((k) => g[k].length)
     .map((k) => ({ key: k, name: GROUP_NAMES[k], tasks: g[k], minutes: g[k].reduce((s, t) => s + t.duration, 0) }));
@@ -122,7 +125,7 @@ export type LaterBucket = 'week' | 'month' | 'older';
 export const LATER_NAMES: Record<LaterBucket, string> = { week: 'Tuần này', month: 'Tháng này', older: 'Lâu hơn' };
 
 export function laterGroups(tasks: readonly Task[], today: IsoDate): Array<{ key: LaterBucket; name: string; tasks: Task[] }> {
-  const sorted = tasks.filter((t) => t.status === 'later').sort((a, b) => laterSince(b).localeCompare(laterSince(a)));
+  const sorted = tasks.filter((t) => t.status === 'later').sort((a, b) => soMoc(laterSince(b), laterSince(a)));
   const bucket = (t: Task): LaterBucket => {
     const d = diffDays(today, laterSince(t));
     return d <= 6 ? 'week' : d <= 30 ? 'month' : 'older';
@@ -143,7 +146,7 @@ export function doneGroups(tasks: readonly Task[], today: IsoDate, extra = 0, ke
   const span = 5 + extra * 30;
   const all = tasks.filter((t) => t.status === 'done');
   const inRange = all.filter((t) => diffDays(today, doneKey(t)) < span || t.id === keepId);
-  const sorted = inRange.sort((a, b) => doneKey(b).localeCompare(doneKey(a)));
+  const sorted = inRange.sort((a, b) => soMoc(doneKey(b), doneKey(a)));
   const days: Array<{ day: IsoDate; tasks: Task[] }> = [];
   for (const t of sorted) {
     const k = doneKey(t);

@@ -5,17 +5,19 @@ import { hieuUngCuaSettings, type HieuUng } from './canh';
 
 /* Mặc định luôn là đầy đủ. Chỉ khi bộ vẽ hồ đo thấy máy không theo kịp trong nhiều giây thì mới hạ từng bậc.
  * 0: đầy đủ. 1: nhẹ (ít hình hơn, độ nét vừa phải). 2: hồ đứng yên, tắt các chuyển động lặp.
- * Mức tự hạ chỉ nhớ tới khi đóng app, lần mở sau lại bắt đầu từ đầy đủ. Người dùng tự bật thì nhớ hẳn và không hạ nữa. */
+ * Máy có thể chỉ bận một lúc, nên mức tự hạ không được nhớ: tải lại trang là bắt đầu từ đầy đủ, còn đang mở thì một lát sau tự thử lên lại.
+ * Người dùng tự bật thì nhớ hẳn và không hạ nữa.
+ * `mem`: trình duyệt không dùng card hình; bộ vẽ tự vẽ tiết kiệm (engine.ts), trang bỏ các lớp mờ kính tốn sức. */
 export type Bac = 0 | 1 | 2;
-const KEY_BAC = 'nhip-may-bac';
+/** Đợi bao lâu thì thử lên lại một bậc; hết danh sách mà vẫn chậm thì thôi tới lần mở sau */
+export const THU_LAI_MS = [45_000, 180_000];
 const KEY_EP = 'nhip-may-ep';
 
-interface May { bac: Bac; ep: boolean }
+interface May { bac: Bac; ep: boolean; mem?: boolean }
 
 export function docMay(): May {
   try {
-    const bac = Number(sessionStorage.getItem(KEY_BAC));
-    return { bac: bac === 1 || bac === 2 ? bac : 0, ep: localStorage.getItem(KEY_EP) === '1' };
+    return { bac: 0, ep: localStorage.getItem(KEY_EP) === '1' };
   } catch {
     return { bac: 0, ep: false }; // kho trên máy bị chặn: coi như chưa biết
   }
@@ -23,11 +25,14 @@ export function docMay(): May {
 
 export const useMay = create<May>(() => docMay());
 
+let daThu = 0;
+let henThu: ReturnType<typeof setTimeout> | undefined;
+
 function ghi(m: May) {
   useMay.setState(m);
   try {
     localStorage.removeItem('nhip-may'); // bản trước nhớ mức tự hạ tới 3 ngày
-    sessionStorage.setItem(KEY_BAC, String(m.bac));
+    sessionStorage.removeItem('nhip-may-bac'); // bản trước nhớ tới khi đóng thẻ, chậm một lần là đứng yên mãi
     if (m.ep) localStorage.setItem(KEY_EP, '1');
     else localStorage.removeItem(KEY_EP);
   } catch {
@@ -40,11 +45,28 @@ export function haBac(bac: Bac): boolean {
   const m = useMay.getState();
   if (m.ep || bac <= m.bac) return false;
   ghi({ bac, ep: false });
+  clearTimeout(henThu);
+  const doi = THU_LAI_MS[daThu];
+  if (doi !== undefined)
+    henThu = setTimeout(() => {
+      daThu++;
+      useMay.setState((s) => ({ bac: Math.max(0, s.bac - 1) as Bac }));
+    }, doi);
   return true;
 }
 
 /** Người dùng tự chọn mức hiệu ứng: theo đúng ý họ. */
-export const chonTay = (v: HieuUng) => ghi({ bac: 0, ep: v !== 'off' });
+export const chonTay = (v: HieuUng) => {
+  clearTimeout(henThu);
+  ghi({ bac: 0, ep: v !== 'off' });
+};
+
+/** chỉ cho test */
+export const __datLaiMay = () => {
+  clearTimeout(henThu);
+  daThu = 0;
+  useMay.setState({ bac: 0, ep: false, mem: false });
+};
 
 const THU: HieuUng[] = ['full', 'light', 'off'];
 /** Mức đang chạy thật: mức người dùng chọn hoặc mức máy chịu được, lấy cái nhẹ hơn. */
@@ -58,10 +80,11 @@ export function useHieuUng(): HieuUng {
 
 /** Đánh dấu lên thẻ html để css tắt các chuyển động lặp ở máy rất yếu. */
 export function ganMayYeu() {
-  const dat = (b: Bac) => {
-    if (b === 2) document.documentElement.dataset.may = 'yeu';
+  const dat = ({ bac, mem }: May) => {
+    if (bac === 2) document.documentElement.dataset.may = 'yeu';
+    else if (mem) document.documentElement.dataset.may = 'mem';
     else delete document.documentElement.dataset.may;
   };
-  dat(useMay.getState().bac);
-  useMay.subscribe((s) => dat(s.bac));
+  dat(useMay.getState());
+  useMay.subscribe(dat);
 }

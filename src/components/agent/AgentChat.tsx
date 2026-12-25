@@ -1,3 +1,4 @@
+import { useCoGoc } from '../../lib/coGoc';
 import { useBanPhim } from '../../lib/banPhim';
 import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
@@ -203,6 +204,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
     });
   };
 
+  useCoGoc('co-tro', variant === 'mobile');
   return (
     <div className={`tro pg-ai tro--${variant}${keyboard ? ' is-typing' : ''}${canh ? ' tro--mo' : ''}`}>
       {canh && <DoanThuyen viec={ready ? waiting : 0} />}

@@ -1,3 +1,4 @@
+import { useCoGoc } from '../../lib/coGoc';
 import { memo, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
@@ -94,6 +95,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
 
   /** điện thoại: trang chi tiết trượt ra rồi mới đóng */
   const khung = useRef<HTMLElement>(null);
+  useCoGoc('co-chi-tiet', open);
   const lui = () => {
     const a = mobile && !matchMedia('(prefers-reduced-motion: reduce)').matches && khung.current?.animate?.([{ transform: 'none' }, { transform: 'translateX(100%)' }], { duration: 240, easing: 'cubic-bezier(.4,0,.9,.6)', fill: 'forwards' });
     if (!a) return onBack();

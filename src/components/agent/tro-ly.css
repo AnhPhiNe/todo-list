@@ -187,7 +187,7 @@ span.tro-time{display:grid;align-content:center}
 .tro--mobile.is-typing .tro-head h1{font-size:26px}
 .tro--mobile.is-typing .tro-dock{padding:6px 12px 8px}
 /* thông báo nổi đứng trên hàng vịt, không che ô nhắn */
-body:has(.tro--mobile) .toast{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 200px)}
+html.co-tro .toast{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 200px)}
 html[data-phim=trang] .m-nav{display:none}
 @media (max-width:900px){
   .tro-edit{gap:6px}

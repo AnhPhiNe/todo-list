@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { canhGhiDe, isCanh, type Canh } from '../../lib/canh';
 import { gioCanh, trang } from '../../lib/ho';
-import { haBac, useHieuUng, useMay } from '../../lib/mayYeu';
+import { chonTay, haBac, useHieuUng, useMay } from '../../lib/mayYeu';
 import { useClock } from '../../lib/useClock';
 import { useStore } from '../../store/store';
 import { useAnyDialogOpen } from '../useDialogFocus';
@@ -11,6 +11,7 @@ import type { Ho } from './engine';
 import { hoBus, useHoFeed } from './feed';
 import './ho.css';
 
+let daBao = false;
 const KEY_MO = 'nhip-ho-mo';
 /** Màn mở đầu chỉ chạy một lần mỗi ngày trên máy này. */
 function lanDauTrongNgay(today: string): boolean {
@@ -81,8 +82,11 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
           onFrame: (hits, more, xong) => hoBus.onFrame?.(hits, more, xong),
           kem: useMay.getState().bac > 0,
           onCham: (bac) => {
-            if (haBac(bac) && bac === 2) useStore.getState().say('Máy đang chậm nên hồ đứng yên. Bật lại ở nút Đổi cảnh.');
+            if (!haBac(bac) || bac !== 2 || daBao) return;
+            daBao = true; // thử lại rồi vẫn chậm thì không nhắc lần nữa
+            useStore.getState().say('Máy đang bận nên hồ tạm đứng yên.', { label: 'Bật lại', run: () => chonTay('full') });
           },
+          onMem: () => useMay.setState({ mem: true }),
           onReady: () => {
             setSan(true);
             hoSan();

@@ -1,26 +1,41 @@
-import { beforeEach, describe, expect, it } from 'vitest';
-import { chonTay, docMay, ganMayYeu, haBac, mucThat, useMay } from './mayYeu';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { __datLaiMay, chonTay, docMay, ganMayYeu, haBac, mucThat, THU_LAI_MS, useMay } from './mayYeu';
 
 beforeEach(() => {
   localStorage.clear();
   sessionStorage.clear();
-  useMay.setState({ bac: 0, ep: false });
+  __datLaiMay();
 });
 
 describe('máy yếu', () => {
-  it('chỉ hạ chứ không tự nâng, và nhớ cho lần mở sau', () => {
+  it('hạ từng bậc, báo lại bậc cũ thì bỏ qua', () => {
     expect(haBac(1)).toBe(true);
     expect(haBac(1)).toBe(false);
     expect(haBac(2)).toBe(true);
     expect(haBac(1)).toBe(false);
-    expect(docMay()).toEqual({ bac: 2, ep: false });
   });
 
-  it('đóng app mở lại thì về đầy đủ, mức tự hạ của bản cũ cũng bỏ', () => {
+  it('tải lại trang thì về đầy đủ, mức nhớ của các bản cũ cũng bỏ', () => {
     localStorage.setItem('nhip-may', JSON.stringify({ bac: 2, ep: false, den: Date.now() + 864e5 }));
-    haBac(2);
-    sessionStorage.clear();
+    sessionStorage.setItem('nhip-may-bac', '2');
     expect(docMay()).toEqual({ bac: 0, ep: false });
+    haBac(2);
+    expect(docMay()).toEqual({ bac: 0, ep: false });
+    expect(sessionStorage.getItem('nhip-may-bac')).toBeNull();
+  });
+
+  it('một lát sau tự thử lên lại, vẫn chậm mãi thì thôi', () => {
+    vi.useFakeTimers();
+    haBac(2);
+    vi.advanceTimersByTime(THU_LAI_MS[0]!);
+    expect(useMay.getState().bac).toBe(1);
+    haBac(2);
+    vi.advanceTimersByTime(THU_LAI_MS[1]!);
+    expect(useMay.getState().bac).toBe(1);
+    haBac(2);
+    vi.advanceTimersByTime(3600_000);
+    expect(useMay.getState().bac).toBe(2);
+    vi.useRealTimers();
   });
 
   it('người dùng tự bật lại thì không hạ nữa', () => {
@@ -39,16 +54,13 @@ describe('máy yếu', () => {
     expect(mucThat({ hieuUng: 'light' }, 2)).toBe('off');
   });
 
-  it('dữ liệu nhớ bị hỏng thì coi như chưa biết', () => {
-    sessionStorage.setItem('nhip-may-bac', '{hỏng');
-    expect(docMay()).toEqual({ bac: 0, ep: false });
-  });
-
   it('máy rất yếu thì đánh dấu lên trang, bật lại thì gỡ', () => {
     ganMayYeu();
     haBac(2);
     expect(document.documentElement.dataset.may).toBe('yeu');
     chonTay('full');
     expect(document.documentElement.dataset.may).toBeUndefined();
+    useMay.setState({ mem: true });
+    expect(document.documentElement.dataset.may).toBe('mem');
   });
 });

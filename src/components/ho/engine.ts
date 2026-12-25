@@ -80,6 +80,8 @@ const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
 const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
 /** một tấm cảnh chia thành từng này dải ngang, vẽ rải qua nhiều nhịp để không nhịp nào phải gánh cả tấm */
 const SO_DAI = 10;
+/** Mức vẽ tiết kiệm: số điểm ảnh của nền và của cả màn, thời gian giữa hai hình (ms), thời gian vẽ xong một lượt nền (ms). */
+const MEM = { nen: 0.3e6, man: 0.9e6, nhip: 64, dai: 400 };
 /** số chiếc hiện rõ; nhiều hơn thì nhỏ dần ở xa */
 const GAN = 4;
 
@@ -122,6 +124,8 @@ export interface HoOpts {
   onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null, xong: { n: number; x: number; y: number } | null) => void;
   /** máy này đã biết là yếu: vẽ ở độ nét vừa phải ngay từ đầu */
   kem: boolean;
+  /** không có card hình, bộ xử lý phải vẽ thay: hồ tự chuyển sang vẽ tiết kiệm */
+  onMem: () => void;
   /** máy không theo kịp: 1 là nên chạy nhẹ, 2 là nên đứng yên */
   onCham: (bac: 1 | 2) => void;
   onReady: () => void;
@@ -156,6 +160,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const giam = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let level = opts.level;
   let kem = opts.kem;
+  /** vẽ tiết kiệm: nét vừa đủ, khoảng 15 hình/giây, đều và nhẹ máy, để máy không có card hình vẫn thấy hồ sống */
+  let mem = false;
   const tinh = () => giam || level === 'off';
 
   let VW = innerWidth;
@@ -640,7 +646,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     fg.clearRect(0, 0, VW, VH);
     if (tinh()) return;
     const kho = 1 - S.rain;
-    const it = level === 'light' ? 0.4 : 1;
+    const it = level === 'light' || mem ? 0.4 : 1;
     const gio = 1 + S.gust * 5;
     if (kho > 0.01) {
       const cs = o.night > 0.5 ? ['#c98bd0', '#b678c4'] : ['#ffc4d2', '#f7a0b8', '#ffdbe2'];
@@ -745,7 +751,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   /** độ nét của nền: tranh vẽ nên không cần đủ từng điểm ảnh, nhất là trang làm việc (nền đã phủ tối); máy chậm thì tự hạ thêm */
   let ha = 1;
   // một cỡ cho mọi trang: đổi cỡ lúc chuyển trang là phải cấp lại bộ nhớ hình, khựng một nhịp
-  const doNet = () => min(devicePixelRatio || 1, 1.35, Math.sqrt((kem ? 0.6e6 : 1.25e6) / (VW * VH))) * ha;
+  const doNet = () => min(devicePixelRatio || 1, 1.35, Math.sqrt((mem ? MEM.nen : kem ? 0.6e6 : 1.25e6) / (VW * VH))) * ha;
   const bind = (i: number, t: WebGLTexture | null) => {
     gl.activeTexture(gl.TEXTURE0 + i);
     gl.bindTexture(gl.TEXTURE_2D, t);
@@ -855,7 +861,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
 
   const uL = new Float32Array(120);
   const uP = new Float32Array(120);
-  const DPR = () => min(devicePixelRatio || 1, kem ? (nar() ? 1.75 : 1) : nar() ? 2.6 : 2);
+  const DPR = () => mem ? min(devicePixelRatio || 1, Math.sqrt(MEM.man / (VW * VH)) * max(ha, 0.7)) : min(devicePixelRatio || 1, kem ? (nar() ? 1.75 : 1) : nar() ? 2.6 : 2);
   const canTai = () => {
     const [a, b] = capTranh(S.h);
     for (const k of [a, b, ...(S.rain > 0 ? ['rain'] : [])]) void tai(k).catch(() => undefined);
@@ -1170,6 +1176,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let raf = 0;
   let last = 0;
   let cham = 0;
+  /** Có máy tự khóa ở 30 hình/giây (iPhone tiết kiệm pin). Thử giảm nét hai lần mà nhịp vẫn y nguyên thì là bị khóa chứ không phải chậm: trả lại độ nét và chấp nhận nhịp đó */
+  let khoa30 = false;
+  let nhipTb = 16;
+  let nhipTruoc = 0;
   /** khoảng cách ít nhất giữa hai hình (ms). Màn hình nhanh mà máy đang bận thì giãn ra một bậc: ít hình hơn nhưng cách đều, đỡ khựng hơn là lúc nhanh lúc chậm */
   let gian = 12;
   let tre = 0;
@@ -1184,8 +1194,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     if (doTre.ms < 1500) return;
     const tb = doTre.ms / doTre.n;
     doTre.n = doTre.ms = 0;
-    const nhe = level === 'light';
-    doTre.lien = tb > (nhe ? 100 : 48) ? doTre.lien + 1 : 0;
+    const nhe = level === 'light' || mem;
+    doTre.lien = tb > (mem ? 260 : nhe ? 100 : 48) ? doTre.lien + 1 : 0;
     if (doTre.lien < 5) return;
     doTre.lien = 0;
     const bac = nhe ? 2 : 1;
@@ -1207,12 +1217,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     truoc = ms;
     if (nhip > 3) nhipMan = min(nhipMan, nhip);
     if (ms < nhuong) return;
-    const nhe = yen > 0 || level === 'light';
+    const nhe = yen > 0 || level === 'light' || mem;
     const khoang = ms - last;
     // thuyền, vịt, cánh hoa: theo nhịp màn hình, tối đa khoảng 80 hình/giây. Nhịp nào không trình bày thì dồn cho việc vẽ cảnh
-    const trinh = khoang >= (nhe ? 31 : nhipMan < 10 && ms - dong > 1000 ? 19 : gian);
+    const trinh = khoang >= (mem ? MEM.nhip : nhe ? 31 : nhipMan < 10 && ms - dong > 1000 ? 19 : gian);
     if (ready && coAnh) {
-      quy = min(SO_DAI, quy + (nhip / (nhe ? 60 : 33)) * SO_DAI);
+      quy = min(SO_DAI, quy + (nhip / (mem ? MEM.dai : nhe ? 60 : 33)) * SO_DAI);
       if (!trinh || nhip > 12) {
         const n = Math.floor(quy);
         quy -= n;
@@ -1267,10 +1277,14 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       }
     }
     if (ready && T > 4) {
-      if (khoang > (nhe ? 46 : 27)) cham++;
+      nhipTb += (min(khoang, 100) - nhipTb) * 0.15;
+      if (khoang > (mem ? 130 : nhe || khoa30 ? 46 : 27)) cham++;
       else if (cham > 0) cham -= 0.5;
       if (cham > 24 && ha > 0.5) {
-        ha *= 0.84;
+        if (ha === 1) nhipTruoc = nhipTb;
+        const biKhoa = !mem && !nhe && ha < 0.75 && nhipTb > 31 && nhipTb < 36 && abs(nhipTb - nhipTruoc) < 1.5;
+        if (biKhoa) khoa30 = true;
+        ha = biKhoa ? 1 : ha * 0.84;
         cham = 0;
       }
     }
@@ -1344,11 +1358,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     await choTranh;
     if (huy) return;
     ready = true;
-    // không có card hình thật, bộ xử lý phải vẽ thay: biết trước là không kham nổi
+    // không có card hình thật, bộ xử lý phải vẽ thay: vẽ tiết kiệm ngay từ đầu, thật sự không kham nổi mới dừng
     const ten = gl.getExtension('WEBGL_debug_renderer_info');
-    if (!tinh() && /swiftshader|llvmpipe|basic render|software/i.test(String(gl.getParameter(ten ? ten.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))) {
-      kem = true;
-      opts.onCham(2);
+    if (/swiftshader|llvmpipe|basic render|software/i.test(String(gl.getParameter(ten ? ten.UNMASKED_RENDERER_WEBGL : gl.RENDERER)))) {
+      kem = mem = true;
+      opts.onMem();
     }
     S.tap = tt ? 1 : 0;
     canTai();
@@ -1392,7 +1406,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     },
     level(v) {
       if (v === level) return;
+      if (v === 'full') {
+        // được thử lại hoặc người dùng tự bật: bắt đầu lại từ nét đầy đủ
+        kem = mem;
+        ha = 1;
+      }
       level = v;
+      doTre.n = doTre.ms = doTre.lien = 0;
       chay();
     },
     pause(v) {

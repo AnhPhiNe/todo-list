@@ -73,7 +73,7 @@ interface State {
   change: (message: string, mutate: (d: AppData) => AppData, onUndo?: () => void) => void;
   /** Hoàn tác thay đổi gần nhất, dùng được cả khi thông báo đã tắt. */
   undo: () => void;
-  say: (message: string) => void;
+  say: (message: string, action?: { label: string; run: () => void }) => void;
   dismissToast: () => void;
   resetDemo: () => void;
   /** Đặt lại dữ liệu mẫu nhưng cho phép hoàn tác. Dùng cho nút trong Cài đặt. */
@@ -157,7 +157,7 @@ export const useStore = create<State>()(
         set({ data, history: history.slice(0, -1), toast: { id: ++toastSeq, message: 'Đã hoàn tác' } });
         entry.onUndo?.();
       },
-      say: (message) => set({ toast: { id: ++toastSeq, message } }),
+      say: (message, action) => set({ toast: { id: ++toastSeq, message, ...(action ? { action } : {}) } }),
       dismissToast: () => set({ toast: null }),
       resetDemo: () => set({ data: seedData(today()), toast: null, history: [] }),
       // điều Trợ lý đã nhớ là của người dùng, không phải dữ liệu mẫu: giữ lại

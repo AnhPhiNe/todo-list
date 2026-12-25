@@ -11,11 +11,15 @@ const MUC: { key: HieuUng; ten: string; toast: string }[] = [
   { key: 'off', ten: 'Đứng yên', toast: 'Hồ đứng yên' },
 ];
 
+/** Trình duyệt điện thoại không có mục tăng tốc đồ họa để bật, nên đừng chỉ người dùng đi tìm. */
+const dienThoai = () => /android|iphone|ipad|mobile/i.test(navigator.userAgent) || (/mac/i.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+
 /** Bảng chọn cảnh: 5 cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. Điện thoại có thêm nút Ngắm cảnh (`onNgam`). */
 export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: boolean; onClose: () => void; current: Canh; chosen: CanhChon; onNgam?: () => void }) {
   const change = useStore((s) => s.change);
   const muc = useHieuUng();
   const bac = useMay((s) => s.bac);
+  const mem = useMay((s) => s.mem);
   const doiMuc = (m: (typeof MUC)[number]) => {
     if (m.key === muc) return;
     chonTay(m.key);
@@ -54,7 +58,7 @@ export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: b
             </button>
           ))}
         </div>
-        {bac > 0 && <small>Máy đang chậm nên Nhịp đã tự giảm. Chọn mức khác nếu bạn muốn.</small>}
+        {bac > 0 ? <small>Máy đang chậm nên Nhịp đã tự giảm. Chọn mức khác nếu bạn muốn.</small> : mem && muc !== 'off' && !dienThoai() && <small>Trình duyệt đang tắt tăng tốc đồ họa nên hồ chạy nhẹ hơn. Bật mục đó trong cài đặt trình duyệt thì hồ mượt hơn.</small>}
       </div>
       {onNgam && (
         <button
