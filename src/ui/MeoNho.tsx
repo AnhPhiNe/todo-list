@@ -36,9 +36,12 @@ const theoDoi = (f: () => void) => {
   return () => void nghe.delete(f);
 };
 
+/** Mẹo này đã làm được hay đã bấm Đã hiểu chưa. */
+export const useDaBiet = (id: MeoId) => useSyncExternalStore(theoDoi, () => daBiet(id), () => true);
+
 /** `noi`: nổi trên thanh dưới; không thì nằm trong dòng. Đang có thông báo thì mẹo nhường chỗ. */
 export function MeoNho({ id, noi, children }: { id: MeoId; noi?: boolean; children: ReactNode }) {
-  const xong = useSyncExternalStore(theoDoi, () => daBiet(id), () => true);
+  const xong = useDaBiet(id);
   const coTin = useStore((s) => s.toast !== null);
   if (xong || (noi && coTin)) return null;
   return (

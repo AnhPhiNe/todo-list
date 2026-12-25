@@ -294,23 +294,57 @@ html[data-ngam] .agent-fab-wrap{display:none}
 .hn-hon i>svg:first-child{width:16px;height:16px;margin-left:-3px;color:var(--acc);opacity:1;stroke-width:2.4}
 @media (hover:hover){.hn-hon:hover i{background:var(--glass-solid)}.hn-hon:hover svg:last-child{translate:2px 0;opacity:1}}
 
-/* thẻ "tên việc, đã thêm hay đã xong, Hoàn tác": nổi ngay cạnh khối việc, không che nút của việc kế tiếp */
-.hn-bar2{position:absolute;left:0;bottom:100%;z-index:8;display:flex;align-items:center;gap:12px;box-sizing:border-box;min-height:64px;width:min(440px,100%);padding:9px 10px 9px 12px;border-radius:16px;overflow:hidden;background:color-mix(in srgb,var(--scrim) 90%,#8f9cff);box-shadow:inset 0 0 0 1px #ffffff33,0 14px 34px -14px #000c;color:#fff;text-shadow:none;animation:hnBar .26s .08s ease-out both}
-.hn-bar2 .hinh{flex:none;display:grid;place-items:center;width:42px;height:42px;border-radius:12px;background:#ffffff14 url(/ho/form-thuyen.webp) 100% 50%/600% 100%}
-html:is([data-canh=sunset],[data-canh=night]) .hn-bar2 .hinh{background-image:url(/ho/form-den.webp)}
-.hn-bar2[data-loai=xong] .hinh{background:var(--acc);color:var(--accInk)}
-.hn-bar2 .hinh svg{width:22px;height:22px;stroke-width:2.6}
-.hn-bar2 .t{flex:1;min-width:0;display:grid;gap:1px}
+/* thẻ "tên việc, đã thêm hay đã xong, Hoàn tác" (mockup hai-hop-25-12.html): thuyền trôi vào, đường sóng rút dần theo giờ */
+.hn-bar2{position:absolute;left:0;bottom:100%;z-index:8;display:flex;align-items:center;gap:10px;box-sizing:border-box;height:60px;width:min(440px,100%);padding:0 7px 7px 8px;border-radius:14px;overflow:hidden;background:var(--the);box-shadow:inset 0 0 0 1px #ffffff2b,0 14px 32px -14px #000a;color:#fff;text-shadow:none;animation:hnBar .38s .08s var(--em) both}
+.hn-bar2 .hinh{flex:none;align-self:flex-end;width:46px;height:46px;background:var(--vat-anh) 100% 0/600% 100%}
+.hn-bar2 .t{flex:1;min-width:0;display:grid}
 .hn-bar2 .t>*{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.hn-bar2 .t b{font-size:16px;font-weight:600;line-height:1.35}
-.hn-bar2 .t small{font-size:14px;line-height:1.35;color:#ffffffd9}
-.hn-bar2 button{flex:none;min-height:44px;padding:0 14px;border-radius:11px;background:#ffffff1f;color:#fff;font-weight:600;font-size:15px}
+.hn-bar2 .t b{font-size:16px;font-weight:600;line-height:1.3}
+.hn-bar2 .t small{font-size:14px;line-height:1.35;color:var(--soft)}
+.hn-bar2 button{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font-family:inherit;font-weight:600;font-size:15px}
 .hn-bar2 button:hover{background:#ffffff33}
-.hn-bar2 .toast-dem{animation-duration:6s}
-.hn-bar2--dt{position:fixed;z-index:45;left:10px;right:10px;top:calc(6px + env(safe-area-inset-top,0px));bottom:auto;width:auto;max-width:560px;margin:0 auto;animation-name:hnBarDt}
-@media (max-width:360px){.hn-bar2 .t small{white-space:normal}.hn-bar2 .hinh{width:36px;height:36px}.hn-bar2{gap:9px}.hn-bar2 button{padding:0 11px}}
+.hn-bar2 .dem{position:absolute;left:0;right:0;bottom:2px;height:6px;background:#ffffff66;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;pointer-events:none;animation:hnDem 6s linear forwards}
+@keyframes hnDem{from{clip-path:inset(0)}to{clip-path:inset(0 100% 0 0)}}
+@media (prefers-reduced-motion:no-preference){.hn-bar2 .hinh{animation:hnCap 1.1s cubic-bezier(.2,.7,.3,1) both,chNhap 3.4s 1.1s ease-in-out infinite}}
+@keyframes hnCap{from{transform:translateX(-64px)}}
+/* điện thoại: khoảng trời dưới dòng số việc */
+.hn-bao{position:relative;align-self:stretch;height:0;z-index:21}
+.hn-bao .hn-bar2{top:8px;bottom:auto;width:100%;touch-action:none}
+.hn-moi{display:contents}
+.hn-moi.nhuong *{visibility:hidden!important}
+.hn-bar2--dt{position:fixed;z-index:45;left:10px;right:10px;top:calc(6px + env(safe-area-inset-top,0px));bottom:auto;width:auto;max-width:560px;margin:0 auto;touch-action:none;animation-name:hnBarDt}
+@media (max-width:360px){.hn-bar2 .hinh{width:38px;height:38px}.hn-bar2{gap:7px}.hn-bar2 button{padding:0 10px}}
 @keyframes hnBarDt{from{opacity:0;transform:translateY(-14px)}}
-.hn-bar2--dt button{border:0;font-family:inherit}
+
+/* mẹo một lần: vịt đậu trên mép nước, gợn nước quanh một chiếc để chỉ chỗ chạm */
+.hn-meo{position:relative;align-self:stretch;margin-top:16px;color:var(--ink);text-shadow:none}
+.hn-meo .the{position:relative;z-index:2;display:flex;align-items:center;gap:10px;padding:8px 10px 12px 14px;border-radius:0 0 16px 16px;background:var(--the);box-shadow:inset 0 -1px 0 #ffffff24,0 20px 40px -18px #000a}
+.hn-meo .vit{position:absolute;z-index:1;right:14px;bottom:calc(100% - 17px);width:76px;height:76px;transform:scaleX(-1)}
+.hn-meo .vit .ndk{width:100%;height:100%}.hn-meo .vit :is(.refl,.rp){display:none}
+.hn-meo p{flex:1;min-width:0;margin:0}
+.hn-meo b{display:block;font:400 19px/1.25 var(--serif)}
+.hn-meo span{display:block;margin-top:2px;font-size:15px;line-height:1.4;color:var(--soft)}
+.hn-meo button{flex:none;min-height:44px;padding:0 13px;border:0;border-radius:10px;background:#ffffff1f;color:#fff;font:600 15px/1 var(--sans)}
+.hn-hits button[data-goi]::before,.hn-hits button[data-goi]::after{content:'';position:absolute;left:-14%;right:-14%;top:74%;aspect-ratio:3.1;translate:0 -50%;border-radius:50%;border:2.5px solid #fff6e4;opacity:.8;pointer-events:none}
+.hn-hits button[data-goi]::after{opacity:0}
+@media (prefers-reduced-motion:no-preference){
+  .hn-meo{animation:troiLen .42s var(--em)}
+  .hn-hits button[data-goi]::before,.hn-hits button[data-goi]::after{opacity:0;animation:hnGoi 2.4s ease-out infinite}
+  .hn-hits button[data-goi]::after{animation-delay:.8s}
+}
+.hn-meo i{font-style:normal}
+@media (max-width:380px){.hn-meo b{font-size:17.5px}}
+/* màn thấp: gọn còn hai dòng chữ nhỏ, không che thuyền; quá thấp (điện thoại xoay ngang) thì thôi */
+@media (max-height:680px){
+  .hn-meo{margin-top:8px}
+  .hn-meo .vit,.hn-meo i{display:none}
+  .hn-meo .the{padding:4px 6px 6px 12px}
+  .hn-meo p{font-size:14px;line-height:1.35}
+  .hn-meo :is(b,span){display:inline;font:inherit;color:inherit}
+  .hn-meo b::after{content:'. '}
+}
+@media (max-height:480px){.hn-meo,.hn-hits button[data-goi]::before,.hn-hits button[data-goi]::after{display:none}}
+@keyframes hnGoi{0%{transform:scale(.45);opacity:0}20%{opacity:.95}100%{transform:scale(1.35);opacity:0}}
 
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){
   .hn-hero{padding:6px 0 4px}

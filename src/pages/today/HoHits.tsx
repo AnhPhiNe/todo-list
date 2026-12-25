@@ -11,7 +11,7 @@ import type { Task } from '../../store/types';
  * Chạm một chiếc là đưa việc đó lên khối chính; chạm chiếc đang ở khối chính thì mở việc đó ra.
  * Chưa có hồ động (máy không vẽ được) thì các nút nằm ẩn, danh sách "x/y việc" vẫn đủ dùng.
  */
-export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks: Task[]; sel: string | null; now: number; off: boolean; onPick: (id: string) => void; onMore: (ids: string[]) => void; onDone: () => void }) {
+export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { tasks: Task[]; sel: string | null; now: number; off: boolean; goi?: boolean; onPick: (id: string) => void; onMore: (ids: string[]) => void; onDone: () => void }) {
   const els = useRef(new Map<string, HTMLButtonElement>());
   const moreRef = useRef<HTMLButtonElement>(null);
   const xongRef = useRef<HTMLButtonElement>(null);
@@ -92,6 +92,8 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks
     };
   }, [off]);
   if (off) return null;
+  // gợn nước quanh một chiếc chưa chọn, chỉ cho người mới thấy chỗ chạm
+  const chiGoi = goi ? tasks.find((t) => t.status !== 'done' && t.id !== sel)?.id : undefined;
   return (
     <div className="hn-hits" ref={boxRef}>
       {tasks
@@ -109,6 +111,7 @@ export function HoHits({ tasks, sel, now, off, onPick, onMore, onDone }: { tasks
             title={sel === t.id ? 'Bấm để mở việc này' : undefined}
             aria-pressed={sel === t.id}
             className={t.start !== undefined && t.start + (t.duration || 0) <= now ? 'lo' : undefined}
+            data-goi={chiGoi === t.id || undefined}
             onClick={() => onPick(t.id)}
           >
             <span aria-hidden="true">

@@ -134,7 +134,7 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     expect(data().tasks.find((t) => t.id === 'a')?.status).toBe('done');
     expect(useStore.getState().toast).toBeNull();
     const bar = screen.getByRole('status');
-    expect(bar).toHaveTextContent('Việc mộtĐã xong');
+    expect(bar).toHaveTextContent('Việc mộtĐã xong, còn 1 việc');
     expect(screen.getByRole('button', { name: 'Sửa việc Việc hai' })).toBeInTheDocument();
     // nút Xong của việc mới nằm đúng chỗ ngón tay: chạm lặp trong 0,7 giây bị bỏ qua
     fireEvent.click(screen.getAllByRole('button', { name: /^Xong$/ })[0]);
@@ -142,6 +142,21 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     fireEvent.click(within(bar).getByRole('button', { name: /Hoàn tác/ }));
     expect(data().tasks.find((t) => t.id === 'a')?.status).toBe('scheduled');
     expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('điện thoại: mẹo thuyền chỉ một chiếc, nhường chỗ cho thẻ vừa xong, chạm thuyền thì mẹo thôi hẳn', () => {
+    load({ tasks: [task({ id: 'a', title: 'Việc một', start: 880, duration: 60 }), task({ id: 'b', title: 'Việc hai', start: 1000 }), task({ id: 'c', title: 'Việc ba', start: 1100 })] });
+    const { container } = mount(true);
+    expect(screen.getByRole('note')).toHaveTextContent(/Mỗi chiếc (thuyền|đèn) là một việc/);
+    expect(container.querySelectorAll('[data-goi]')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: /^Xong$/ }));
+    expect(container.querySelector('.hn-moi')).toHaveClass('nhuong');
+    expect(container.querySelector('[data-goi]')).toBeNull();
+    fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Hoàn tác/ }));
+    expect(container.querySelector('.hn-moi')).not.toHaveClass('nhuong');
+    fireEvent.click(container.querySelector('[data-goi]')!);
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(container.querySelector('[data-goi]')).toBeNull();
   });
 
   it('thanh Hoàn tác tự tắt sau 6 giây', () => {

@@ -2,13 +2,13 @@ import { useTruot } from '../../ui/truot';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
-import { bietMeo, MeoNho } from '../../ui/MeoNho';
+import { bietMeo, useDaBiet } from '../../ui/MeoNho';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { CANH_LIST, canhGhiDe, canhHienTai, isCanh, type HieuUng } from '../../lib/canh';
 import { chonTay, useHieuUng } from '../../lib/mayYeu';
-import { cauHo, gioCanh } from '../../lib/ho';
+import { cauHo, gioCanh, vatCua } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
 import { focusUrl } from '../../lib/focus';
@@ -24,6 +24,7 @@ import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
 import { DoneBar, type LoaiBar } from './DoneBar';
+import { MeoThuyen } from './MeoThuyen';
 import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
@@ -166,13 +167,14 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
       setPicked(null);
       patchTask(id, { status: 'done' }, 'Xong');
       haptic(14);
-      showBar('xong', t.title, 'Đã xong');
+      const con = m.tasks.filter((x) => x.id !== id && x.status !== 'done').length;
+      showBar('xong', t.title, con ? `Đã xong, còn ${con} việc` : 'Đã xong hết việc hôm nay');
       if (motion && snap) {
         setGhost(snap);
         setWorkIn(true);
       }
     },
-    [m.byId, patchTask, motion],
+    [m.byId, m.tasks, patchTask, motion],
   );
 
   const addSeed = (text: string) => {
@@ -207,6 +209,11 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
     setNhom(n);
     setListOpen(true);
   };
+
+  const theBar = bar && <DoneBar loai={bar.loai} name={bar.name} sub={bar.sub} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />;
+  // mẹo một lần cho người mới dùng điện thoại: mỗi chiếc trên hồ là một việc
+  const bietThuyen = useDaBiet('ho-thuyen');
+  const meo = !bietThuyen && mobile && !guide.visible && !m.session && m.tasks.filter((t) => t.status !== 'done').length > 1;
 
   const actions: WorkActions = {
     focus: (t) => nav(t ? focusUrl({ title: t.title, taskId: t.id }) : '/tap-trung'),
@@ -331,7 +338,7 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
         </header>
       )}
 
-      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} goi={meo && !bar} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
       <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
@@ -370,8 +377,11 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
               </button>
             )}
           </div>
+          {/* điện thoại: thẻ vừa xong nằm ở khoảng trời này, không che nút đầu trang; các hộp khác cùng chỗ tạm nhường */}
+          {mobile && theBar && <div className="hn-bao">{theBar}</div>}
+          <div className={'hn-moi' + (mobile && bar ? ' nhuong' : '')}>
           <BatDauStrip />
-          {mobile && !guide.visible && !m.session && m.tasks.length > 1 && <MeoNho id="ho-thuyen">Mỗi chiếc trên hồ là một việc. Chạm để xem.</MeoNho>}
+          {meo && <MeoThuyen vat={vatCua(gio, rain)} />}
           {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
           {(loiMoi || moiNhac) && (
             <div className="hn-inst">
@@ -379,10 +389,11 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
               {moiNhac && <LoiMoiNhac onXong={() => setHoiNhac(false)} />}
             </div>
           )}
+          </div>
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />
             {ghost && <div className="hn-out" aria-hidden="true" dangerouslySetInnerHTML={{ __html: ghost }} />}
-            {bar && <DoneBar loai={bar.loai} name={bar.name} sub={bar.sub} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />}
+            {!mobile && theBar}
           </div>
         </section>
 
