@@ -1,6 +1,8 @@
 import { Fragment, Suspense, lazy, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BootSplash, MoMan } from './components/BootSplash';
+import { BieuTuongTab } from './lib/logo';
+import { dangMo } from './lib/moCanh';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { HopAmThanh, LoaTrongPhong } from './components/am-thanh/AmThanh';
@@ -54,14 +56,20 @@ export function App() {
   useEffect(() => {
     if (!ready) return;
     let thoi: (() => void) | undefined;
-    const hen = window.setTimeout(() => {
+    const chay = () => {
+      // mạng chậm, cảnh mở app còn đang đợi tranh hồ: nhường đường truyền
+      if (dangMo()) {
+        hen = window.setTimeout(chay, 600);
+        return;
+      }
       const a = prefetchWhenIdle(isMobile);
       const b = namChu();
       thoi = () => {
         a();
         b();
       };
-    }, SAU_KHI_MO);
+    };
+    let hen = window.setTimeout(chay, SAU_KHI_MO);
     return () => {
       window.clearTimeout(hen);
       thoi?.();
@@ -80,6 +88,7 @@ export function App() {
         <ReminderEngine />
         {laApp() && <Suspense fallback={null}><AppMay /></Suspense>}
         <AppBadge />
+        <BieuTuongTab />
         <PhongDongBo />
         <XepHangDongBo />
         <TheoDoi />

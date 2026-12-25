@@ -26,9 +26,9 @@ OG = """<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@500&fa
 .n{position:absolute;inset:0;background:url(%s) center/cover}
 .t{position:absolute;inset:0;background:linear-gradient(90deg,#120f2ef2 0,#120f2ed0 34%%,#120f2e00 66%%)}
 .c{position:absolute;left:72px;top:0;height:100%%;width:600px;display:flex;flex-direction:column;justify-content:center;gap:26px}
-.l{display:flex;align-items:center;gap:24px;font:400 92px/1 Newsreader,serif}.l svg{width:112px;height:112px}
+.l{display:flex;align-items:center;gap:26px;color:#ffd2a1}.l svg:first-child{width:112px;height:112px}.l svg:last-child{width:214px;height:96px}
 p{margin:0;font:400 50px/1.18 Newsreader,serif}small{font-size:27px;line-height:1.4;color:#ffe0bd}</style>
-<div class="n"></div><div class="t"></div><div class="c"><div class="l">%s<span>Nhịp</span></div>
+<div class="n"></div><div class="t"></div><div class="c"><div class="l">%s<svg viewBox="8 8 227 102"><g fill="none" stroke="#fff3e0" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25M109 17V77M109 57C109 35 141 35 141 57V77M165 45V77M189 43V101M189 60C189 37 226 37 226 60C226 83 189 83 189 60"/></g><circle cx="165" cy="20" r="10" fill="currentColor"/><path d="M156 95H174M160.5 104.5H169.5" stroke="currentColor" stroke-width="5" stroke-linecap="round"/></svg></div>
 <p>Việc, lịch và thói quen<br>bên hồ</p><small>Nhắn một câu, Trợ lý lo xếp lịch</small></div>"""
 
 

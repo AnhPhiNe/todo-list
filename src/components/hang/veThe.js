@@ -327,7 +327,8 @@ function thuyen(x, X, Y, s, toi, a) {
   tron(x, X - s * 0.58, Y - s * 0.3, s * 0.35, "255,215,150", 1);
   x.globalCompositeOperation = "source-over";
 }
-const N = "M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25";
+// chữ "Nhịp" của logo, khớp NhipChu trong NhipMark.tsx
+const CHU = "M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25M109 17V77M109 57C109 35 141 35 141 57V77M165 45V77M189 43V101M189 60C189 37 226 37 226 60C226 83 189 83 189 60";
 function veNen(b, { W, H, hz, Y, R, khung = false, bs = 50, tx = 0.8, dam = false }) {
   const X = W / 2, c = C[b], u = W / 1080, k = document.createElement("canvas");
   k.width = W;
@@ -436,30 +437,27 @@ async function veThe(b, { ten, gio, doc = true }) {
   x.fillStyle = "#fff";
   x.font = '500 44px "DM Sans",sans-serif';
   x.fillText(`${gio.toLocaleString("vi")} giờ tập trung`, X, T[2]);
-  x.font = "400 54px Newsreader,serif";
-  const w1 = x.measureText("Nhịp").width;
   x.font = '500 34px "DM Sans",sans-serif';
-  const w2 = x.measureText("nhip.io.vn").width, tong = 66 + w1 + 26 + w2;
+  const w2 = x.measureText("nhip.io.vn").width, tl = 0.62, w1 = 222 * tl, tong = w1 + 28 + w2;
   let q = X - tong / 2;
   x.save();
-  x.translate(q - 4, T[3] - 47);
-  x.scale(0.6, 0.6);
+  x.translate(q - 10 * tl, T[3] - 77 * tl);
+  x.scale(tl, tl);
   x.lineWidth = 12.5;
   x.lineCap = x.lineJoin = "round";
   x.strokeStyle = "#fff3e0";
-  x.stroke(new Path2D(N));
+  x.stroke(new Path2D(CHU));
   x.fillStyle = "#ffd694";
-  x.beginPath();
-  x.arc(64, 32, 9.5, 0, TAU);
-  x.fill();
+  for (const [cy, r] of [[20, 10], [99, 7]]) {
+    x.beginPath();
+    x.arc(165, cy, r, 0, TAU);
+    x.fill();
+  }
   x.restore();
   x.textAlign = "left";
-  x.fillStyle = "#fff3e0";
-  x.font = "400 54px Newsreader,serif";
-  x.fillText("Nhịp", q + 66, T[3]);
   x.fillStyle = "#ffe2c0";
   x.font = '500 34px "DM Sans",sans-serif';
-  x.fillText("nhip.io.vn", q + 66 + w1 + 26, T[3] - 2);
+  x.fillText("nhip.io.vn", q + w1 + 28, T[3] - 2);
   return new Promise((r) => k.toBlob(r, "image/jpeg", 0.93));
 }
 export {

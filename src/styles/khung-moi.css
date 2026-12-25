@@ -6,8 +6,8 @@
   color:var(--ink);background-image:linear-gradient(90deg,rgba(11,16,48,.55) 0,rgba(14,20,51,.4) 62%,rgba(14,20,51,.08) 100%);
   box-shadow:inset -1px 0 0 rgba(255,231,200,.08);-webkit-backdrop-filter:blur(18px) saturate(1.25);backdrop-filter:blur(18px) saturate(1.25);animation:railIn .3s var(--out)}
 .rail::-webkit-scrollbar{display:none}
-.brand2{display:flex;align-items:center;gap:9px;flex:none;padding:5px 9px 0;margin-bottom:30px;font:500 34px/37px var(--serif);letter-spacing:-.03em;color:var(--ink)}
-.brand2 .logo-glyph{width:32px;height:28px;flex:none;color:var(--acc)}
+.brand2{display:flex;align-items:center;gap:9px;flex:none;padding:2px 9px 0;margin-bottom:30px}
+.brand2 .logo-chu{width:89px;height:40px;flex:none;margin-right:auto;color:var(--acc)}
 
 .rail-create{position:relative;flex:none;display:flex;align-items:stretch;margin:0 0 5px;border-radius:8px;background:rgba(255,227,191,.07);box-shadow:inset 0 0 0 1px rgba(255,221,182,.337)}
 .rail-add{flex:1;min-width:0;display:flex;align-items:center;gap:13px;min-height:48px;padding:0 13px;border-radius:8px 0 0 8px;color:#ffdfad;font:600 16px var(--sans);text-align:left;cursor:pointer;transition:background-color .15s}
@@ -109,7 +109,6 @@ html .toast.toast--tin{bottom:auto;top:76px}
 @media (max-width:767px){.gi-wrap{padding-bottom:calc(84px + env(safe-area-inset-bottom))}}
 @media (prefers-reduced-motion:reduce){.gi-sheet.nmod{animation:none}}
 /* Nút thu gọn thanh bên (mockup Bên hồ chiều): thu còn cột biểu tượng 80px, chữ vẫn đọc được bằng trình đọc màn hình */
-.brand-t{flex:1;min-width:0}
 .rail-fold{position:relative;flex:none;display:grid;place-items:center;width:40px;height:40px;margin-right:-6px;border-radius:8px;color:#ded7e6;cursor:pointer;transition:background-color .15s}
 .rail-fold svg.i{width:20px;height:20px;transition:transform .2s var(--out)}
 .rail-fold:hover{background:#ffffff0d;color:var(--ink)}
@@ -120,7 +119,7 @@ html .toast.toast--tin{bottom:auto;top:76px}
   html.rail-gon .rail{width:80px;padding-left:10px;padding-right:10px;align-items:center}
   html.rail-gon .page{left:80px}
   html.rail-gon .brand2{justify-content:center;padding:5px 0 0;margin-bottom:22px}
-  html.rail-gon .brand2 :is(.logo-glyph,.brand-t){display:none}
+  html.rail-gon .brand2 .logo-chu{display:none}
   html.rail-gon .rail-fold{margin:0}
   html.rail-gon .rail-fold svg.i{transform:rotate(180deg)}
   html.rail-gon .rail :is(.nv-t,.askb-t,.rail-add span){position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

@@ -1,7 +1,7 @@
-import { useId, useState } from 'react';
+import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Icon } from './Icon';
-import { NhipMark, NhipMarkShapes } from './NhipMark';
+import { NhipMark } from './NhipMark';
 import {
   APK_LINK,
   currentInstallEnv,
@@ -76,7 +76,6 @@ function StepAdd() {
 }
 
 function StepOpen() {
-  const clipId = `inst${useId().replace(/:/g, '')}`;
   const tiles = [
     [14, 10], [44, 10], [74, 10],
     [14, 40], [74, 40],
@@ -88,9 +87,8 @@ function StepOpen() {
         <rect key={`${x}-${y}`} x={x + 4} y={y} width="24" height="24" rx="7" fill="rgba(255,255,255,.14)" />
       ))}
       <circle className="inst-pulse" cx="60" cy="48" r="13" fill="rgba(255,210,161,.16)" stroke="#FFD2A1" strokeWidth="1.4" />
-      <g transform="translate(50,38) scale(0.2)">
-        <NhipMarkShapes clipId={clipId} />
-      </g>
+      {/* biểu tượng trên Màn hình chính luôn là bản ban ngày */}
+      <image href="/favicon.svg?v=e1" x="50" y="38" width="20" height="20" />
       <text x="60" y="70" textAnchor="middle" fontSize="7" fontWeight="700" fill="#fff">Nhịp</text>
     </svg>
   );

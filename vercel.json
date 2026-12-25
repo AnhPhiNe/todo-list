@@ -31,7 +31,7 @@
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400" }]
     },
     {
-      "source": "/(ho|canh|phong|ranks)/(.*)\\.(webp|png|jpg|svg)",
+      "source": "/(ho|canh|phong|ranks|mo)/(.*)\\.(webp|png|jpg|svg)",
       "headers": [{ "key": "Cache-Control", "value": "public, max-age=86400, stale-while-revalidate=604800" }]
     },
     {

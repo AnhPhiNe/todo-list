@@ -6,8 +6,8 @@
 
 /* ---------- đầu trang ---------- */
 .m-head{position:relative;z-index:2;flex:none;display:flex;align-items:center;justify-content:space-between;height:calc(56px + calc(8px + env(safe-area-inset-top,0px)));padding:calc(8px + env(safe-area-inset-top,0px)) 10px 0 16px}
-.m-head-logo{display:flex;align-items:center;gap:8px;font:500 28px/30px var(--serif);letter-spacing:-.03em;color:var(--ink)}
-.m-head-logo svg{width:29px;height:26px;color:var(--acc)}
+.m-head-logo{display:flex;align-items:center}
+.m-head-logo svg{width:76px;height:34px;color:var(--acc)}
 .m-head-acts{display:flex;align-items:center;gap:4px}
 .m-head-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--ink);cursor:pointer}
 .m-head-btn:active{background:#ffffff14}

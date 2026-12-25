@@ -1,4 +1,4 @@
-"""Sinh biểu tượng cho app Android từ cùng logo "sóng N".
+"""Sinh biểu tượng cho app Android từ cùng logo vịt trước mặt trời.
 
 Chạy từ gốc dự án:  python scripts/gen_android_icons.py   (cần playwright + Edge, Pillow)
 Ra trong android/app/src/main/res: hai lớp của biểu tượng (nền, chữ), lớp một màu cho chủ đề Android 13, biểu tượng thông báo.
@@ -8,15 +8,15 @@ from __future__ import annotations
 
 import io
 
-from gen_brand_icons import BADGE, DEFS, LETTER, ROOT, WATER, stroke
+from gen_brand_icons import BADGE, CON_VIT, DEFS, MOT_MAU, ROOT, TROI, nuoc
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
 RES = ROOT / "android/app/src/main/res"
 DENS = {"mdpi": 1, "hdpi": 1.5, "xhdpi": 2, "xxhdpi": 3, "xxxhdpi": 4}
-# Lớp rộng 108dp nhưng máy có thể cắt còn vòng tròn 66dp: nới lề để chữ N nằm trọn trong vòng đó
-PAD = 31
-SIZE = 100 + 2 * PAD
+# Lớp rộng 108dp nhưng máy có thể cắt còn vòng tròn 66dp: nới lề để con vịt nằm trọn trong vòng đó
+PAD = 140
+SIZE = 512 + 2 * PAD
 BOX = f'x="{-PAD}" y="{-PAD}" width="{SIZE}" height="{SIZE}"'
 
 
@@ -24,10 +24,11 @@ def svg(body: str) -> str:
     return f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{-PAD} {-PAD} {SIZE} {SIZE}"><defs>{DEFS}</defs>{body}</svg>'
 
 
+# mặt trời nằm ở lớp nền; vịt và mặt nước ở lớp trước để che chân vịt cho khớp
 LAYERS = {
-    "ic_launcher_background": svg(f'<rect {BOX} fill="url(#t)"/><path d="{WATER}" fill="url(#n)"/>'),
-    "ic_launcher_foreground": svg(LETTER),
-    "ic_launcher_mono": svg(f'<circle cx="64" cy="32" r="9.5" fill="#fff"/>{stroke("#fff")}'),
+    "ic_launcher_background": svg(f'<rect {BOX} fill="url(#t)"/>{TROI}'),
+    "ic_launcher_foreground": svg(f"{CON_VIT}{nuoc(512 + PAD)}"),
+    "ic_launcher_mono": svg(MOT_MAU),
 }
 
 

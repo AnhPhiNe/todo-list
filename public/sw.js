@@ -1,7 +1,7 @@
-const CACHE_NAME = 'nhip-pwa-v9';
+const CACHE_NAME = 'nhip-pwa-v10';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/boot-sky.js', '/manifest.webmanifest', '/favicon.svg?v=d1', '/icon-192.png', '/icon-192.png?v=d1', '/badge-96.png', '/notify/transparent.png'];
+const CORE_ASSETS = ['/index.html', '/boot-sky.js?v=e1', '/mo-canh.js?v=e1', '/mo/vit-dawn.webp', '/mo/vit-day.webp', '/mo/vit-sunset.webp', '/mo/vit-night.webp', '/mo/vit-rain.webp', '/manifest.webmanifest', '/favicon.svg?v=e1', '/icon-192.png', '/icon-192.png?v=e1', '/badge-96.png', '/notify/transparent.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';
@@ -286,12 +286,17 @@ self.addEventListener('notificationclick', (event) => {
       const own = list.filter((c) => new URL(c.url).origin === self.location.origin);
       // navigate() từ chối với cửa sổ chưa do SW này điều khiển: khi đó mở cửa sổ mới tới đúng trang
       const mine = own.find((c) => c.focused) || own[0];
-      if (!mine) return self.clients.openWindow(target.href);
+      // mở mới từ thông báo thì vào thẳng, không chạy cảnh mở app (boot-sky.js đọc #vao rồi bỏ đi)
+      const moi = () => {
+        target.hash = 'vao';
+        return self.clients.openWindow(target.href);
+      };
+      if (!mine) return moi();
       return mine
         .focus()
         .then((c) => (c && 'navigate' in c ? c.navigate(target.href) : null))
         .catch(() => null)
-        .then((c) => (c ? c : self.clients.openWindow(target.href)));
+        .then((c) => (c ? c : moi()));
     })
   );
 });

@@ -39,6 +39,28 @@ function assetManifest(): Plugin {
   };
 }
 
+/**
+ * Đưa thẻ CSS của bản build xuống sau cảnh mở app (#mo): để trong head thì trang trắng tới khi CSS tải xong.
+ * Mã của app vẫn đợi CSS như cũ, vì trình duyệt không chạy script nằm sau một thẻ CSS chưa tải xong.
+ */
+function cssSauCanhMo(): Plugin {
+  return {
+    name: 'nhip-css-sau-canh-mo',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        const css: string[] = [];
+        const js: string[] = [];
+        const con = html
+          .replace(/\s*<link rel="stylesheet"[^>]*href="\/assets\/[^>]*>/g, (t) => (css.push(t.trim()), ''))
+          .replace(/\s*<script type="module"[^>]*src="\/assets\/[^>]*><\/script>/g, (t) => (js.push(t.trim()), ''));
+        return con.replace('</body>', `  ${[...css, ...js].join('\n    ')}\n  </body>`);
+      },
+    },
+  };
+}
+
 const VENDOR_CHUNKS: Array<[string, RegExp]> = [
   ['vendor-react', /node_modules[\\/](react|react-dom|react-router|react-router-dom|scheduler|zustand|@remix-run|cookie|set-cookie-parser)[\\/]/],
   ['vendor-supabase', /node_modules[\\/]@supabase[\\/]/],
@@ -46,7 +68,7 @@ const VENDOR_CHUNKS: Array<[string, RegExp]> = [
 ];
 
 export default defineConfig({
-  plugins: [react(), assetManifest()],
+  plugins: [react(), assetManifest(), cssSauCanhMo()],
   build: {
     rollupOptions: {
       output: {

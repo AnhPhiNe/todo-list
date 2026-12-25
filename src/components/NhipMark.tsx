@@ -1,63 +1,41 @@
-import { useId } from 'react';
+import { useLe, useLogo } from '../lib/logo';
 
-const N_PATH = 'M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25';
-const WATER = 'M-6 60q14-6 28 0t28 0t28 0t28 0V104H-6z';
-const NET = { d: N_PATH, fill: 'none', strokeWidth: 12.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
+/** Logo con vịt, đổi theo buổi và dịp lễ. */
+export function NhipMark({ size = 30, className }: { size?: number; className?: string }) {
+  return <img src={useLogo()} width={size} height={size} className={className} alt="" />;
+}
+
+/** tia pháo hoa quanh chấm chữ ị: góc, màu */
+const TIA: ReadonlyArray<readonly [number, string]> = [[-90, '#ffd98f'], [-141, '#ff9a78'], [-39, '#ff9a78'], [192, '#ffa9bd'], [-12, '#ffa9bd']];
 
 /**
- * Hình vẽ logo Nhịp trong hệ tọa độ 100×100: chữ N là con sóng, mặt trời nằm trong lòng sóng, chân chữ ngả màu dưới mặt hồ.
- * Khớp public/brand/nhip-mark.svg, do scripts/gen_brand_icons.py sinh.
+ * Chữ "Nhịp" của logo (giống nhau cả ngày, dịp lễ thì thêm mũ Noel hoặc tia pháo hoa): bốn chữ cùng một nét, chấm chữ ị là mặt trời, dấu nặng là bóng nắng trên mặt nước.
+ * Đây là cỡ ở đầu trang nên bóng nắng gom lại thành một chấm cho rõ; bản lớn hai vạch nằm ở cảnh mở app. Màu nắng lấy từ `color` nơi dùng.
  */
-export function NhipMarkShapes({ clipId }: { clipId: string }) {
+export function NhipChu({ className }: { className?: string }) {
+  const le = useLe();
   return (
-    <>
-      <defs>
-        <linearGradient id={`${clipId}t`} gradientUnits="userSpaceOnUse" x1="0" y1="0" x2="0" y2="100">
-          <stop offset="0" stopColor="#2f2869" />
-          <stop offset=".34" stopColor="#8f4a80" />
-          <stop offset=".6" stopColor="#f6a878" />
-        </linearGradient>
-        <linearGradient id={`${clipId}n`} gradientUnits="userSpaceOnUse" x1="0" y1="57" x2="0" y2="100">
-          <stop offset="0" stopColor="#40388a" />
-          <stop offset="1" stopColor="#171a48" />
-        </linearGradient>
-        <clipPath id={clipId}>
-          <rect width="100" height="100" rx="22.5" />
-        </clipPath>
-        <clipPath id={`${clipId}w`}>
-          <path d={WATER} />
-        </clipPath>
-      </defs>
-      <g clipPath={`url(#${clipId})`}>
-        <rect width="100" height="100" fill={`url(#${clipId}t)`} />
-        <path d={WATER} fill={`url(#${clipId}n)`} />
+    <svg viewBox="8 8 227 102" overflow="visible" className={className} role="img" aria-label="Nhịp">
+      <g fill="none" stroke="#fff3e0" strokeWidth="12.5" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25" />
+        <path d="M109 17V77M109 57C109 35 141 35 141 57V77M165 45V77M189 43V101M189 60C189 37 226 37 226 60C226 83 189 83 189 60" />
       </g>
-      <circle cx="64" cy="32" r="17" fill="#ffd694" opacity=".22" />
-      <circle cx="64" cy="32" r="9.5" fill="#ffd694" />
-      <path {...NET} stroke="#fff6e8" />
-      <g clipPath={`url(#${clipId}w)`}>
-        <path {...NET} stroke="#ffc9a3" />
-      </g>
-    </>
-  );
-}
-
-/** Logo Nhịp đủ nền, bo góc như biểu tượng app. */
-export function NhipMark({ size = 30, className }: { size?: number; className?: string }) {
-  const clipId = `nm${useId().replace(/:/g, '')}`;
-  return (
-    <svg viewBox="0 0 100 100" width={size} height={size} className={className} aria-hidden="true">
-      <NhipMarkShapes clipId={clipId} />
-    </svg>
-  );
-}
-
-/** Bản không nền cho đầu trang, đứng cạnh chữ "Nhịp": màu lấy từ CSS nơi dùng. */
-export function NhipGlyph({ className }: { className?: string }) {
-  return (
-    <svg viewBox="8 13 84 74" className={className} aria-hidden="true">
-      <path {...NET} stroke="#fff3e0" />
-      <circle cx="64" cy="32" r="9.5" fill="currentColor" />
+      <circle cx="165" cy="20" r={le === 'nammoi' ? 8.5 : 10} fill="currentColor" />
+      <circle cx="165" cy="99" r="7" fill="currentColor" />
+      {le === 'noel' && (
+        <g transform="translate(33 44) rotate(-6) scale(.235)" data-le="noel">
+          <path d="M-84 -46C-92 -84 -112 -112 -152 -114C-134 -186 -62 -226 0 -204C46 -186 64 -132 62 -84Q-30 -118 -84 -46Z" fill="#dc3b3c" />
+          <circle cx="-156" cy="-110" r="28" fill="#fff" />
+          <path d="M-86 -38Q-44 -116 64 -80" fill="none" stroke="#fffdf8" strokeWidth="36" strokeLinecap="round" />
+        </g>
+      )}
+      {le === 'nammoi' && (
+        <g strokeWidth="5" strokeLinecap="round" data-le="nammoi">
+          {TIA.map(([goc, mau]) => (
+            <path key={goc} d="M15 0H23" stroke={mau} transform={`translate(165 20) rotate(${goc})`} />
+          ))}
+        </g>
+      )}
     </svg>
   );
 }

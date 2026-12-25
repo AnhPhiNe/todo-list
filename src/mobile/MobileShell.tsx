@@ -20,7 +20,7 @@ import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
 import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
 import { promptInstall } from '../lib/install';
-import { NhipGlyph, NhipMark } from '../components/NhipMark';
+import { NhipChu, NhipMark } from '../components/NhipMark';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
@@ -261,8 +261,7 @@ export function MobileShell() {
         {!chao && !isAiPage && (
           <header className="m-head">
             <div className="m-head-logo">
-              <NhipGlyph />
-              Nhịp
+              <NhipChu />
             </div>
             <div className="m-head-acts">
               <NutLoa className="m-head-btn" size={21} chiKhiCo={!isToday} />

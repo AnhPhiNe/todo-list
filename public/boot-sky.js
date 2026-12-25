@@ -1,30 +1,48 @@
-/* Chạy trước bundle: chọn màu trời cho màn mở app theo cảnh (cảnh chọn tay, không thì theo giờ, khớp lib/canh.ts)
-   và biết đây có phải lần mở đầu tiên trong ngày không (bản đầy đủ hay bản ngắn, xem lib/moCanh.ts). */
+/* Chạy trước mọi thứ: chọn màu trời cho cảnh mở app theo cảnh (cảnh chọn tay, không thì theo giờ, khớp lib/canh.ts),
+   quyết định chạy cảnh vịt hay vào thẳng, và tải phông chữ mà không bắt trang đợi. */
 (function () {
   try {
-    var d = new Date(), h = d.getHours(), r = document.documentElement, c = localStorage.getItem('nhip-canh');
-    var mau = { dawn: ['#24183a', '#a5688a', '#3f2b58'], day: ['#16243f', '#3a6da6', '#17314f'], sunset: ['#120f2e', '#8a4660', '#3a1f45'], night: ['#070a1f', '#27326c', '#0f1436'], rain: ['#141c28', '#3f5a62', '#1f3540'] };
-    if (!mau[c]) c = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'sunset' : 'night';
-    r.style.setProperty('--boot-top', mau[c][0]);
-    r.style.setProperty('--boot-hor', mau[c][1]);
-    r.style.setProperty('--boot-nuoc', mau[c][2]);
+    var d = new Date(), h = d.getHours(), r = document.documentElement, c = null;
+    // người mới được chào bằng cảnh ban ngày (ChaoPage), nên vịt cũng bay vào từ ban ngày
+    try { c = localStorage.getItem('nhip-welcomed') === '1' ? localStorage.getItem('nhip-canh') : 'day'; } catch (e) {}
+    // trên cùng, chân trời, mép nước, đáy nước
+    var mau = { dawn: ['#141335', '#4a3a66', '#262450', '#0e0f2b'], day: ['#071d42', '#1f5a86', '#0f3a63', '#061a38'], sunset: ['#1b1036', '#6b3350', '#36204c', '#140c2a'], night: ['#050920', '#1e2a66', '#101a48', '#040717'], rain: ['#0c1b22', '#33545a', '#1a363e', '#08151b'] };
+    if (!Object.prototype.hasOwnProperty.call(mau, c)) c = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'sunset' : 'night';
+    ['top', 'hor', 'nuoc', 'day'].forEach(function (t, i) { r.style.setProperty('--boot-' + t, mau[c][i]); });
     r.setAttribute('data-mo-canh', c);
-    // đường chân trời của tranh trên màn hình này, khớp oTranh() trong lib/ho.ts
-    var w = window.innerWidth, v = window.innerHeight;
-    if (w && v) {
-      var doc = w / v < 0.8, th = doc ? v * 0.885 : Math.max(w / 1.6, v) * 1.025;
-      r.style.setProperty('--mo-y', Math.round((doc ? (v <= 780 ? v * -0.08 : 0) : (v - th) * 0.62) + th * 0.6425) + 'px');
+    window.NhipMau = mau[c];
+    // dịp lễ, khớp lib/ngayLe.ts; biểu tượng trên tab, khớp lib/logo.ts
+    var n = (d.getMonth() + 1) * 100 + d.getDate(), le = n >= 1220 && n <= 1226 ? 'noel' : n === 1231 || n === 101 ? 'nammoi' : '';
+    window.NhipLe = le;
+    var tab = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
+    if (tab) tab.setAttribute('href', '/logo/' + (c === 'sunset' ? 'chieu' : c === 'night' ? 'toi' : 'ngay') + (le ? '-' + le : '') + '.svg?v=1');
+    // đường chân trời và chỗ của logo, khớp boCuc() trong mo-canh.js, để hình đầu tiên không nhảy
+    var W = window.innerWidth, H = window.innerHeight;
+    if (W && H) {
+      var doc = W / H < 0.8, F = doc ? Math.min(W / 390 * 1.36, H / 844 * 1.5, 2.3) : Math.min(1.95, H / 394, W / 330), y = Math.round(H * (doc ? 0.67 : 0.745));
+      r.style.setProperty('--mo-hz', (y - 34 * F).toFixed(1) + 'px');
+      r.style.setProperty('--mo-ly', (y - 189 * F).toFixed(1) + 'px');
+      r.style.setProperty('--mo-lx', (W / 2 - 121.5 * F).toFixed(1) + 'px');
+      r.style.setProperty('--mo-lw', (240 * F).toFixed(1) + 'px');
     }
-    if (c === 'night') {
-      // trăng đúng tuổi của hôm nay (0 là trăng non, 0,5 là trăng tròn), khỏi đổi hình khi về chỗ trên hồ
-      var p = ((d - Date.UTC(2000, 0, 6, 18, 14)) / 864e5 / 29.530588) % 1;
-      if (p < 0.12) p = 0.12;
-      if (p > 0.88) p = 0.88;
-      var tang = p < 0.5, k = Math.cos(2 * Math.PI * p), rx = Math.abs(k) * 46;
-      r.style.setProperty('--mo-pha', 'path("M46 0A46 46 0 0 ' + (tang ? 1 : 0) + ' 46 92A' + rx.toFixed(1) + ' 46 0 0 ' + (k > 0 ? (tang ? 0 : 1) : tang ? 1 : 0) + ' 46 0Z")');
+    // vào thẳng: máy bật giảm chuyển động, mở tới trang khác Hôm nay (link, lối tắt), hoặc mở từ thông báo (sw.js gắn #vao)
+    var thang = !/^\/(hom-nay\/?)?$/.test(location.pathname) || location.hash === '#vao' || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (location.hash === '#vao') history.replaceState(history.state, '', location.pathname + location.search);
+    r.setAttribute('data-mo', thang ? 'thang' : 'du');
+    if (!thang) {
+      // tải sớm tranh hồ mà vịt sẽ bay vào; cùng srcset với LakeScene.tsx để không tải hai lần
+      var t = document.createElement('link');
+      t.rel = 'preload';
+      t.as = 'image';
+      t.setAttribute('fetchpriority', 'low'); // nhường con vịt và mã của app
+      t.setAttribute('imagesrcset', '/ho/' + c + '-900.webp 900w, /ho/' + c + '.webp 1600w');
+      t.setAttribute('imagesizes', '(max-width: 900px) 140vh, 102vw');
+      document.head.appendChild(t);
     }
-    var hai = function (n) { return (n < 10 ? '0' : '') + n; };
-    var nay = d.getFullYear() + '-' + hai(d.getMonth() + 1) + '-' + hai(d.getDate());
-    r.setAttribute('data-mo', localStorage.getItem('nhip-ho-mo') === nay ? 'ngan' : 'dai');
   } catch (e) {}
+  // phông chữ: thẻ link do mã thêm vào thì không chặn lần vẽ đầu tiên (trước đây trang trắng tới khi Google trả lời)
+  var l = document.createElement('link');
+  l.rel = 'stylesheet';
+  l.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap';
+  document.head.appendChild(l);
 })();

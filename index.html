@@ -22,8 +22,8 @@
     <meta name="twitter:description" content="Quản lý việc, lịch và thói quen nhẹ nhàng. Mỗi việc là một chiếc thuyền, chiếc đèn trên mặt hồ của bạn, có Trợ lý AI giúp xếp lịch." />
     <meta name="twitter:image" content="https://nhip.io.vn/og-image.jpg" />
     <!-- ?v=… đổi mỗi khi đổi logo: địa chỉ biểu tượng trong manifest đổi thì Android cập nhật biểu tượng app đã cài -->
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=d1" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=d1" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg?v=e1" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png?v=e1" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -39,7 +39,6 @@
     <link rel="apple-touch-startup-image" href="/splash/splash-750x1334.png?v=d2" media="(device-width: 375px) and (device-height: 667px) and (-webkit-device-pixel-ratio: 2) and (orientation: portrait)" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap" rel="stylesheet" />
     <style>
       html,body{margin:0;background:#0B1427}
       /* Màn chờ: mặt trời lên trên mặt hồ, thuyền nhỏ nhấp nhô. --t0 (âm) giữ nhịp khi React dựng lại đúng hình này. */
@@ -61,57 +60,27 @@
       @keyframes boot-thuyen{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
       @keyframes boot-di{to{opacity:0}}
       @media (prefers-reduced-motion:reduce){.boot-sun,.boot-bong,.boot-song,.boot-thuyen{animation:none}}
-      /* Màn mở app (mẫu duyệt 24/12): --mo-y là đường chân trời của hồ, khớp oTranh() trong src/lib/ho.ts */
-      #mo{position:fixed;inset:0;z-index:999;overflow:hidden;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;--y:var(--mo-y,57vh)}
-      #mo>*,.mo-bay>*{position:absolute}
-      .mo-tren{left:0;right:0;top:0;height:var(--y);background:linear-gradient(var(--boot-top,#070a1f),var(--boot-hor,#27326c));will-change:transform}
-      .mo-duoi{left:0;right:0;top:calc(var(--y) - 1px);bottom:0;background:linear-gradient(var(--boot-nuoc,#0f1436),var(--boot-top,#070a1f) 70%);will-change:transform}
-      .mo-mep{position:absolute;left:0;right:0;height:22vh;opacity:0;will-change:opacity}
-      .mo-tren .mo-mep{top:calc(100% - 2px);background:var(--boot-hor,#27326c);-webkit-mask:linear-gradient(#000 2px,#000c 22%,#0005 58%,#0000);mask:linear-gradient(#000 2px,#000c 22%,#0005 58%,#0000)}
-      .mo-duoi .mo-mep{bottom:calc(100% - 2px);background:var(--boot-nuoc,#0f1436);-webkit-mask:linear-gradient(#0000,#0005 42%,#000c 78%,#000 calc(100% - 2px));mask:linear-gradient(#0000,#0005 42%,#000c 78%,#000 calc(100% - 2px))}
-      .mo-troi{left:0;right:0;top:0;height:var(--y);overflow:hidden}
-      .mo-len{position:absolute;left:50%;top:calc(var(--y) - 72px);animation:mo-len .85s cubic-bezier(.22,.9,.28,1) both,mo-tho 3.6s ease-in-out .85s infinite}
-      .mo-dia{left:-46px;top:-46px;width:92px;height:92px;border-radius:50%;background:radial-gradient(circle at 46% 42%,var(--s1,#fff6df),var(--s2,#ffe0ac) 48%,var(--s3,#ffc682));will-change:transform,opacity}
-      .mo-quang{left:-210px;top:-210px;width:420px;height:420px;border-radius:50%;background:radial-gradient(circle,#ffd89ccc 0,#ffb77a66 28%,#ff9f6a1f 52%,#ff9f6a00 70%);will-change:transform,opacity}
-      .mo-vet{left:50%;top:calc(var(--y) + 1px);--vs:#ffdca9;animation:mo-hien .7s ease-out .25s both}
-      .mo-vet i{position:absolute;height:3px;border-radius:3px;background:var(--vs);transform:translateX(-50%);animation:mo-lung 2.4s ease-in-out infinite}
-      .mo-nuoc{left:-60px;right:-60px;top:calc(var(--y) - 7px);height:14px;opacity:.9;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='60' height='14' fill='none' stroke='%23fff' stroke-width='2.2'%3E%3Cpath d='M-15 8q7.5 7 15 0q15-7 30 0t30 0t30 0'/%3E%3C/svg%3E") repeat-x;animation:mo-song 3s linear infinite}
-      .mo-sao{inset:0;display:none}
-      .mo-sao i{position:absolute;width:2.4px;height:2.4px;border-radius:50%;background:#fff}
-      .mo-chu{left:0;right:0;top:calc(var(--y) + 92px);display:flex;justify-content:center;align-items:center;gap:14px;font:400 42px/1.1 Newsreader,Georgia,serif;will-change:transform,opacity;animation:mo-hien .5s ease-out .1s both}
-      .mo-chu svg{width:46px}
-      [data-mo-canh=dawn] #mo{--s1:#fff1e2;--s2:#ffd3b4;--s3:#ffb29a}
-      [data-mo-canh=sunset] #mo{--s1:#ffeccb;--s2:#ffc47e;--s3:#ff9c5c}
-      [data-mo-canh=night] .mo-dia{background:#e9e6dc1f}
-      [data-mo-canh=night] .mo-dia::after{content:"";position:absolute;inset:0;background:#e9e6dc url(/ho/trang.webp) center/cover;border-radius:50%;clip-path:var(--mo-pha,none);transform:rotate(var(--mo-xoay,0deg))}
-      [data-mo-canh=night] .mo-quang{background:radial-gradient(circle,#dfe6ff8c 0,#8fa3ff40 26%,#6f86ff14 50%,#6f86ff00 68%)}
-      [data-mo-canh=night] .mo-vet{--vs:#e6ebff}
-      [data-mo-canh=night] .mo-sao{display:block}
-      [data-mo-canh=rain] .mo-dia{visibility:hidden}
-      [data-mo-canh=rain] .mo-quang{background:radial-gradient(circle,#d8efe980 0,#a9d3cd3d 30%,#8fc0ba14 52%,#8fc0ba00 70%)}
-      [data-mo-canh=rain] .mo-vet{--vs:#d5ece7}
-      #mo.dung .mo-len{animation-play-state:paused}
-      @keyframes mo-len{from{transform:translateY(118px)}}
-      @keyframes mo-tho{50%{transform:translateY(-7px)}}
-      @keyframes mo-hien{from{opacity:0}}
-      @keyframes mo-lung{0%,100%{transform:translateX(-50%) scaleX(.72);opacity:.45}50%{transform:translateX(-50%) scaleX(1.1);opacity:1}}
-      @keyframes mo-song{to{transform:translateX(60px)}}
-      @media (prefers-reduced-motion:reduce){#mo *{animation:none}}
+      /* Cảnh mở app (mẫu duyệt 25/12): màu trời do boot-sky.js chọn, vịt và mặt hồ do mo-canh.js vẽ ở luồng riêng, phần vào app ở src/lib/moCanh.ts */
+      #mo{position:fixed;inset:0;z-index:999;overflow:hidden;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) var(--mo-hz,62vh),var(--boot-day,#040717))}
+      #mo.ve{background:none}
+      #mo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+      .mo-chu{position:absolute;left:var(--mo-lx,10vw);top:var(--mo-ly,38vh);width:var(--mo-lw,80vw);overflow:visible;opacity:.055}
+      [data-mo=thang] .mo-chu{opacity:1}
+      #mo.ve .mo-chu{display:none}
+      .mo-cham{position:absolute;left:16px;right:16px;bottom:max(3.4vh,env(safe-area-inset-bottom));margin:0;text-align:center;font:500 16px/1.4 "DM Sans",system-ui,sans-serif;color:#fff3e0;opacity:0;transition:opacity .4s}
+      #mo.cham .mo-cham{opacity:.88}
     </style>
-    <script src="/boot-sky.js"></script>
+    <script src="/boot-sky.js?v=e1"></script>
   </head>
   <body>
     <div id="root"><span class="boot-sr" role="status">Đang mở Nhịp…</span></div>
-    <!-- Màn mở app: kiểu dáng ở trên, màu trời do boot-sky.js chọn, phần mở ra ở src/lib/moCanh.ts -->
+    <!-- Cảnh mở app. Logo vẽ sẵn mờ để có hình ngay; mo-canh.js vẽ được rồi thì thay chỗ. -->
     <div id="mo" aria-hidden="true">
-      <div class="mo-tren"><div class="mo-mep"></div></div>
-      <div class="mo-duoi"><div class="mo-mep"></div></div>
-      <div class="mo-sao"><i style="left:10.3%;top:10.7%;opacity:0.35"></i><i style="left:22.6%;top:5.0%;opacity:0.53"></i><i style="left:33.8%;top:17.8%;opacity:0.71"></i><i style="left:16.4%;top:24.3%;opacity:0.89"></i><i style="left:48.7%;top:8.3%;opacity:0.35"></i><i style="left:61.0%;top:15.2%;opacity:0.53"></i><i style="left:76.9%;top:6.2%;opacity:0.71"></i><i style="left:86.7%;top:20.9%;opacity:0.89"></i><i style="left:52.8%;top:25.4%;opacity:0.35"></i><i style="left:91.3%;top:11.4%;opacity:0.53"></i><i style="left:7.2%;top:31.0%;opacity:0.71"></i><i style="left:70.8%;top:28.2%;opacity:0.89"></i><i style="left:42.1%;top:35.5%;opacity:0.35"></i><i style="left:84.6%;top:35.5%;opacity:0.53"></i></div>
-      <div class="mo-troi"><div class="mo-len"><div class="mo-bay"><div class="mo-quang"></div><div class="mo-dia"></div></div></div></div>
-      <div class="mo-vet"><i style="top:7px;width:78px;animation-delay:0.00s"></i><i style="top:16px;width:58px;animation-delay:-0.33s"></i><i style="top:25px;width:68px;animation-delay:-0.66s"></i><i style="top:35px;width:41px;animation-delay:-0.99s"></i><i style="top:45px;width:48px;animation-delay:-1.32s"></i><i style="top:56px;width:26px;animation-delay:-1.65s"></i><i style="top:67px;width:31px;animation-delay:-1.98s"></i></div>
-      <div class="mo-nuoc"></div>
-      <div class="mo-chu"><svg viewBox="8 13 84 74"><path d="M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25" fill="none" stroke="#fff3e0" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="64" cy="32" r="9.5" fill="#ffd2a1"/></svg>Nhịp</div>
+      <canvas></canvas><canvas></canvas>
+      <svg class="mo-chu" viewBox="0 0 240 112"><g fill="none" stroke="#fff3e0" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25M109 17V77M109 57C109 35 141 35 141 57V77M165 45V77M189 43V101M189 60C189 37 226 37 226 60C226 83 189 83 189 60"/><path stroke="#ffc685" stroke-width="5.5" d="M156 95H174"/><path stroke="#ffc685" stroke-width="4.5" opacity=".65" d="M160.5 104.5H169.5"/></g><circle cx="165" cy="20" r="10" fill="#ffc685"/></svg>
+      <p class="mo-cham">Mạng hơi chậm, Nhịp đang mở</p>
     </div>
+    <script src="/mo-canh.js?v=e1" async></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

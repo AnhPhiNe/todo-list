@@ -10,7 +10,7 @@ import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
 import { RailInstallCard } from './InstallPrompt';
-import { NhipGlyph } from './NhipMark';
+import { NhipChu } from './NhipMark';
 import { isWelcomed } from '../pages/ChaoPage';
 import { moAmThanh, useCoTieng } from './am-thanh/AmThanh';
 import { Icon } from './Icon';
@@ -100,8 +100,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   return (
     <nav className="rail" aria-label="Điều hướng">
       <div className="brand2">
-        <NhipGlyph className="logo-glyph" />
-        <span className="brand-t">Nhịp</span>
+        <NhipChu className="logo-chu" />
         <button
           type="button"
           className="rail-fold"

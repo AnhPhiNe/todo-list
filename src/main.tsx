@@ -6,6 +6,7 @@ import { App } from './App';
 import { analyticsBeforeSend } from './lib/analytics';
 import { initInstallPrompt } from './lib/install';
 import { laApp } from './lib/laApp';
+import { vaoThang } from './lib/moCanh';
 import { ganChiaSe } from './lib/luuTep';
 import { preventIosInputZoom } from './lib/iosInputZoom';
 import { registerServiceWorker } from './lib/pwa';
@@ -43,6 +44,10 @@ const chay = () =>
 
 // trong app Android: lấy việc đã bấm ở thông báo và widget trước khi trang chạy; quá lâu thì cứ mở
 if (laApp()) {
-  const viec = Promise.all([import('./lib/nhacApp'), import('./lib/viecNgoai')]).then(async ([a, b]) => b.nhan((await a.Nhip.layViecNgoai()).ds));
+  const viec = Promise.all([import('./lib/nhacApp'), import('./lib/viecNgoai')]).then(async ([a, b]) => {
+    const { ds } = await a.Nhip.layViecNgoai();
+    if (ds.length) vaoThang(); // bấm widget hay thông báo là cần làm ngay một việc
+    b.nhan(ds);
+  });
   void Promise.race([viec.catch(() => undefined), new Promise((r) => setTimeout(r, 1500))]).then(chay);
 } else chay();

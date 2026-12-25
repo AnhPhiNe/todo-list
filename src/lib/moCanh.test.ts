@@ -1,20 +1,26 @@
 import { readFileSync } from 'node:fs';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { canhTheoGio } from './canh';
-import { oTranh } from './ho';
 
 const BOOT = readFileSync('public/boot-sky.js', 'utf8');
 /** chạy boot-sky.js như trình duyệt lúc mở trang */
 const chayBoot = () => new Function(BOOT)();
 const goc = () => document.documentElement;
+const moTrang = (duong: string) => history.replaceState(null, '', duong);
+const dungYen = (giam = false) => vi.stubGlobal('matchMedia', () => ({ matches: giam }));
 
 describe('màn mở app', () => {
   beforeEach(() => {
     vi.useRealTimers();
     localStorage.clear();
+    localStorage.setItem('nhip-welcomed', '1');
     document.body.innerHTML = '';
     vi.resetModules();
+    moTrang('/hom-nay');
+    dungYen();
+    delete window.NhipMo;
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it('màu trời lúc mở khớp cảnh theo giờ của app', () => {
     vi.useFakeTimers();
@@ -25,30 +31,75 @@ describe('màn mở app', () => {
     }
   });
 
-  it('theo cảnh người dùng chọn tay, và chỉ lần đầu trong ngày mới là bản đầy đủ', async () => {
+  it('người mới được chào bằng cảnh ban ngày, dù mở lúc nào', () => {
+    localStorage.removeItem('nhip-welcomed');
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 24, 22, 0));
+    chayBoot();
+    expect(goc().dataset.moCanh).toBe('day');
+  });
+
+  it('theo cảnh người dùng chọn tay', async () => {
     const { nhoCanh } = await import('./moCanh');
     vi.useFakeTimers();
     vi.setSystemTime(new Date(2026, 11, 24, 10, 0));
     nhoCanh('rain');
     chayBoot();
     expect(goc().dataset.moCanh).toBe('rain');
-    expect(goc().dataset.mo).toBe('dai');
     nhoCanh(null);
-    localStorage.setItem('nhip-ho-mo', '2026-12-24');
     chayBoot();
     expect(goc().dataset.moCanh).toBe('day');
-    expect(goc().dataset.mo).toBe('ngan');
   });
 
-  it('đường chân trời lúc mở khớp với tranh hồ trên mọi cỡ màn hình', () => {
-    for (const [w, h] of [[390, 844], [320, 640], [360, 640], [1440, 900], [820, 1180]] as const) {
+  it('chỉ mở thẳng vào Hôm nay mới chạy cảnh; link khác, thông báo và máy giảm chuyển động thì vào thẳng', () => {
+    const kieu = (duong: string) => {
+      moTrang(duong);
+      chayBoot();
+      return goc().dataset.mo;
+    };
+    expect(kieu('/')).toBe('du');
+    expect(kieu('/hom-nay')).toBe('du');
+    expect(kieu('/lich')).toBe('thang');
+    expect(kieu('/hop-viec?n=1')).toBe('thang');
+    expect(kieu('/hom-nay#vao')).toBe('thang');
+    expect(location.hash).toBe('');
+    dungYen(true);
+    expect(kieu('/hom-nay')).toBe('thang');
+  });
+
+  it('khung đầu tiên đặt chân trời và logo đúng chỗ bộ vẽ sẽ vẽ, trên mọi cỡ màn hình', () => {
+    document.body.innerHTML = '<div id="mo"></div>';
+    for (const [w, h] of [[390, 844], [320, 568], [360, 640], [844, 390], [1440, 900], [820, 1180]] as const) {
       vi.stubGlobal('innerWidth', w);
       vi.stubGlobal('innerHeight', h);
+      moTrang('/lich'); // không dựng luồng vẽ, chỉ lấy công thức
       chayBoot();
-      const o = oTranh(w, h);
-      expect(parseFloat(goc().style.getPropertyValue('--mo-y'))).toBeCloseTo(o.y + o.h * 0.6425, -0.5);
+      new Function(readFileSync('public/mo-canh.js', 'utf8'))();
+      const b = window.NhipMo!.boCuc(w, h) as { HZ: number; LX: number; LY: number; F: number; NY: number; X1: number; z: number };
+      const px = (t: string) => parseFloat(goc().style.getPropertyValue(t));
+      expect(px('--mo-hz')).toBeCloseTo(b.HZ, 0);
+      expect(px('--mo-ly')).toBeCloseTo(b.LY - 47 * b.F, 0);
+      expect(px('--mo-lx')).toBeCloseTo(b.LX - 8 * b.F, 0);
+      // logo và vịt nằm trọn trong màn hình
+      expect(b.LX).toBeGreaterThan(4);
+      expect(b.LX + 227 * b.F).toBeLessThan(w);
+      expect(b.LY - 47 * b.F).toBeGreaterThan(0);
+      expect(b.NY).toBeLessThan(h);
     }
-    vi.unstubAllGlobals();
+  });
+
+  it('bay xong thì hồ phủ kín màn hình, không hở mép', () => {
+    document.body.innerHTML = '<div id="mo"></div>';
+    moTrang('/lich');
+    chayBoot();
+    new Function(readFileSync('public/mo-canh.js', 'utf8'))();
+    const m = window.NhipMo!;
+    for (const [w, h] of [[390, 844], [1440, 900]] as const) {
+      const c = m.oCua(m.boCuc(w, h), m.QUA);
+      expect(c.X).toBeCloseTo(w / 2, 3);
+      expect(c.Y).toBeCloseTo(h / 2, 3);
+      expect(c.s).toBeCloseTo(1.05, 2);
+    }
   });
 
   it('trang không có hồ thì màn mở app vẫn tự hết', async () => {

@@ -184,7 +184,7 @@ export function LoaTrongPhong() {
 }
 
 /** Các hộp nhắc khác có thể đang mở ở Hôm nay: mẹo nhỏ, mời cài app, nhắc việc, có bản mới, lỗi lưu, nhập dữ liệu. */
-const HOP_KHAC = '.meo-nho,.inst-card,.inst-inapp,.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
+const HOP_KHAC = '.meo-nho,.hn-meo,.inst-card,.inst-inapp,.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
 /** Đợi hồ yên rồi mới mời, để thấy được các hộp khác đã hiện hay chưa */
 export const DOI_MOI_MS = 3500;
 
