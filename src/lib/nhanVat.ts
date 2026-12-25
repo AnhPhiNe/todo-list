@@ -1,9 +1,9 @@
 /** Nhân vật trong phòng học: con vật, màu lông và đồ đang mặc. Mọi món đều mở sẵn, không phải cày. */
 type Mau = readonly [number, number, number];
 
-export const LOAI = { vit: 'Vịt', meo: 'Mèo', gau: 'Gấu', raica: 'Rái cá' } as const;
-export const LONG = { vang: ['Vàng', [255, 226, 140]], trang: ['Trắng', [255, 250, 240]], nau: ['Nâu', [196, 146, 104]], xam: ['Xám', [158, 176, 200]], hong: ['Hồng', [255, 190, 186]] } as const satisfies Record<string, readonly [string, Mau]>;
-export const MU = { khong: 'Để trần', ngu: 'Mũ ngủ', len: 'Mũ len', la: 'Nón lá', tai: 'Tai nghe', noi: 'Mũ nồi', no: 'Nơ cài', hoa: 'Vòng hoa' } as const;
+export const LOAI = { vit: 'Vịt', meo: 'Mèo', gau: 'Gấu', raica: 'Rái cá', tho: 'Thỏ', cao: 'Cáo' } as const;
+export const LONG = { vang: ['Vàng', [255, 226, 140]], cam: ['Cam', [246, 150, 82]], trang: ['Trắng', [255, 250, 240]], nau: ['Nâu', [196, 146, 104]], xam: ['Xám', [158, 176, 200]], hong: ['Hồng', [255, 190, 186]] } as const satisfies Record<string, readonly [string, Mau]>;
+export const MU = { khong: 'Để trần', ngu: 'Mũ ngủ', len: 'Mũ len', la: 'Nón lá', tai: 'Tai nghe', noi: 'Mũ nồi', no: 'Nơ cài', hoa: 'Vòng hoa', quyt: 'Quả quýt' } as const;
 export const VAI = { cham: ['Chàm', [78, 104, 190]], do: ['Đỏ', [205, 84, 66]], reu: ['Rêu', [104, 150, 104]], mo: ['Mơ', [255, 190, 120]], tim: ['Tím', [160, 122, 196]], kem: ['Kem', [250, 236, 212]] } as const satisfies Record<string, readonly [string, Mau]>;
 export const KINH = { khong: 'Không đeo', tron: 'Kính tròn', vuong: 'Kính vuông', ram: 'Kính râm' } as const;
 export const CO = { khong: 'Để trống', khan: 'Khăn len', nocol: 'Nơ cổ', trang: 'Dây trăng' } as const;
@@ -40,12 +40,20 @@ export function docNhanVat(v: unknown): NhanVat | null {
   return n as unknown as NhanVat;
 }
 
+/** Bốn con và năm màu có từ đầu: danh sách này giữ nguyên, thêm con mới vào đây là người chưa chọn bỗng bị đổi nhân vật. */
+const LOAI_SAN = ['vit', 'meo', 'gau', 'raica'] as const;
+const LONG_SAN = ['vang', 'trang', 'nau', 'xam', 'hong'] as const;
+
 /** Người chưa chọn gì (hoặc dùng bản cũ): một con vật để trần, luôn giống nhau với cùng một người. */
 export function nhanVatSan(id: string): NhanVat {
   let h = 7;
   for (const c of id) h = (h * 31 + c.charCodeAt(0)) >>> 0;
-  const lay = <T extends object>(o: T, n: number) => Object.keys(o)[n % Object.keys(o).length] as keyof T;
-  return { ...MAC_DINH, loai: lay(LOAI, h), long: lay(LONG, h >>> 5) };
+  return { ...MAC_DINH, loai: LOAI_SAN[h % 4]!, long: LONG_SAN[(h >>> 5) % 5]! };
+}
+
+/** Đổi con vật: chọn cáo thì khoác luôn lông cam, rời cáo thì trả lại màu lông trước đó; ai tự chọn màu khác vẫn giữ màu đó. */
+export function doiLoai(n: NhanVat, loai: NhanVat['loai'], longTruoc: NhanVat['long']): NhanVat {
+  return { ...n, loai, long: loai === 'cao' ? 'cam' : n.loai === 'cao' && n.long === 'cam' ? longTruoc : n.long };
 }
 
 /** Một chạm ra cả bộ: giữ con vật, áo và khăn không trùng màu, mũ luôn khác lần trước. */

@@ -51,14 +51,15 @@ export function chuoiDang(tu: string, den: Dang, denSang: boolean): string[] {
 export const nhipKhung = (k: string): number => (k === BAT_DEN ? 170 : 46);
 
 /* các lớp */
-/** Mũ che tai nên thân có hình tai khác; vịt không có tai. */
+/** Mũ che tai nên thân có hình tai khác. Vịt không có tai: 1 là hình đã giấu chỏm lông trên đầu. */
 const TAI: Record<string, number> = { ngu: 1, len: 1, noi: 1, la: 2 };
+const CHOM: Record<string, number> = { ngu: 1, len: 1, noi: 1, la: 1, tai: 1, quyt: 1 };
 /** Từ dưới lên: thân, áo, đồ cổ, kính, mũ. */
 export function lopCua(n: NhanVat): string[] {
   const mon = [['ao', n.ao], ['co', n.co], ['kinh', n.kinh], ['mu', n.doi]].filter((x) => x[1] !== 'khong').map((x) => x.join('.'));
-  return [`than${n.loai === 'vit' ? 0 : (TAI[n.doi] ?? 0)}`, ...mon].filter((m) => HINH[n.loai]?.[m]);
+  return [`than${(n.loai === 'vit' ? CHOM : TAI)[n.doi] ?? 0}`, ...mon].filter((m) => HINH[n.loai]?.[m]);
 }
-const duong = (loai: string, mon: string, phan: number, lop: string) => `/phong/nv/${loai}/${mon}-${phan}${lop}.webp`;
+const duong = (loai: string, mon: string, phan: number, lop: string) => `/phong/nv2/${loai}/${mon}-${phan}${lop}.webp`;
 interface LopVe { t: TamGhep; url: string[] }
 /** Mỗi khung hình hỏi lại cho từng người, nên nhớ theo bộ đồ (bộ đồ không bao giờ bị sửa tại chỗ). */
 const NHO = new WeakMap<NhanVat, [LopVe[], LopVe[]]>();

@@ -2,7 +2,7 @@ import { memo, useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
 import { Icon } from '../../components/Icon';
 import { HANG } from '../../lib/hang';
-import { AO, CO, KINH, LOAI, LONG, MU, VAI, ngauNhien, type NhanVat } from '../../lib/nhanVat';
+import { AO, CO, KINH, LOAI, LONG, MU, VAI, doiLoai, ngauNhien, type NhanVat } from '../../lib/nhanVat';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { Button } from '../../ui/Button';
 import { MatNhanVat } from './AnhNhanVat';
@@ -18,8 +18,8 @@ interface NhomDo {
   lop?: string;
 }
 const NHOM: readonly (readonly NhomDo[])[] = [
-  [{ ten: 'Bạn là ai', k: 'loai', o: LOAI, cot: 4, lop: 'loai' }, { ten: 'Màu lông', k: 'long', o: LONG, cot: 5 }],
-  [{ ten: 'Đội đầu', k: 'doi', o: MU, cot: 4 }, { ten: 'Kính', k: 'kinh', o: KINH, cot: 4 }],
+  [{ ten: 'Bạn là ai', k: 'loai', o: LOAI, cot: 3, lop: 'loai' }, { ten: 'Màu lông', k: 'long', o: LONG, cot: 6 }],
+  [{ ten: 'Đội đầu', k: 'doi', o: MU, cot: 5 }, { ten: 'Kính', k: 'kinh', o: KINH, cot: 4 }],
   [{ ten: 'Trên cổ', k: 'co', o: CO, cot: 4, lop: 'than' }, { ten: 'Áo', k: 'ao', o: AO, cot: 4, lop: 'than' }],
   [{ ten: 'Màu mũ, nơ và khăn', k: 'vai', o: VAI, cot: 6 }, { ten: 'Màu áo', k: 'mau', o: VAI, cot: 6 }],
 ];
@@ -76,7 +76,10 @@ export function HopDo({ nv, onDoi, hang, onHang, phu, onDong }: { nv: NhanVat; o
   }, [san]);
   const thanh = useRef<HTMLDivElement>(null);
   const gon = useMedia(MOBILE_Q);
-  const doi = (n: NhanVat) => {
+  const longTruoc = useRef(nv.long === 'cam' ? 'vang' : nv.long);
+  const doi = (m: NhanVat) => {
+    const n = m.loai === nv.loai ? m : doiLoai(nv, m.loai, longTruoc.current);
+    if (n.long !== 'cam') longTruoc.current = n.long;
     onDoi(n);
     setNay((x) => x + 1);
   };

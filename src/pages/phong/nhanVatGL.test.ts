@@ -21,6 +21,8 @@ describe('ảnh nhân vật', () => {
   });
   it('mặc theo đúng thứ tự: thân, áo, đồ cổ, kính, mũ', () => {
     expect(lopCua({ loai: 'meo', long: 'xam', doi: 'la', vai: 'do', kinh: 'tron', co: 'khan', ao: 'len', mau: 'reu' })).toEqual(['than2', 'ao.len', 'co.khan', 'kinh.tron', 'mu.la']);
+    const vit = { loai: 'vit', long: 'vang', vai: 'do', kinh: 'khong', co: 'khong', ao: 'khong', mau: 'reu' } as const;
+    expect([lopCua({ ...vit, doi: 'quyt' })[0], lopCua({ ...vit, doi: 'hoa' })[0]]).toEqual(['than1', 'than0']);
   });
 });
 

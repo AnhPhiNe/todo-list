@@ -1,6 +1,6 @@
 """Đóng gói nhân vật phòng học cho app: mỗi món của mỗi con là một cặp tấm ghép.
 
-python -X utf8 scripts/phong-nhan-vat.py <thư mục có vit, meo, gau, raica>
+python -X utf8 scripts/phong-nhan-vat.py <thư mục có vit, meo, gau, raica, tho, cao>
 
 Ảnh vào do nhan_vat_bl.py dựng (320x320, mỗi hình ba lớp: _a sáng phòng, _d sáng đèn, _m chỗ nhuộm màu).
 Tấm "0" gồm sáu dáng chính, luôn tải; tấm "1" gồm các bước trung gian, chỉ tải khi nhân vật sắp cử động.
@@ -12,7 +12,7 @@ from pathlib import Path
 from PIL import Image
 
 GOC = Path(__file__).resolve().parents[1]
-RA = GOC / 'public/phong/nv'
+RA = GOC / 'public/phong/nv2'  # dựng lại hình thì tăng số: máy còn nhớ ảnh cũ sẽ ghép sai với bảng vị trí mới
 CHINH = ['dung', 'dung0', 'doc', 'doc0', 'nghi', 'vay']
 BUOC = [f'{g}{i}' for g, n in (('doc', 4), ('nghi', 4), ('vay', 4), ('den', 4)) for i in range(1, n)] + ['den']
 RONG, HO = 1400, 4
@@ -56,7 +56,7 @@ def goi(viec):
 if __name__ == '__main__':
     nguon = Path(sys.argv[1])
     viec = []
-    for loai in ('vit', 'meo', 'gau', 'raica'):
+    for loai in ('vit', 'meo', 'gau', 'raica', 'tho', 'cao'):
         (RA / loai).mkdir(parents=True, exist_ok=True)
         for mon in sorted(f.name[5:-6] for f in (nguon / loai).glob('dung-*_a.png')):
             viec += [(str(nguon), loai, mon, i, d) for i, d in enumerate((CHINH, BUOC))]

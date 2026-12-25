@@ -281,7 +281,7 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
     if (co) return co;
     const t: Tam = { tex: null };
     kho.set(url, t);
-    const nho = url.startsWith('/phong/nv/');
+    const nho = url.startsWith('/phong/nv2/');
     const tai = taiAnh(url);
     tai.catch(() => undefined);
     hang = hang

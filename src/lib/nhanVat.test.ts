@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { AO, CO, KINH, LOAI, MU, docNhanVat, ghiNhanVat, nhanVatSan, ngauNhien } from './nhanVat';
+import { AO, CO, KINH, LOAI, MU, docNhanVat, doiLoai, ghiNhanVat, nhanVatSan, ngauNhien } from './nhanVat';
 
 describe('nhân vật phòng học', () => {
   it('ghi rồi đọc ra đúng bộ cũ; món lạ về mặc định; chuỗi hỏng thì bỏ', () => {
@@ -11,6 +11,17 @@ describe('nhân vật phòng học', () => {
   it('chưa chọn thì cùng một người luôn ra một con', () => {
     expect(nhanVatSan('abc')).toEqual(nhanVatSan('abc'));
     expect(new Set(Array.from({ length: 60 }, (_, i) => nhanVatSan(`u${i * 7919}`).loai)).size).toBe(4);
+  });
+  it('thêm con mới không làm đổi nhân vật của người chưa chọn', () => {
+    // kết quả của công thức hồi mới có bốn con, năm màu
+    expect(['abc', 'toi', 'u1', 'x', 'lan-anh'].map((id) => ghiNhanVat(nhanVatSan(id)).split(',', 2).join())).toEqual(['raica,nau', 'raica,trang', 'raica,vang', 'meo,vang', 'vit,xam']);
+  });
+  it('chọn cáo thì lông cam, rời cáo thì về màu cũ; tự chọn màu khác thì giữ', () => {
+    const meo = docNhanVat('meo,xam,khong,do,khong,khong,khong,reu')!;
+    const cao = doiLoai(meo, 'cao', 'xam');
+    expect(cao).toMatchObject({ loai: 'cao', long: 'cam' });
+    expect(doiLoai(cao, 'tho', 'xam')).toMatchObject({ loai: 'tho', long: 'xam' });
+    expect(doiLoai({ ...cao, long: 'trang' }, 'gau', 'xam').long).toBe('trang');
   });
   it('ngẫu nhiên: giữ con vật, mũ khác lần trước, áo không trùng màu khăn, món nào cũng có thật', () => {
     let n = nhanVatSan('x');
