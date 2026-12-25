@@ -1,5 +1,5 @@
 import { useTruot } from '../../ui/truot';
-import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
 import { bietMeo, useDaBiet } from '../../ui/MeoNho';
@@ -50,7 +50,7 @@ const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ'
  * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một chiếc thuyền (tối là đèn) trên hồ (LakeScene do khung ứng dụng vẽ),
  * một câu lớn cho biết còn bao nhiêu, một khối việc chính (chọn bởi stateOf, hoặc chiếc vừa chạm).
  */
-export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactNode }) {
+export function TodayView({ mobile }: { mobile: boolean }) {
   const guide = useGuideStatus();
   const nav = useNavigate();
   const [pinned, setPinned] = useState<string | null>(null);
@@ -383,10 +383,9 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
           <BatDauStrip />
           {meo && <MeoThuyen vat={vatCua(gio, rain)} />}
           {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
-          {(loiMoi || moiNhac) && (
+          {moiNhac && (
             <div className="hn-inst">
-              {loiMoi}
-              {moiNhac && <LoiMoiNhac onXong={() => setHoiNhac(false)} />}
+              <LoiMoiNhac onXong={() => setHoiNhac(false)} />
             </div>
           )}
           </div>

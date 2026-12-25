@@ -10,7 +10,7 @@ import { LakeScene, hoTrang } from '../components/ho/LakeScene';
 import { SceneFx } from '../components/SceneFx';
 import { LakeRipple } from '../components/LakeRipple';
 import { useTodayUi } from '../store/todayUi';
-import { ScenePanel } from '../components/ScenePanel';
+import { NutCanh, ScenePanel } from '../components/ScenePanel';
 import { Avatar } from '../ui/Avatar';
 import { useCanh } from '../lib/useCanh';
 import { haptic } from '../lib/useDragMove';
@@ -18,8 +18,7 @@ import { SettingsContent, SettingsStatus } from '../components/SettingsModal';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
 import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
-import { InstallHelpSheet, useInstallHelpKind, type InstallHelpKind } from '../components/InstallPrompt';
-import { promptInstall } from '../lib/install';
+import { BangCai, MoiCai, NutCaiDau, useCaiApp } from '../components/MoiCai';
 import { NhipChu, NhipMark } from '../components/NhipMark';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
@@ -53,6 +52,14 @@ import './mobile-moi.css';
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
 const MORE_PATHS = new Set(['/khac', '/tap-trung', '/phong', '/xep-hang', '/thoi-quen', '/muc-tieu', '/nhin-lai', '/nhat-ky', '/gop-y']);
+const AI_KEY = 'nhip-da-mo-tro-ly';
+const daMoTroLy = () => {
+  try {
+    return localStorage.getItem(AI_KEY) === '1';
+  } catch {
+    return false;
+  }
+};
 /** giữ nút Thêm bao lâu thì mở 3 việc nhanh */
 const LONG_PRESS_MS = 450;
 
@@ -84,9 +91,7 @@ export function MobileShell() {
   // làm xong cả 4 bước thì thôi hiện "Bắt đầu" trong Menu cho gọn
   const guide = useGuideStatus();
   // Menu luôn có lối cài Nhịp khi chưa cài (thẻ mời ở Hôm nay có thể đã bị ẩn hoặc Chrome chưa cho hộp cài)
-  const installKind = useInstallHelpKind();
-  const [installHelp, setInstallHelp] = useState<Exclude<InstallHelpKind, 'prompt'> | null>(null);
-  const say = useStore((s) => s.say);
+  const { kieu: installKind, cai } = useCaiApp();
 
   const [welcomed, setWelcomed] = useState(() => Boolean(useAuth.getState().user) || isWelcomed());
   const moreOpen = false;
@@ -130,7 +135,18 @@ export function MobileShell() {
   const huong = huongCu.current;
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
-  // trang có nút Đổi cảnh ở đầu trang; Ngắm cảnh nằm trong bảng Đổi cảnh. Hôm nay tự lo hai bảng này trong TodayView.
+  // người mới còn thấy chữ Trợ lý; đã mở một lần thì nhớ mặt biểu tượng, đầu trang gọn lại
+  const [quenAi, setQuenAi] = useState(daMoTroLy);
+  useEffect(() => {
+    if (!isAiPage) return;
+    setQuenAi(true);
+    try {
+      localStorage.setItem(AI_KEY, '1');
+    } catch {
+      /* không lưu được thì lần sau lại có chữ */
+    }
+  }, [isAiPage]);
+  // trang có nút Cảnh ở đầu trang; Ngắm cảnh nằm trong bảng đó. Hôm nay tự lo hai bảng này trong TodayView.
   const sceneBtns = isToday || SCENE_PAGES.has(pathname);
   const shellScene = !isToday && SCENE_PAGES.has(pathname);
   const inMore = MORE_PATHS.has(pathname);
@@ -202,14 +218,7 @@ export function MobileShell() {
     installKind || !guide.visible ? (
       <div className="kh-extra">
         {installKind && (
-          <button type="button" className="kh-cai" onClick={() => {
-            if (installKind !== 'prompt') return setInstallHelp(installKind);
-            void promptInstall().then((r) => {
-              if (r === 'accepted') say('Đã cài Nhịp. Lần sau mở từ màn hình chính nhé.');
-              else if (r === 'unavailable') setInstallHelp('manual');
-              else say('Chưa cài Nhịp. Lúc nào cần thì vào Tất cả, chọn Cài Nhịp lên điện thoại nhé.');
-            });
-          }}>
+          <button type="button" className="kh-cai" onClick={cai}>
             <NhipMark size={36} />
             <span>
               <b>Cài Nhịp lên điện thoại</b>
@@ -263,16 +272,12 @@ export function MobileShell() {
             <div className="m-head-logo">
               <NhipChu />
             </div>
+            {isToday && <NutCaiDau />}
             <div className="m-head-acts">
-              <NutLoa className="m-head-btn" size={21} chiKhiCo={!isToday} />
-              {sceneBtns && (
-                <button type="button" className="m-head-btn" aria-label="Đổi cảnh" onClick={() => setScenePanel(true)}>
-                  <Icon name="canh" size={21} />
-                </button>
-              )}
-              <button type="button" className="m-head-btn m-head-ai" aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
-                <MIcon name="spark" size={20} />
-                <span>Trợ lý</span>
+              {sceneBtns ? <NutCanh onClick={() => setScenePanel(true)} /> : <NutLoa className="m-head-btn" size={23} chiKhiCo />}
+              <button type="button" className={'m-head-btn' + (quenAi ? '' : ' m-head-ai')} aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
+                <MIcon name="spark" size={quenAi ? 23 : 20} />
+                {!quenAi && <span>Trợ lý</span>}
               </button>
               <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Tài khoản và cài đặt" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
                 <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
@@ -385,7 +390,8 @@ export function MobileShell() {
         </>
       )}
 
-      <InstallHelpSheet kind={installHelp} onClose={() => setInstallHelp(null)} />
+      <BangCai />
+      <MoiCai noi={chao ? null : isToday ? 'nay' : SCENE_PAGES.has(pathname) ? 'lam' : null} />
       <BottomSheet open={settingsOpen} onClose={closeSettings} label="Cài đặt" surfaceClassName="settings-shell">
         <SettingsContent variant="mobile" onClose={closeSettings} />
         <SettingsStatus />

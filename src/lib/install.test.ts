@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   SNOOZE_DAYS,
+  caiMayTinh,
+  ghiHenNhac,
   dismissInstall,
   initInstallPrompt,
   installOffer,
@@ -29,7 +31,7 @@ function fakePrompt(outcome: 'accepted' | 'dismissed') {
 
 beforeEach(() => {
   localStorage.clear();
-  useInstall.setState({ deferred: null, installed: false });
+  useInstall.setState({ deferred: null, installed: false, tung: false, hen: null, huong: null });
   useInstallPref.setState({ pref: {} });
 });
 afterEach(() => localStorage.clear());
@@ -64,31 +66,40 @@ describe('shouldShowInstallCard', () => {
     expect(shouldShowInstallCard({ ...gate, busy: true })).toBe(false);
     expect(shouldShowInstallCard({ ...gate, offer: 'none' })).toBe(false);
   });
-  it('Để sau thì ẩn đúng 7 ngày', () => {
-    const pref = { snoozedUntil: now + SNOOZE_DAYS * DAY };
+  it('Để sau thì ẩn đúng tới mốc đã ghi', () => {
+    const pref = { snoozedUntil: now + 7 * DAY };
     expect(shouldShowInstallCard({ ...gate, pref, now: now + 6 * DAY })).toBe(false);
     expect(shouldShowInstallCard({ ...gate, pref, now: now + 7 * DAY })).toBe(true);
   });
-  it('đã đóng hẳn hoặc đã cài thì không hiện lại', () => {
-    expect(shouldShowInstallCard({ ...gate, pref: { off: true } })).toBe(false);
-    expect(shouldShowInstallCard({ ...gate, offer: 'ios', pref: { off: true } })).toBe(false);
+  it('đã cài thì không hiện lại', () => {
+    expect(shouldShowInstallCard({ ...gate, pref: { cai: true } })).toBe(false);
+    expect(shouldShowInstallCard({ ...gate, offer: 'ios', pref: { cai: true } })).toBe(false);
   });
   it('nhắc trình duyệt nhúng không bị lượt Để sau của lời mời cài chặn, nhưng vẫn chờ lúc rảnh', () => {
-    expect(shouldShowInstallCard({ ...gate, offer: 'inapp', pref: { off: true } })).toBe(true);
+    expect(shouldShowInstallCard({ ...gate, offer: 'inapp', pref: { cai: true } })).toBe(true);
     expect(shouldShowInstallCard({ ...gate, offer: 'inapp', busy: true })).toBe(false);
     // mở từ Threads/Facebook: nhắc ngay lần đầu, không chờ khoảnh khắc tích cực
     expect(shouldShowInstallCard({ ...gate, offer: 'inapp', positive: false })).toBe(true);
   });
 });
 
-describe('khoảnh khắc tích cực', () => {
-  it('xong một việc hôm nay, hoặc mở lại vào ngày khác', () => {
+describe('lúc nên mời', () => {
+  const hen = { ten: 'Nộp báo cáo', ngay: '2026-12-06', gio: 1080, nhac: 1070 };
+  it('vừa hẹn giờ một việc, hoặc mở lại vào ngày khác', () => {
     const today = '2026-12-06';
-    expect(isPositiveMoment([], today, today)).toBe(false);
-    expect(isPositiveMoment([{ status: 'done', doneAt: '2026-12-05' }], today, today)).toBe(false);
-    expect(isPositiveMoment([{ status: 'scheduled', doneAt: undefined }], today, today)).toBe(false);
-    expect(isPositiveMoment([{ status: 'done', doneAt: today }], today, today)).toBe(true);
-    expect(isPositiveMoment([], today, '2026-12-04')).toBe(true);
+    expect(isPositiveMoment(today, today, null)).toBe(false);
+    expect(isPositiveMoment(today, today, hen)).toBe(true);
+    expect(isPositiveMoment(today, '2026-12-04', null)).toBe(true);
+  });
+  it('chỉ nhớ việc còn kịp nhắc', () => {
+    ghiHenNhac(hen, '2026-12-06', 1070);
+    expect(useInstall.getState().hen).toBeNull();
+    ghiHenNhac(hen, '2026-12-07', 0);
+    expect(useInstall.getState().hen).toBeNull();
+    ghiHenNhac(hen, '2026-12-06', 1000);
+    expect(useInstall.getState().hen).toEqual(hen);
+    snoozeInstall();
+    expect(useInstall.getState().hen).toBeNull();
   });
   it('ghi ngày mở đầu tiên một lần', () => {
     expect(recordFirstSeen('2026-12-01')).toBe('2026-12-01');
@@ -97,14 +108,25 @@ describe('khoảnh khắc tích cực', () => {
 });
 
 describe('lưu lựa chọn', () => {
-  it('Để sau ghi mốc 7 ngày, đóng hẳn ghi off, cả hai cập nhật ngay cho giao diện', () => {
+  it('Để sau thưa dần: 3 ngày, 2 tuần, rồi mỗi tháng, không bao giờ tắt hẳn', () => {
     const now = 1_000_000;
-    snoozeInstall(now);
-    expect(readInstallPref().snoozedUntil).toBe(now + 7 * DAY);
-    expect(useInstallPref.getState().pref.snoozedUntil).toBe(now + 7 * DAY);
+    for (const d of [...SNOOZE_DAYS, 30, 30]) {
+      snoozeInstall(now);
+      expect(useInstallPref.getState().pref.snoozedUntil).toBe(now + d * DAY);
+      expect(readInstallPref().cai).toBe(false);
+    }
     dismissInstall();
-    expect(readInstallPref()).toMatchObject({ off: true, snoozedUntil: now + 7 * DAY });
-    expect(useInstallPref.getState().pref.off).toBe(true);
+    expect(readInstallPref().cai).toBe(true);
+  });
+  it('vừa bấm Tải app thì chờ 2 tuần', () => {
+    snoozeInstall(0, 2);
+    expect(readInstallPref().snoozedUntil).toBe(14 * DAY);
+  });
+  it('bản cũ: bấm Để sau hai lần không phải là đã cài', () => {
+    localStorage.setItem('nhip.install', JSON.stringify({ off: true, later: 2 }));
+    expect(readInstallPref().cai).toBe(false);
+    localStorage.setItem('nhip.install', JSON.stringify({ off: true, later: 1 }));
+    expect(readInstallPref().cai).toBe(true);
   });
   it('dữ liệu hỏng thì coi như chưa chọn gì', () => {
     localStorage.setItem('nhip.install', '{hỏng');
@@ -122,22 +144,22 @@ describe('beforeinstallprompt', () => {
     expect(useInstall.getState().deferred).toBe(e);
     window.dispatchEvent(new Event('appinstalled'));
     expect(useInstall.getState()).toMatchObject({ deferred: null, installed: true });
-    expect(readInstallPref().off).toBe(true);
+    expect(readInstallPref().cai).toBe(true);
   });
-  it('đồng ý cài thì không mời lại; từ chối thì tạm ẩn 7 ngày', async () => {
+  it('đồng ý cài thì không mời lại; từ chối thì như bấm Để sau', async () => {
     const yes = fakePrompt('accepted');
     useInstall.setState({ deferred: yes.e });
     expect(await promptInstall()).toBe('accepted');
     expect(yes.prompt).toHaveBeenCalledOnce();
     expect(useInstall.getState().deferred).toBeNull();
-    expect(readInstallPref().off).toBe(true);
+    expect(readInstallPref().cai).toBe(true);
 
     localStorage.clear();
     const no = fakePrompt('dismissed');
     useInstall.setState({ deferred: no.e });
     expect(await promptInstall()).toBe('dismissed');
-    expect(readInstallPref().off).toBe(false);
-    expect(readInstallPref().snoozedUntil).toBeGreaterThan(Date.now() + 6 * DAY);
+    expect(readInstallPref().cai).toBe(false);
+    expect(readInstallPref().snoozedUntil).toBeGreaterThan(Date.now() + 2 * DAY);
   });
   it('không có sự kiện thì không làm gì', async () => {
     expect(await promptInstall()).toBe('unavailable');
@@ -147,4 +169,17 @@ describe('beforeinstallprompt', () => {
 it('nhận ra trình duyệt khác Safari trên iPhone', () => {
   expect(isIosNonSafari('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) CriOS/124.0 Mobile/15E148 Safari/604.1')).toBe(true);
   expect(isIosNonSafari('Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) Version/17.4 Mobile/15E148 Safari/604.1')).toBe(false);
+});
+
+it('máy tính: mỗi trình duyệt một cách, Chrome im lặng thì coi như đã cài', () => {
+  const o = { deferred: false, tung: false, ios: false, apk: false };
+  const chrome = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0 Safari/537.36';
+  const mac = (v: number) => `Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${v}.4 Safari/605.1.15`;
+  expect(caiMayTinh(chrome, { ...o, deferred: true, tung: true })).toBe('prompt');
+  expect(caiMayTinh(chrome, o)).toBeNull();
+  expect(caiMayTinh(chrome, { ...o, tung: true })).toBe('chrome');
+  expect(caiMayTinh(mac(17), o)).toBe('mac');
+  expect(caiMayTinh(mac(16), o)).toBe('khac');
+  expect(caiMayTinh('Mozilla/5.0 (Windows NT 10.0; rv:140.0) Gecko/20100101 Firefox/140.0', o)).toBe('khac');
+  expect(caiMayTinh(mac(17), { ...o, ios: true })).toBe('ios');
 });

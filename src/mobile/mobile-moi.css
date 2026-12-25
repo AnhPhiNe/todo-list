@@ -11,6 +11,8 @@
 .m-head-acts{display:flex;align-items:center;gap:4px}
 .m-head-btn{display:grid;place-items:center;width:44px;height:44px;border-radius:10px;color:var(--ink);cursor:pointer}
 .m-head-btn:active{background:#ffffff14}
+/* không khung: bóng mờ sau biểu tượng cho khỏi chìm vào cành hoa */
+.m-head-btn>svg{filter:drop-shadow(0 0 5px #0a1433d9) drop-shadow(0 1px 1px #0a143399)}
 .m-head-btn:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
 
 /* ---------- dock ---------- */

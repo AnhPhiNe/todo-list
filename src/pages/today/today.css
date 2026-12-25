@@ -112,7 +112,6 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
 
 /* lời mời cài (điện thoại): nổi sát trên thanh dưới, chỉ khi không còn dải Bắt đầu */
 .hn-inst{position:relative;align-self:stretch;width:100%;height:0;z-index:20}
-.hn-inst>.inst-card{position:absolute;top:10px;left:-6px;right:-6px}
 /* màn quá thấp: không đủ chỗ mà không che thuyền, đã có ô cài ở Tất cả */
 @media (max-height:600px){.hn-inst{display:none}}
 html[data-ngam] .agent-fab-wrap{display:none}
@@ -272,6 +271,7 @@ html[data-ngam] .agent-fab-wrap{display:none}
 /* hành trình một ngày: đường chấm, nút trong suốt trên từng chiếc, giờ và tên việc bên dưới (HoHits) */
 .hn-hits{position:fixed;inset:0;z-index:1;pointer-events:none}
 .hn-hits button{position:absolute;left:0;top:0;pointer-events:auto}
+.hn-hits button:not(.hn-hon,[data-dat])>span,.hn-hits button:not([data-dat])::before,.hn-hits button:not([data-dat])::after{display:none}
 /* vài khung đầu thuyền còn đang vào chỗ: chữ hiện sau để không nháy sai vị trí */
 .hn-hits button>*{animation:hnNhan .22s .32s backwards}
 @keyframes hnNhan{from{opacity:0}}

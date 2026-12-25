@@ -1,4 +1,5 @@
 import { laApp } from '../lib/laApp';
+import { isStandalone } from '../lib/notify';
 import { supabase } from '../lib/supabase';
 import { today } from '../lib/time';
 import { useAuth } from './auth';
@@ -31,14 +32,14 @@ export function ghiTrang(duong: string): void {
   if (/^[a-z-]{1,24}$/.test(dau)) trang.add(dau);
 }
 
-/** Gửi số liệu dùng app của hôm nay: số đếm và tên trang, không có tên việc hay nội dung nào. */
+/** Gửi số liệu dùng app của hôm nay (`da-cai` trong danh sách trang: đang mở bằng bản web đã cài; `bam-cai`: có bấm Cài app): số đếm và tên trang, không có tên việc hay nội dung nào. */
 export async function guiTheoDoi(): Promise<void> {
   const id = useAuth.getState().user?.id;
   if (hong || !supabase || !id || workspaceAccount() !== id) return;
   const luc = Date.now();
   const mo = luc - lanCuoi > MO_LAI_MS;
   lanCuoi = luc;
-  const so = { p_app: laApp() ? 'android' : 'web', ...soNgay(useStore.getState().data, today()), p_pages: [...trang].sort() };
+  const so = { p_app: laApp() ? 'android' : 'web', ...soNgay(useStore.getState().data, today()), p_pages: [...trang, ...(!laApp() && isStandalone() ? ['da-cai'] : [])].sort() };
   const moi = JSON.stringify([id, today(), so]);
   if (!mo && moi === daGui) return;
   daGui = moi;

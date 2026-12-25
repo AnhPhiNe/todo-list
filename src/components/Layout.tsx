@@ -5,6 +5,7 @@ import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
 import { XepNhanhHost } from './xep-nhanh/XepNhanh';
 import { Rail } from './Rail';
+import { BangCai, MoiCai } from './MoiCai';
 import { SceneArt } from './SceneArt';
 import { LakeScene, hoTrang } from './ho/LakeScene';
 import { LakeRipple } from './LakeRipple';
@@ -117,6 +118,8 @@ export function Layout() {
       ) : (
         <>
           <Rail onSettings={() => setSettings(true)} />
+          <BangCai />
+          <MoiCai noi={isToday ? 'nay' : null} />
           <main className="page">
             <div key={pathname} className="page-anim">
               <Outlet />

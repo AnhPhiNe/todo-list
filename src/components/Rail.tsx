@@ -7,11 +7,9 @@ import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useAssistant } from '../store/assistant';
-import { useAuth } from '../store/auth';
 import { AccountMenu } from './AccountMenu';
-import { RailInstallCard } from './InstallPrompt';
+import { NutCaiRail } from './MoiCai';
 import { NhipChu } from './NhipMark';
-import { isWelcomed } from '../pages/ChaoPage';
 import { moAmThanh, useCoTieng } from './am-thanh/AmThanh';
 import { Icon } from './Icon';
 import { RailCreate } from './RailCreate';
@@ -71,8 +69,6 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const { pathname } = useLocation();
   // đang có phiên tập trung thì huy hiệu ở mục Tập trung đã đủ, không hiện thêm thẻ
 
-  const user = useAuth((s) => s.user);
-  const authOpen = useAuth((s) => s.authModalOpen);
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
 
   const phong = useSoBanHoc();
@@ -147,7 +143,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
           <span className="nv-t">Âm thanh</span>
         </button>
       )}
-      {!gon && <RailInstallCard busy={authOpen || !(user || isWelcomed())} />}
+      <NutCaiRail gon={gon} />
       <AccountMenu onSettings={onSettings} />
     </nav>
   );

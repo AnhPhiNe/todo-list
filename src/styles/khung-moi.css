@@ -183,7 +183,7 @@ html .toast.toast--tin{bottom:auto;top:76px}
 @media (min-width:901px) and (max-height:660px){.rail{--hang:38px;gap:1px}html.rail-gon .rail .brand2{margin-bottom:6px}}
 .nv em.ban{color:var(--acc);font-weight:600}
 
-/* 24/12: thanh bên gom nhóm có tên; giữa tự cuộn, hàng Cài Nhịp và tài khoản ghim ở chân nên không bao giờ bị cắt */
+/* 24/12: thanh bên gom nhóm có tên; giữa tự cuộn, hàng Cài app và tài khoản ghim ở chân nên không bao giờ bị cắt */
 @media (min-width:901px){
   .rail{overflow:hidden}
   .rail-ds{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;scrollbar-width:none;margin:0 -16px;padding:0 16px}
@@ -191,11 +191,8 @@ html .toast.toast--tin{bottom:auto;top:76px}
   .rail-nhom{flex:none;display:flex;flex-direction:column;gap:inherit}
   .rail-ds,.rail-nhom{gap:3px}
   .rail-ten{display:flex;align-items:flex-end;height:32px;padding:0 13px 5px;font:500 13.5px/1.2 var(--sans);color:#d6d0e6}
-  .rail-install{flex:none;display:flex;align-items:center;margin-top:6px}
-  .rail-install .nv{flex:1;min-width:0;white-space:nowrap}
-  .rail-install-x{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:8px;color:#d6d0e6;cursor:pointer}
-  .rail-install-x:hover{background:#ffffff10;color:#fff}
-  .rail-install-x:focus-visible{outline:2px solid var(--acc);outline-offset:-2px}
+  .rail-cai{flex:none;margin-top:6px}
+  .rail-cai svg.i{color:var(--acc)}
   .rail .me{margin-top:6px;padding-top:6px;border-radius:0;border-top:1px solid #ffffff24}
   html.rail-gon .rail-ds{margin:0 -10px;padding:0 10px;align-self:stretch;align-items:center}
   html.rail-gon .rail-ten{height:13px;width:28px;align-self:center;padding:0;font-size:0;background:linear-gradient(#ffffff3d,#ffffff3d) center/100% 1px no-repeat}
@@ -203,7 +200,7 @@ html .toast.toast--tin{bottom:auto;top:76px}
 @media (max-width:900px){.rail-ds,.rail-nhom{display:contents}.rail-ten{display:none}}
 @media (min-width:901px) and (max-height:820px){.rail-ds,.rail-nhom{gap:1px}.rail-ten{height:28px}}
 @media (min-width:901px) and (max-height:780px){.rail{--hang:38px}.rail .me-main{min-height:46px}}
-@media (min-width:901px) and (max-height:700px){.rail{--hang:35px}.rail-install{display:none}.rail-ten{height:24px;padding-bottom:3px}}
+@media (min-width:901px) and (max-height:700px){.rail{--hang:35px}.rail-ten{height:24px;padding-bottom:3px}}
 @media (min-width:901px) and (max-height:600px){.rail{--hang:32px}.rail-ten{height:9px;margin:0 13px;padding:0;font-size:0;background:linear-gradient(#ffffff3d,#ffffff3d) center/100% 1px no-repeat}}
 /* Thêm việc là nút, không phải một trang: có nền và viền, chữ trắng kem để màu nhấn chỉ còn ở mục đang mở */
 @media (min-width:901px){
@@ -216,3 +213,5 @@ html .toast.toast--tin{bottom:auto;top:76px}
 }
 @media (min-width:901px) and (max-height:700px){.rail .rail-create{margin-bottom:5px}.rail .rail-create .rail-add{min-height:38px}}
 @media (min-width:901px) and (max-height:600px){.rail{--hang:31px}.rail .rail-create{margin-bottom:2px}.rail .rail-create .rail-add{min-height:36px}}
+/* có thêm hàng Cài app trên laptop màn thấp: các hàng khít lại để mục cuối không bị cụt */
+@media (min-width:901px) and (max-height:700px){.rail:has(.rail-cai){--hang:32px}.rail:has(.rail-cai) .rail-ten{height:21px}.rail .rail-cai{margin-top:2px}}

@@ -1,47 +1,5 @@
 /* Lời mời cài Nhịp (PWA): thẻ trên Hôm nay (mobile), bản gọn ở thanh bên (máy tính) và bảng hướng dẫn iPhone. */
 
-/* thẻ mời trên Hôm nay: nằm trên vùng trời, không che việc và nút chính ở dưới */
-.inst-card{display:grid;grid-template-columns:auto 1fr;align-items:center;gap:10px 12px;padding:12px;border-radius:18px;background:color-mix(in srgb,var(--scrim) 90%,transparent);box-shadow:inset 0 0 0 1px #ffffff24,0 12px 30px #0006;text-align:left;animation:instIn .32s cubic-bezier(.2,.8,.2,1)}
-.inst-txt{display:flex;flex-direction:column;gap:2px;min-width:0}
-.inst-txt b{font-size:17px;font-weight:600;line-height:1.25}
-.inst-txt span{font-size:14.5px;line-height:1.35;color:#ece5f3}
-.inst-act{grid-column:1/-1;display:flex;gap:8px}
-.inst-go,.inst-later{min-height:44px;border:0;border-radius:12px;font:600 15.5px var(--sans);cursor:pointer}
-.inst-go{flex:1;background:var(--nut);color:var(--nutInk)}
-.inst-later{padding:0 18px;background:none;color:#f4eef8}
-.inst-go:active,.inst-later:active{transform:scale(.98)}
-
-/* màn thấp: một hàng, để không che thuyền và đèn */
-@media (max-height:720px){
-  .inst-card{grid-template-columns:auto 1fr auto;padding:8px 8px 8px 10px}
-  .inst-card>svg{width:38px;height:38px}
-  .inst-txt span{display:none}
-  .inst-txt b{font-size:15.5px;text-wrap:balance}
-  .inst-act{grid-column:auto;gap:0}
-  .inst-go{padding:0 13px}
-  .inst-later{padding:0 10px}
-}
-@media (max-height:720px) and (max-width:350px){
-  .inst-card>svg{display:none}
-  .inst-card{grid-template-columns:1fr auto}
-}
-
-.inst-inapp { position: relative; z-index: 10; margin: 14px 14px 0; }
-.inst-inapp .inapp-note {
-  margin: 0;
-  border-radius: 20px;
-  background: rgba(40, 30, 10, 0.72);
-  -webkit-backdrop-filter: blur(18px);
-  backdrop-filter: blur(18px);
-  color: #fff;
-}
-.inst-inapp .inapp-act button { min-height: 44px; }
-
-@keyframes instIn {
-  from { opacity: 0; transform: translateY(-6px); }
-  to { opacity: 1; transform: none; }
-}
-
 /* Bảng hướng dẫn */
 .inst-sheet { display: flex; flex-direction: column; gap: 14px; }
 .inst-sheet-act { display: flex; gap: 10px; }
@@ -65,10 +23,10 @@
 .inst-steps li {
   counter-increment: inst;
   display: grid;
-  grid-template-columns: 112px 1fr;
+  grid-template-columns: 1fr 124px;
   align-items: center;
   gap: 12px;
-  padding: 8px 12px 8px 8px;
+  padding: 10px 10px 10px 14px;
   border-radius: 18px;
   background: rgba(255, 255, 255, 0.06);
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -80,12 +38,15 @@
   color: var(--acc);
 }
 .inst-steps span { font-size: 14px; line-height: 1.4; color: #ece5f3; }
-.inst-art { width: 112px; height: 71px; display: block; }
-.inst-pulse { transform-box: fill-box; transform-origin: center; animation: instPulse 2.4s ease-in-out infinite; }
-@keyframes instPulse {
-  0%, 100% { opacity: 1; transform: scale(1); }
-  50% { opacity: 0.6; transform: scale(1.06); }
-}
+.inst-art { width: 100%; height: auto; display: block; border-radius: 12px; font-family: var(--sans); }
+.inst-steps .inst-art { order: 2; }
+.inst-nha{flex:none;position:relative;height:250px;border-radius:16px;overflow:hidden;background:linear-gradient(#0b173a40,#0b173a99),url(/ho/day-900.webp) 60% 50%/cover}
+.inst-nha img{position:absolute;filter:drop-shadow(0 8px 18px #0006)}
+.inst-nha img:nth-child(odd){left:5%;width:55%}
+.inst-nha img:nth-child(even){right:5%;width:33%}
+.inst-nha img:nth-child(-n+2){top:18px}
+.inst-nha img:nth-child(3){top:206px}
+.inst-nha img:nth-child(4){top:178px}
 
 /* Nút mở hướng dẫn trong Cài đặt > Thông báo */
 .notify-install-btn {
@@ -103,14 +64,8 @@
 .notify-install-guide { margin-top: 10px; }
 
 /* Thanh bên máy tính */
-.inst-card button:focus-visible,
 .notify-install-btn:focus-visible { outline: 2px solid var(--acc); outline-offset: 2px; }
 
-@media (prefers-reduced-motion: reduce) {
-  .inst-card { animation: instFade 0.2s ease-out; }
-  .inst-pulse { animation: none; }
-  @keyframes instFade { from { opacity: 0; } to { opacity: 1; } }
-}
 
 /* Cài tay (Menu > Cài Nhịp): các bước chữ, không hình */
 .inst-manual { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; counter-reset: instm; text-align: left; }
@@ -119,3 +74,5 @@
 .inst-manual b::before { content: counter(instm) '. '; color: var(--acc); }
 .inst-manual span { font-size: 14.5px; line-height: 1.45; color: #ece5f3; }
 .inst-sheet-act a.m-btn{display:grid;place-items:center;text-decoration:none}
+/* máy thấp: hai widget trên là đủ, để thấy trọn ba bước và nút Tải app */
+@media (max-height:819px){.inst-nha{height:178px}.inst-nha img:nth-child(n+3){display:none}}

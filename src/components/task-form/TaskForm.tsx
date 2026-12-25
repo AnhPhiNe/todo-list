@@ -5,8 +5,9 @@ import { splitLines } from '../../lib/hopViec';
 import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
-import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate } from '../../lib/time';
+import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate, toIso } from '../../lib/time';
 import { notifyOf, remindChip, fmtRemind } from '../../lib/reminders';
+import { ghiHenNhac } from '../../lib/install';
 import {
   clashesFor,
   draftFromTask,
@@ -82,6 +83,12 @@ export function clearTaskFormDraft() {
 }
 
 export function addTaskFromForm(n: NewTask): string {
+  if (n.date && n.start !== undefined) {
+    // vừa hẹn giờ một việc: lúc hợp để mời cài app, vì cài rồi mới nhắc được khi đã đóng trang
+    const luc = new Date();
+    const truoc = n.remind ?? notifyOf(useStore.getState().data).leadMinutes;
+    ghiHenNhac({ ten: n.title, ngay: n.date, gio: n.start, nhac: Math.max(0, n.start - truoc) }, toIso(luc), luc.getHours() * 60 + luc.getMinutes());
+  }
   return useStore.getState().addTask(
     {
       title: n.title,

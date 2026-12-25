@@ -34,3 +34,10 @@
 .sp-muc button{min-height:44px;padding:0;border:0;background:none;color:#fff;font:600 15px var(--sans);cursor:pointer}
 .sp-muc button[aria-pressed=true]{color:var(--acc);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:7px}
 .sp-muc small{display:block;font:500 14px/1.45 var(--sans)}
+/* điện thoại: hộp hai thẻ Cảnh hồ, Âm thanh; hàng thẻ thay cho tên hộp */
+.sp-hai{position:relative}
+.sp-hai .u-sheet-h{position:absolute;right:8px;top:6px;z-index:2;padding:0!important;border:0}
+.sp-hai .u-sheet-h h2{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+.sp-hai .sp-the{margin:0 44px 0 -12px}
+.sp-hai .sp-the .u-tab{font-size:17px;font-weight:600}
+.sp-hai .hn-scenes{margin-top:0}
