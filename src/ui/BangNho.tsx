@@ -2,6 +2,7 @@ import { cloneElement, useEffect, useId, useLayoutEffect, useRef, useState, type
 import { createPortal } from 'react-dom';
 import { Icon } from '../components/Icon';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
+import { TanDi } from './tanDi';
 import { Sheet } from './Sheet';
 
 interface BangNhoProps {
@@ -100,6 +101,7 @@ export function BangNho({ open, onOpen, title, nut, children, rong = 360, classN
           style={{ width: `min(${rong}px, calc(100vw - ${2 * LE}px))`, ...(cho ?? { opacity: 0 }) }}
         >
           {children}
+          <TanDi />
         </div>,
         document.body,
       )}

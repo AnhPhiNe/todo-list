@@ -1,3 +1,4 @@
+import { useTruot } from '../../ui/truot';
 import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
@@ -113,6 +114,10 @@ export function TodayView({ mobile, loiMoi }: { mobile: boolean; loiMoi?: ReactN
 
   // ----- Xong: việc cũ trượt mờ trái, việc kế tiếp nổi lên; thanh "Xong · tên việc  Hoàn tác" thay thông báo nổi -----
   const workRef = useRef<HTMLDivElement>(null);
+  // chọn chiếc khác trên hồ: tên việc hiện dần thay vì đổi chữ cái rụp; xong việc thì đã có chuyển động riêng bên dưới
+  const vuaChon = useRef('');
+  if (picked) vuaChon.current = picked;
+  useTruot(workRef, vuaChon.current);
   const lockUntil = useRef(0);
   const [ghost, setGhost] = useState<string | null>(null);
   const [workIn, setWorkIn] = useState(false);

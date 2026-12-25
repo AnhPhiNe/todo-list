@@ -1,3 +1,4 @@
+import { useSapLai } from '../ui/sapLai';
 import { useCoGoc } from '../lib/coGoc';
 import { VatForm } from '../components/task-form/moi';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -147,8 +148,10 @@ export function GoalsPage() {
     };
   }, [form]);
 
+  const trangRef = useRef<HTMLDivElement>(null);
+  useSapLai(trangRef);
   return (
-    <div className="s3 s3page pg-goals">
+    <div ref={trangRef} className="s3 s3page pg-goals">
       <div className="s3in">
         <div className="hd head">
           <div>

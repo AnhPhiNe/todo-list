@@ -1,3 +1,4 @@
+import { useSapLai } from '../../ui/sapLai';
 import { useCoGoc } from '../../lib/coGoc';
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent as PhimKhoi, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
@@ -223,11 +224,13 @@ export function HopViecPage() {
   const menuTask = byId(menuId);
   const planTask = byId(planId);
   const chinh = useRef<HTMLDivElement>(null);
+  const trangRef = useRef<HTMLDivElement>(null);
+  useSapLai(trangRef);
   useTruot(chinh, `${xem}:${xem === 'cho' ? view : ''}`, useHuong(['cho', 'de-sau', 'da-xong'].indexOf(xem)));
 
   return (
     <div className={'hv' + (h.isSelecting ? ' selecting' : '') + (xem !== 'cho' ? ' arch' : '') + ` v-${xem === 'cho' ? view : 'list'}`}>
-      <div className="hv-main">
+      <div ref={trangRef} className="hv-main">
         {selectingM ? (
           <div className="hv-selbar">
             <button type="button" className="hv-selbar-x" aria-label="Bỏ chọn" onClick={h.clearSel}>

@@ -1,3 +1,4 @@
+import { TanDi } from '../ui/tanDi';
 import { hangBat } from '../lib/hang';
 import { batHang } from '../store/focus';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
@@ -560,6 +561,7 @@ export function SettingsModal({ open, onClose }: { open: boolean; onClose: () =>
   if (!open) return null;
   return (
     <div className="nscrim show" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <TanDi />
       <div ref={dialog} className="nmod settings-shell st-dlg" role="dialog" tabIndex={-1} aria-modal="true" aria-label="Cài đặt">
         <SettingsContent variant="desktop" onClose={onClose} />
       </div>

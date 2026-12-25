@@ -1,3 +1,4 @@
+import { TanDi } from '../ui/tanDi';
 import { useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MOODS } from '../lib/journal';
@@ -112,6 +113,7 @@ export function FeedbackModal() {
         if (e.target === e.currentTarget) close();
       }}
     >
+      <TanDi />
       <div ref={dialog} className="nmod nmod-fb" role="dialog" tabIndex={-1} aria-modal="true" aria-label={title}>
         <div className="nmod-h">
           <span className="nmod-av">

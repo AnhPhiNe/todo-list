@@ -14,6 +14,7 @@ import { warmAgent } from './lib/agentClient';
 import { hasConsent } from './lib/agentConsent';
 import { laApp } from './lib/laApp';
 import { ngheTiep } from './lib/nhac';
+import { namChu } from './lib/namChu';
 import { ChunkBoundary, whenIdle } from './lib/lazyRoute';
 import { prefetchWhenIdle } from './lib/routeChunks';
 import { MOBILE_Q, useMedia } from './lib/useMedia';
@@ -53,7 +54,14 @@ export function App() {
   useEffect(() => {
     if (!ready) return;
     let thoi: (() => void) | undefined;
-    const hen = window.setTimeout(() => (thoi = prefetchWhenIdle(isMobile)), SAU_KHI_MO);
+    const hen = window.setTimeout(() => {
+      const a = prefetchWhenIdle(isMobile);
+      const b = namChu();
+      thoi = () => {
+        a();
+        b();
+      };
+    }, SAU_KHI_MO);
     return () => {
       window.clearTimeout(hen);
       thoi?.();

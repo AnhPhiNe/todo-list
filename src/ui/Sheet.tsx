@@ -4,6 +4,7 @@ import { useDialogFocus } from '../components/useDialogFocus';
 import { BottomSheet } from '../mobile/BottomSheet';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { IconButton } from './IconButton';
+import { TanDi } from './tanDi';
 import { TenSua } from './TenSua';
 
 interface SheetProps {
@@ -38,6 +39,7 @@ function DesktopDialog({ onClose, title, children, footer, initialFocus, classNa
         if (e.target === e.currentTarget) onClose();
       }}
     >
+      <TanDi />
       <div ref={ref} role="dialog" aria-modal="true" aria-labelledby={tid} tabIndex={-1}
         className={`u-sheet${mid ? ' u-sheet--mid' : ''}${className ? ' ' + className : ''}`}
         style={mid ? { ['--mid-w' as string]: `${mid}px` } : undefined}

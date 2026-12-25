@@ -1,3 +1,4 @@
+import { useSapLai } from '../ui/sapLai';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { dayLabel, draftDiffers, draftIsEmpty, journalDay, streak } from '../lib/journal';
 import { fmtG, periodOf, totalsOf } from '../lib/recap';
@@ -97,6 +98,9 @@ export function JournalPage() {
 
   const vung = useRef<HTMLDivElement>(null);
   useTruot(vung, tab, useHuong(tab === 'viet' ? 0 : 1));
+  const trai = useRef<HTMLDivElement>(null);
+  useTruot(trai, `${reading ? 'doc' : 'viet'}:${reading ? selDate : writeDate}`);
+  useSapLai(rootRef);
   return (
     <div className="v2pg pg-journal" ref={rootRef}>
       <div className="v2in">
@@ -118,7 +122,7 @@ export function JournalPage() {
         <div style={{ height: 16 }} />
         <div className="vPanel">
           <div ref={vung} className="vCols" data-tab={tab}>
-            <div aria-label="Khép lại ngày">
+            <div ref={trai} aria-label="Khép lại ngày">
               {reading && selEntry ? (
                 <ReadView
                   entry={selEntry}

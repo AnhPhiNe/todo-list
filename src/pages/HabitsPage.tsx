@@ -1,3 +1,4 @@
+import { useSapLai } from '../ui/sapLai';
 import { VatForm } from '../components/task-form/moi';
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
@@ -205,8 +206,10 @@ export function HabitsPage() {
 
   const sub = habits.length === 0 ? 'Gieo việc nhỏ, tích mỗi ngày' : `${doneToday === habits.length ? 'Xong hết hôm nay' : `Hôm nay ${doneToday}/${habits.length}`} · tuần này ${prog.got}/${prog.total} lần`;
 
+  const trangRef = useRef<HTMLDivElement>(null);
+  useSapLai(trangRef);
   return (
-    <div className="s3 s3page pg-habits">
+    <div ref={trangRef} className="s3 s3page pg-habits">
       <div className="s3in">
         <div className="hd head">
           <div>

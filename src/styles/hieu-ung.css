@@ -37,6 +37,13 @@
 .u-sheet--mid .u-sheet-f{animation:vaoDan .42s .16s var(--em) backwards}
 @keyframes vaoDan{from{transform:translateY(14px);opacity:0}}
 
+/* đóng hộp trên máy tính: bản sao tan đi và lùi nhẹ (ui/tanDi.ts), nhanh hơn lúc mở để không phải chờ */
+.dang-tan,.dang-tan *{animation:none!important;transition:none!important;pointer-events:none!important}
+.dang-tan{animation:tanDi .18s ease-in forwards!important}
+.dang-tan>.u-sheet--mid,.dang-tan>.nmod{animation:tanLui .18s ease-in forwards!important}
+@keyframes tanDi{to{opacity:0}}
+@keyframes tanLui{to{transform:translateY(12px) scale(.985)}}
+
 /* thông báo: vạch dưới cho biết còn bao lâu để Hoàn tác */
 .toast,.m-toast{overflow:hidden}
 .toast-dem{position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--acc);transform-origin:0 0;animation:toastDem 5s linear forwards}
