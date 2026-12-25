@@ -11,6 +11,7 @@ import { useAuth } from '../../store/auth';
 import { Button } from '../../ui/Button';
 import { CanhPhong } from './CanhPhong';
 import { Hop } from './Hop';
+import { vaoXong } from './moCua';
 import { TrongPhong } from './TrongPhong';
 
 /** Máy chủ bỏ chỗ sau 3 phút không hỏi, nên hỏi lại mỗi phút. */
@@ -51,6 +52,10 @@ export function PhongMo({ canh, onVe }: { canh: Canh; onVe: () => void }) {
     useStore.getState().say(HET[het]);
     navigate(`/phong/${MA_CHON}`, { replace: true });
   }, [het, navigate]);
+  // không vào được thì hình bước vào phòng phải tan để thấy lời báo
+  useEffect(() => {
+    if (tai === 'loi' || tai === 'chuaMo') vaoXong();
+  }, [tai]);
   useEffect(() => (id ? nghePhong(`mo:${id}`, capNhatMo) : undefined), [id]);
   useEffect(() => {
     if (!id) return;

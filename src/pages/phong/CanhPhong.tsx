@@ -9,6 +9,7 @@ import { boCuc, choNgoi, dauNguoi, type BoCuc } from './boCuc';
 import { giuaGhe, muonCanh, type CanhVe, type NguoiVe, type VeCanh } from './canhGL';
 import type { Dang } from './nhanVatGL';
 import { bayGiay } from './mayBay';
+import { dangVao, vaoXong } from './moCua';
 
 type Kieu = 'rong' | 'cao';
 /** Góc bàn của mình: hai tranh ngang và dọc */
@@ -63,6 +64,8 @@ export interface CanhPhongProps {
   bong?: number;
   /** những ai đang vẫy tay: rủ nhau, vừa vào cùng */
   vay?: ReadonlySet<string>;
+  /** những ai nhảy lên mừng; mỗi mảng mới là một lần */
+  mung?: readonly string[] | null;
   /** mỗi vật mới là một chuyến bay */
   bay?: Bay | null;
   /** hiện nút mời bạn ở ghế bên cạnh */
@@ -84,7 +87,7 @@ const dangCua = (m: ThanhVien, now: number, vay: ReadonlySet<string>, hocToi: bo
 };
 
 /** Bên trong căn nhà gỗ: cả phòng ngồi sau bàn, và góc bàn của mình; chuyển qua lại như bước tới bàn. */
-export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua = 0, bong = 0, vay = KHONG_AI, bay, moi, chuToi, doiDuoc, onNguoi, onMoi }: CanhPhongProps) {
+export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua = 0, bong = 0, vay = KHONG_AI, mung, bay, moi, chuToi, doiDuoc, onNguoi, onMoi }: CanhPhongProps) {
   const khung = useRef<HTMLDivElement>(null);
   const [co, setCo] = useState(() => ({ W: window.innerWidth, H: window.innerHeight }));
   useLayoutEffect(() => {
@@ -105,10 +108,12 @@ export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua 
   const phong = { left: b.x, top: b.y, width: 1600 * b.s, height: 1000 * b.s };
 
   const taiBan = goc === 'ban';
+  /** Màn dọc cao hơn tranh: sàn phải tan vào nền trước mép này, kẻo thấy một vệt cắt ngang. */
+  const day = Math.min(co.H, b.y + (1000 + b.cach) * b.s, ban.top + ban.height * 0.9);
   const tenCa = members.map((m) => m.name);
   const ngoi = useMemo(() => [...members.filter((m) => m.me), ...members.filter((m) => !m.me)].slice(0, 8), [members]);
   const den = (g: number) => `/phong/rong-den${g}.webp`;
-  const nguoi: NguoiVe[] = ngoi.map((m, i) => ({ id: m.id, nv: m.nv, ...choNgoi(b, i), dang: dangCua(m, now, vay, hoc) }));
+  const nguoi: NguoiVe[] = ngoi.map((m, i) => ({ id: m.id, nv: m.nv, ...choNgoi(b, i), dang: dangCua(m, now, vay, hoc), hoc: m.me ? hoc : dangHoc(m, now) }));
 
   /* cả căn phòng do card hình vẽ trong một khung; tranh tĩnh bên dưới chỉ để chờ, hoặc cho máy không vẽ được */
   const dong = useHieuUng() === 'full';
@@ -144,7 +149,22 @@ export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua 
   }, [dong, hong]);
   // mỗi giây trang vẽ lại một lần vì đồng hồ; chỉ báo cho bộ vẽ khi cảnh đổi thật
   const khoa = JSON.stringify(canhVe);
-  useEffect(() => ve.current?.dat(JSON.parse(khoa) as CanhVe), [khoa, dong, hong]);
+  const toiId = ngoi.find((m) => m.me)?.id;
+  useEffect(() => ve.current?.dat(JSON.parse(khoa) as CanhVe, dangVao() ? toiId : undefined), [khoa, dong, hong, toiId]);
+  // hình bước vào phòng chỉ tan khi phòng thật đã vẽ đủ người, kẻo thấy phòng trống rồi người mới hiện
+  const coNguoi = members.length > 0;
+  useEffect(() => {
+    if (!coNguoi || !dangVao()) return;
+    if (hong) return vaoXong();
+    let id = 0;
+    const xem = () => {
+      if (ve.current?.du(toiId)) return vaoXong();
+      id = requestAnimationFrame(xem);
+    };
+    xem();
+    return () => cancelAnimationFrame(id);
+  }, [coNguoi, hong, dong, toiId]);
+  useEffect(() => mung?.forEach((id) => ve.current?.mung(id)), [mung]);
   useEffect(() => ve.current?.nghi(hopMo), [hopMo, dong, hong]);
 
   // máy bay giấy: chỉ bay một lần cho mỗi chuyến, dù bố cục đổi giữa chừng
@@ -193,12 +213,12 @@ export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua 
         </>
       )}
       <div ref={oVe} className={'phg-ve' + (san ? ' co' : '')} aria-hidden="true" />
-      <div className="phg-bong" aria-hidden="true" />
+      <div className="phg-bong" style={{ '--day': `${Math.round(day)}px` } as CSSProperties} aria-hidden="true" />
       <div className="phg-ten" inert={taiBan}>
         {ngoi.map((m, i) => {
           const chu = m.me && chuToi ? chuToi : chuTrangThai(m, now);
           return (
-            <button key={m.id} type="button" className={'phg-ng' + ((m.me ? hoc : dangHoc(m, now)) ? ' on' : '') + (m.me ? ' toi' : '')} style={{ ...oTen(i, b.doc ? 752 : 744), width: rongTen * b.s - 6, height: caoTen, marginTop: -caoTen }} aria-label={`${m.me ? 'Bạn' : m.name}, ${chu}`} onClick={() => onNguoi?.(m.id)}>
+            <button key={m.id} type="button" className={'phg-ng' + ((m.me ? hoc : dangHoc(m, now)) ? ' on' : '') + (m.me ? ' toi' : '')} style={{ ...oTen(i, b.doc ? 752 : 744), width: rongTen * b.s - 6, height: caoTen, marginTop: -caoTen }} aria-label={`${m.me ? 'Bạn' : m.name}, ${chu}`} onPointerEnter={(e) => e.pointerType === 'mouse' && ve.current?.nay(m.id)} onPointerDown={(e) => e.pointerType !== 'mouse' && ve.current?.nay(m.id)} onClick={() => onNguoi?.(m.id)}>
               {hong && <HuyHieuTen ten={m.name} b={m.rank} anh={m.photo} />}
               <b>{m.me ? 'Bạn' : tenGon(m.name, tenCa)}</b>
               {/* màn rất hẹp thì bỏ chữ "còn" cho khỏi đè sang người bên cạnh */}
@@ -207,9 +227,8 @@ export function CanhPhong({ canh, members, now, goc = 'phong', hoc = false, qua 
           );
         })}
         {moi && (
-          <button type="button" className="phg-moi" style={oTen(1, 585)} onClick={onMoi}>
+          <button type="button" className="phg-moi" style={oTen(1, 578)} aria-label="Mời bạn" title="Mời bạn" onClick={onMoi}>
             <Icon name="plus" />
-            Mời bạn
           </button>
         )}
       </div>

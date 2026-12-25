@@ -60,6 +60,14 @@ describe('phòng mở', () => {
     expect(useMo.getState().phong).toBeNull();
   });
 
+  it('bấm vào cảnh hay chữ trên thẻ cũng vào phòng, và chỉ vào một lần', async () => {
+    const { dem } = may(5);
+    mo('/phong');
+    fireEvent.click(await screen.findByRole('heading', { name: 'Học cùng mọi người' }));
+    expect(await screen.findByText('4 trong 6 người đang học')).toBeInTheDocument();
+    expect(dem('open_room_join')).toHaveLength(1);
+  });
+
   it('không gửi tên việc, tên mình hay số phút', async () => {
     const { dem } = may(2);
     saveRun(hoc());

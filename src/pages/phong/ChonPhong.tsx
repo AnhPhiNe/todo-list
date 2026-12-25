@@ -8,7 +8,7 @@ import { TEN_MO, xemDanhSach } from '../../store/phongMo';
 import { Button } from '../../ui/Button';
 import { BUOI, CanhPhong } from './CanhPhong';
 import { Hop } from './Hop';
-import { nhoCua } from './moCua';
+import { buocVao, vaoXong } from './moCua';
 import { OPhong } from './OPhong';
 import { NhapMa } from './NhapMa';
 import { TaoPhong } from './TaoPhong';
@@ -28,8 +28,13 @@ function ThePhong({ ten, nguoi, canh, lon, chu, nut, onVao, children }: { ten: s
   const toi = nhanVatToi({ nv: nhanVatSan('toi'), daChon: false }, cho);
   const re = (v: boolean) => (e: PointerEvent) => e.pointerType === 'mouse' && setThu(v);
   const Ten = lon ? 'h2' : 'h3';
+  const vao = () => {
+    if (het) return;
+    buocVao(cua.current, onVao);
+  };
+  // cả thẻ nhận bấm; bấm trúng nút thì cũng nổi lên đây, nên chỉ xử lý một chỗ
   return (
-    <article className={`phg-the${lon ? ' lon' : ''}${het ? ' het' : ''}`} onPointerEnter={re(true)} onPointerLeave={re(false)} onFocus={(e: FocusEvent<HTMLElement>) => e.target.matches(':focus-visible') && setThu(true)} onBlur={() => setThu(false)}>
+    <article onClick={vao} className={`phg-the${lon ? ' lon' : ''}${het ? ' het' : ''}`} onPointerEnter={re(true)} onPointerLeave={re(false)} onFocus={(e: FocusEvent<HTMLElement>) => e.target.matches(':focus-visible') && setThu(true)} onBlur={() => setThu(false)}>
       <div ref={cua} className="cua">
         <OPhong nguoi={nguoi} canh={canh} toi={thu ? toi : null} />
       </div>
@@ -39,15 +44,7 @@ function ThePhong({ ten, nguoi, canh, lon, chu, nut, onVao, children }: { ten: s
           <p>{children}</p>
           {chu && <p>{chu}</p>}
         </div>
-        <Button
-          variant={lon ? 'primary' : 'quiet'}
-          disabled={het}
-          aria-label={`${nut}: ${ten}`}
-          onClick={() => {
-            nhoCua(cua.current);
-            onVao();
-          }}
-        >
+        <Button variant={lon ? 'primary' : 'quiet'} disabled={het} aria-label={`${nut}: ${ten}`}>
           {het ? 'Đủ người' : nut}
         </Button>
       </div>
@@ -67,6 +64,10 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
     // mất mạng thoáng qua thì giữ danh sách đang có
     if (song.current) setDs((cu) => (v === 'loi' && cu ? cu : v));
   }, []);
+  // từ trong phòng ra: danh sách có rồi thì sáng lên
+  useEffect(() => {
+    if (ds !== undefined) vaoXong();
+  }, [ds]);
   useEffect(() => {
     song.current = true;
     const lai = () => document.visibilityState === 'visible' && void hoi();

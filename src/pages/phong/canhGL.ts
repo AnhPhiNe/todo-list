@@ -28,6 +28,8 @@ export interface NguoiVe {
   h: 0 | 1;
   g: number;
   dang: Dang;
+  /** đang học: vẫy tay một cái thì đèn vẫn sáng */
+  hoc?: boolean;
 }
 export interface VatBan {
   coc: readonly [number, number];
@@ -61,7 +63,12 @@ export interface CanhVe {
   hoc: boolean;
 }
 export interface VeCanh {
-  dat(c: CanhVe): void;
+  /** `sanCho`: mọi người đã ngồi sẵn từ trước, chỉ người này mới ngồi xuống */
+  dat(c: CanhVe, sanCho?: string): void;
+  /** đã vẽ được hết mọi người (trừ `boQua`) */
+  du(boQua?: string): boolean;
+  /** người này nhảy lên mừng */
+  mung(id: string): void;
   /** đèn của người này bừng lên; không có mã là đèn trên bàn mình */
   loe(id?: string): void;
   /** người này nảy lên một cái */
@@ -167,6 +174,7 @@ export const giuaGhe = (g: number): number => 273 + 164 * g;
 export const MEP_BAN = 636;
 const VAO = 0.6;
 const NAY = 0.5;
+const MUNG = 1.3;
 
 interface Tam { tex: WebGLTexture | null }
 
@@ -359,6 +367,8 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
     moi: NhanVat | null;
     h: 0 | 1;
     g: number;
+    /** nhảy mừng: 0 đến 1, 1 là đang đứng yên */
+    mung: number;
     dich: Dang;
     khung: string;
     /** các bước còn phải đi */
@@ -374,7 +384,7 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
   }
   const dv = new Map<string, DienVien>();
   const du = (n: NhanVat, phan: 0 | 1) => anhCua(n, phan).reduce((ok, u) => !!lay(u).tex && ok, true);
-  const xepNguoi = (ds: readonly NguoiVe[]) => {
+  const xepNguoi = (ds: readonly NguoiVe[], sanCho?: string) => {
     const con = new Set(ds.map((d) => d.id));
     for (const k of dv.keys()) if (!con.has(k)) dv.delete(k);
     let tre = 0;
@@ -382,7 +392,7 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
       const k = ghiNhanVat(d.nv);
       const v = dv.get(d.id);
       if (!v) {
-        dv.set(d.id, { nv: d.nv, khoa: k, moi: null, h: d.h, g: d.g, dich: d.dang, khung: khungCua(d.dang), buoc: [], cho: 0, den: d.dang === 'doc', hien: false, vao: ngoiYen ? 1 : 0, nay: 1, pha: i * 0.7, nhay: 0 });
+        dv.set(d.id, { nv: d.nv, khoa: k, moi: null, h: d.h, g: d.g, dich: d.dang, khung: khungCua(d.dang), buoc: [], cho: 0, den: d.dang === 'doc' || !!d.hoc, hien: false, vao: ngoiYen || (sanCho !== undefined && d.id !== sanCho) ? 1 : 0, nay: 1, mung: 1, pha: i * 0.7, nhay: 0 });
         return;
       }
       v.h = d.h;
@@ -394,10 +404,10 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
       if (v.dich === d.dang) return;
       v.dich = d.dang;
       v.nhay = 0;
-      if (d.dang !== 'doc') v.den = false;
+      if (d.dang !== 'doc' && !d.hoc) v.den = false;
       if (ngoiYen) {
         v.khung = khungCua(d.dang);
-        v.den = d.dang === 'doc';
+        v.den = d.dang === 'doc' || !!d.hoc;
         v.buoc = [];
         return;
       }
@@ -424,7 +434,7 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
           // mạng chậm: sang thẳng dáng cuối, đèn vẫn sáng đúng lúc
           v.buoc = [];
           v.khung = khungCua(v.dich);
-          v.den = v.dich === 'doc';
+          v.den = v.den || v.dich === 'doc';
           continue;
         }
         if (v.cho > 400 && !v.nhay) v.cho = Math.min(v.cho, 46);
@@ -446,7 +456,8 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
       }
       if (v.hien && v.vao < 1) v.vao = Math.min(1, v.vao + dt / VAO);
       if (v.nay < 1) v.nay = Math.min(1, v.nay + dt / NAY);
-      if (v.vao < 1 || v.nay < 1 || (v.khung === 'vay' && !ngoiYen)) con = true;
+      if (v.mung < 1) v.mung = Math.min(1, v.mung + dt / MUNG);
+      if (v.vao < 1 || v.nay < 1 || v.mung < 1 || (v.khung === 'vay' && !ngoiYen)) con = true;
     }
     return con;
   };
@@ -467,6 +478,15 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
       const k = Math.sin(v.nay * Math.PI * 2) * (1 - v.nay);
       x *= 1 + 0.07 * k;
       y *= 1 - 0.1 * k;
+    }
+    if (v.mung < 1) {
+      // nhảy hai cái, cái sau thấp hơn; chạm ghế thì lún xuống một chút
+      const p = v.mung * 2;
+      const cao = Math.sin(Math.PI * (p % 1)) * (p < 1 ? 1 : 0.6);
+      d -= 30 * cao;
+      x *= 1.04 - 0.07 * cao;
+      y *= 0.95 + 0.09 * cao;
+      r += 0.05 * Math.sin(Math.PI * p) * (1 - v.mung);
     }
     if (v.vao < 1) {
       const u = 1 - (1 - v.vao) ** 3;
@@ -680,9 +700,9 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
   cv.addEventListener('webglcontextlost', mat);
 
   return {
-    dat(m) {
+    dat(m, sanCho) {
       c = m;
-      xepNguoi(m.phong.nguoi);
+      xepNguoi(m.phong.nguoi, sanCho);
       duAnh();
       ve();
     },
@@ -697,6 +717,16 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
       const v = dv.get(id);
       if (!v || ngoiYen) return;
       v.nay = 0;
+      ve();
+    },
+    du(boQua) {
+      for (const [id, v] of dv) if (id !== boQua && !v.hien) return false;
+      return xongLan1;
+    },
+    mung(id) {
+      const v = dv.get(id);
+      if (!v || ngoiYen) return;
+      v.mung = 0;
       ve();
     },
     nghi(v) {

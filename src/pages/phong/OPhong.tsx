@@ -3,9 +3,10 @@ import type { Canh } from '../../lib/canh';
 import { ghiNhanVat, type NhanVat } from '../../lib/nhanVat';
 import { PHONG_TOI_DA, type KhuonMat } from '../../lib/phong';
 import { veNhanVat } from './AnhNhanVat';
-import { GHE_NGANG } from './boCuc';
+import { GHE_NGANG, choNgoi as choTrongPhong, type BoCuc } from './boCuc';
 import { BUOI } from './CanhPhong';
 import { giuaGhe, MEP_BAN } from './canhGL';
+import { nhoVe, trongCua } from './moCua';
 import { CO_NV, catBan } from './nhanVatGL';
 
 /* Ảnh căn phòng thu nhỏ, dùng chung cho mọi ô cửa. */
@@ -24,12 +25,12 @@ const anh = (url: string): Promise<ImageBitmap> => {
 };
 let nhap: HTMLCanvasElement | undefined;
 
-interface Ngoi { g: number; hoc: boolean; dang: 'doc' | 'lim' | 'vay'; nv: NhanVat }
+interface Ngoi { toi?: boolean; g: number; hoc: boolean; dang: 'doc' | 'lim' | 'vay'; nv: NhanVat }
 /** Ghế giữa để dành cho mình; phòng đủ người thì ai cũng có ghế. */
 const choNgoi = (nguoi: KhuonMat[], toi: NhanVat | null): Ngoi[] => {
   const day = nguoi.length >= PHONG_TOI_DA;
   const ds = nguoi.slice(0, PHONG_TOI_DA).map((n, i): Ngoi => ({ g: GHE_NGANG[day ? i : i + 1]!, hoc: n.hoc, dang: n.hoc ? 'doc' : 'lim', nv: n.nv }));
-  return toi && !day ? [...ds, { g: GHE_NGANG[0]!, hoc: true, dang: 'vay', nv: toi }] : ds;
+  return toi && !day ? [...ds, { toi: true, g: GHE_NGANG[0]!, hoc: true, dang: 'vay', nv: toi }] : ds;
 };
 
 /** Ô cửa nhìn vào một phòng: ai đang học thì đèn sáng, ghế trống là chỗ còn lại. `toi` là mình ngồi thử vào ghế giữa. */
@@ -57,7 +58,7 @@ export function OPhong({ nguoi, canh, toi = null }: { nguoi: KhuonMat[]; canh: C
       const [W, H] = [cv.clientWidth, cv.clientHeight];
       if (bo || !nen || !W || !H) return;
       const d = Math.min(window.devicePixelRatio || 1, 2);
-      const s = Math.max(W / 1400, H / 620);
+      const c0 = trongCua(W, H);
       if (cv.width !== Math.round(W * d) || cv.height !== Math.round(H * d)) {
         cv.width = Math.round(W * d);
         cv.height = Math.round(H * d);
@@ -66,7 +67,7 @@ export function OPhong({ nguoi, canh, toi = null }: { nguoi: KhuonMat[]; canh: C
       nhap.width = cv.width;
       nhap.height = cv.height;
       const y = nhap.getContext('2d')!;
-      for (const c of [x, y]) c.setTransform(d * s, 0, 0, d * s, d * (W / 2 - 847 * s), d * (H - 712 * s));
+      for (const c of [x, y]) c.setTransform(d * c0.s, 0, 0, d * c0.s, d * c0.x, d * c0.y);
       const [ho, phong, ban, ...den] = nen as [ImageBitmap, ImageBitmap, ImageBitmap, ...ImageBitmap[]];
       x.drawImage(ho, 230, -89, 1408, 881);
       x.drawImage(phong, 0, 0, 1600, 1000);
@@ -89,6 +90,48 @@ export function OPhong({ nguoi, canh, toi = null }: { nguoi: KhuonMat[]; canh: C
       x.restore();
       cv.classList.add('co');
     };
+    /** Cả căn phòng xếp ghế đúng như lúc đã vào (điện thoại có hai hàng bàn). Mình chưa ngồi, vào tới nơi mới ngồi xuống. */
+    const veToan = (b: BoCuc): HTMLCanvasElement | null => {
+      if (!nen || !cv.classList.contains('co')) return null;
+      const tam = () => {
+        const e = document.createElement('canvas');
+        const w = Math.min(1600, Math.round(1600 * b.s * Math.min(window.devicePixelRatio || 1, 2)));
+        e.width = w;
+        e.height = Math.round((w * (1000 + b.cach)) / 1600);
+        const k = e.getContext('2d')!;
+        k.scale(w / 1600, w / 1600);
+        return [e, k] as const;
+      };
+      const [ho, phong, ban] = nen as [ImageBitmap, ImageBitmap, ImageBitmap];
+      const den = new Map(ds.filter((n) => n.hoc).map((n, i) => [n.g, nen![3 + i]!]));
+      const [e, k] = tam();
+      const [e2, k2] = tam();
+      const cho = ds.flatMap((n, i) => (n.toi || !hinh.has(i) ? [] : [{ n, i }])).map(({ n, i }, thu) => ({ n, i, ...choTrongPhong(b, thu + 1) }));
+      k.drawImage(ho, 230, -89, 1408, 881);
+      k.drawImage(phong, 0, 0, 1600, 1000);
+      for (const h of b.cach ? [0, 1] : [0]) {
+        const y = h * b.cach;
+        // đèn ở ghế này có thể khác ghế trong ô cửa: dời ánh đèn sang đúng ghế
+        const sang = (x: CanvasRenderingContext2D) => {
+          x.globalCompositeOperation = 'screen';
+          for (const c of cho) if (c.h === h && c.n.hoc && den.has(c.n.g)) x.drawImage(den.get(c.n.g)!, giuaGhe(c.g) - giuaGhe(c.n.g), y, 1600, 1000);
+        };
+        if (!h) sang(k);
+        k.globalCompositeOperation = 'source-over';
+        for (const c of cho) if (c.h === h) k.drawImage(hinh.get(c.i)!, giuaGhe(c.g) - CO_NV / 2, MEP_BAN + y - catBan(c.n.dang) * CO_NV, CO_NV, CO_NV);
+        k2.globalCompositeOperation = 'copy';
+        k2.drawImage(ban, 0, 540 + y, 1600, 460);
+        sang(k2);
+        k2.globalCompositeOperation = 'destination-in';
+        k2.drawImage(ban, 0, 540 + y, 1600, 460);
+        k.save();
+        k.resetTransform();
+        k.drawImage(e2, 0, 0);
+        k.restore();
+      }
+      return e;
+    };
+    nhoVe(cv, veToan);
     // đợi đủ người rồi vẽ một lần; người nào tải chậm thì vẽ thêm sau
     const goi = () => {
       if (hinh.size === ds.length) cho = false;

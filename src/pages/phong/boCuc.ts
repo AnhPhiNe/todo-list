@@ -18,13 +18,14 @@ export interface BoCuc {
 /** Đặt căn phòng lên màn `W` x `H`, chừa chỗ cho cụm nút ở đáy. */
 export function boCuc(W: number, H: number): BoCuc {
   const gon = W <= 900 && W / H < 1.05;
-  const chan = gon ? (H < 640 ? 196 : 248) : 178;
+  const chan = gon ? (H < 640 ? 196 : 262) : 178;
   if (W / H >= 1.25) {
     const s = Math.max(W / 1600, H / 1000);
     return { W, H, doc: false, s, x: Math.max(W - 1600 * s, Math.min(0, W / 2 - 847 * s)), y: Math.min(0, Math.max(H - 1000 * s, H - chan - 775 * s)), cach: 0 };
   }
   const s = Math.max(W / 1600, Math.min(W / 693, (H - 90) / 1000));
-  const cach = Math.min(330, Math.max(246, (H - chan) / s - 770));
+  // dưới 290 thì mũ người hàng dưới đè lên tên người hàng trên
+  const cach = Math.min(330, Math.max(290, (H - chan) / s - 770));
   return { W, H, doc: true, s, x: Math.max(W - 1600 * s, Math.min(0, W / 2 - 823 * s)), y: Math.min(0, H - chan - (762 + cach) * s), cach };
 }
 

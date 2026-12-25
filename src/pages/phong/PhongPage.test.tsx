@@ -93,17 +93,26 @@ describe('trang phòng học', () => {
     await waitFor(() => expect(useStore.getState().toast?.message).toBe('Khoa vừa vào phòng.'));
   });
 
-  it('đang học: về bàn mình, xem toàn màn hình, Esc để thu nhỏ', async () => {
+  it.each([
+    ['máy có toàn màn hình', true, 'Toàn màn hình', 'Thu nhỏ'],
+    ['iPhone, app Android', false, 'Ẩn hết nút', 'Luôn hiện nút'],
+  ])('đang học: về bàn mình, bấm là nút lặng ngay, Esc để thoát (%s)', async (_ten, co, bat, tat) => {
+    const goc = document.documentElement as { requestFullscreen?: unknown };
+    if (co) goc.requestFullscreen = () => Promise.resolve();
     datMayPhong(phongGia(1));
     await vaoPhong(MA, 'Minh');
     mo('/phong');
     fireEvent.click(await screen.findByRole('button', { name: 'Học một mình' }));
     fireEvent.click(screen.getByRole('button', { name: 'Về bàn mình' }));
     expect(screen.getByRole('button', { name: 'Nhìn cả phòng' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Toàn màn hình' }));
-    expect(screen.getByRole('button', { name: 'Thu nhỏ' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: bat }));
+    expect(document.body).toHaveClass('phg-lang');
+    fireEvent.pointerDown(document.body);
+    expect(document.body).not.toHaveClass('phg-lang');
+    expect(screen.getByRole('button', { name: tat })).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
-    expect(screen.getByRole('button', { name: 'Toàn màn hình' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: bat })).toBeInTheDocument();
+    delete goc.requestFullscreen;
   });
 
   it('vào bằng link, cổ vũ một bạn đang học', async () => {

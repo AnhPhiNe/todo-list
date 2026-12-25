@@ -20,6 +20,7 @@ import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
 import { boCuc, choNgoi } from './boCuc';
 import { CanhPhong, type Bay } from './CanhPhong';
+import { useCuDong } from './cuDong';
 import { HoiLai, type CauHoi } from './hoiLai';
 import { Hop } from './Hop';
 import { HopDo } from './HopDo';
@@ -29,8 +30,9 @@ import { HopNguoi } from './HopNguoi';
 import { HopRa } from './HopRa';
 import { CungAi, TheDem, TheMoi } from './TheRu';
 import { tanRa, useTruot } from '../../ui/truot';
-import { useLang, useToan } from '../../ui/toanManHinh';
+import { coToan, useLang, useToan } from '../../ui/toanManHinh';
 import { NhapMa } from './NhapMa';
+import { quaToi } from './moCua';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
@@ -254,7 +256,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
       })
       .finally(() => setDangRu(false));
   };
-  const vay = new Set(ru && ru.luc > luc && ranh ? [ru.by, ...ru.joined] : []);
+  const cuDong = useCuDong(members, luc, hopKet);
+  const vay = new Set([...cuDong.vay, ...(ru && ru.luc > luc && ranh ? [ru.by, ...ru.joined] : [])]);
   const khach = ru ? phong.members.filter((m) => m.id !== ru.by && (ru.joined.includes(m.id) || !dangHoc(m, luc))).map((m) => ({ m: m.me ? { ...m, nv } : m, co: ru.joined.includes(m.id) })) : [];
 
   // bạn vừa cổ vũ mình: máy bay giấy tới nơi thì đèn bừng lên. Đang học nên không hiện lời, hết phiên mới kể
@@ -270,7 +273,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const roi = () => tanRa(document.querySelector('.phg'), () => navigate('/tap-trung'));
   const raMo = () => {
     // đang học thì về nơi có đồng hồ; chưa học thì về chọn phòng khác
-    if (!active) return navigate(`/phong/${MA_CHON}`);
+    if (!active) return quaToi(() => navigate(`/phong/${MA_CHON}`));
     roi();
     say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
   };
@@ -289,6 +292,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         qua={nghi ? 1 : active ? frac : 0}
         bong={Math.floor(tong / 60)}
         vay={vay}
+        mung={cuDong.mung}
         bay={bay}
         moi={motMinh && !active && !mo}
         chuToi={active && toi ? chuTrangThai(toi, luc) : 'Đổi nhân vật'}
@@ -297,7 +301,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         onMoi={() => setBang('moi')}
       />
 
-      <header className={'phg-dau' + (phong.name.length > (active ? 10 : 16) ? ' dai' : '')}>
+      <header className={'phg-dau' + (phong.name.length > (active ? 10 : 16) ? ' dai' : '') + (active || mo ? ' it' : ' nhieu')}>
         <div>
           <h1>{phong.name}</h1>
           <p aria-live="polite">{dong}</p>
@@ -427,9 +431,9 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                     </Button>
                   )}
                   {hoc && !them && (
-                    <Button variant="quiet" className="phg-toan" onClick={() => datToan(!toan)}>
+                    <Button variant="quiet" className="phg-toan" onClick={(e) => { datToan(!toan); if (!toan && (e.nativeEvent as PointerEvent).pointerType === 'touch') say('Chạm vào màn hình để hiện lại nút.'); }}>
                       <Icon name={toan ? 'shrink' : 'expand'} />
-                      {toan ? 'Thu nhỏ' : 'Toàn màn hình'}
+                      {coToan() ? (toan ? 'Thu nhỏ' : 'Toàn màn hình') : toan ? 'Luôn hiện nút' : 'Ẩn hết nút'}
                     </Button>
                   )}
                 </>

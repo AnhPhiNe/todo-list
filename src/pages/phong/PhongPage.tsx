@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
@@ -12,7 +12,6 @@ import { LOI_MANG, OTen, useGui, useTenToi } from './bieuMau';
 import { CanhPhong } from './CanhPhong';
 import { ChonPhong } from './ChonPhong';
 import { Hop, type San } from './Hop';
-import { moCua } from './moCua';
 import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
 import { tanRa } from '../../ui/truot';
@@ -30,7 +29,6 @@ export function PhongPage() {
   const canh = useCanh();
   const navigate = useNavigate();
   const { search } = useLocation();
-  const trang = useRef<HTMLElement>(null);
   const { tai, phong } = usePhong();
   const vao = useAuth((s) => !!s.user) || usePhong((s) => s.gia);
   const openAuth = useAuth((s) => s.openAuthModal);
@@ -48,9 +46,6 @@ export function PhongPage() {
   const trong = phong && !code;
   const mo = code === MA_MO;
   const chon = vao && !mo && (code === MA_CHON ? tai === 'xong' || tai === 'loi' : !code && !phong && tai === 'xong');
-  useLayoutEffect(() => {
-    if (mo) moCua(trang.current);
-  }, [mo]);
   const hop = (() => {
     if (trong || chon) return null;
     if (!vao)
@@ -94,7 +89,7 @@ export function PhongPage() {
   })();
 
   return createPortal(
-    <main ref={trang} className="phg">
+    <main className="phg">
       {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : <CanhPhong canh={canh} members={[]} now={0} />}
       {hop}
     </main>,
