@@ -11,6 +11,8 @@ import { khiHoSan } from './moMan';
 const KEY_CANH = 'nhip-canh';
 /** Bộ vẽ im quá lâu (tab ẩn, máy treo) thì bỏ cảnh, không để ai kẹt lại. */
 const TREO_MS = 7000;
+/** Bay xong, hồ đợi thêm chừng này (ms) mới chạy lại, để chữ và nút hiện ra không tranh máy với nó. */
+const HO_NGHI_THEM = 420;
 
 interface MoVe {
   BAY: number;
@@ -20,6 +22,8 @@ interface MoVe {
   /** tin mới nhất từ bộ vẽ */
   trang: 'cho' | 'hien' | 'bay' | 'het' | 'hong';
   khi: ((tin: MoVe['trang']) => void) | null;
+  /** phím này có nghĩa là muốn vào ngay không */
+  phimQua: (e: KeyboardEvent) => boolean;
   san: () => void;
   dung: () => void;
 }
@@ -110,19 +114,28 @@ export function moMan(): void {
     const coHo = Boolean(ho?.dataset.san || (tranh?.complete && tranh.naturalWidth));
     // vào thẳng, trang khác, máy yếu, chưa có gì để nhìn thấy: tan dần
     if (document.documentElement.dataset.mo !== 'du' || !ve || ve.trang === 'hong' || !ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return tan(mo);
-    hoBus.ho?.pause(true); // hồ đang bị che: nhường máy cho cảnh mở
+    // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
+    hoBus.ho?.moDau(true);
+    const nghi = setTimeout(() => hoBus.ho?.pause(true), 120);
     const thoi = () => {
+      clearTimeout(nghi);
       ve.khi = null;
       hoBus.ho?.pause(false);
       tan(mo);
     };
-    const hen = setTimeout(thoi, TREO_MS);
+    let hen = 0;
+    const canh = () => {
+      hen = window.setTimeout(() => (document.hidden ? canh() : thoi()), TREO_MS); // tab đang ẩn thì cảnh cũng dừng, đợi mở lại
+    };
+    canh();
     ve.khi = (tin) => {
       if (tin === 'hong') {
         clearTimeout(hen);
         thoi();
       } else if (tin === 'bay') {
         clearTimeout(hen);
+        clearTimeout(nghi);
+        hoBus.ho?.pause(true);
         bay(mo, ho, ve);
       }
     };
@@ -144,24 +157,34 @@ function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe): void {
   });
   cd(ho, kf, 0, qua, 'linear', 'both');
   cd(ho, [{ transform: 'scale(1.05)' }, { transform: 'none' }], qua, 620, RA, 'forwards');
-  hoBus.ho?.pause(false);
-  hoBus.ho?.moDau(true);
   for (const [bo, tu, dy, dx = 0] of MANH)
     for (const e of document.querySelectorAll(`#root :is(${bo})`)) cd(e, [{ opacity: 0, translate: `${dx}px ${dy}px` }, { opacity: 1, translate: '0 0' }], tu, 560, RA, 'backwards');
 
+  // hồ đứng yên trong lúc bay (vẽ hai cảnh nặng cùng lúc thì khựng), qua khỏi mặt trời là chạy lại
+  let chay = false;
+  const hoChay = () => {
+    if (chay) return;
+    chay = true;
+    hoBus.ho?.pause(false);
+  };
   let het = false;
   const xong = () => {
     if (het) return;
     het = true;
+    hoChay();
     boMan();
     for (const a of ds) a.cancel(); // giao diện đã đứng đúng chỗ, trả lại kiểu dáng thường
-    window.removeEventListener('keydown', xong);
+    window.removeEventListener('keydown', phim);
   };
+  const phim = (e: KeyboardEvent) => ve.phimQua(e) && xong();
   // đang bay mà chạm hay gõ phím nữa thì vào thẳng
   mo.addEventListener('pointerdown', xong);
-  window.addEventListener('keydown', xong);
+  window.addEventListener('keydown', phim);
   ve.khi = (tin) => {
-    if (tin === 'het') boMan();
+    if (tin === 'het') {
+      boMan();
+      setTimeout(hoChay, HO_NGHI_THEM);
+    }
     if (tin === 'hong') xong();
   };
   setTimeout(boMan, qua + 400);

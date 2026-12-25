@@ -1,7 +1,7 @@
-const CACHE_NAME = 'nhip-pwa-v10';
+const CACHE_NAME = 'nhip-pwa-v11';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/boot-sky.js?v=e1', '/mo-canh.js?v=e1', '/mo/vit-dawn.webp', '/mo/vit-day.webp', '/mo/vit-sunset.webp', '/mo/vit-night.webp', '/mo/vit-rain.webp', '/manifest.webmanifest', '/favicon.svg?v=e1', '/icon-192.png', '/icon-192.png?v=e1', '/badge-96.png', '/notify/transparent.png'];
+const CORE_ASSETS = ['/index.html', '/boot-sky.js?v=e1', '/mo-canh.js?v=e2', '/mo/vit-dawn.webp', '/mo/vit-day.webp', '/mo/vit-sunset.webp', '/mo/vit-night.webp', '/mo/vit-rain.webp', '/manifest.webmanifest', '/favicon.svg?v=e1', '/icon-192.png', '/icon-192.png?v=e1', '/badge-96.png', '/notify/transparent.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';

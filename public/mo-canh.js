@@ -168,7 +168,7 @@
     }
 
     var B, A = new Float32Array(NE * 3), d = 1, ds = 1, nhe = 1;
-    function coNuoc() { if (!gl) return; var g = (B.doc ? Math.min(dat.d, 1.2) : 0.8) * nhe; gv.width = B.W * g; gv.height = B.H * g; gl.viewport(0, 0, gv.width, gv.height); }
+    function coNuoc() { if (!gl) return; var g = (B.doc ? Math.min(dat.d, 1.2) : Math.min(0.8, Math.sqrt(8e5 / (B.W * B.H)))) * nhe; gv.width = B.W * g; gv.height = B.H * g; gl.viewport(0, 0, gv.width, gv.height); }
     function co(W, H, tl) {
       dat.d = tl; B = boCuc(W, H); d = Math.min(tl, 2, Math.sqrt(4.2e6 / (W * H))); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
       ds = Math.min(1, 800 / W); sg.width = Math.round(W * ds); sg.height = Math.ceil(B.NY * ds); coNuoc(); lamTuyet();
@@ -275,7 +275,7 @@
     }
 
     /* ---------- chạy ---------- */
-    var T = 0, cho = 0, truoc = 0, tre = 0, san = false, boQua = false, bay = false, het = false, dau = true, hen = 0;
+    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, boQua = false, bay = false, het = false, dau = true, hen = 0;
     var ke = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     function khung(n) {
       if (het) return;
@@ -283,11 +283,16 @@
       // máy vẽ không kịp thì hạ độ nét của nước, một lần
       if (ms > 24 && ms < 200 && ++tre === 6 && nhe === 1) { nhe = 0.6; coNuoc(); }
       var buoc = Math.min(ms, 34) / 1000, t = T - cho, doi = false;
+      // chạm lúc trang đã sẵn: tua nhanh phần còn lại trong 0,35 giây rồi bay, không nhảy cóc
+      if (san && boQua && !bay && t < BAY) buoc *= nhanh = nhanh || Math.max(1, (BAY - t) / 0.35);
       T += buoc;
-      if (san && boQua && !bay && t < BAY) cho = T - BAY; // chạm lúc trang đã sẵn: bay luôn
-      else if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
+      if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
       t = T - cho;
-      if (!bay && t >= BAY) { bay = true; bao({ k: 'bay' }); }
+      if (!bay && t >= BAY) {
+        bay = true; bao({ k: 'bay' });
+        // đang phóng to thì hình vốn nhòe, hạ độ nét của nước để nhường card hình cho hồ thật
+        if (nhe === 1 && !B.doc) { nhe = 0.6; coNuoc(); }
+      }
       if (t >= QUA) { het = true; bao({ k: 'het' }); return; }
       ve(T, cho, doi);
       if (dau) { dau = false; bao({ k: 'hien' }); }
@@ -317,7 +322,7 @@
 
   /* ---------- phần trong trang ---------- */
   var goc = document.documentElement, mo = document.getElementById('mo');
-  var M = window.NhipMo = { TOI_NOI: TOI_NOI, BAY: BAY, QUA: QUA, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
+  var M = window.NhipMo = { TOI_NOI: TOI_NOI, BAY: BAY, QUA: QUA, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, phimQua: function (e) { return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Enter|Escape| )$/.test(e.key); }, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
   var luong = null, taiCho = null, doiGui = [], henCham = 0;
   function gui(m) { if (luong) luong.postMessage(m); else if (taiCho) taiCho(m); else doiGui.push(m); }
   function doiCo() { gui({ k: 'co', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1 }); }
@@ -339,8 +344,9 @@
       w.postMessage(dat, [dat.nen, dat.ve]); luong = w;
     } else layVit(dat.vit).then(function (v) { taiCho = taoVe(c[0], c[1], dat, v, nghe) || function () {}; doiGui.forEach(taiCho); }).catch(function () { nghe({ k: 'hong' }); });
     addEventListener('resize', doiCo);
-    var chamMan = function () { gui({ k: 'cham' }); };
-    mo.addEventListener('pointerdown', chamMan, { once: true }); addEventListener('keydown', chamMan, { once: true });
+    // chạm hoặc bấm Enter, phím cách, Esc là vào ngay; phím khác thì không, vì Ctrl còn giữ sau Ctrl+R cũng gửi phím vào trang mới
+    mo.addEventListener('pointerdown', function () { gui({ k: 'cham' }); }, { once: true });
+    addEventListener('keydown', function (e) { if (M.phimQua(e)) gui({ k: 'cham' }); });
     henCham = setTimeout(function () { mo.classList.add('cham'); }, 3800);
   } catch (e) { nghe({ k: 'hong' }); }
 })();

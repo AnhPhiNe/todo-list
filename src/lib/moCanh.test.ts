@@ -88,6 +88,16 @@ describe('màn mở app', () => {
     }
   });
 
+  it('chỉ chạm, Enter, phím cách và Esc là bỏ qua; Ctrl còn giữ sau Ctrl+R thì không', () => {
+    document.body.innerHTML = '<div id="mo"></div>';
+    moTrang('/lich');
+    chayBoot();
+    new Function(readFileSync('public/mo-canh.js', 'utf8'))();
+    const qua = (key: string, o: KeyboardEventInit = {}) => window.NhipMo!.phimQua(new KeyboardEvent('keydown', { key, ...o }));
+    expect([qua('Enter'), qua(' '), qua('Escape')]).toEqual([true, true, true]);
+    expect([qua('Control', { ctrlKey: true }), qua('r', { ctrlKey: true }), qua('F5'), qua('Enter', { repeat: true }), qua('Tab')]).toEqual([false, false, false, false, false]);
+  });
+
   it('bay xong thì hồ phủ kín màn hình, không hở mép', () => {
     document.body.innerHTML = '<div id="mo"></div>';
     moTrang('/lich');
