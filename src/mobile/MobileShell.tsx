@@ -34,7 +34,9 @@ import { BottomSheet } from './BottomSheet';
 import { Icon } from '../components/Icon';
 import { NutLoa } from '../components/am-thanh/AmThanh';
 import { MIcon, type MIconName } from './MobileIcons';
+import { hamChu } from '../lib/hamChu';
 import { lazyPage } from '../lib/lazyRoute';
+import { khiMoXong } from '../lib/moCanh';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
@@ -50,7 +52,7 @@ import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import { TrangTroi } from '../components/TrangTroi';
 import { VitBoi } from '../components/VitBoi';
-import { choHo, useDuongChon } from '../lib/chuyenTrang';
+import { useDuongChon } from '../lib/chuyenTrang';
 import './mobile-moi.css';
 import './man-ngang.css';
 
@@ -116,6 +118,16 @@ export function MobileShell() {
   useLayoutEffect(() => batBanPhim(), []);
 
   // Tab ẩn thì tạm dừng mọi chuyển động nền cho đỡ tốn pin
+  // chữ của các form dựng sẵn sau khi cảnh mở đã xong, để lần mở đầu không khựng
+  useEffect(() => {
+    let dung = () => {};
+    const huy = khiMoXong(() => (dung = hamChu()));
+    return () => {
+      huy();
+      dung();
+    };
+  }, []);
+
   useEffect(() => {
     const on = () => setHidden(document.hidden);
     document.addEventListener('visibilitychange', on);
@@ -260,7 +272,7 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon, true)} />
+        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
       {!coHo && <SceneArt canh={canh} />}
         {!chao && !oPhong && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}

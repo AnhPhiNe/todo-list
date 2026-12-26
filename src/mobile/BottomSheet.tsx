@@ -1,7 +1,7 @@
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { create } from 'zustand';
 import { useDialogFocus } from '../components/useDialogFocus';
-import { batBanPhim } from '../lib/banPhim';
+import { batBanPhim, caoPhim } from '../lib/banPhim';
 
 /** Bảng đang mở thì theo dõi bàn phím (xem lib/banPhim). Chạy trước useDialogFocus để chế độ phủ bật trước khi ô nhập nhận focus. */
 export function useKeyboardInset(open: boolean) {
@@ -33,7 +33,31 @@ function backFromSheet() {
   };
   window.addEventListener('popstate', markBack, { capture: true, once: true });
   const timeout = window.setTimeout(() => window.removeEventListener('popstate', markBack, true), 400);
-  window.history.back();
+  // đang ở trang con của bảng (useTrangCon) thì có thêm một mục lịch sử nữa phải lùi
+  if ((window.history.state as { sheetSub?: number } | null)?.sheetSub) window.history.go(-2);
+  else window.history.back();
+}
+
+/** Trang con trong bảng: phím Back của Android về trang chính của bảng thay vì đóng cả bảng. Trả về hàm cho nút "Quay lại". */
+export function useTrangCon(dangMo: boolean, ve: () => void): () => void {
+  const veRef = useRef(ve);
+  veRef.current = ve;
+  useEffect(() => {
+    if (!dangMo) return;
+    const state = window.history.state as { sheetKey?: number; sheetSub?: number } | null;
+    if (!state?.sheetKey) return;
+    if (!state.sheetSub) window.history.pushState({ ...state, sheetSub: 1 }, '');
+    const onPop = (event: PopStateEvent) => {
+      const s = event.state as { sheetKey?: number; sheetSub?: number } | null;
+      if (!selfBackEvents.has(event) && s?.sheetKey === state.sheetKey && !s?.sheetSub) veRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, [dangMo]);
+  return () => {
+    veRef.current(); // đổi trang ngay lúc bấm, mục lịch sử lùi theo sau
+    if ((window.history.state as { sheetSub?: number } | null)?.sheetSub) window.history.back();
+  };
 }
 
 /** Thời gian giữ bảng trong DOM để chạy hiệu ứng đóng (khớp mSheetOut / mBackdropOut trong mobile.css). */
@@ -148,7 +172,7 @@ function useSheetDrag(
       samples = [{ y: startY, t: e.timeStamp }];
       phase = 'pending';
       if (target.closest('.m-sheet-grip')) return;
-      const keyboard = parseFloat(document.documentElement.style.getPropertyValue('--kb')) > 0;
+      const keyboard = caoPhim() > 0;
       if (keyboard || target.closest(fieldSelector) || scrolledAncestor(target, surface)) phase = 'ignore';
     };
     const onMove = (e: TouchEvent) => {

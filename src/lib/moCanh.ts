@@ -1,7 +1,7 @@
 import { hoBus } from '../components/ho/feed';
 import type { Canh } from './canh';
 import { useMay } from './mayYeu';
-import { khiHoSan } from './moMan';
+import { khiDeu, khiHoSan } from './moMan';
 
 /*
  * Cảnh mở app (mẫu mo-app-25-12-v8.html, duyệt 25/12/2026). Vịt và mặt hồ do public/mo-canh.js vẽ ở luồng riêng từ lúc trang còn đang tải.
@@ -71,10 +71,30 @@ export function vaoThang(): void {
   document.documentElement.dataset.mo = 'thang';
 }
 
+/**
+ * Điện thoại: hồ động chỉ bắt đầu dựng khi cảnh mở đã xong hẳn. Android vẽ mọi thứ trên một luồng đồ họa, dựng hồ lúc vịt đang bơi
+ * là vịt đứng hình. Bay qua mặt trời thì thấy tranh hồ, một lát sau hồ động hiện dần lên trên.
+ */
+export const hoDungSau = (): boolean => dangMo() && document.documentElement.dataset.mo === 'du' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+const doiXong = new Set<() => void>();
+let dangBay = false;
+/** Gọi `f` một lần khi cảnh mở đã xong và giao diện đã đứng yên. Trả về hàm hủy. */
+export function khiMoXong(f: () => void): () => void {
+  if (!dangMo() && !dangBay) f();
+  else doiXong.add(f);
+  return () => void doiXong.delete(f);
+}
+function baoXong(): void {
+  const ds = [...doiXong];
+  doiXong.clear();
+  for (const f of ds) f();
+}
+
 /** Bỏ màn mở app ngay lập tức. */
 export function boMan(): void {
   window.NhipMo?.dung();
   man()?.remove();
+  if (!dangBay) baoXong();
 }
 
 function tan(mo: HTMLElement): void {
@@ -87,6 +107,8 @@ function tan(mo: HTMLElement): void {
 /** Đợi tranh hồ tải xong (mạng chậm), quá lâu hoặc hỏng thì thôi. */
 function choTranh(xong: () => void): void {
   const anh = document.querySelector<HTMLImageElement>('.ho[data-trang=nay]:not([data-san]) .ho-tranh');
+  const giai = () => void (typeof anh?.decode === 'function' ? anh.decode() : Promise.resolve()).then(xong, xong); // giải nén trước, kẻo khựng đúng lúc bay
+  if (anh?.complete && hoDungSau()) return giai();
   if (!anh || anh.complete || document.documentElement.dataset.mo !== 'du') return xong();
   let roi = false;
   const f = () => {
@@ -140,7 +162,7 @@ export function moMan(): void {
 
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
 function moCanh(): void {
-  khiHoSan(() => choTranh(() => {
+  (hoDungSau() ? khiDeu : khiHoSan)(() => choTranh(() => {
     const mo = man();
     if (!mo) return;
     const ho = document.querySelector<HTMLElement>('.ho');
@@ -183,6 +205,7 @@ function moCanh(): void {
 
 /** Bay qua mặt trời: phóng hồ thật cho khớp ô cửa mo-canh.js đang khoét, rồi cho giao diện hiện dần. */
 function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe): void {
+  dangBay = true;
   const ds: Animation[] = [];
   /** một chuyển động: phần tử, khung hình, bắt đầu, độ dài (ms) */
   const cd = (el: Element, kf: Keyframe[], tu: number, lau: number, easing: string, fill: FillMode) => ds.push(el.animate(kf, { delay: tu, duration: lau, easing, fill }));
@@ -211,6 +234,8 @@ function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe): void {
     het = true;
     hoChay();
     boMan();
+    dangBay = false;
+    baoXong();
     for (const a of ds) a.cancel(); // giao diện đã đứng đúng chỗ, trả lại kiểu dáng thường
     window.removeEventListener('keydown', phim);
   };

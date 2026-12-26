@@ -52,6 +52,7 @@ export function TaskRow(p: Props) {
 
   const down = (e: React.PointerEvent) => {
     if (!p.mobile && !p.selecting && !(e.target as HTMLElement).closest('.hv-acts,.hv-tick')) p.onKeo?.(e, t);
+    suppress.current = false; // vuốt xong điện thoại không gửi click, cờ cũ còn lại sẽ nuốt mất cú chạm này
     if (!p.mobile || e.pointerType === 'mouse' || p.selecting) return;
     if ((e.target as HTMLElement).closest('.hv-acts,.hv-tick,.hv-pick')) return;
     const s = { x: e.clientX, y: e.clientY, swiping: false, dx: 0, timer: undefined as ReturnType<typeof setTimeout> | undefined };

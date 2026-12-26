@@ -21,8 +21,8 @@ vi.mock('./routeChunks', () => ({ trangCua: (p: string) => (p === '/muc-tieu' ? 
 import { choHo, kieuTroi, useChuyen, useDuongChon, useGiuTrang } from './chuyenTrang';
 
 let di: (p: string) => void;
-function App() {
-  const cho = useGiuTrang(true);
+function App({ mobile = true }: { mobile?: boolean }) {
+  const cho = useGiuTrang(mobile);
   di = useNavigate();
   return (
     <>
@@ -35,7 +35,7 @@ function App() {
     </>
   );
 }
-const mo = () => render(<MemoryRouter initialEntries={['/hop-viec']}><App /></MemoryRouter>);
+const mo = (mobile = true) => render(<MemoryRouter initialEntries={['/hop-viec']}><App mobile={mobile} /></MemoryRouter>);
 
 describe('giữ trang cũ tới khi trang mới có tệp', () => {
   beforeEach(() => {
@@ -61,7 +61,7 @@ describe('giữ trang cũ tới khi trang mới có tệp', () => {
     expect(screen.getByText('Lịch')).toBeInTheDocument();
   });
 
-  it('trang cũ trôi ra trước rồi mới đổi; đổi ý quay về thì trang cũ hiện lại ngay', () => {
+  it('điện thoại đổi trang ngay lúc chạm; máy tính thì trang cũ trôi ra trước rồi mới đổi; đổi ý quay về thì trang cũ hiện lại ngay', () => {
     vi.useFakeTimers();
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
     const cancel = vi.fn();
@@ -70,7 +70,13 @@ describe('giữ trang cũ tới khi trang mới có tệp', () => {
     khung.dataset.trangTroi = '';
     khung.animate = animate as never;
     document.body.append(khung);
-    mo();
+    const dt = mo();
+    act(() => void vi.advanceTimersByTime(1000));
+    act(() => di('/lich'));
+    expect(screen.getByText('Lịch')).toBeInTheDocument();
+    expect(animate).not.toHaveBeenCalled();
+    dt.unmount();
+    mo(false);
     act(() => void vi.advanceTimersByTime(1000));
     act(() => di('/lich'));
     expect(animate).toHaveBeenCalledTimes(1);
@@ -98,19 +104,18 @@ describe('giữ trang cũ tới khi trang mới có tệp', () => {
 
 describe('hướng trôi', () => {
   it('sang tab bên phải thì vào từ phải; vào trang con thì tiến lại gần, quay ra thì lùi', () => {
-    expect(kieuTroi('/hom-nay', '/lich', true).vao(1)).toBe('translateX(44px)');
-    expect(kieuTroi('/khac', '/hop-viec', true).vao(1)).toBe('translateX(-44px)');
+    expect(kieuTroi('/hom-nay', '/lich', true).vao(1)).toBe('translateX(18px)');
+    expect(kieuTroi('/khac', '/hop-viec', true).vao(1)).toBe('translateX(-18px)');
     expect(kieuTroi('/khac', '/muc-tieu', true).vao(1)).toContain('scale(0.965)');
     expect(kieuTroi('/muc-tieu', '/khac', true).vao(1)).toContain('scale(1.03)');
     expect(kieuTroi('/hom-nay', '/nhat-ky', false).vao(1)).toBe('translateY(26px)');
   });
 
   it('trang có thứ bấm được trên mặt hồ thì hồ đứng yên; trang khác dịch nhưng không hở mép', () => {
-    for (const p of ['/hom-nay', '/tap-trung', '/xep-hang']) expect(choHo(p, true)).toBe('none');
-    for (const mobile of [true, false])
-      for (const p of ['/hop-viec', '/lich', '/khac', '/muc-tieu', '/nhat-ky', '/gop-y']) {
-        const [, x, s] = /translateX\((-?[\d.]+)%\) scale\(([\d.]+)\)/.exec(choHo(p, mobile))!;
-        expect(Math.abs(Number(x))).toBeLessThanOrEqual(((Number(s) - 1) * 100) / 2 + 1e-6);
-      }
+    for (const p of ['/hom-nay', '/tap-trung', '/xep-hang']) expect(choHo(p)).toBe('none');
+    for (const p of ['/hop-viec', '/lich', '/muc-tieu', '/nhat-ky', '/gop-y']) {
+      const [, x, s] = /translateX\((-?[\d.]+)%\) scale\(([\d.]+)\)/.exec(choHo(p))!;
+      expect(Math.abs(Number(x))).toBeLessThanOrEqual(((Number(s) - 1) * 100) / 2 + 1e-6);
+    }
   });
 });

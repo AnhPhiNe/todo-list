@@ -26,7 +26,7 @@ const troiDuoc = (tu: string, den: string) => ![tu, den].some((p) => p === '/' |
 
 /**
  * Vị trí đưa cho <Routes>. Bấm sang trang chưa có tệp thì vẫn là vị trí cũ, nên trang cũ còn nguyên và còn dùng được.
- * Có tệp rồi thì chính trang cũ trôi ra ngay lúc bấm (card hình tự lo, máy yếu vẫn mượt), sau đó mới dựng trang mới:
+ * Có tệp rồi: điện thoại đổi ngay lúc chạm; máy tính thì chính trang cũ trôi ra ngay lúc bấm (card hình tự lo, máy yếu vẫn mượt), sau đó mới dựng trang mới:
  * khung nặng nhất rơi vào lúc màn hình đang trống nên không thấy khựng. Bấm trang khác giữa chừng thì theo trang bấm sau cùng.
  */
 export function useGiuTrang(mobile: boolean): Location {
@@ -38,7 +38,7 @@ export function useGiuTrang(mobile: boolean): Location {
   const [, ve] = useReducer((n: number) => n + 1, 0);
   const tu = giu.current.pathname;
   const den = that.pathname;
-  if (lan.current.key !== that.key) lan.current = { key: that.key, troi: tu !== den && performance.now() - luc.current >= LIEN_TIEP && troiDuoc(tu, den) };
+  if (lan.current.key !== that.key) lan.current = { key: that.key, troi: !mobile && tu !== den && performance.now() - luc.current >= LIEN_TIEP && troiDuoc(tu, den) };
   const trang = tu !== den && den !== thoi.current ? trangCua(den, mobile) : null;
   const cho = !!trang && !trang.san();
   const troi = tu !== den && !cho && lan.current.troi;
@@ -106,12 +106,11 @@ export function kieuTroi(tu: string, den: string, mobile: boolean): Troi {
   if (b.sau > a.sau) return { vao: (d) => `translateY(${18 * d}px) scale(${1 - 0.035 * d})`, ra: 'scale(1.03)' };
   if (b.sau < a.sau) return { vao: (d) => `translateY(${-10 * d}px) scale(${1 + 0.03 * d})`, ra: 'translateY(14px) scale(.97)' };
   const h = Math.sign(b.vi - a.vi) || 1;
-  return mobile ? { vao: (d) => `translateX(${h * 44 * d}px)`, ra: `translateX(${-h * 28}px)` } : { vao: (d) => `translateY(${h * 26 * d}px)`, ra: `translateY(${-h * 16}px)` };
+  return mobile ? { vao: (d) => `translateX(${h * 18 * d}px)`, ra: `translateX(${-h * 28}px)` } : { vao: (d) => `translateY(${h * 26 * d}px)`, ra: `translateY(${-h * 16}px)` };
 }
 
-/** Hồ nhích theo chỗ của trang, như máy quay lia dọc bờ. Trang có thứ bấm được trên mặt hồ thì hồ đứng đúng chỗ. */
-export function choHo(p: string, mobile: boolean): string {
+/** Hồ nhích theo chỗ của trang, như máy quay lia dọc bờ. Trang có thứ bấm được trên mặt hồ thì hồ đứng đúng chỗ. Chỉ máy tính: điện thoại đổi tab cần nhanh, hồ đứng yên. */
+export function choHo(p: string): string {
   if (/^\/(hom-nay|tap-trung|xep-hang|phong|tro-ly|chao)/.test(p)) return 'none';
-  const { vi, sau } = choTrang(p, mobile);
-  return mobile ? `translateX(${-1.5 * vi}%) scale(${1.1 + sau * 0.03})` : `translateX(${-0.28 * vi}%) scale(1.065)`;
+  return `translateX(${-0.28 * choTrang(p, false).vi}%) scale(1.065)`;
 }

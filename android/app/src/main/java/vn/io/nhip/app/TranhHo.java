@@ -3,6 +3,7 @@ package vn.io.nhip.app;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
+import android.graphics.BitmapShader;
 import android.graphics.Canvas;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
@@ -109,6 +110,34 @@ final class TranhHo {
         if (phan > 0) t.ve.drawRoundRect(new RectF(trai, 196, trai + Math.max(10, dai * phan), 206), 5, 5, p);
         t.vat(phan, Math.max(10, Math.min(t.w - 10 - co, trai + dai * phan - co / 2)), 199 - co, co);
         return t.anh;
+    }
+
+    /** Dải tranh thấp trong thông báo phiên đang chạy: đèn (ban ngày là thuyền) trôi từ trái về căn nhà theo phần giờ đã qua. */
+    static Bitmap dai(Context c, float phan) {
+        TranhHo t = new TranhHo(c, 352, 64);
+        Bitmap nen = BitmapFactory.decodeResource(c.getResources(), Kho.tranh(c, "canh", t.canh));
+        t.ve.drawBitmap(nen, null, new RectF(0, -96, t.w, -96 + t.w * TI_LE), t.son);
+        float co = 34, x = t.w * (0.08f + 0.66f * Math.max(0, Math.min(1, phan))), day = 57;
+        t.vet(10, x, 51, 2.4f, 0xF2FFE2B0);
+        t.vet(10 + (x - 10) * 0.35f, x - 4, 55, 1.5f, 0x99FFE2B0);
+        boolean den = "night".equals(t.canh) || "sunset".equals(t.canh);
+        t.quang(x, day - 16, 45, 28, den ? 0x99FFCF86 : 0x40FFFFFF);
+        t.ve.drawBitmap(BitmapFactory.decodeResource(c.getResources(), ThongBao.vatId(t.canh)), null, new RectF(x - co / 2, day - co, x + co / 2, day), t.son);
+        // bo góc
+        Bitmap o = Bitmap.createBitmap(t.anh.getWidth(), t.anh.getHeight(), Bitmap.Config.ARGB_8888);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new BitmapShader(t.anh, Shader.TileMode.CLAMP, Shader.TileMode.CLAMP));
+        float r = 14f * o.getHeight() / t.h;
+        new Canvas(o).drawRoundRect(new RectF(0, 0, o.getWidth(), o.getHeight()), r, r, p);
+        return o;
+    }
+
+    /** Vệt sáng trên mặt nước, mờ ở đuôi, rõ dần tới vật đang trôi. */
+    private void vet(float tu, float den, float y, float day, int mau) {
+        if (den <= tu) return;
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(tu, 0, den, 0, mau & 0x00FFFFFF, mau, Shader.TileMode.CLAMP));
+        ve.drawRoundRect(new RectF(tu, y, den, y + day), day / 2, day / 2, p);
     }
 
     /** Tranh ngang trong thông báo nhắc việc: việc kéo dài tới mấy giờ, sau đó là việc gì. */

@@ -151,8 +151,13 @@ final class ThongBao {
         return TranhHo.nhacViec(c, Kho.gio(g) + " đến " + Kho.gio(het % 1440), sau == null ? "Sau đó bạn rảnh" : "Sau đó: " + Kho.gio(sau.optInt("g")) + " " + sau.optString("ten"));
     }
 
+    /** Ban ngày là thuyền, chiều tối là đèn, như trên hồ. */
+    static int vatId(String canh) {
+        return "sunset".equals(canh) || "night".equals(canh) ? R.drawable.vat_den : R.drawable.vat_thuyen;
+    }
+
     private static Bitmap vat(Context c, String canh) {
-        return anh(c, "sunset".equals(canh) || "night".equals(canh) ? R.drawable.vat_den : R.drawable.vat_thuyen);
+        return anh(c, vatId(canh));
     }
 
     /** Hết phiên khi app không mở: báo thường, hoặc báo lên hạng nếu phiên này vừa đủ giờ. */

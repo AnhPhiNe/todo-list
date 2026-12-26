@@ -1,26 +1,18 @@
 package vn.io.nhip.app;
 
 import android.app.AlarmManager;
-import android.app.Notification;
 import android.app.PendingIntent;
 import android.content.Context;
-import android.graphics.Bitmap;
-import android.graphics.BitmapFactory;
-import android.graphics.Canvas;
-import android.graphics.Paint;
-import android.graphics.RectF;
-import android.graphics.drawable.Icon;
 import android.os.Build;
 import android.os.SystemClock;
 import android.widget.RemoteViews;
-import androidx.annotation.RequiresApi;
 import androidx.core.app.NotificationCompat;
 import org.json.JSONException;
 import org.json.JSONObject;
 
 /**
- * Đồng hồ tập trung trên màn hình khóa. Android 16 trở lên dùng thông báo tiến độ của hệ thống (hiện cả ở thanh trạng thái),
- * máy cũ hơn dùng khung riêng của Nhịp. Số đếm do hệ thống tự chạy; thuyền nhích theo báo thức nhẹ, chỉ chạy lúc máy đang thức.
+ * Đồng hồ tập trung trên màn hình khóa: tên việc, số đếm to và một dải tranh hồ, đèn hay thuyền trôi về căn nhà bên bờ, tới nhà là xong.
+ * Số đếm do hệ thống tự chạy; vật trên hồ nhích theo báo thức nhẹ, chỉ chạy lúc máy đang thức.
  */
 final class Phien {
 
@@ -105,21 +97,17 @@ final class Phien {
             .setSilent(true)
             .setCategory(NotificationCompat.CATEGORY_STOPWATCH)
             .setVisibility(NotificationCompat.VISIBILITY_PUBLIC);
-        if (!dung) b.setWhen(p.optLong("end")).setShowWhen(true).setUsesChronometer(true).setChronometerCountDown(true).setTimeoutAfter(p.optLong("end") - now + 60_000L);
-        else b.setShowWhen(false);
+        if (!dung) b.setTimeoutAfter(p.optLong("end") - now + 60_000L);
+        b.setShowWhen(false); // số đếm đã nằm to cạnh tên việc
 
         b.addAction(0, dung ? "Tiếp tục" : "Tạm dừng", nut(c, dung ? "tiep" : "tam-dung"));
         if (p.optBoolean("them") && !nghi) b.addAction(0, "Thêm 5 phút", nut(c, "them"));
         b.addAction(0, nghi ? "Dừng nghỉ" : "Kết thúc", nut(c, "ket-thuc"));
 
-        if (Build.VERSION.SDK_INT >= 36) {
-            ThongBao.hien(c, ThongBao.MA_DONG_HO, tienDo(c, b.build(), tong, da));
-        } else {
-            b.setStyle(new NotificationCompat.DecoratedCustomViewStyle())
-                .setCustomContentView(khung(c, R.layout.tb_dong_ho_nho, ten, phu, con, dung))
-                .setCustomBigContentView(khungLon(c, ten, phu, con, dung, da / (float) tong));
-            ThongBao.hien(c, ThongBao.MA_DONG_HO, b.build());
-        }
+        b.setStyle(new NotificationCompat.DecoratedCustomViewStyle())
+            .setCustomContentView(khung(c, R.layout.tb_dong_ho_nho, ten, phu, con, dung))
+            .setCustomBigContentView(khungLon(c, ten, phu, con, dung, da / (float) tong));
+        ThongBao.hien(c, ThongBao.MA_DONG_HO, b.build());
         if (!dung) {
             long buoc = Math.max(20_000L, tong * 1000L / 60);
             AlarmManager am = c.getSystemService(AlarmManager.class);
@@ -128,17 +116,6 @@ final class Phien {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || am.canScheduleExactAlarms()) am.setExact(AlarmManager.RTC, now + buoc, pi);
             else am.set(AlarmManager.RTC, now + buoc, pi);
         }
-    }
-
-    @RequiresApi(36)
-    private static Notification tienDo(Context c, Notification n, int tong, int da) {
-        Notification.ProgressStyle s = new Notification.ProgressStyle()
-            .addProgressSegment(new Notification.ProgressStyle.Segment(tong).setColor(ThongBao.MAU))
-            .setProgress(da)
-            .setProgressTrackerIcon(Icon.createWithResource(c, R.drawable.vat_thuyen));
-        // xin hiện nổi bật trên màn hình khóa và thanh trạng thái (Live Update)
-        n.extras.putBoolean(Notification.EXTRA_REQUEST_PROMOTED_ONGOING, true);
-        return Notification.Builder.recoverBuilder(c, n).setStyle(s).build();
     }
 
     private static RemoteViews khung(Context c, int layout, String ten, String phu, long con, boolean dung) {
@@ -152,25 +129,7 @@ final class Phien {
 
     private static RemoteViews khungLon(Context c, String ten, String phu, long con, boolean dung, float phan) {
         RemoteViews v = khung(c, R.layout.tb_dong_ho_lon, ten, phu, con, dung);
-        v.setImageViewBitmap(R.id.duong, duong(c, phan));
+        v.setImageViewBitmap(R.id.duong, TranhHo.dai(c, phan));
         return v;
-    }
-
-    /** Thanh tiến độ có thuyền chạy trên. Vẽ ra ảnh vì thông báo không đặt được vị trí một hình theo phần trăm. */
-    private static Bitmap duong(Context c, float phan) {
-        int w = 960, h = 120, thuyen = 104, day = 104;
-        Bitmap o = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888);
-        Canvas g = new Canvas(o);
-        Paint son = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
-        float x = thuyen / 2f + (w - thuyen) * phan;
-        son.setColor(0x55909AB8);
-        g.drawRoundRect(new RectF(0, day - 14, w, day), 7, 7, son);
-        son.setColor(ThongBao.MAU);
-        g.drawRoundRect(new RectF(0, day - 14, x, day), 7, 7, son);
-        Bitmap v = BitmapFactory.decodeResource(c.getResources(), R.drawable.vat_thuyen);
-        son.setColor(0xFFFFFFFF);
-        g.drawBitmap(v, null, new RectF(x - thuyen / 2f, day - thuyen + 4, x + thuyen / 2f, day + 4), son);
-        v.recycle();
-        return o;
     }
 }

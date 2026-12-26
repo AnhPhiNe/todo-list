@@ -125,7 +125,7 @@
     }
     /** tuyết rơi; hạt gần thì to, nhanh và lùa ra ngoài khi bay vào mặt trời */
     function tuyetRoi(T, C, p) {
-      var n = B.doc ? 85 : 130, i, s = B.F / 1.36;
+      var n = muc > 1 ? 0 : dat.nho ? 55 : B.doc ? 85 : 130, i, s = B.F / 1.36;
       for (i = 0; i < n; i++) {
         var k = Math.pow(ng(i + 500), 2.2), W2 = B.W * 1.3, y = (ng(i + 900) * B.H * 1.1 + T * L(20, 88, k) * s) % (B.H * 1.1) - B.H * 0.05, X = (ng(i + 700) * W2 + T * L(5, 24, k) * s + Math.sin(T * (0.7 + ng(i)) + i) * L(4, 14, k) * s) % W2 - B.W * 0.15;
         var day = k < 0.3 ? 1 - em(D(y, B.HZ, B.HZ + (B.NY - B.HZ) * (0.6 + k * 3))) : 1, z = 1 + (Math.min(C.zz, 60) - 1) * (0.25 + 0.55 * k), R = L(1.5, 5.6, k) * s * Math.sqrt(z);
@@ -167,11 +167,11 @@
       if (t >= THAP) bong1(c, B.SX, B.SY, t - THAP, 110 * F, MAU[0], 900, 84);
     }
 
-    var B, A = new Float32Array(NE * 3), d = 1, ds = 1, nhe = 1;
-    function coNuoc() { if (!gl) return; var g = (B.doc ? Math.min(dat.d, 1.2) : Math.min(0.8, Math.sqrt(8e5 / (B.W * B.H)))) * nhe; gv.width = B.W * g; gv.height = B.H * g; gl.viewport(0, 0, gv.width, gv.height); }
+    var B, A = new Float32Array(NE * 3), d = 1, ds = 1, nhe = 1, muc = 0, so = 0, mCu = null;
+    function coNuoc() { if (!gl) return; var g = (B.doc ? Math.min(dat.d, dat.nho ? 0.9 : 1.2) : Math.min(0.8, Math.sqrt(8e5 / (B.W * B.H)))) * nhe; gv.width = B.W * g; gv.height = B.H * g; gl.viewport(0, 0, gv.width, gv.height); }
     function co(W, H, tl) {
-      dat.d = tl; B = boCuc(W, H); d = Math.min(tl, 2, Math.sqrt(4.2e6 / (W * H))); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
-      ds = Math.min(1, 800 / W); sg.width = Math.round(W * ds); sg.height = Math.ceil(B.NY * ds); coNuoc(); lamTuyet();
+      dat.d = tl; B = boCuc(W, H); d = Math.min(tl, dat.nho ? 1.6 : 2, Math.sqrt(4.2e6 / (W * H))); cv.width = Math.round(W * d); cv.height = Math.round(H * d);
+      ds = Math.min(1, 800 / W) * (dat.nho ? 0.6 : 1); sg.width = Math.round(W * ds); sg.height = Math.ceil(B.NY * ds); coNuoc(); lamTuyet();
       for (var i = 0; i < 20; i++) { var b = i / 20; A.set([(L(B.X0, B.X1, bang(duong, b)) + B.z * 0.12 - W / 2) / B.F, b * TOI_NOI, 0.16 + 0.36 * bang(toc, b)], i * 3); }
     }
     co(dat.W, dat.H, dat.d);
@@ -237,12 +237,15 @@
       var t = doi ? TOI_NOI : T < TOI_NOI ? T : T - cho, W = B.W, H = B.H, F = B.F, z = B.z, NY = B.NY, SX = B.SX, SY = B.SY, r0 = B.r0, i;
       var C = oCua(B, t), p = C.p, bung = Math.exp(-Math.pow((t - THAP - 0.03) / 0.13, 2)), mo = em(D(p, 0.05, 0.4));
       x.setTransform(d, 0, 0, d, 0, 0); x.globalAlpha = 1; x.clearRect(0, 0, W, H);
+      // điện thoại: bóng dưới nước vốn nhòe, vẽ cách khung là đủ
+      var guongMoi = !dat.nho || so++ % (muc > 1 ? 3 : 2) === 0 || !mCu;
       if (gl) {
-        sx.setTransform(ds, 0, 0, ds, 0, 0); sx.clearRect(0, 0, W, H); var m = canhTren(sx, t, T, doi, true), xl = (m[0].x - W / 2) / F;
+        if (guongMoi) { sx.setTransform(ds, 0, 0, ds, 0, 0); sx.clearRect(0, 0, W, H); mCu = canhTren(sx, t, T, doi, true); }
+        var m = mCu, xl = (m[0].x - W / 2) / F;
         A.set([xl, TUNG - 0.02 + cho, 1.15, xl, TUNG + 0.33 + cho, 1.5], 60);
         // đứng đợi thì thỉnh thoảng gợn nhẹ một vòng
         for (i = 0; i < 4; i++) { var t1 = TOI_NOI + 0.35 + Math.floor((T - TOI_NOI - 0.35) / 3.2 - i / 4 + 1) * 3.2 - 3.2 + i * 0.8; A.set([xl, t1, T > TOI_NOI + 0.35 && t1 >= TOI_NOI + 0.34 ? 0.34 : 0], 66 + i * 3); }
-        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sg); gl.generateMipmap(gl.TEXTURE_2D);
+        if (guongMoi) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sg); gl.generateMipmap(gl.TEXTURE_2D); }
         gl.uniform2f(u.co, W, H); gl.uniform2f(u.cam, C.X, C.Y); gl.uniform2f(u.neo, SX, SY); gl.uniform1f(u.zz, C.zz); gl.uniform1f(u.t, T); gl.uniform1f(u.HZ, B.HZ); gl.uniform1f(u.NY, NY); gl.uniform1f(u.F, F); gl.uniform1f(u.chop, bung); gl.uniform1f(u.tuyet, noel ? 1 : 0); gl.uniform1f(u.lo, p > 0 ? C.r : 0);
         for (i = 0; i < 4; i++) gl.uniform3fv(u['c' + i], mau[i]);
         gl.uniform4f(u.den, m[1], m[2], 0, m[3] * (1 + 0.55 * bung + 0.35 * em(D(t, THAP, THAP + 0.2))) * (1 - 0.75 * em(D(p, 0.1, 0.6)))); gl.uniform3fv(u.e, A); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
@@ -275,23 +278,26 @@
     }
 
     /* ---------- chạy ---------- */
-    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, boQua = false, bay = false, het = false, dau = true, hen = 0;
+    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0;
     var ke = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     function khung(n) {
       if (het) return;
       var ms = truoc ? n - truoc : 0; truoc = n;
-      // máy vẽ không kịp thì hạ độ nét của nước, một lần
-      if (ms > 24 && ms < 200 && ++tre === 6 && nhe === 1) { nhe = 0.6; coNuoc(); }
-      var buoc = Math.min(ms, 34) / 1000, t = T - cho, doi = false;
+      // máy vẽ không kịp thì hạ dần: nước trước, rồi tới chữ và vịt, bỏ tuyết
+      if (ms > 24 && ms < 400 && ++tre >= 5 && muc < 2) {
+        tre = 0; muc++; nhe = muc > 1 ? 0.4 : 0.6; coNuoc();
+        if (muc > 1 && dat.nho) { d = Math.min(d, 1.1); cv.width = Math.round(B.W * d); cv.height = Math.round(B.H * d); }
+      }
+      var buoc = Math.min(ms, dat.nho ? 50 : 34) / 1000, t = T - cho, doi = false;
       // chạm lúc trang đã sẵn: tua nhanh phần còn lại trong 0,35 giây rồi bay, không nhảy cóc
       if (san && boQua && !bay && t < BAY) buoc *= nhanh = nhanh || Math.max(1, (BAY - t) / 0.35);
-      T += buoc;
+      if (thay || dau) T += buoc; // màn khởi động của Android còn che thì vịt đứng đợi, kẻo bơi mất một đoạn mà không ai thấy
       if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
       t = T - cho;
       if (!bay && t >= BAY) {
         bay = true; bao({ k: 'bay' });
         // đang phóng to thì hình vốn nhòe, hạ độ nét của nước để nhường card hình cho hồ thật
-        if (nhe === 1 && !B.doc) { nhe = 0.6; coNuoc(); }
+        if (nhe === 1 && (!B.doc || dat.nho)) { nhe = 0.6; coNuoc(); }
       }
       if (t >= QUA) { het = true; bao({ k: 'het' }); return; }
       ve(T, cho, doi);
@@ -301,6 +307,7 @@
     hen = ke(khung);
     return function (m) {
       if (m.k === 'san') san = true;
+      else if (m.k === 'thay') thay = true;
       else if (m.k === 'cham') boQua = true;
       else if (m.k === 'co' && !bay) co(m.W, m.H, m.d);
       else if (m.k === 'dung') het = true;
@@ -325,6 +332,8 @@
   var M = window.NhipMo = { TOI_NOI: TOI_NOI, BAY: BAY, QUA: QUA, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, phimQua: function (e) { return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Enter|Escape| )$/.test(e.key); }, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
   var luong = null, taiCho = null, doiGui = [], henCham = 0;
   function gui(m) { if (luong) luong.postMessage(m); else if (taiCho) taiCho(m); else doiGui.push(m); }
+  /** App Android gọi khi màn khởi động đã tan hẳn (MainActivity.java). */
+  M.thay = function () { gui({ k: 'thay' }); };
   function doiCo() { gui({ k: 'co', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1 }); }
   /** tin từ bộ vẽ: hien (đã có hình), bay, het, hong */
   function nghe(m) {
@@ -335,7 +344,8 @@
   }
   if (!mo || goc.getAttribute('data-mo') !== 'du') { M.trang = 'hong'; return; }
   try {
-    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe };
+    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe, nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
+    if (dat.giu) setTimeout(M.thay, 2600); // phòng khi app Android không gọi
     if (typeof Worker === 'function' && c[0].transferControlToOffscreen && typeof OffscreenCanvas !== 'undefined') {
       var w = new Worker(document.currentScript.src);
       w.onmessage = function (e) { nghe(e.data); };

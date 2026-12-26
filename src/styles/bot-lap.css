@@ -1,0 +1,20 @@
+/* Thứ trang trí lặp mãi thì chạy một lượt rồi nghỉ: hồ đã động sẵn phía sau, mỗi lớp lặp thêm là máy phải vẽ lại từng khung
+   dù không ai chạm vào. Vẫn chạy: vịt đang nghĩ, màn chờ, nhân vật phòng học, lúc đang phát nhạc, lúc ăn mừng. */
+/* gợn sóng dưới tab và trong công tắc: giữ hình, thôi trôi */
+:root :is(.u-tabs .u-tab[aria-selected=true],.v2pg .vTabs button[aria-selected=true],.v2pg .nkTabs button[aria-selected=true])::after,
+:root :is(.st-sw,.nsw)::before{animation:none!important}
+/* vịt, thuyền, đèn, đốm sáng trang trí */
+:root .ndk:not(.think,.nghe) *,:root .ch-vat,:root .tf-vat,:root .hn-bar2 .hinh,:root .tro-shore.swim .ndk,:root .tro-thuyen,:root .tro-lap i,:root .meo-doan i,:root .pl-den img.sang{animation-iteration-count:1!important}
+
+/* Điện thoại: chỉ giữ chuyển động trả lời một cú chạm hoặc báo đang đợi */
+@media (pointer:coarse) and (max-width:960px){
+  /* kính mờ trên nền hồ động phải tính lại mỗi khung */
+  :root *{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+  :root .kh-live,:root .hn-hits button[data-goi]::before,:root .hn-hits button[data-goi]::after{animation-iteration-count:1!important}
+  /* thuyền trên mép form: trồi lên rồi đậu yên, để lúc gõ chữ máy không phải tính lại từng khung */
+  :root .tf-vat:not(.bay){animation-iteration-count:1,0!important}
+  /* bóng mờ 44px làm lớp hình của bảng phình gấp rưỡi, mỗi lần bảng đổi cao là phải vẽ lại; nền sau bảng đã tối sẵn nên không thấy khác */
+  :root .m-sheet-surface{box-shadow:none!important}
+  /* bảng mở ra là thấy đủ, không đợi từng dòng trồi lên */
+  :root .u-sheet--mid .u-sheet-b>*,:root .u-sheet--mid .u-sheet-f{animation:none!important}
+}

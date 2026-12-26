@@ -3,7 +3,7 @@ import { laApp } from './laApp';
 
 /*
  * Bàn phím ảo KHÔNG làm trang co lại. Trang co theo bàn phím thì mọi bảng trượt, cả mặt hồ phải dựng lại giữa lúc đang trượt:
- * đó là cú giật khi mở, đóng form. Ở đây bàn phím chỉ phủ lên, độ cao của nó nằm trong biến --kb, chỗ nào cần thì tự nhấc lên.
+ * đó là cú giật khi mở, đóng form. Ở đây bàn phím chỉ phủ lên, độ cao của nó nằm trong biến --kb (xem CHO_KB), chỗ nào cần thì tự nhấc lên.
  *  - App Android: Android báo độ cao qua window.__nhipPhim (MainActivity.java).
  *  - Chrome, Samsung trên Android: VirtualKeyboard.overlaysContent.
  *  - iOS và trình duyệt khác: đo bằng visualViewport.
@@ -53,6 +53,22 @@ function nhoPhim(cao: number): void {
   }
 }
 
+/*
+ * --kb chỉ đặt cho những chỗ thật sự dùng. Đặt ở gốc trang thì mỗi lần bàn phím lên, xuống máy phải tính lại kiểu dáng của mọi phần tử,
+ * kể cả trang đang nằm dưới bảng: trên Galaxy A25 đó là cú khựng hơn 100 ms lúc mở form. Thêm chỗ mới đọc var(--kb) thì thêm vào đây.
+ */
+export const CHO_KB = ".m-sheet-surface,.m-feedback-scrim,html[data-phim='trang'] .m-layer";
+let the: HTMLStyleElement | null = null;
+let cao = 0;
+/** Độ cao bàn phím đang phủ lên app, px. */
+export const caoPhim = (): number => cao;
+function datKb(px: number): void {
+  if (px === cao) return;
+  cao = px;
+  the ??= document.head.appendChild(document.createElement('style'));
+  the.textContent = px ? `${CHO_KB}{--kb:${px}px}` : '';
+}
+
 let chu = 0;
 let tat = () => {};
 
@@ -98,7 +114,7 @@ function mo(): () => void {
       const bang = truot ? [...document.querySelectorAll<HTMLElement>('.m-sheet-surface:not(.is-closing)')] : [];
       const cu = bang.map((b) => b.getBoundingClientRect().top);
       kb = moi;
-      root.style.setProperty('--kb', `${moi}px`);
+      datKb(moi);
       // bảng đã tới chỗ mới ngay, chỉ hình ảnh trượt từ chỗ cũ sang. Đo mép trên thật: bảng cao vừa dời vừa co nên mép trên đi ít hơn bàn phím nhiều
       bang.forEach((b, i) => {
         const lech = cu[i]! - b.getBoundingClientRect().top;
@@ -153,7 +169,7 @@ function mo(): () => void {
     window.clearTimeout(henDoan);
     delete window.__nhipPhim;
     if (phu) phu.overlaysContent = truoc;
-    root.style.removeProperty('--kb');
+    datKb(0);
     delete root.dataset.phim;
     useBanPhim.setState({ phim: '' });
   };
