@@ -2,10 +2,14 @@ import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { CONSENT_KEY, decideProposal, sendToAgent } from '../../lib/agentActions';
 import type { AgentOp } from '../../lib/agentClient';
+import { reviewContext } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { addDays, today } from '../../lib/time';
 import { useAssistant, type Msg } from '../../store/assistant';
+import { removeTasks } from '../../store/hopViec';
+import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
+import type { Task } from '../../store/types';
 import { AgentChat } from './AgentChat';
 import { friendlyError, isConnectionError } from './agentErrors';
 
@@ -120,6 +124,31 @@ describe('Thẻ đề xuất mobile', () => {
       expect.objectContaining({ ok: false, reason: 'đã áp ở đề xuất trước' }),
       expect.objectContaining({ ok: true }),
     ]);
+  });
+
+  it('xóa tay rồi quay lại: thẻ đang mở tự ghi là đã xong, hoàn tác thì mục mở lại', () => {
+    const d = { ...emptyData(), tasks: ['a', 'b'].map((id): Task => ({ id, title: `Việc ${id}`, labelId: 'canhan', duration: 30, status: 'inbox', createdAt: today() })) };
+    useStore.setState({ data: d, history: [] });
+    const del = (id: string): AgentOp => ({ id: `op-${id}`, type: 'update_task', preview: `Xóa “Việc ${id}”`, risk: 'medium',
+      args: { task_id: id, discard: 'task', original: { title: `Việc ${id}`, date: null, start: null } } });
+    const m = proposalMsg([del('a'), del('b')]);
+    m.proposal!.contexts = Object.fromEntries(m.proposal!.ops.map((o) => [o.id, reviewContext(d, o)]));
+    useAssistant.setState({ msgs: [m] });
+    render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
+    expect(screen.getByRole('heading', { name: 'Xóa 2 việc' })).toBeInTheDocument();
+    act(() => removeTasks(['a']));
+    expect(screen.getByRole('heading', { name: 'Xóa 1 việc' })).toBeInTheDocument();
+    expect(screen.getAllByText('Đã xong rồi, không cần duyệt.')).toHaveLength(1);
+    act(() => removeTasks(['b']));
+    expect(screen.getByRole('heading', { name: 'Đã xong hết rồi' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Bỏ qua|Duyệt|Tích mục)/ })).not.toBeInTheDocument();
+    act(() => useStore.getState().undo());
+    const box = screen.getAllByRole('checkbox').find((x) => !(x as HTMLButtonElement).disabled)!;
+    fireEvent.click(box);
+    fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
+    expect(useStore.getState().data.tasks).toEqual([]);
+    expect(screen.getByText('Đã làm 1 thay đổi')).toBeInTheDocument();
+    expect(screen.getByText(/^Đã xong từ trước: /)).toBeInTheDocument();
   });
 
   it('ẩn nút Chat mới khi chưa có hội thoại và hiện thẻ gợi ý ở màn chào', () => {

@@ -1,11 +1,12 @@
 import { useCoGoc } from '../../lib/coGoc';
 import { useBanPhim } from '../../lib/banPhim';
-import { memo, useCallback, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react';
 import { Link } from 'react-router-dom';
 import { Duck } from '../duck/Duck';
 import { consentAndSendPending, hasConsent, sendToAgent, stopAgent } from '../../lib/agentActions';
 import { warmAgent } from '../../lib/agentClient';
 import { unscheduledTasks } from '../../lib/agentViews';
+import { liveMsg } from '../../lib/proposalLive';
 import { isRealEnter } from '../../lib/keys';
 import { markAskedAssistant } from '../../lib/onboarding';
 import { fmtClock, toIso, today } from '../../lib/time';
@@ -118,7 +119,9 @@ function useMoCanh(kieu: '' | 'chao' | 'gioi-thieu') {
 
 export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const [consent, setConsent] = useState(hasConsent);
-  const msgs = useAssistant((s) => s.msgs);
+  const stored = useAssistant((s) => s.msgs);
+  const data = useStore((s) => s.data);
+  const msgs = useMemo(() => stored.map((m) => liveMsg(data, m)), [stored, data]);
   const busy = useAssistant((s) => s.busy);
   const draft = useAssistant((s) => s.draft);
   const setDraft = useAssistant((s) => s.setDraft);

@@ -2,7 +2,7 @@ import { foldVi } from './fold';
 import { cutText } from './text';
 import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
-import { seriesOccursOn } from '../store/repeat';
+import { isTaskInActiveSeries, seriesOccursOn } from '../store/repeat';
 import type { BusyBlock } from './calendar';
 import { buildViews, type AgentViews } from './agentViews';
 
@@ -122,7 +122,11 @@ export function buildSnapshot(d: AppData, today: IsoDate, nowMinutes: number, me
   const tasks = d.tasks;
   // `moves` là số đếm riêng của app; ghi chú, liên kết, bước nhỏ và ghim thì máy chủ không dùng: không gửi
   const forAgent = capTasksForAgent(tasks, days, today, message, d.memories).map(
-    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, ...rest }) => ({ ...rest, title: cutText(rest.title, MAX_TASK_TITLE) }),
+    ({ moves: _moves, note: _note, links: _links, subtasks: _subtasks, pinned: _pinned, repeatSeriesId, repeatOn, ...rest }) => ({
+      ...rest, title: cutText(rest.title, MAX_TASK_TITLE),
+      // buổi còn sót của chuỗi đã dừng thì gửi như việc thường: máy chủ không có chuỗi để bỏ buổi, nên sẽ từ chối xóa
+      ...(isTaskInActiveSeries({ repeatSeriesId }, d.taskSeries) ? { repeatSeriesId, repeatOn } : {}),
+    }),
   );
   const habitFrom = addDays(today, -27);
   const memories = d.memories.slice(0, MAX_MEMORIES).map(withPeriod);

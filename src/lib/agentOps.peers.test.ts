@@ -21,9 +21,9 @@ describe('việc cùng tên lúc duyệt (peer_ids)', () => {
     const late = applyOps(added, [schedule], TODAY, id).results[0];
     expect(late.ok).toBe(false);
     expect(late.reason).toContain('cùng tên');
-    // bản kia đã xong: tập cũng đổi
+    // bản kia đã xong: chỉ còn một việc tên này, càng không thể nhầm
     const done = { ...data, tasks: data.tasks.map(t => t.id === 'gm1' ? { ...t, status: 'done' as const } : t) };
-    expect(peersChanged(done, schedule.args)).toBe(true);
+    expect(peersChanged(done, schedule.args)).toBe(false);
     // buổi lặp ảo (chưa có bản ghi) không có trong dữ liệu app: không so
     const series = { ...data, taskSeries: [{ id: 'eng', title: 'Gọi mẹ', duration: 30, start: 600, firstDate: '2026-11-02', cadence: 'weekly' as const, weekdays: [1], skipped: [], labelId: 'canhan' }] };
     expect(peersChanged(series, { ...schedule.args, peer_ids: ['gm1', 'eng:2026-11-24'] })).toBe(false);

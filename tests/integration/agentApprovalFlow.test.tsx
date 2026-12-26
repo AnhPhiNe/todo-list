@@ -166,6 +166,12 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
           : { ...d, tasks: [{ id: 'manual', labelId:'canhan', status:'scheduled', date:day,
             title: mode === 'capacity' ? 'Ca trực' : 'Email', start:360, duration:mode === 'capacity' ? 600 : 15 }] }));
         const before = useStore.getState().data;
+        if (mode !== 'capacity') {
+          // thẻ nói ngay lý do, không đợi bấm duyệt
+          expect(screen.getByText(mode === 'labelChanged' ? /^Không duyệt được: nhãn của mục này đã đổi/ : /^Không duyệt được: vừa có thêm “Email”/)).toBeInTheDocument();
+          expect(screen.queryByRole('button', { name: /^Duyệt/ })).toBeNull();
+          return;
+        }
         fireEvent.click(screen.getByRole('button', { name: /^Duyệt/ }));
         await vi.waitFor(() => expect(decisions[0]?.[0]).toMatchObject({ accept:true, applied:false }));
         expect(useStore.getState().data).toEqual(before);

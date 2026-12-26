@@ -122,6 +122,11 @@ function dropStampedReminds(data: AppData): AppData {
   return changed ? { ...data, tasks } : data;
 }
 
+/** Chuỗi chứa buổi này còn đó. Buổi còn sót của chuỗi đã dừng được coi là một việc thường. */
+export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSeries?: readonly TaskSeries[]): boolean {
+  return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
+}
+
 type Pattern = Pick<TaskSeries, 'cadence' | 'firstDate' | 'until' | 'weekdays' | 'skipped' | 'interval' | 'monthDay'>;
 
 /** Mẫu lặp như bản app chưa có lặp cách tuần / hằng tháng hiểu (bỏ qua interval, monthDay). */
@@ -474,19 +479,30 @@ export function recurrenceConflict(data: AppData, date: IsoDate, start: number, 
   return recurrenceConflicts(data, date, start, duration, ignoreTaskId)[0];
 }
 
+/** Khối đang chiếm giờ. Buổi lặp có cùng id dù app đã tạo bản ghi hay chưa. */
+export interface Clash { id: string; title: string; start: number; duration: number }
+
 /** Mọi khối trùng giờ (tên việc hoặc tên chuỗi), để so với các chỗ trùng người dùng đã chấp nhận. */
 export function recurrenceConflicts(data: AppData, date: IsoDate, start: number, duration: number, ignoreTaskId?: string): string[] {
+  return clashesAt(data, date, start, duration, ignoreTaskId).map((c) => c.title);
+}
+
+export function clashesAt(data: AppData, date: IsoDate, start: number, duration: number, ignoreTaskId?: string): Clash[] {
   const overlaps = (other: number, length: number) => start < other + length && other < start + duration;
   const occupied = new Set<string>();
-  const out: string[] = [];
+  const out: Clash[] = [];
   for (const task of data.tasks) {
     if (task.repeatOn === date && task.repeatSeriesId) occupied.add(task.repeatSeriesId);
     if (task.id !== ignoreTaskId && task.date === date && task.start !== undefined
-        && (task.status === 'scheduled' || task.status === 'done') && overlaps(task.start, task.duration)) out.push(task.title);
+        && (task.status === 'scheduled' || task.status === 'done') && overlaps(task.start, task.duration)) {
+      out.push({ id: task.id, title: task.title, start: task.start, duration: task.duration });
+    }
   }
   for (const series of data.taskSeries ?? []) {
     if (!occupied.has(series.id) && `${series.id}:${date}` !== ignoreTaskId && seriesOccursOn(series, date)
-        && series.start !== undefined && overlaps(series.start, series.duration)) out.push(series.title);
+        && series.start !== undefined && overlaps(series.start, series.duration)) {
+      out.push({ id: `${series.id}:${date}`, title: series.title, start: series.start, duration: series.duration });
+    }
   }
   return out;
 }

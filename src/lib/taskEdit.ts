@@ -1,7 +1,7 @@
 import { MAX_DURATION } from './agentOps';
 import { eventsOf, GRID_START, overlaps, type Ev } from './calendar';
 import { fmtClock, fromIso, parseClock, toIso } from './time';
-import { createSeries, dayOfMonth, firstRepeatDate, seriesMonthDay, seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
+import { createSeries, dayOfMonth, firstRepeatDate, isTaskInActiveSeries, seriesMonthDay, seriesOccursOn, setSeriesRemind, updateSeriesFrom, validRemind, type SeriesChange } from '../store/repeat';
 import { makeId } from '../store/seed';
 import { useStore } from '../store/store';
 import { MAX_SERIES_TITLE, type RepeatRule, type Subtask, type Task, type TaskLink, type TaskSeries } from '../store/types';
@@ -66,9 +66,7 @@ export function seriesCoversOccurrence(task: Pick<Task, 'repeatSeriesId' | 'repe
   return Boolean(series && task.repeatOn && (!series.until || task.repeatOn <= series.until));
 }
 
-export function isTaskInActiveSeries(task: Pick<Task, 'repeatSeriesId'>, taskSeries?: readonly TaskSeries[]): boolean {
-  return Boolean(task.repeatSeriesId && taskSeries?.some((s) => s.id === task.repeatSeriesId));
-}
+export { isTaskInActiveSeries };
 
 /**
  * Bản nháp từ việc. `seriesRemind`: nhắc riêng của chuỗi lặp đang hoạt động chứa buổi này; buổi không mang nhắc riêng thì ô

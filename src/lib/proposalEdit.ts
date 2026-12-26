@@ -1,6 +1,7 @@
 import type { AgentOp } from './agentClient';
 import { needsOf, onlySatisfied, withNeeds } from './proposalLinks';
-import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext } from './agentOps';
+import { liveProposal } from './proposalLive';
+import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext, reviewIssue } from './agentOps';
 import { ceil15 } from './schedule';
 import { addDays, fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
 import { blocksOn, newSeriesDates } from './seriesOp';
@@ -237,7 +238,11 @@ export function nextFree(data: AppData, given: AgentOp, others: readonly AgentOp
 const wanted = (p: Proposal): string[] => [...(p.picked ?? initialChoice(p))].filter((id) => !p.superseded?.[id]);
 
 /** Các mục đang chọn. Mục dùng chỗ của việc ở mục khác chỉ được tính khi mục kia cũng được chọn. */
-export const chosenOf = (p: Proposal): Set<string> => onlySatisfied(needsOf(useStore.getState().data, p), wanted(p));
+export const chosenOf = (given: Proposal): Set<string> => {
+  const { data } = useStore.getState();
+  const p = liveProposal(data, given);
+  return onlySatisfied(needsOf(data, p), wanted(p));
+};
 
 const patchProposal = (msgId: number, fn: (p: Proposal) => Proposal) =>
   useAssistant.getState().patch(msgId, (m) => (m.proposal?.state === 'pending' ? { ...m, proposal: fn(m.proposal) } : m));
@@ -266,7 +271,8 @@ function replaceOps(p: Proposal, data: AppData, changed: ReadonlyMap<string, Age
   const contexts = { ...p.contexts };
   for (const o of p.ops) {
     const next = changed.get(o.id);
-    if (next && contexts[o.id] !== undefined && contexts[o.id] === reviewContext(data, o)) contexts[o.id] = reviewContext(data, next);
+    const seen = contexts[o.id];
+    if (next && seen !== undefined && !reviewIssue(seen, data, o)) contexts[o.id] = reviewContext(data, next);
   }
   return { ops: p.ops.map((o) => changed.get(o.id) ?? o), ...(p.contexts ? { contexts } : {}) };
 }

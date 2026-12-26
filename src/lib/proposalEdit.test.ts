@@ -1,6 +1,7 @@
 import { decideProposal, reopenProposal, undoProposal } from './agentActions';
 import type { AgentOp } from './agentClient';
 import { reviewContext } from './agentOps';
+import { liveProposal } from './proposalLive';
 import { snapshotVersion } from './agentSnapshot';
 import { chosenOf, editSlot, keepClash, nextFree, pickOps } from './proposalEdit';
 import { addDays, today } from './time';
@@ -58,8 +59,9 @@ describe('sửa giờ trên thẻ đề xuất', () => {
     show([task('a')], [sched('a', 540)]);
     useStore.setState((s) => ({ data: { ...s.data, tasks: [task('a', { status: 'scheduled', date: day, start: 1000 })] } }));
     editSlot(1, 'op-a', { date: day, start: 600, end: 660 });
+    expect(liveProposal(useStore.getState().data, p()).superseded?.['op-a']).toMatch(/đã chuyển sang .*16:40/);
     approve();
-    expect(p().results?.[0]?.ok).toBe(false);
+    expect(p().results?.some((r) => r.ok)).toBeFalsy();
     expect(saved('a').start).toBe(1000);
   });
 });

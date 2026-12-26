@@ -1,6 +1,7 @@
 import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, addDays, fmtClock, fmtDate, fmtDateShort, fmtDuration, today, weekday } from '../../lib/time';
+import { ALREADY_DONE } from '../../lib/proposalLive';
 import { MAX_SESSIONS, newSeriesDates } from '../../lib/seriesOp';
 import { repeatSummary } from '../../store/repeat';
 import type { Msg, Proposal } from '../../store/assistant';
@@ -445,6 +446,8 @@ export function resultSummary(p: Proposal): { heading: string; lines: string[]; 
   const lines = plan.length && remembered ? [`${remembered}.`] : [];
   for (const r of p.results ?? []) if (!r.ok) lines.push(`Chưa làm được “${rowText(r.op).title}”: ${r.reason ?? ''}.`);
   const done = new Set((p.results ?? []).map((r) => r.op.id));
+  const byHand = p.ops.filter((o) => !done.has(o.id) && goneReason(p, o) === ALREADY_DONE).map((o) => `“${rowText(o).title}”`);
+  if (byHand.length) lines.push(`Đã xong từ trước: ${byHand.slice(0, 3).join(', ')}${byHand.length > 3 ? ` và ${byHand.length - 3} mục khác` : ''}.`);
   const left = p.ops.filter((o) => !done.has(o.id) && !goneReason(p, o)).map((o) => `“${rowText(o).title}”`);
   if (left.length) lines.push(`Không chọn: ${left.slice(0, 3).join(', ')}${left.length > 3 ? ` và ${left.length - 3} mục khác` : ''}.`);
   return { heading, lines, day: plan.map((o) => dateOf(o) || (typeof o.args.first_date === 'string' ? o.args.first_date : '')).filter(Boolean).sort()[0] ?? '' };

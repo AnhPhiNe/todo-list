@@ -1,4 +1,5 @@
 import { appDataSchema, type AppData, type HangSettings } from '../store/types';
+import { followsSeriesTemplate, seriesOccursOn } from '../store/repeat';
 import { fmtClock, fmtDayMonth, fmtDuration } from './time';
 
 export type CloudChoice = 'local' | 'remote';
@@ -91,6 +92,24 @@ function mergeHang(base: HangSettings | undefined, local: HangSettings | undefin
   return { ...remote, ...local, cao, tat };
 }
 
+/**
+ * App tự tạo bản ghi cho buổi lặp khi người dùng xem Lịch. Máy này vừa tạo bản ghi mà máy kia đã dừng, dời lịch hay bỏ buổi đó thì
+ * bản ghi không còn chuỗi nào chứa: bỏ đi. Buổi đã sửa riêng, đã xong, hay cả hai máy đều có thì giữ.
+ */
+function dropLeftoverSessions(merged: AppData, local: AppData, remote: AppData): void {
+  const byId = <T extends { id: string }>(rows: readonly T[] = []) => new Map(rows.map((row) => [row.id, row]));
+  const live = byId(merged.taskSeries);
+  const sides = [local, remote].map((side) => ({ tasks: byId(side.tasks), series: byId(side.taskSeries) }));
+  merged.tasks = merged.tasks.filter((t) => {
+    if (!t.repeatSeriesId || !t.repeatOn || t.status !== 'scheduled') return true;
+    const now = live.get(t.repeatSeriesId);
+    if (now && seriesOccursOn(now, t.repeatOn)) return true;
+    const holders = sides.filter((side) => side.tasks.has(t.id));
+    const own = holders.length === 1 ? holders[0]!.series.get(t.repeatSeriesId) : undefined;
+    return !(own && seriesOccursOn(own, t.repeatOn) && followsSeriesTemplate(t, own));
+  });
+}
+
 /** Mỗi bản ghi là một đơn vị để không ghép trạng thái, ngày và giờ từ hai lần sửa khác nhau. */
 export function mergeCloudData(
   base: AppData,
@@ -144,6 +163,7 @@ export function mergeCloudData(
   const parsed = appDataSchema.safeParse({ ...data, ...additional });
   if (!parsed.success) return null;
   const merged = parsed.data;
+  dropLeftoverSessions(merged, local, remote);
   const labels = new Set(merged.labels.map((label) => label.id));
   if (labels.has('canhan')) {
     const allLabels = new Set([...base.labels, ...local.labels, ...remote.labels].map((label) => label.id));

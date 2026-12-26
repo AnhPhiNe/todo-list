@@ -1,6 +1,7 @@
 import { CONSENT_KEY, hasConsent } from './agentConsent';
 import { chat, resume, warmAgent, type AgentOp, type ChatTurn } from './agentClient';
-import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, applyOps, selectionConflict, reviewContext, reviewIssue, sharedEntity, splitAlreadyApplied } from './agentOps';
+import { ALREADY_DONE, lastingReasons, liveProposal } from './proposalLive';
 import { dropSettledClashes } from './proposalLinks';
 import { cutText } from './text';
 import { UNVERIFIED_APPLY, UNVERIFIED_UNDO, expectedStoredValue, matchesApprovedEffect, storedValue } from './agentVerification';
@@ -30,9 +31,12 @@ function giveConsent(): void {
 
 /** Ghi chú kết quả duyệt gửi kèm lượt trước, để Trợ lý biết đề xuất cũ đã được áp hay bị bỏ qua. */
 export function outcomeNote(m: Msg): string {
-  const p = m.proposal;
-  if (!p) return '';
+  if (!m.proposal) return '';
+  const p = liveProposal(useStore.getState().data, m.proposal);
   if (p.state === 'pending' && p.ops.every((o) => p.superseded?.[o.id])) {
+    if (p.ops.some((o) => !m.proposal!.superseded?.[o.id])) {
+      return `\n\n[Kết quả: không còn mục nào chờ duyệt. ${p.ops.map((o) => `${cutText(o.preview, 90)} — ${cutText(p.superseded![o.id]!, 55)}`).join('; ')}]`;
+    }
     return '\n\n[Kết quả: các đề xuất của lượt này đã được thay bằng đề xuất sau hoặc rút lại]';
   }
   if (p.state === 'pending') {
@@ -44,7 +48,7 @@ export function outcomeNote(m: Msg): string {
   const ok = p.results?.filter((r) => r.ok).length ?? 0;
   const items = p.ops.map((op) => {
     const result = p.results?.find((r) => r.op.id === op.id);
-    const status = result?.ok ? (p.state === 'undone' ? 'đã hoàn tác' : 'đã áp') : result?.reason ?? 'bỏ qua';
+    const status = result?.ok ? (p.state === 'undone' ? 'đã hoàn tác' : 'đã áp') : result?.reason ?? p.superseded?.[op.id] ?? 'bỏ qua';
     return cutText(op.preview, 90) + ' — ' + cutText(status, 55);
   });
   return `\n\n[Kết quả: ${p.state === 'undone' ? 'đã hoàn tác' : 'đã áp'} ${ok}/${p.ops.length}. ${items.join('; ')}${p.undoIssue ? `. ${p.undoIssue}` : ''}]`;
@@ -248,7 +252,7 @@ export function undoProposal(msgId: number): void {
 /** Mở lại thẻ đã bỏ qua hoặc đã hoàn tác để duyệt tiếp. */
 export function reopenProposal(msgId: number): void {
   useAssistant.getState().patch(msgId, (m) => m.proposal && (m.proposal.state === 'dismissed' || m.proposal.state === 'undone')
-    ? { ...m, proposal: { ...m.proposal, state: 'pending', results: undefined, undoIssue: undefined, decidedAt: undefined } }
+    ? { ...m, proposal: { ...m.proposal, state: 'pending', superseded: lastingReasons(m.proposal), results: undefined, undoIssue: undefined, decidedAt: undefined } }
     : m);
 }
 
@@ -318,11 +322,12 @@ export function decideProposal(m: Msg, chosen: Set<string>): void {
 
 function decidePendingProposal(msgId: number, chosen: Set<string>): void {
   // đọc lại thẻ trong kho: thẻ mới có thể vừa thay vài mục sau lần vẽ cuối
-  const p = useAssistant.getState().msgs.find((x) => x.id === msgId)?.proposal;
-  if (!p || p.state !== 'pending') return;
+  const stored = useAssistant.getState().msgs.find((x) => x.id === msgId)?.proposal;
+  if (!stored || stored.state !== 'pending') return;
+  const p = liveProposal(useStore.getState().data, stored);
   // mục đã bị thay hoặc rút lại không áp, kể cả khi giao diện cũ còn tích
   const applyStart = performance.now();
-  const accepted = p.ops.filter((o) => chosen.has(o.id) && !p.superseded?.[o.id]);
+  const accepted = p.ops.filter((o) => chosen.has(o.id) && !stored.superseded?.[o.id]);
   const account = workspaceAccount();
   const st = useStore.getState();
   const conflict = selectionConflict(accepted, chosen, st.data.labels);
@@ -337,10 +342,12 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
       .getState()
       .msgs.flatMap((x) => (x.id !== msgId && x.proposal?.state === 'applied' ? (x.proposal.results ?? []).filter((r) => r.ok).map((r) => r.op) : []));
     const { fresh, repeats } = splitAlreadyApplied(accepted, appliedBefore);
-    const changed = fresh.filter(op => p.contexts?.[op.id] !== undefined
-      && p.contexts[op.id] !== reviewContext(st.data, op));
-    const changedIds = new Set(changed.map(op => op.id));
-    const applicable = fresh.filter(op => !changedIds.has(op.id));
+    const changed = new Map(fresh.flatMap((op): Array<[AgentOp, string]> => {
+      const seen = p.contexts?.[op.id];
+      const reason = p.superseded?.[op.id] ?? (seen === undefined ? undefined : reviewIssue(seen, st.data, op)?.reason);
+      return reason ? [[op, reason]] : [];
+    }));
+    const applicable = fresh.filter(op => !changed.has(op));
     const day = today();
     const verified = new Set<AgentOp>();
     let failed: string | undefined;
@@ -364,15 +371,15 @@ function decidePendingProposal(msgId: number, chosen: Set<string>): void {
     }
     if (workspaceAccount() !== account) return;
     if (failed) applied = applied.map(result => result.ok ? { ...result, ok: false, reason: failed } : result);
-    const decisions = [...applied, ...changed.map(op => ({ op, ok: false, reason: 'dữ liệu liên quan đã đổi, cần đề xuất lại mục này' })), ...repeats];
+    const decisions = [...applied, ...[...changed].flatMap(([op, reason]) => (reason === ALREADY_DONE ? [] : [{ op, ok: false, reason }])), ...repeats];
     results = p.ops.flatMap(o => decisions.filter(result => result.op.id === o.id));
     if (failed) useStore.getState().say(failed);
     else if (!fresh.length) st.say('Các đề xuất đã chọn đều đã áp ở đề xuất trước.');
-    else if (!results.some(r => r.ok)) st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
+    else if (results.length && !results.some(r => r.ok)) st.say('Không áp được đề xuất nào vì dữ liệu đã đổi.');
   }
   useAssistant.getState().patch(msgId, (x) => ({
     ...x,
-    proposal: { ...p, ...x.proposal, state: x.proposal?.state === 'undone' ? 'undone' : accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
+    proposal: { ...p, ...x.proposal, superseded: p.superseded, state: x.proposal?.state === 'undone' ? 'undone' : accepted.length ? 'applied' : 'dismissed', results, decidedAt: Date.now() },
   }));
   const acceptedIds = new Set(accepted.map((o) => o.id));
   if (p.threadId) void resume(p.threadId, p.ops.map((o) => ({ op_id: o.id, accept: acceptedIds.has(o.id), applied: results?.some((r) => r.ok && r.op.id === o.id) ?? false })), Math.round(performance.now() - applyStart), p.proposalMs);

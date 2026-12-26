@@ -7,6 +7,7 @@ import { selectionConflict } from '../../lib/agentOps';
 import { snapshotVersion } from '../../lib/agentSnapshot';
 import { canEditTime, canShift, chosenOf, durationOf, editSlot, keepClash, nextFree, othersOf, pickOps } from '../../lib/proposalEdit';
 import { needsOf } from '../../lib/proposalLinks';
+import { ALREADY_DONE } from '../../lib/proposalLive';
 import { fmtClock, fmtDuration, fmtEndClock } from '../../lib/time';
 import { useAssistant, type Msg, type Proposal } from '../../store/assistant';
 import { useStore } from '../../store/store';
@@ -241,7 +242,7 @@ function OpRow({ msgId, p, o, on, clash, day, needs = [], shared }: {
         {day && <span>{day}</span>}
         {!dropped && sub && <span>{sub}</span>}
         {!dropped && changed && <Changes list={changed.changes} />}
-        {gone ? <span>Không duyệt được: {gone}.</span> : dropped && <span>{leftText(o)}</span>}
+        {gone ? <span>{gone === ALREADY_DONE ? 'Đã xong rồi, không cần duyệt.' : `Không duyệt được: ${gone}.`}</span> : dropped && <span>{leftText(o)}</span>}
         {!gone && !dropped && reasons.map((r) => (
           <span key={r} className={o.type === 'remember' ? undefined : 'tro-why'}>
             {r}
@@ -353,7 +354,7 @@ function PendingCard({ m, p, inline }: { m: Msg; p: Proposal; inline: boolean })
   }, [settledCount, clash.length]);
   return (
     <section ref={ref} tabIndex={-1} className="tro-card" aria-label="Đề xuất">
-      <h2>{solo ? clashHeading(solo) : cardHeading(live)}</h2>
+      <h2>{solo ? clashHeading(solo) : !live.length && p.ops.every((o) => goneReason(p, o) === ALREADY_DONE) ? 'Đã xong hết rồi' : cardHeading(live)}</h2>
       {newer && live.length > 0 && <p className="tro-hint">{NEWER_PROPOSAL_NOTE}</p>}
       {solo && <ClashCard key={solo.id} m={m} p={p} o={solo} />}
       {top.length > 0 && (
