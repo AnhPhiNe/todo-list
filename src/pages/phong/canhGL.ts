@@ -1,5 +1,5 @@
 import { ghiNhanVat, type NhanVat } from '../../lib/nhanVat';
-import { BAT_DEN, SANG, anhCua, catBan, chuoiDang, dichMa, khungCua, napAnh, nhipKhung, phanCua, taiAnh, taoBoVe, type Dang } from './nhanVatGL';
+import { BAT_DEN, SANG, anhCua, catBan, chuoiDang, dichMa, giaoMa, giaoMaNhanVat, khungCua, napAnh, nhipKhung, phanCua, taiAnh, taoBoVe, type Dang } from './nhanVatGL';
 
 /**
  * Bộ vẽ phòng học (WebGL2): căn phòng, nhân vật, đèn, hồ sau cửa sổ, thuyền, vịt thở, hơi trà, tất cả trong một khung vẽ.
@@ -225,6 +225,27 @@ export function muonCanh(o: HTMLElement, dong: boolean, bao: Bao): { e: VeCanh; 
   };
 }
 
+let daNam = false;
+/**
+ * Dịch sẵn mã vẽ phòng khi còn ở màn chọn phòng. Lần đầu trên mỗi máy việc này mất chừng 150ms,
+ * để tới lúc phóng vào phòng mới làm thì hình đứng lại giữa chừng. Trình duyệt nhớ bản dịch, nên bộ vẽ thật dùng lại được.
+ */
+export function namMa(): void {
+  if (daNam || typeof WebGL2RenderingContext === 'undefined') return;
+  daNam = true;
+  const gl = document.createElement('canvas').getContext('webgl2', { antialias: false, alpha: true, powerPreference: 'high-performance' });
+  if (!gl) return;
+  const song = gl.getExtension('KHR_parallel_shader_compile');
+  const ds = [giaoMa(gl, VS, FS, 'p'), giaoMa(gl, VS, FS_DEN, 'p'), giaoMa(gl, VS_HAT, FS_HAT, 'h'), giaoMa(gl, VS_BAN, FS_BAN, 'p'), giaoMaNhanVat(gl)];
+  gl.flush();
+  const het = performance.now() + 4000;
+  const xem = () => {
+    if (performance.now() < het && !(song && ds.every((P) => gl.getProgramParameter(P, song.COMPLETION_STATUS_KHR)))) return void setTimeout(xem, 100);
+    gl.getExtension('WEBGL_lose_context')?.loseContext();
+  };
+  setTimeout(xem, 100);
+}
+
 /** `dong`: hồ, vịt và hơi trà chuyển động liên tục; không thì chỉ vẽ khi có gì đổi. */
 function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
   const ngoiYen = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -282,21 +303,20 @@ function taoCanh(cv: HTMLCanvasElement, dong: boolean, o: Bao): VeCanh | null {
     const t: Tam = { tex: null };
     kho.set(url, t);
     const nho = url.startsWith('/phong/nv2/');
-    const tai = taiAnh(url);
-    tai.catch(() => undefined);
-    hang = hang
-      .then(() => tai)
-      // ảnh nhân vật nhỏ: ba tấm một khung hình
-      .then((b) => (nho && ++soNho % 3 ? b : new Promise<ImageBitmap>((xong) => {
-        // thẻ ẩn thì không có khung hình, đừng chờ mãi
-        const h = window.setTimeout(() => xong(b), 60);
-        requestAnimationFrame(() => { window.clearTimeout(h); xong(b); });
-      })))
-      .then((b) => {
-        if (bo) return;
-        t.tex = napAnh(gl, b, !nho);
-        ve();
-      })
+    // mạng chậm thì người ngồi học hiện ra trước, ánh đèn từng bàn tới sau; tấm nào về trước nạp trước, không đợi nhau
+    taiAnh(url, nho ? 'high' : url.includes('-den') ? 'low' : 'auto')
+      .then((b) => (hang = hang
+        // ảnh nhân vật nhỏ: ba tấm một khung hình
+        .then(() => (nho && ++soNho % 3 ? undefined : new Promise<void>((xong) => {
+          // thẻ ẩn thì không có khung hình, đừng chờ mãi
+          const h = window.setTimeout(xong, 60);
+          requestAnimationFrame(() => { window.clearTimeout(h); xong(); });
+        })))
+        .then(() => {
+          if (bo) return;
+          t.tex = napAnh(gl, b, !nho);
+          ve();
+        })))
       .catch(() => {
         window.setTimeout(() => kho.delete(url), 5000); // chốc nữa thử lại; tranh tĩnh vẫn hiện
       });

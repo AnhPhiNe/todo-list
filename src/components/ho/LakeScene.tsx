@@ -36,7 +36,7 @@ export type HoTrang = 'nay' | 'tt' | 'bang' | 'lam';
 export const hoTrang = (path: string): HoTrang => (path.startsWith('/hom-nay') ? 'nay' : path.startsWith('/tap-trung') ? 'tt' : path.startsWith('/xep-hang') ? 'bang' : 'lam');
 
 /** `an`: trang đang mở có nền riêng (Trợ lý). Hồ vẫn giữ nguyên, chỉ ẩn và ngừng vẽ, để quay lại là có ngay chứ không dựng lại từ đầu. */
-export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh; trang?: HoTrang; an?: boolean }) {
+export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh: Canh; trang?: HoTrang; an?: boolean; /** hồ nhích đi khi đổi trang */ dat?: string }) {
   const cv = useRef<HTMLCanvasElement>(null);
   const fx = useRef<HTMLCanvasElement>(null);
   const ho = useRef<Ho | null>(null);
@@ -135,7 +135,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false }: { canh: Canh
   }, [dialog]);
 
   return (
-    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .36s' } : undefined} aria-hidden="true">
+    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .36s' } : { transform: dat }} aria-hidden="true">
       <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
       <div className="ho-diu" />
       {!hong && (

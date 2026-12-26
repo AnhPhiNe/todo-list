@@ -20,8 +20,8 @@ const dong = () => useHopAmThanh.setState({ mo: false });
 /** Nhạc có đang phát không. */
 export const useCoTieng = (): boolean => useNhac((s) => s.phat);
 
-/** Nút loa: đang có tiếng thì đổi màu nhấn, không hiện chữ. Bấm vào mới mở hộp. `chiKhiCo`: chỉ hiện khi đang có tiếng. */
-export function NutLoa({ className, size, chiKhiCo }: { className: string; size?: number; chiKhiCo?: boolean }) {
+/** Nút loa: đang có tiếng thì đổi màu nhấn. Bấm vào mới mở hộp. `chiKhiCo`: chỉ hiện khi đang có tiếng. */
+export function NutLoa({ className, size, chiKhiCo, chu }: { className: string; size?: number; chiKhiCo?: boolean; /** kèm chữ cạnh hình */ chu?: boolean }) {
   const co = useCoTieng();
   const mo = useHopAmThanh((s) => s.mo);
   if (chiKhiCo && !co) return null;
@@ -33,13 +33,14 @@ export function NutLoa({ className, size, chiKhiCo }: { className: string; size?
       aria-haspopup="dialog"
       aria-expanded={mo}
       aria-label={co ? 'Âm thanh, đang bật' : 'Âm thanh'}
-      title="Âm thanh"
+      title={chu ? undefined : 'Âm thanh'}
       onClick={(e) => {
         e.stopPropagation();
         moAmThanh();
       }}
     >
       <Icon name={co ? 'sound' : 'mute'} size={size} />
+      {chu && 'Âm thanh'}
     </button>
   );
 }

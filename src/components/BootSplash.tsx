@@ -1,24 +1,20 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { dangMo, moMan } from '../lib/moCanh';
 import { khiHoSan } from '../lib/moMan';
+import { VitThan } from './VitBoi';
 
 /** Nhịp chung của mọi màn chờ: tính từ lúc mở trang, nên hình dựng lại không bị chạy lại từ đầu. */
 const nhip = () => ({ '--t0': `-${Math.round(performance.now())}ms` }) as CSSProperties;
 
-/** Hình mặt trời trên mặt hồ (cùng hình với khung trong index.html, kiểu dáng cũng nằm ở đó). */
+/** Vịt bơi tại chỗ trên mặt nước, cùng con vịt lúc chuyển trang. */
 export function CanhCho({ tuDau = false }: { tuDau?: boolean }) {
   const t0 = useRef(tuDau ? undefined : nhip());
   return (
-<div style={t0.current} className="boot-canh" aria-hidden="true">
-      <div className="boot-nuoc">
-        <svg className="boot-sun" viewBox="0 0 160 96"><circle cx="74" cy="48" r="22" /></svg>
+    <div style={t0.current} className="boot-canh" aria-hidden="true">
+      <div className="boot-vit">
+        <VitThan />
       </div>
-      <svg className="boot-bong" viewBox="0 0 160 96"><path d="M56 72h36M62 80h24M68 88h12" /></svg>
-      <svg className="boot-thuyen" viewBox="0 0 160 96">
-        <path d="M118 44v14h-10z M120 47v11h7z" fill="#fff3e0" />
-        <path d="M105 60h25q-3 7-8 7h-9q-5 0-8-7z" fill="#e0705a" />
-      </svg>
-      <svg className="boot-song" viewBox="0 0 160 96"><path d="M-40 62q10-5 20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0t20 0" /></svg>
+      <i className="boot-song" />
     </div>
   );
 }

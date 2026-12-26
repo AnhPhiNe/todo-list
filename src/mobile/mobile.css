@@ -722,7 +722,6 @@ html[data-phim='trang'] .m-layer :is(textarea, input) { scroll-margin-block: 20p
   flex-direction: column;
   flex: 1;
   min-height: 0;
-  animation: mPageIn 0.36s cubic-bezier(0.22, 0.8, 0.28, 1);
 }
 
 .m-view-anim {
@@ -1292,10 +1291,6 @@ button.m-card:active {
 }
 
 /* Animations */
-@keyframes mPageIn {
-  from { opacity: 0; transform: translate(var(--vx, 0px), 6px); }
-  to { opacity: 1; transform: none; }
-}
 
 @keyframes mViewIn {
   from { opacity: 0; }
@@ -1717,7 +1712,6 @@ html[data-night] .m-scene-wrap::after {
   .m-today-bush:active svg {
     transform: none;
   }
-  @keyframes mPageIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mViewIn { from { opacity: 0; } to { opacity: 1; } }
   @keyframes mToastIn { from { opacity: 0; transform: translate(-50%, 0); } to { opacity: 1; transform: translate(-50%, 0); } }
   @keyframes mToastTopIn { from { opacity: 0; transform: translate(-50%, 0); } to { opacity: 1; transform: translate(-50%, 0); } }

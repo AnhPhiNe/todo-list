@@ -3,6 +3,7 @@ import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from './components/CloudGate';
 import { Layout } from './components/Layout';
 import { PrivacyPolicyPage, TermsPage } from './components/LegalPages';
+import { useGiuTrang } from './lib/chuyenTrang';
 import { Lazy, lazyPage } from './lib/lazyRoute';
 import { desktopPages, phong } from './lib/routeChunks';
 import { InboxPage } from './pages/InboxPage';
@@ -20,8 +21,9 @@ function OldStats() {
 
 /** Cây giao diện máy tính. Hôm nay, Hộp việc, Lịch nằm sẵn; các trang còn lại tải khi cần. */
 export function DesktopRoutes() {
+  const cho = useGiuTrang(false);
   return (
-    <Routes>
+    <Routes location={cho}>
       <Route element={<Layout />}>
         <Route index element={<Navigate to="/hom-nay" replace />} />
         <Route path="/hom-nay" element={<CloudGate full><TodayPage /></CloudGate>} />

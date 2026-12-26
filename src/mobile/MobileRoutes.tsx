@@ -2,6 +2,7 @@ import { DeSauRedirect } from '../lib/DeSauRedirect';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { CloudGate } from '../components/CloudGate';
 import { PrivacyPolicyPage, TermsPage } from '../components/LegalPages';
+import { useGiuTrang } from '../lib/chuyenTrang';
 import { Lazy, lazyPage } from '../lib/lazyRoute';
 import { mobilePages, phong } from '../lib/routeChunks';
 import { MobileCalendar } from './MobileCalendar';
@@ -20,8 +21,9 @@ function OldStats() {
 
 /** Cây giao diện điện thoại. Hôm nay, Hộp việc, Lịch nằm sẵn; các trang còn lại tải khi cần. */
 export function MobileRoutes() {
+  const cho = useGiuTrang(true);
   return (
-    <Routes>
+    <Routes location={cho}>
       <Route element={<MobileShell />}>
         <Route index element={<Navigate to="/hom-nay" replace />} />
         <Route path="/hom-nay" element={<CloudGate full><MobileToday /></CloudGate>} />

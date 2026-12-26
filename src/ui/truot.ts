@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { flushSync } from 'react-dom';
 
-const giam = () => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+export const giam = () => typeof matchMedia !== 'function' || matchMedia('(prefers-reduced-motion: reduce)').matches;
 export const EM_TRUOT = 'cubic-bezier(.22,.8,.28,1)';
 
 /**
@@ -48,14 +48,6 @@ export function useGiuLai<T>(v: T | null | undefined, ms = 200): { v: T | null |
   }, [ra, ms]);
   return { v: v ?? cu.current, ra };
 }
-
-const TAB = ['/hom-nay', '/hop-viec', '/lich', '/khac'];
-const bac = (p: string) => {
-  const i = TAB.findIndex((t) => p.startsWith(t));
-  return i < 0 ? TAB.length + p.split('/').length : i;
-};
-/** Chuyển trang: tab bên phải hoặc trang sâu hơn thì vào từ phải, quay về thì vào từ trái. */
-export const huongTrang = (tu: string, den: string) => Math.sign(bac(den) - bac(tu));
 
 /**
  * Điện thoại: lùi khỏi trang chi tiết phủ kín màn. Trang trượt và mờ đi TRÊN danh sách đã hiện sẵn bên dưới (`ra` để nơi gọi

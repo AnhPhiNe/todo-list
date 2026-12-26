@@ -1,9 +1,9 @@
-import { Suspense, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { cancelPending } from '../../lib/agentActions';
 import { useAssistant } from '../../store/assistant';
 import './tro-ly.css';
-import { DelayedSkeleton, lazyPage } from '../../lib/lazyRoute';
+import { lazyPage } from '../../lib/lazyRoute';
 
 // khối chat nặng nên chỉ tải khi mở khung
 const AgentChat = lazyPage(() => import('./AgentChat').then((m) => ({ default: m.AgentChat })));
@@ -53,9 +53,7 @@ export function AgentPanel() {
   if (!open) return null;
   return (
     <aside className="agent-panel" aria-label="Trợ lý Nhịp">
-      <Suspense fallback={<DelayedSkeleton />}>
-        <AgentChat variant="panel" />
-      </Suspense>
+      <AgentChat variant="panel" />
     </aside>
   );
 }

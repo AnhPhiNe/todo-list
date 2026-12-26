@@ -1,13 +1,14 @@
 import { useTruot } from '../../ui/truot';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type PointerEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { BatDauStrip, useGuideStatus } from '../../components/BatDauStrip';
 import { bietMeo, useDaBiet } from '../../ui/MeoNho';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
-import { CANH_LIST, canhGhiDe, canhHienTai, isCanh, type HieuUng } from '../../lib/canh';
-import { chonTay, useHieuUng } from '../../lib/mayYeu';
+import { CANH_LIST, canhGhiDe, canhHienTai, isCanh } from '../../lib/canh';
+import { lazyPage } from '../../lib/lazyRoute';
+import { useHieuUng } from '../../lib/mayYeu';
 import { cauHo, gioCanh, vatCua } from '../../lib/ho';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { greetingName } from '../../lib/greetingName';
@@ -34,7 +35,7 @@ import { WorkBlock, type WorkActions } from './WorkBlock';
 import { coTinMoi } from '../../lib/updates';
 import './today.css';
 
-const UpdatesDialog = lazy(() => import('../GopYPage').then((m) => ({ default: m.UpdatesDialog })));
+const UpdatesDialog = lazyPage(() => import('../GopYPage').then((m) => ({ default: m.UpdatesDialog })), null);
 
 /** Khóa localStorage của bản Hôm nay cũ (đồng hồ mặt trời kéo được, vườn cây, gợi ý): xóa một lần khi mở Hôm nay. */
 const OLD_KEYS = ['nhip_today_v1', 'nhip_sky_t', 'nhip.hint.today-garden'];
@@ -46,8 +47,6 @@ export function clearOldTodayKeys(): void {
   }
 }
 
-const LEVELS: HieuUng[] = ['full', 'light', 'off'];
-const LEVEL_TEXT: Record<HieuUng, string> = { full: 'Hiệu ứng: đầy đủ', light: 'Hiệu ứng: nhẹ', off: 'Hiệu ứng: tắt' };
 
 /**
  * Trang Hôm nay, dùng chung cho máy tính và điện thoại: mỗi việc là một chiếc thuyền (tối là đèn) trên hồ (LakeScene do khung ứng dụng vẽ),
@@ -241,12 +240,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     planToday,
   };
 
-  const cycleLevel = () => {
-    const nextLevel = LEVELS[(LEVELS.indexOf(level) + 1) % LEVELS.length]!;
-    chonTay(nextLevel);
-    change(LEVEL_TEXT[nextLevel], (d) => ({ ...d, settings: { ...d.settings, hieuUng: nextLevel } }));
-  };
-
   // Phím tắt (Layout chuyển tiếp): F tập trung, D hoàn thành, V ngắm cảnh, 1 đến 4 tưới thói quen
   const live = useRef({ m, actions, data });
   live.current = { m, actions, data };
@@ -277,7 +270,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const d = fromIso(m.today);
   const dateText = mobile ? `${WEEKDAY_NAME[weekday(m.today)]} ${d.getDate()}/${d.getMonth() + 1}` : `${WEEKDAY_NAME[weekday(m.today)]}, ${d.getDate()} tháng ${d.getMonth() + 1}`;
   const tinMoi = coTin && (
-    <button type="button" className="hn-tin" onClick={() => setXemTin(true)}>
+    <button type="button" className="hn-tin" onPointerDown={UpdatesDialog.preload} onClick={() => setXemTin(true)}>
       <i aria-hidden="true" />
       Có gì mới
     </button>
@@ -336,31 +329,28 @@ export function TodayView({ mobile }: { mobile: boolean }) {
       {!mobile && (
         <header className="hn-bar">
           <div className="hn-tools">
-            <button type="button" className="hn-glass ico" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
+            <button type="button" className="hn-glass" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
               <Icon name="canh" />
+              Đổi cảnh
             </button>
-            <button type="button" className="hn-glass ico" onClick={() => setNgam(true)} aria-label="Ngắm cảnh">
+            <button type="button" className="hn-glass" onClick={() => setNgam(true)}>
               <Icon name="eye" />
+              Ngắm cảnh
             </button>
-            <NutLoa className="hn-glass ico" />
-            <button type="button" className="hn-glass ico" data-level={level} aria-label={`${LEVEL_TEXT[level]}. Bấm để đổi`} onClick={cycleLevel}>
-              <Icon name="wind" />
-            </button>
+            <NutLoa className="hn-glass" chu />
           </div>
         </header>
       )}
 
       <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} goi={meo && !bar} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
       {xemTin && (
-        <Suspense fallback={null}>
-          <UpdatesDialog
-            open
-            onClose={() => {
-              setXemTin(false);
-              setCoTin(false);
-            }}
-          />
-        </Suspense>
+        <UpdatesDialog
+          open
+          onClose={() => {
+            setXemTin(false);
+            setCoTin(false);
+          }}
+        />
       )}
       <div className="hn-main">
         <section className="hn-hero">

@@ -32,6 +32,8 @@ const LinkedTaskEditor = lazy(() => import('./components/LinkedTaskEditor'));
 
 /** Tải trước các trang khác chỉ bắt đầu khi màn mở app đã xong hẳn, để không chen vào lúc hồ đang hiện ra. */
 const SAU_KHI_MO = 4500;
+/** Tệp của các trang khác thì nhẹ, tải sớm để lần đầu chuyển trang là có ngay. */
+const TAI_TRANG_SAU = 1200;
 
 function RepeatClock() {
   const { today } = useClock();
@@ -55,24 +57,22 @@ export function App() {
   // tải trước các trang còn lại khi rảnh, để chuyển trang không khựng
   useEffect(() => {
     if (!ready) return;
-    let thoi: (() => void) | undefined;
-    const chay = () => {
-      // mạng chậm, cảnh mở app còn đang đợi tranh hồ: nhường đường truyền
-      if (dangMo()) {
-        hen = window.setTimeout(chay, 600);
-        return;
-      }
-      const a = prefetchWhenIdle(isMobile);
-      const b = namChu();
-      thoi = () => {
-        a();
-        b();
+    const thoi: (() => void)[] = [];
+    const hen: number[] = [];
+    const doi = (sau: number, lam: () => () => void) => {
+      const i = hen.length;
+      const chay = () => {
+        // mạng chậm, cảnh mở app còn đang đợi tranh hồ: nhường đường truyền
+        if (dangMo()) hen[i] = window.setTimeout(chay, 300);
+        else thoi.push(lam());
       };
+      hen[i] = window.setTimeout(chay, sau);
     };
-    let hen = window.setTimeout(chay, SAU_KHI_MO);
+    doi(TAI_TRANG_SAU, () => prefetchWhenIdle(isMobile));
+    doi(SAU_KHI_MO, namChu);
     return () => {
-      window.clearTimeout(hen);
-      thoi?.();
+      hen.forEach((h) => window.clearTimeout(h));
+      thoi.forEach((f) => f());
     };
   }, [ready, isMobile]);
   // đánh thức máy chủ Trợ lý khi rảnh nếu người dùng đã đăng nhập hoặc đã bật Trợ lý (warmAgent tự chặn gọi lặp)

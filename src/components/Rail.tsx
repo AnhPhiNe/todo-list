@@ -5,6 +5,7 @@ import { fmtTimer, isPaused, leftSeconds, type FocusRun } from '../lib/focus';
 import { RUN_EVENT, loadRun } from '../store/focus';
 import { unscheduledTasks } from '../lib/agentViews';
 import { useStore } from '../store/store';
+import { useDuongChon } from '../lib/chuyenTrang';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useAssistant } from '../store/assistant';
 import { AccountMenu } from './AccountMenu';
@@ -67,6 +68,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   }, [liveRun, livePaused]);
 
   const { pathname } = useLocation();
+  const chon = useDuongChon();
   // đang có phiên tập trung thì huy hiệu ở mục Tập trung đã đủ, không hiện thêm thẻ
 
   const inbox = unscheduledTasks(data.tasks).length; // cùng số với Hộp việc, khay Lịch và Trợ lý
@@ -120,7 +122,7 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
                 <NavLink
                   key={k}
                   to={r.path}
-                  className={({ isActive }) => 'nv' + (isActive ? ' on' : '')}
+                  className={'nv' + (chon === r.path || chon.startsWith(r.path + '/') ? ' on' : '')}
                   title={gon ? r.label : undefined}
                   onClick={k === 'ai' ? moTroLy : undefined}
                   onMouseEnter={() => prefetchRoute(r.path)}

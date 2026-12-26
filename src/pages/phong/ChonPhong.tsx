@@ -8,6 +8,7 @@ import { TEN_MO, xemDanhSach } from '../../store/phongMo';
 import { Button } from '../../ui/Button';
 import { BUOI, CanhPhong } from './CanhPhong';
 import { Hop } from './Hop';
+import { namMa } from './canhGL';
 import { buocVao, vaoXong } from './moCua';
 import { OPhong } from './OPhong';
 import { NhapMa } from './NhapMa';
@@ -64,6 +65,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
     // mất mạng thoáng qua thì giữ danh sách đang có
     if (song.current) setDs((cu) => (v === 'loi' && cu ? cu : v));
   }, []);
+  useEffect(() => namMa(), []);
   // từ trong phòng ra: danh sách có rồi thì sáng lên
   useEffect(() => {
     if (ds !== undefined) vaoXong();

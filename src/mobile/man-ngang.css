@@ -1,0 +1,25 @@
+/* Điện thoại xoay ngang (chỉ gặp trên trình duyệt, app cài về đứng dọc): màn thấp nên đầu trang và thanh dưới thu gọn, nhường chỗ cho nội dung */
+@media (max-height:520px) and (max-width:960px) and (orientation:landscape){
+  :root .m-head{height:calc(46px + env(safe-area-inset-top,0px));padding-top:calc(1px + env(safe-area-inset-top,0px))}
+  :root :is(.m-nav,.m-nav--today){padding:16px max(8px,env(safe-area-inset-right)) calc(2px + max(2px,env(safe-area-inset-bottom))) max(8px,env(safe-area-inset-left))}
+  :root .m-nav .m-tab{flex-direction:row;gap:8px;height:40px;padding:0 6px}
+  :root .m-nav .m-tab.on span::after{margin:0 auto -5px}
+  :root .m-nav .m-tab-badge{position:static;order:3;margin:0}
+  /* Lịch: tên trang và hàng Ngày, 3 ngày, Tháng nằm chung một hàng */
+  :root .pg-lich.mob{padding-top:0}
+  :root .pg-lich.mob .calHead{display:flex;align-items:center;gap:14px;margin:0}
+  :root .pg-lich.mob .calHead h1{font-size:24px;line-height:44px}
+  :root .pg-lich.mob .calTools{flex:1;margin:0}
+  :root .pg-lich.mob .strip7 button{min-height:44px;padding-block:2px}
+  /* Tập trung: đồng hồ nhỏ lại cho nút Bắt đầu nằm trọn trên thanh dưới */
+  :root .fcv:not(.act){padding-top:0;padding-bottom:62px}
+  :root .fcv:not(.act) .fcv-clock{font-size:60px}
+  /* Hôm nay: khối việc nằm trên trời, thuyền ở dưới không bị nút đè */
+  :root .hn[data-mobile] .hn-hero:has(#work)>.hn-work{align-self:start;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:18px;width:100%;padding-top:4px}
+  :root .hn[data-mobile] .hn-hero:has(#work)>.hn-work>*{grid-column:1}
+  :root .hn[data-mobile] .hn-hero:has(#work)>.hn-work>.hn-actions{grid-column:2;grid-row:1/span 3;margin:0}
+  :root .hn[data-mobile] .hn-hero:has(#work) .hn-title{margin-bottom:0;font-size:24px}
+  /* bảng thêm việc cao gần hết màn, bỏ chiếc thuyền trang trí */
+  :root .m-sheet-surface:has(.tf-sheet){max-height:calc(100dvh - 8px)!important;height:calc(100dvh - 8px)!important}
+  :root .tf-vat{display:none}
+}

@@ -1,26 +1,60 @@
-import { Component, Suspense, lazy, useEffect, useState, type ComponentType, type ErrorInfo, type LazyExoticComponent, type ReactNode } from 'react';
+import { Component, createElement, useEffect, useLayoutEffect, useState, type ComponentProps, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
 import { CanhCho } from '../components/BootSplash';
 import { useStore } from '../store/store';
 import { luuTep } from './luuTep';
-import { boMan } from './moCanh';
+import { boMan, giuMan } from './moCanh';
 import { today } from './time';
 
-export type LazyPage<T extends ComponentType<any> = ComponentType> = LazyExoticComponent<T> & { preload: () => void };
+export type LazyPage<T extends ComponentType<any> = ComponentType> = ComponentType<ComponentProps<T>> & {
+  preload: () => void;
+  /** tải tệp, xong thì báo; lỗi mạng thì ném lỗi */
+  tai: () => Promise<unknown>;
+  /** tệp đã có, vẽ được ngay */
+  san: () => boolean;
+};
 
-/** React.lazy có thêm preload(): tải trước chunk khi rảnh hoặc khi rê chuột vào link, lỗi mạng được thử lại lần sau. */
-export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>): LazyPage<T> {
-  let pending: Promise<{ default: T }> | null = null;
+/**
+ * Trang tách tệp riêng, có preload(): tải trước khi rảnh, rê chuột hoặc vừa chạm; lỗi mạng được thử lại lần sau.
+ * Không dùng React.lazy: Suspense giữ khung chờ ít nhất 300ms dù tệp đã về, nên lần đầu mở trang nào cũng trống rồi nháy.
+ * Ở đây tệp có sẵn thì vẽ ngay, tệp vừa về thì thay ngay. `cho` là thứ hiện trong lúc đợi.
+ */
+export function lazyPage<T extends ComponentType<any>>(load: () => Promise<{ default: T }>, cho: ReactNode = <DelayedSkeleton />): LazyPage<T> {
+  let pending: Promise<T> | null = null;
+  let co: T | null = null;
   const run = () =>
-    (pending ??= load().catch((e) => {
-      pending = null;
-      throw e;
-    }));
-  const Comp = lazy(run) as LazyPage<T>;
-  Comp.preload = () => {
+    (pending ??= load().then(
+      (m) => (co = m.default),
+      (e) => {
+        pending = null;
+        throw e;
+      },
+    ));
+  function Trang(props: ComponentProps<T>) {
+    const [C, setC] = useState<T | null>(() => co);
+    const [loi, setLoi] = useState<{ e: unknown } | null>(null);
+    useLayoutEffect(() => {
+      if (C) return;
+      let bo = false;
+      const tha = giuMan(); // đang mở app thì màn mở app đợi trang này luôn, khỏi hiện thêm một màn chờ
+      run().then(
+        (c) => !bo && setC(() => c),
+        (e) => !bo && setLoi({ e }),
+      );
+      return () => {
+        bo = true;
+        tha();
+      };
+    }, [C]);
+    if (loi) throw loi.e;
+    return C ? createElement(C, props) : cho;
+  }
+  Trang.preload = () => {
     void run().catch(() => undefined);
   };
-  return Comp;
+  Trang.tai = run;
+  Trang.san = () => co !== null;
+  return Trang;
 }
 
 /** Chỉ hiện sau `delay` ms: tải nhanh thì không nhấp nháy khung chờ. */
@@ -134,13 +168,11 @@ export class ChunkBoundary extends Component<{ children: ReactNode }, { error: E
   }
 }
 
-/** Một trang lazy trong Suspense có khung chờ trễ 150ms và chặn lỗi tải chunk. */
-export function Lazy({ page: Page, fallback }: { page: ComponentType; fallback?: ReactNode }) {
+/** Một trang tách tệp, có chặn lỗi tải. */
+export function Lazy({ page: Page }: { page: ComponentType }) {
   return (
     <ChunkBoundary>
-      <Suspense fallback={fallback ?? <DelayedSkeleton />}>
-        <Page />
-      </Suspense>
+      <Page />
     </ChunkBoundary>
   );
 }

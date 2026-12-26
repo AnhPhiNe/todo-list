@@ -125,7 +125,6 @@ html[data-ngam] .m-topfade{display:none}
 .m-nav .m-tab{pointer-events:auto;background:none;color:#fff;font-weight:500}
 .m-nav .m-tab:is(.on,.m-tab--add){color:var(--acc);font-weight:600}
 .m-nav .m-tab.on span::after{content:'';display:block;height:5px;margin:1px auto -6px;width:36px;background:var(--acc);-webkit-mask:var(--gon) center/18px 5px repeat-x;mask:var(--gon) center/18px 5px repeat-x}
-:root{--gon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='5'%3E%3Cpath d='M0 2.5q4.5-3 9 0t9 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E")}
 @media (max-width:360px){.m-nav,.m-nav--today{padding-inline:3px}.m-nav .m-tab{font-size:12.5px}}
 
 /* ===== Bớt chữ trên điện thoại (22/12): .d-only là phần chỉ máy tính cần ===== */

@@ -34,7 +34,7 @@ import { BottomSheet } from './BottomSheet';
 import { Icon } from '../components/Icon';
 import { NutLoa } from '../components/am-thanh/AmThanh';
 import { MIcon, type MIconName } from './MobileIcons';
-import { DelayedSkeleton, lazyPage } from '../lib/lazyRoute';
+import { lazyPage } from '../lib/lazyRoute';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
@@ -44,11 +44,15 @@ const AgentChat = lazyPage(() => import('../components/agent/AgentChat').then((m
 import { MemoryDialog } from '../components/MemoryDialog';
 import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
-import { huongTrang, useGiuLai } from '../ui/truot';
+import { useGiuLai } from '../ui/truot';
 import { isBarToast, isWinToast, ToastDem } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
+import { TrangTroi } from '../components/TrangTroi';
+import { VitBoi } from '../components/VitBoi';
+import { choHo, useDuongChon } from '../lib/chuyenTrang';
 import './mobile-moi.css';
+import './man-ngang.css';
 
 const SCENE_PAGES = new Set(['/hop-viec', '/lich']);
 
@@ -128,13 +132,7 @@ export function MobileShell() {
     return () => clearTimeout(id);
   }, [toast, toastRa, dismissToast]);
 
-  const duongCu = useRef(pathname);
-  const huongCu = useRef(0);
-  if (duongCu.current !== pathname) {
-    huongCu.current = huongTrang(duongCu.current, pathname);
-    duongCu.current = pathname;
-  }
-  const huong = huongCu.current;
+  const duongChon = useDuongChon();
   const isToday = pathname.startsWith('/hom-nay');
   const isAiPage = pathname.startsWith('/tro-ly');
   // người mới còn thấy chữ Trợ lý; đã mở một lần thì nhớ mặt biểu tượng, đầu trang gọn lại
@@ -151,7 +149,7 @@ export function MobileShell() {
   // trang có nút Cảnh ở đầu trang; Ngắm cảnh nằm trong bảng đó. Hôm nay tự lo hai bảng này trong TodayView.
   const sceneBtns = isToday || SCENE_PAGES.has(pathname);
   const shellScene = !isToday && SCENE_PAGES.has(pathname);
-  const inMore = MORE_PATHS.has(pathname);
+  const inMore = MORE_PATHS.has(duongChon);
   const canh = useCanh();
   // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
   const oPhong = pathname.startsWith('/phong');
@@ -262,7 +260,7 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
+        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon, true)} />
       {!coHo && <SceneArt canh={canh} />}
         {!chao && !oPhong && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}
@@ -295,9 +293,9 @@ export function MobileShell() {
           )
         ) : (
           <div className="m-layer">
-            <div key={pathname} className="m-page-anim" style={{ ['--vx' as string]: `${huong * 40}px` }}>
+            <TrangTroi path={pathname} mobile className="m-page-anim">
               <Outlet context={ctx} />
-            </div>
+            </TrangTroi>
           </div>
         )}
       </div>
@@ -352,7 +350,7 @@ export function MobileShell() {
               </button>
             );
           }
-          const on = !moreOpen && (t.path === '/khac' ? inMore : pathname.startsWith(t.path));
+          const on = !moreOpen && (t.path === '/khac' ? inMore : duongChon.startsWith(t.path));
           return (
             <button key={t.path} type="button" className={`m-tab${on ? ' on' : ''}`} aria-current={on ? 'page' : undefined} onPointerDown={() => prefetchRoute(t.path)} onClick={() => navigate(t.path)}>
               <MIcon name={t.icon} size={20} />
@@ -362,6 +360,7 @@ export function MobileShell() {
           );
         })}
       </nav>}
+      {!chao && <VitBoi canh={canh} chon=".m-nav .m-tab.on" song="span::after" />}
       {add && (
         <TaskForm
           initial={add.text ? { title: add.text, text: add.text } : isToday || add.today ? { title: '', date: today() } : undefined}
@@ -409,15 +408,13 @@ export function MobileShell() {
         label="Trợ lý Nhịp"
         tall
       >
-        <Suspense fallback={<DelayedSkeleton />}>
-          <AgentChat variant="sheet" />
-        </Suspense>
+        <AgentChat variant="sheet" />
       </BottomSheet>
 
       {toast && !settingsOpen && !addSheetOpen && !(pathname === '/lich' && isBarToast(toast)) && raNgoai(
         <div
           aria-hidden={toastRa || undefined}
-          className={`m-toast${toastRa ? ' m-toast--ra' : ''}${dialogOpen ? ' m-toast--over' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
+          className={`m-toast${toastRa ? ' m-toast--ra' : ''}${dialogOpen && !toastRa ? ' m-toast--over' : ''}${(isToday || pathname === '/tap-trung') && !moreOpen && !(panelOpen && !isAiPage) ? ' m-toast--today' : ''}${pathname === '/lich' ? ' m-toast--calendar' : ''}${pathname.startsWith('/hop-viec') || pathname.startsWith('/muc-tieu') || pathname.startsWith('/thoi-quen') ? ' m-toast--inbox' : ''}`}
           role="status"
           aria-live="polite"
           {...vuot}

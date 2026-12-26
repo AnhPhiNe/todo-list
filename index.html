@@ -43,23 +43,11 @@
       html,body{margin:0;background:#0B1427}
       /* Màn chờ: mặt trời lên trên mặt hồ, thuyền nhỏ nhấp nhô. --t0 (âm) giữ nhịp khi React dựng lại đúng hình này. */
       .boot{position:fixed;inset:0;display:grid;place-content:center;justify-items:center;gap:6px;color:#fff;background:linear-gradient(180deg,var(--boot-top,#070a1f) 0%,var(--boot-hor,#1d2656) 100%);z-index:1}
-      .boot-canh{position:relative;width:200px;height:120px;-webkit-mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000);mask:linear-gradient(90deg,#0000,#000 22%,#000 78%,#0000)}
-      .boot-canh svg{position:absolute;top:0;left:0;width:100%;overflow:visible;will-change:transform}
-      .boot-nuoc{position:absolute;inset:0 0 35.4%;overflow:hidden}
-      .boot-sun{fill:#ffd2a1;animation:boot-len 1.5s cubic-bezier(.22,.9,.28,1) var(--t0,0s) both}
-      .boot-bong{fill:none;stroke:#ffd2a1;stroke-width:2.4;stroke-linecap:round;transform-origin:46.25% 83.3%;animation:boot-bong 2.8s ease-in-out var(--t0,0s) infinite}
-      .boot-song{fill:none;stroke:#fff;stroke-width:2.4;stroke-linecap:round;animation:boot-song 2.4s linear var(--t0,0s) infinite}
-      .boot-thuyen{transform-origin:73.75% 68.75%;animation:boot-thuyen 2.8s ease-in-out var(--t0,0s) infinite}
       .boot-word{font:400 44px/1.1 Newsreader,Georgia,serif}
       .boot-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
       .boot-giu{z-index:999}
       .boot-di{z-index:999;pointer-events:none;animation:boot-di .45s ease-out both}
-      @keyframes boot-len{from{transform:translateY(40%)}}
-      @keyframes boot-bong{0%,100%{transform:scaleX(.8);opacity:.45}50%{transform:scaleX(1.1);opacity:.85}}
-      @keyframes boot-song{to{transform:translateX(25%)}}
-      @keyframes boot-thuyen{0%,100%{transform:rotate(-4deg)}50%{transform:translateY(-2px) rotate(4deg)}}
       @keyframes boot-di{to{opacity:0}}
-      @media (prefers-reduced-motion:reduce){.boot-sun,.boot-bong,.boot-song,.boot-thuyen{animation:none}}
       /* Cảnh mở app (mẫu duyệt 25/12): màu trời do boot-sky.js chọn, vịt và mặt hồ do mo-canh.js vẽ ở luồng riêng, phần vào app ở src/lib/moCanh.ts */
       #mo{position:fixed;inset:0;z-index:999;overflow:hidden;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) var(--mo-hz,62vh),var(--boot-day,#040717))}
       #mo.ve{background:none}

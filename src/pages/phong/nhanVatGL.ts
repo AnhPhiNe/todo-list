@@ -120,7 +120,8 @@ export interface BoVeNhanVat {
   ve(n: NhanVat, c: CachVe): boolean;
 }
 
-export function dichMa(gl: WebGL2RenderingContext, vs: string, fs: string, vao: string) {
+/** Đưa mã cho card hình dịch, chưa hỏi kết quả (hỏi ngay thì trang đứng lại chờ). */
+export function giaoMa(gl: WebGL2RenderingContext, vs: string, fs: string, vao: string) {
   const P = gl.createProgram();
   for (const [loai, m] of [[gl.VERTEX_SHADER, vs], [gl.FRAGMENT_SHADER, fs]] as const) {
     const s = gl.createShader(loai)!;
@@ -130,6 +131,13 @@ export function dichMa(gl: WebGL2RenderingContext, vs: string, fs: string, vao: 
   }
   gl.bindAttribLocation(P, 0, vao);
   gl.linkProgram(P);
+  return P;
+}
+/** Mã vẽ nhân vật, để dịch trước. */
+export const giaoMaNhanVat = (gl: WebGL2RenderingContext) => giaoMa(gl, VS, FS, 'p');
+
+export function dichMa(gl: WebGL2RenderingContext, vs: string, fs: string, vao: string) {
+  const P = giaoMa(gl, vs, fs, vao);
   if (!gl.getProgramParameter(P, gl.LINK_STATUS)) return null;
   const U: Record<string, WebGLUniformLocation | null> = {};
   for (let i = 0; i < (gl.getProgramParameter(P, gl.ACTIVE_UNIFORMS) as number); i++) {
@@ -205,8 +213,8 @@ export function napAnh(gl: WebGL2RenderingContext, b: ImageBitmap, min: boolean)
   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
   return t;
 }
-export const taiAnh = (url: string): Promise<ImageBitmap> =>
-  fetch(url)
+export const taiAnh = (url: string, priority: RequestPriority = 'auto'): Promise<ImageBitmap> =>
+  fetch(url, { priority })
     .then((r) => (r.ok ? r.blob() : Promise.reject(new Error(url))))
     .then((b) => createImageBitmap(b, { premultiplyAlpha: 'premultiply' }));
 

@@ -51,7 +51,11 @@ export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: b
     change(m.toast, (d) => ({ ...d, settings: { ...d.settings, hieuUng: m.key } }));
   };
   const pick = (v: CanhChon) => {
-    if (v !== chosen) change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
+    if (v !== chosen) {
+      change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
+      // cả màn hình vừa đổi là đủ thấy; thông báo sẽ che hàng nút đầu trang. Ctrl+Z vẫn hoàn tác được
+      useStore.getState().dismissToast();
+    }
     onClose();
   };
   const canhHo: ReactNode = (

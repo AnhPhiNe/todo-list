@@ -411,6 +411,8 @@ html[data-ngam] .agent-fab-wrap{display:none}
 }
 @media (max-width:360px){.hn-actions>:is(.u-btn,.hn-text){min-height:48px;padding:0 14px;font-size:15px}.hn-actions:has(>:nth-child(3))>:is(.u-btn,.hn-text){padding:0 9px;font-size:14px;gap:5px}}
 /* nút chỉ có biểu tượng: rê chuột hay tới bằng phím là hiện tên ngay, không phải chờ */
+.hn-tools .hn-glass{font-weight:600;text-shadow:0 0 7px #0c0a24d9,0 1px 2px #0c0a24b3}
+.hn-tools .at-loa.co{color:var(--acc)}
 .hn-tools .ico{position:relative}
 .hn-tools .ico::after{content:attr(aria-label);position:absolute;top:calc(100% + 4px);right:0;padding:6px 11px;border-radius:9px;background:color-mix(in srgb,var(--scrim) 92%,#fff);color:#fff;font:500 14px/1.3 var(--sans);white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s}
 .hn-tools .ico:focus-visible::after{opacity:1}

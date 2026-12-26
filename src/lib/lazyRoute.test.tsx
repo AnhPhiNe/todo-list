@@ -73,4 +73,11 @@ describe('Lazy + khung chờ trễ', () => {
     expect(screen.getByRole('button', { name: 'Tải lại' })).toBeInTheDocument();
     err.mockRestore();
   });
+
+  it('tệp đã tải sẵn thì trang có ngay ở lần vẽ đầu, không trống một nhịp', async () => {
+    const Page = lazyPage(() => Promise.resolve({ default: () => <p>Có ngay</p> }));
+    await act(async () => Page.preload());
+    render(<Lazy page={Page} />);
+    expect(screen.getByText('Có ngay')).toBeInTheDocument();
+  });
 });

@@ -35,6 +35,8 @@ export const mobilePages = {
 } satisfies Record<string, LazyPage>;
 
 type Pages = Record<string, LazyPage>;
+/** Trang tách tệp ứng với một đường dẫn; trang nằm sẵn trong nhánh chính thì không có. */
+export const trangCua = (path: string, mobile: boolean): LazyPage | null => (path.startsWith('/phong/') ? phong : ((mobile ? mobilePages : desktopPages) as Pages)[path] ?? null);
 let activeSet: Pages = desktopPages;
 
 /** Tải trước chunk của một trang (rê chuột, focus link). Đường dẫn không tách chunk thì bỏ qua. */

@@ -99,11 +99,47 @@ function choTranh(xong: () => void): void {
   setTimeout(f, 6000);
 }
 
+/** Số trang đang tải tệp. Mở thẳng bằng link thì màn mở app đợi trang có rồi mới tan, quá lâu thì thôi. */
+let dangTai = 0;
+let khiDu: (() => void) | null = null;
+const TAI_TOI_DA = 3000;
+export function giuMan(): () => void {
+  dangTai++;
+  let da = false;
+  return () => {
+    if (da) return;
+    da = true;
+    if (--dangTai === 0) khiDu?.();
+  };
+}
+function khiTrangDu(lam: () => void): void {
+  if (!dangTai) return lam();
+  const f = () => {
+    clearTimeout(hen);
+    khiDu = null;
+    lam();
+  };
+  const hen = setTimeout(f, TAI_TOI_DA);
+  khiDu = f;
+}
+
 let goi = false;
-/** Trang đã dựng xong: chờ hồ vẽ rồi mở. Chỉ lần gọi đầu tiên có tác dụng. */
+/** Trang đã dựng xong: mở màn. Chỉ lần gọi đầu tiên có tác dụng. */
 export function moMan(): void {
   if (goi || !man()) return;
   goi = true;
+  khiTrangDu(() => {
+    // vào thẳng (link, thông báo, máy giảm chuyển động): nội dung có rồi thì cho thấy ngay, hồ hiện dần phía sau
+    if (document.documentElement.dataset.mo !== 'du') return void requestAnimationFrame(() => requestAnimationFrame(() => {
+      const mo = man();
+      if (mo) tan(mo);
+    }));
+    moCanh();
+  });
+}
+
+/** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
+function moCanh(): void {
   khiHoSan(() => choTranh(() => {
     const mo = man();
     if (!mo) return;

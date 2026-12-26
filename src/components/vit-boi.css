@@ -1,0 +1,33 @@
+:root{--gon:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='5'%3E%3Cpath d='M0 2.5q4.5-3 9 0t9 0' fill='none' stroke='%23000' stroke-width='1.5'/%3E%3C/svg%3E")}
+/* vịt bơi theo mục vừa bấm: chỉ có mặt lúc chuyển trang */
+.vit-boi{position:fixed;left:0;top:0;z-index:31;width:42px;height:42px;opacity:0;visibility:hidden;pointer-events:none}
+.vit-boi.co{visibility:visible;will-change:transform,opacity}
+:is(.vit-boi,.boot-vit) .than{position:absolute;inset:0}
+:is(.vit-boi,.boot-vit) .than i{position:absolute;inset:0;background:var(--vit) 0 0/400% 100%}
+:is(.vit-boi,.boot-vit) .than .ca{background-position:33.333% 0;transform-origin:35% 60%}
+:is(.vit-boi,.boot-vit) .than .da{background-position:66.667% 0}
+.vit-boi.vui .than .da{background-position:100% 0}
+.vit-boi .nuoc{position:absolute;inset:auto -12px 6px;height:5px;background:#ffe9cf;opacity:.75;-webkit-mask:var(--gon) 0 0/18px 5px repeat-x;mask:var(--gon) 0 0/18px 5px repeat-x}
+.vit-boi.co .nuoc{animation:vbNuoc .7s linear infinite}
+.vit-boi.co .than{animation:vbNhun .7s ease-in-out infinite}
+.vit-boi.co .ca{animation:vbCanh .35s ease-in-out infinite}
+@keyframes vbNuoc{to{-webkit-mask-position:-18px 0;mask-position:-18px 0}}
+@keyframes vbNhun{50%{transform:translateY(-1.6px) rotate(-3deg)}}
+@keyframes vbCanh{50%{transform:rotate(-14deg)}}
+.dang-mo{position:fixed;z-index:31;transform:translateX(-50%);padding:6px 13px;border-radius:9px;background:color-mix(in srgb,var(--scrim) 82%,#fff);color:#fff;font:500 14.5px/1.35 var(--sans);white-space:nowrap;pointer-events:none;animation:vbHien .2s both}
+.dang-mo[data-doc]{transform:none}
+.dang-mo:empty{display:none}
+@keyframes vbHien{from{opacity:0}}
+/* hồ nhích theo chỗ của trang trên bờ */
+.ho{transition:transform .64s cubic-bezier(.25,.6,.2,1)}
+/* màn chờ: vịt bơi tại chỗ, sóng trôi qua */
+:root{--vit:url(/mo/vit-sunset.webp)}
+:root[data-canh=day]{--vit:url(/mo/vit-day.webp)}
+:root[data-canh=dawn]{--vit:url(/mo/vit-dawn.webp)}
+:root[data-canh=rain]{--vit:url(/mo/vit-rain.webp)}
+:root[data-canh=night]{--vit:url(/mo/vit-night.webp)}
+.boot-canh{position:relative;width:200px;height:92px}
+.boot-vit{position:absolute;left:50%;bottom:0;width:66px;height:66px;margin-left:-33px;animation:vbNhun 1.4s ease-in-out var(--t0,0s) infinite}
+.boot-vit .ca{animation:vbCanh .7s ease-in-out var(--t0,0s) infinite}
+.boot-song{position:absolute;inset:auto 0 12px;height:5px;background:#ffe9cf;-webkit-mask:var(--gon) 0 0/18px 5px repeat-x;mask:var(--gon) 0 0/18px 5px repeat-x;animation:vbNuoc 1.1s linear var(--t0,0s) infinite}
+@media (prefers-reduced-motion:reduce){.ho{transition:none}.boot-canh *{animation:none!important}}

@@ -17,7 +17,10 @@ import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
+import { choHo, useDuongChon } from '../lib/chuyenTrang';
 import { Toast } from './Toast';
+import { TrangTroi } from './TrangTroi';
+import { VitBoi } from './VitBoi';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
@@ -31,6 +34,7 @@ const isTyping = (t: EventTarget | null) => {
 /** Khung chung: cảnh nền, thanh bên, tấm kính nội dung, thông báo, Hỏi Nhịp và Cài đặt. */
 export function Layout() {
   const { pathname } = useLocation();
+  const duongChon = useDuongChon();
   const navigate = useNavigate();
   const isToday = pathname.startsWith('/hom-nay');
   const [settings, setSettings] = useState(false);
@@ -105,7 +109,7 @@ export function Layout() {
 
   return (
     <>
-      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
+      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon, false)} />
       {!coHo && <SceneArt canh={canh} />}
       {!chao && !oPhong && <LakeRipple />}
       {!coHo && <SceneFx canh={canh} variant="page" />}
@@ -118,12 +122,13 @@ export function Layout() {
       ) : (
         <>
           <Rail onSettings={() => setSettings(true)} />
+          <VitBoi canh={canh} chon=".rail .nv.on" song=".nv-wave" doc />
           <BangCai />
           <MoiCai noi={isToday ? 'nay' : null} />
           <main className="page">
-            <div key={pathname} className="page-anim">
+            <TrangTroi path={pathname} className="page-anim">
               <Outlet />
-            </div>
+            </TrangTroi>
           </main>
         </>
       )}

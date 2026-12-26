@@ -117,7 +117,7 @@
 .m-add .tmIn{font:400 22px/1.35 var(--serif)!important}
 .hop.lc-add .hop-ten{margin-bottom:4px}
 /* xác nhận xóa: hai nút ngang nhau, nút xóa màu san hô đặc */
-:root .s3 .conf .row{display:flex;gap:10px;margin-top:14px}
+:root .s3 .conf .row{display:flex;gap:10px;margin:14px 0 0}
 :root .s3 .conf .row .tbtn{flex:1;justify-content:center;min-height:48px;margin:0;padding:0 12px;border-radius:12px;background:#ffffff17;color:#fff;font-weight:600}
 :root .s3 .conf .row .tbtn.lte{order:2;background:#ffb3a3;color:#2c1b2a}
 .cluc{display:block}

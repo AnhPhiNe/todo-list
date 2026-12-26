@@ -15,6 +15,7 @@ function assetManifest(): Plugin {
   return {
     name: 'nhip-asset-manifest',
     apply: 'build',
+    enforce: 'post', // sau khi Vite bỏ các tệp JS chỉ chứa CSS, kẻo danh sách có tệp không tồn tại
     configResolved(c) {
       config = c;
     },

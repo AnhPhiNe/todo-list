@@ -28,6 +28,8 @@ describe('Toast không đè lên bảng đang mở', () => {
     expect(screen.getByText('Đã thêm “Học”')).toBeInTheDocument();
     act(() => screen.getByText('mở').click());
     expect(useStore.getState().toast).toBeNull();
+    // đang tan thì tan tại chỗ, không nhảy lên đầu màn hình
+    expect(screen.getByRole('status')).not.toHaveClass('toast--over');
     // thông báo do hành động trong bảng đang mở vẫn hiện (phản hồi cho việc vừa làm)
     act(() => useStore.getState().say('Đổi nhãn'));
     expect(screen.getByText('Đổi nhãn')).toBeInTheDocument();

@@ -29,8 +29,11 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
       if (dem++ % 20 === 0) {
         // máy tính: khối việc ở trên trời, dưới hồ chỉ có dòng ngày
         const w = hep ? document.getElementById('work') : document.querySelector('.hn-sub');
-        const tren = (w?.getBoundingClientRect().top ?? 1e4) + parseFloat(w ? getComputedStyle(w).paddingTop || '0' : '0');
-        const day = Math.max(0, ...hits.filter((h) => h.show).map((h) => h.y + h.h));
+        const o = w?.getBoundingClientRect();
+        const hien = hits.filter((h) => h.show);
+        const day = Math.max(0, ...hien.map((h) => h.y + h.h));
+        // xoay ngang thì khối việc nằm hẳn trên trời, không đụng chữ trên mặt nước
+        const tren = !w || !o || o.bottom <= Math.min(...hien.map((h) => h.y)) ? 1e4 : o.top + parseFloat(getComputedStyle(w).paddingTop || '0');
         box.classList.toggle('che-ten', day + 44 > tren);
         box.classList.toggle('che', day + 24 > tren);
       }

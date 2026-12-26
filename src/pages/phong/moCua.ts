@@ -56,7 +56,8 @@ export function buocVao(cua: Element | null, sang: () => void): void {
   const b = boCuc(window.innerWidth, window.innerHeight);
   const el = cv ? phu() : null;
   const toan = el && cv ? kho.get(cv)?.(b) : null;
-  if (!el || !cv || !toan) return sang();
+  // ô cửa chưa có hình (mạng chậm) thì tối nhẹ rồi sáng lên, đừng nháy sang nền trống
+  if (!el || !cv || !toan) return raNgoai(sang);
   const r = cv.getBoundingClientRect();
   const c = trongCua(r.width, r.height);
   const k = b.s / c.s;

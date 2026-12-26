@@ -17,15 +17,16 @@ export function useAnyDialogOpen(): boolean {
 }
 const focusable = 'button, a[href], input, textarea, select, summary, [tabindex]';
 
-function controls(dialog: HTMLElement) {
-  return [...dialog.querySelectorAll<HTMLElement>(focusable)].filter((el) => {
-    if (el.tabIndex < 0 || el.matches(':disabled, input[type="hidden"]') || el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
-    const closedDetails = el.closest('details:not([open])');
-    if (closedDetails && !closedDetails.querySelector(':scope > summary')?.contains(el)) return false;
-    const style = getComputedStyle(el);
-    return style.display !== 'none' && style.visibility !== 'hidden';
-  });
-}
+const dungDuoc = (el: HTMLElement): boolean => {
+  if (el.tabIndex < 0 || el.matches(':disabled, input[type="hidden"]') || el.closest('[hidden], [inert], [aria-hidden="true"]')) return false;
+  const closedDetails = el.closest('details:not([open])');
+  if (closedDetails && !closedDetails.querySelector(':scope > summary')?.contains(el)) return false;
+  const style = getComputedStyle(el);
+  return style.display !== 'none' && style.visibility !== 'hidden';
+};
+const controls = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLElement>(focusable)].filter(dungDuoc);
+/** chỉ cần cái đầu tiên thì đừng hỏi kiểu dáng của cả hộp */
+const nutDau = (dialog: HTMLElement) => [...dialog.querySelectorAll<HTMLElement>(focusable)].find(dungDuoc);
 
 export function useDialogFocus(open: boolean, onClose?: () => void, initial?: RefObject<HTMLElement | null>) {
   const ref = useRef<HTMLDivElement>(null);
@@ -41,7 +42,7 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
     openDialogs.push(dialog);
     emitDialogs();
     const isTop = () => openDialogs.at(-1) === dialog;
-    const focusFirst = () => (initial?.current ?? controls(dialog)[0] ?? dialog).focus({ preventScroll: true });
+    const focusFirst = () => (initial?.current ?? nutDau(dialog) ?? dialog).focus({ preventScroll: true });
     if (!dialog.contains(previous)) focusFirst();
 
     const inPortal = (node: EventTarget | null) => node instanceof Element && Boolean(node.closest('[data-dialog-portal="true"]'));

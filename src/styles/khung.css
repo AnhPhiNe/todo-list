@@ -36,7 +36,7 @@ svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stro
 .acct-menu-sep{height:1px;margin:4px 6px;border:0;background:var(--line)}
 @keyframes acctMenuIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
-.page-anim{display:flex;flex-direction:column;flex:1;min-height:0;animation:pageIn .24s var(--out)}
+.page-anim{display:flex;flex-direction:column;flex:1;min-height:0}
 .ph{display:flex;align-items:center;gap:16px;padding:22px 26px 18px;flex:none}
 .ph h1{font:800 36px/1 var(--fd);letter-spacing:-.03em}
 .ph h1 .rg{font:700 18px var(--fd);color:var(--tx3);margin-left:12px;letter-spacing:-.01em}
@@ -241,7 +241,6 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 
 /* keyframes chuyển cảnh & phản hồi thao tác */
 @keyframes pageShellIn{from{opacity:0;transform:translateY(10px) scale(.992)}to{opacity:1;transform:none}}
-@keyframes pageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 @keyframes railIn{from{opacity:0;transform:translateX(-10px)}to{opacity:1;transform:none}}
 @keyframes scrimIn{from{opacity:0}to{opacity:1}}
 @keyframes nmodIn{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
@@ -271,7 +270,6 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
   *,*::before,*::after{transition-property:opacity,color,background-color,border-color,box-shadow,fill,stroke,filter,width!important}
   .scene .st{animation:none}
   @keyframes pageShellIn{from{opacity:0}to{opacity:1}}
-  @keyframes pageIn{from{opacity:0}to{opacity:1}}
   @keyframes railIn{from{opacity:0}to{opacity:1}}
   @keyframes acctMenuIn{from{opacity:0}to{opacity:1}}
   @keyframes nmodIn{from{opacity:0}to{opacity:1}}
@@ -345,7 +343,7 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 
 /* khung chờ: trang lazy, dữ liệu đám mây đang kéo về lần đầu */
 .tai-trang{display:grid;place-content:center;justify-items:center;gap:4px;flex:1;min-height:min(60vh,520px);animation:taiHien .3s both}
-.tai-trang .boot-canh{width:150px;height:90px}
+.tai-trang .boot-canh{width:150px;height:70px}
 .tai-trang p{margin:0;color:#fff;font:500 16px var(--sans);text-shadow:0 1px 8px color-mix(in srgb,var(--scrim) 90%,transparent)}
 @keyframes taiHien{from{opacity:0}}
 .skel-page{display:grid;gap:12px;padding:28px 6px;align-content:start}
