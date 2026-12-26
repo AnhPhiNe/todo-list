@@ -50,7 +50,11 @@ public class MainActivity extends BridgeActivity {
         SplashScreen man = SplashScreen.installSplashScreen(this);
         long han = SystemClock.uptimeMillis() + 2500;
         man.setKeepOnScreenCondition(() -> !trangHien && SystemClock.uptimeMillis() < han);
-        man.setOnExitAnimationListener((v) -> v.getView().animate().alpha(0f).setDuration(260).withEndAction(v::remove).start());
+        man.setOnExitAnimationListener((v) -> v.getView().animate().alpha(0f).setDuration(260).withEndAction(() -> {
+            v.remove();
+            // giờ người dùng mới nhìn thấy trang: cho vịt bắt đầu bơi (public/mo-canh.js)
+            if (getBridge() != null) getBridge().getWebView().evaluateJavascript("window.__nhipThay=1;window.NhipMo&&window.NhipMo.thay&&window.NhipMo.thay()", null);
+        }).start());
     }
 
     private int caoPhim = -1;

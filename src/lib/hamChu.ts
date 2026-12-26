@@ -1,0 +1,45 @@
+import { whenIdle } from './lazyRoute';
+
+/**
+ * Lần đầu mở form, trình duyệt phải dựng chữ cho gần hai chục cỡ phông cùng lúc, nên khựng đúng lúc vừa chạm.
+ * Dựng trước lúc rảnh, mỗi nhịp một cỡ, để không cú chạm nào phải đợi. Cỡ lấy theo form Thêm việc, Cài đặt, Sửa việc và Đổi cảnh.
+ */
+const SERIF = 'Newsreader, Georgia, serif';
+const SANS = '"DM Sans", "Segoe UI", sans-serif';
+export const CO_CHU: string[] = [
+  ...[22, 24, 26].map((c) => `400 ${c}px ${SERIF}`),
+  ...[13, 13.5, 14, 14.5, 15, 15.5, 16, 17].map((c) => `600 ${c}px ${SANS}`),
+  ...[13, 13.5, 14.5, 15, 15.5].map((c) => `500 ${c}px ${SANS}`),
+  ...[14, 14.5, 15].map((c) => `400 ${c}px ${SANS}`),
+];
+const CHU = 'Ôn từ vựng mai 8h 30 phút Thêm vào hôm nay Thời lượng Nhãn Cá nhân Khác Giờ trống Chưa xếp Cài đặt Cảnh hồ Âm thanh Xong Hủy Lưu 0123456789:';
+
+let xong = false;
+/** Gọi một lần sau khi giao diện đã hiện. Trả về hàm dừng. */
+export function hamChu(): () => void {
+  if (xong) return () => undefined;
+  let i = 0;
+  let bo = false;
+  let huy: () => void = () => undefined;
+  const mot = () => {
+    if (bo) return;
+    const f = CO_CHU[i++];
+    if (!f) return void (xong = true);
+    const o = document.createElement('div');
+    o.setAttribute('aria-hidden', 'true');
+    o.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:10px;visibility:hidden;pointer-events:none;contain:strict';
+    o.style.font = f;
+    o.textContent = CHU;
+    document.body.append(o);
+    void o.offsetHeight; // buộc dựng chữ ngay trong nhịp rảnh này
+    o.remove();
+    huy = whenIdle(mot);
+  };
+  void (document.fonts?.ready ?? Promise.resolve()).then(() => {
+    if (!bo) huy = whenIdle(mot);
+  });
+  return () => {
+    bo = true;
+    huy();
+  };
+}

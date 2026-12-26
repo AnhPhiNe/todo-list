@@ -48,6 +48,9 @@ function truot(hang: HTMLElement, cu: DOMRect, mucCu: Element, lop = '::before')
 /** Cánh hoa rơi từ một điểm trên màn hình. */
 export function hoaRoi(x: number, y: number, so = 12) {
   if (it()) return;
+  // điện thoại: ít cánh, tan nhanh, không che việc kế tiếp
+  const nho = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+  if (nho) so = Math.ceil(so / 2);
   for (let k = 0; k < so; k++) {
     const c = document.createElement('i');
     c.className = 'hoa-roi';
@@ -61,9 +64,9 @@ export function hoaRoi(x: number, y: number, so = 12) {
       [
         { transform: 'translate(-50%,-50%) scale(.3)', opacity: 1 },
         { transform: `translate(${Math.cos(g) * xa}px,${Math.sin(g) * xa - 26}px) rotate(${k * 47}deg)`, opacity: 1, offset: 0.35 },
-        { transform: `translate(${Math.cos(g) * xa * 1.5}px,${90 + Math.random() * 70}px) rotate(${k * 47 + 260}deg)`, opacity: 0 },
+        { transform: `translate(${Math.cos(g) * xa * 1.5}px,${nho ? 24 + Math.random() * 26 : 90 + Math.random() * 70}px) rotate(${k * 47 + 260}deg)`, opacity: 0 },
       ],
-      { duration: 1300 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' },
+      { duration: nho ? 650 + Math.random() * 200 : 1300 + Math.random() * 500, easing: 'cubic-bezier(.2,.7,.4,1)', fill: 'forwards' },
     );
     if (a) a.onfinish = () => c.remove();
     setTimeout(() => c.remove(), 2000);

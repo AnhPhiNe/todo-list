@@ -17,6 +17,7 @@ import { workspaceAccount } from '../store/workspace';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
 import { NutTat } from '../ui/tatNhanh';
+import { useTrangCon } from '../mobile/BottomSheet';
 import { Icon } from './Icon';
 import type { IconName } from './icons';
 import { MemorySection } from './MemorySection';
@@ -178,6 +179,7 @@ export function SettingsContent({
     cancelImport();
     setPanel(key);
   };
+  const quayLai = useTrangCon(mobile && panel !== null, () => go(null));
   const canhChon = data.settings.canh ?? 'auto';
   const pickCanh = (v: typeof canhChon) => {
     if (v === canhChon) return;
@@ -443,7 +445,7 @@ export function SettingsContent({
       <div className="st st--mobile" ref={than}>
         <header className="st-mhead">
           {current && (
-            <button type="button" className="st-icon" aria-label="Quay lại" onClick={() => go(null)}>
+            <button type="button" className="st-icon" aria-label="Quay lại" onClick={quayLai}>
               <Icon name="chevL" size={20} />
             </button>
           )}

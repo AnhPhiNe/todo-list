@@ -31,8 +31,8 @@ export function TrangTroi({ path, mobile = false, className, children }: { path:
     // chỉ khung đầu (offset 0), không ghi khung cuối: trôi về đúng độ mờ và vị trí sẵn có của từng khối.
     // Không hỏi getComputedStyle ở đây: trình duyệt sẽ phải tính cả trang ngay trong lúc dựng
     const { dau, than } = tach(moi);
-    for (const e of dau) e.animate([{ offset: 0, opacity: 0, transform: vao(0.8) }], { duration: 300, easing: EM });
-    for (const e of than) e.animate([{ offset: 0, opacity: 0, transform: vao(1.25) }], { duration: 340, delay: 35, easing: EM, fill: 'backwards' });
+    for (const e of dau) e.animate([{ offset: 0, opacity: 0, transform: vao(0.8) }], { duration: mobile ? 180 : 300, easing: EM });
+    for (const e of than) e.animate([{ offset: 0, opacity: 0, transform: vao(1.25) }], { duration: mobile ? 200 : 340, delay: mobile ? 0 : 35, easing: EM, fill: 'backwards' });
   }, [path, mobile]);
   return (
     <div key={path} ref={ref} className={className} data-trang-troi="">

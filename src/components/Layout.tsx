@@ -109,7 +109,7 @@ export function Layout() {
 
   return (
     <>
-      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon, false)} />
+      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon)} />
       {!coHo && <SceneArt canh={canh} />}
       {!chao && !oPhong && <LakeRipple />}
       {!coHo && <SceneFx canh={canh} variant="page" />}

@@ -14,7 +14,7 @@ export function hoSan(): void {
 }
 
 /** Gọi `mo` khi các khung hình đã chạy đều, hoặc sau `CHO_DEU_TOI_DA`. */
-function khiDeu(mo: () => void): void {
+export function khiDeu(mo: () => void): void {
   const dau = performance.now();
   let truoc = dau;
   let deu = -1; // khung đầu chỉ để lấy mốc

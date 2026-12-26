@@ -3,6 +3,9 @@
   "appName": "Nhịp",
   "webDir": "dist-app",
   "backgroundColor": "#0b1427",
+  "android": {
+    "appendUserAgent": "NhipMo/1"
+  },
   "server": {
     "hostname": "nhip.io.vn",
     "androidScheme": "https"

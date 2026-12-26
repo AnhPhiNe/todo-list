@@ -1,7 +1,8 @@
 import { useRef, useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
-import { BottomSheet } from './BottomSheet';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { caoPhim } from '../lib/banPhim';
+import { BottomSheet, useTrangCon } from './BottomSheet';
 
 class FakeKeyboard extends EventTarget {
   overlaysContent = false;
@@ -25,7 +26,6 @@ const nav = navigator as Navigator & { virtualKeyboard?: FakeKeyboard };
 
 afterEach(() => {
   delete nav.virtualKeyboard;
-  document.documentElement.style.removeProperty('--kb');
 });
 
 describe('BottomSheet với bàn phím ảo', () => {
@@ -37,12 +37,12 @@ describe('BottomSheet với bàn phím ảo', () => {
     expect(screen.getByLabelText('Tên việc')).toHaveFocus();
     // trang không bị co lại sau khi bàn phím mở xong (cú đẩy thứ hai trên Android)
     expect(overlayAtFocus).toBe(true);
-    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('0px');
+    expect(caoPhim()).toBe(0);
     act(() => kb.show(320));
-    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('320px');
+    expect(caoPhim()).toBe(320);
     unmount();
     expect(kb.overlaysContent).toBe(false);
-    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('');
+    expect(caoPhim()).toBe(0);
   });
 
   it('giữ chế độ phủ khi còn một bảng khác đang mở', () => {    const kb = new FakeKeyboard();
@@ -52,7 +52,7 @@ describe('BottomSheet với bàn phím ảo', () => {
     act(() => kb.show(320));
     second.unmount();
     expect(kb.overlaysContent).toBe(true);
-    expect(document.documentElement.style.getPropertyValue('--kb')).toBe('320px');
+    expect(caoPhim()).toBe(320);
     first.unmount();
     expect(kb.overlaysContent).toBe(false);
     // đóng theo thứ tự ngược lại vẫn trả về giá trị ban đầu
@@ -185,8 +185,7 @@ describe('BottomSheet đóng có hiệu ứng', () => {
 describe('BottomSheet vuốt xuống để đóng', () => {
   afterEach(() => {
     window.history.replaceState(null, '', '/');
-    document.documentElement.style.removeProperty('--kb');
-  });
+    });
 
   it('kéo thanh nắm qua 30% chiều cao rồi thả thì đóng', () => {
     const onClosed = vi.fn();
@@ -276,13 +275,13 @@ describe('BottomSheet vuốt xuống để đóng', () => {
     expect(onField.defaultPrevented).toBe(false);
     expect(onClosed).not.toHaveBeenCalled();
 
-    document.documentElement.style.setProperty('--kb', '300px');
+    act(() => window.__nhipPhim!(300));
     touch(body, 'touchstart', 100, 100);
     const withKeyboard = touch(body, 'touchmove', 400, 130);
     touch(body, 'touchend', 400, 140);
     expect(withKeyboard.defaultPrevented).toBe(false);
     expect(onClosed).not.toHaveBeenCalled();
-    document.documentElement.style.removeProperty('--kb');
+    act(() => window.__nhipPhim!(0));
 
     touch(body, 'touchstart', 100, 200);
     touch(body, 'touchmove', 110, 210);
@@ -309,5 +308,57 @@ describe('BottomSheet vuốt xuống để đóng', () => {
     act(() => { vi.advanceTimersByTime(200); });
     expect(surface.style.transform).toBe('');
     vi.useRealTimers();
+  });
+});
+
+describe('trang con trong bảng', () => {
+  // bảng ở bài kiểm trước vừa đóng: cú tự lùi lịch sử của nó còn hiệu lực tối đa 400 ms
+  beforeEach(() => new Promise<void>((r) => setTimeout(r, 450)));
+
+  function TrongBang({ dong }: { dong: () => void }) {
+    const [con, setCon] = useState(false);
+    const lui = useTrangCon(con, () => setCon(false));
+    return (
+      <>
+        <p>{con ? 'trang con' : 'trang chính'}</p>
+        <button onClick={() => setCon(true)}>vào</button>
+        <button onClick={lui}>quay lại</button>
+        <button onClick={dong}>đóng</button>
+      </>
+    );
+  }
+  function Bang() {
+    const [mo, setMo] = useState(true);
+    return (
+      <BottomSheet open={mo} label="Cài đặt" onClose={() => setMo(false)}>
+        <TrongBang dong={() => setMo(false)} />
+      </BottomSheet>
+    );
+  }
+  const khoa = () => (window.history.state as { sheetKey?: number } | null)?.sheetKey;
+
+  it('Back về trang chính của bảng, Back lần nữa mới đóng; nút Quay lại cũng vậy', async () => {
+    window.history.replaceState(null, '', '/');
+    render(<Bang />);
+    fireEvent.click(screen.getByText('vào'));
+    expect(screen.getByText('trang con')).toBeInTheDocument();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.getByText('trang chính')).toBeInTheDocument());
+    fireEvent.click(screen.getByText('vào'));
+    fireEvent.click(screen.getByText('quay lại'));
+    expect(screen.getByText('trang chính')).toBeInTheDocument(); // đổi ngay, không đợi lịch sử
+    await waitFor(() => expect((window.history.state as { sheetSub?: number } | null)?.sheetSub).toBeUndefined());
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    act(() => window.history.back());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('đóng thẳng từ trang con thì lịch sử về lại đúng trang đang xem', async () => {
+    window.history.replaceState({ goc: 1 }, '', '/');
+    render(<Bang />);
+    fireEvent.click(screen.getByText('vào'));
+    fireEvent.click(screen.getByText('đóng'));
+    await waitFor(() => expect(khoa()).toBeUndefined());
+    expect((window.history.state as { goc?: number }).goc).toBe(1);
   });
 });

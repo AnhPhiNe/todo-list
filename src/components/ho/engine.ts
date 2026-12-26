@@ -124,6 +124,8 @@ export interface HoOpts {
   onFrame: (hits: HoHit[], more: { n: number; x: number; y: number } | null, xong: { n: number; x: number; y: number } | null) => void;
   /** máy này đã biết là yếu: vẽ ở độ nét vừa phải ngay từ đầu */
   kem: boolean;
+  /** điện thoại: lúc không có gì di chuyển thì vẽ thưa hơn, để dành sức cho cú chạm */
+  nho?: boolean;
   /** không có card hình, bộ xử lý phải vẽ thay: hồ tự chuyển sang vẽ tiết kiệm */
   onMem: () => void;
   /** máy không theo kịp: 1 là nên chạy nhẹ, 2 là nên đứng yên */
@@ -1222,7 +1224,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const nhe = yen > 0 || level === 'light' || mem;
     const khoang = ms - last;
     // thuyền, vịt, cánh hoa: theo nhịp màn hình, tối đa khoảng 80 hình/giây. Nhịp nào không trình bày thì dồn cho việc vẽ cảnh
-    const trinh = khoang >= (mem ? MEM.nhip : nhe ? 31 : nhipMan < 10 && ms - dong > 1000 ? 19 : gian);
+    const thua = !!opts.nho && ms - dong > 1000;
+    const trinh = khoang >= (mem ? MEM.nhip : nhe || thua ? 31 : nhipMan < 10 && ms - dong > 1000 ? 19 : gian);
     if (ready && coAnh) {
       quy = min(SO_DAI, quy + (nhip / (mem ? MEM.dai : nhe ? 60 : 33)) * SO_DAI);
       if (!trinh || nhip > 12) {
@@ -1280,7 +1283,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     if (ready && T > 4) {
       nhipTb += (min(khoang, 100) - nhipTb) * 0.15;
-      if (khoang > (mem ? 130 : nhe || khoa30 ? 46 : 27)) cham++;
+      if (khoang > (mem ? 130 : nhe || thua || khoa30 ? 46 : 27)) cham++;
       else if (cham > 0) cham -= 0.5;
       if (cham > 24 && ha > 0.5) {
         if (ha === 1) nhipTruoc = nhipTb;

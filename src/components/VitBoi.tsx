@@ -49,7 +49,8 @@ export function VitBoi({ canh, chon, song, doc = false }: { canh: Canh; chon: st
       nut.querySelector(s!)?.animate([{ transform: tuDau }, { transform: 'none' }], { duration: 320, easing: LUOT, ...(gia ? { pseudoElement: `::${gia}` } : {}) });
     }
     const dang = useChuyen.getState().cho;
-    if (!dang && (nhanh || !tu || tu === nut)) return;
+    // thanh dưới của điện thoại đổi ngay, chỉ gạch sóng trượt; vịt chỉ ra khi phải đợi tải
+    if (!dang && (!doc || nhanh || !tu || tu === nut)) return;
     const q = cho(nut);
     const p = tu && !nhanh ? cho(tu) : q;
     const h = !doc && q.x < p.x ? -1 : 1;

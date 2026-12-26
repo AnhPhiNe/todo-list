@@ -222,6 +222,17 @@ describe('Điện thoại: menu việc, chấm Dọn, huy hiệu, vuốt', () =>
     expect(status('a')).toBe('inbox');
   });
 
+  it('vuốt chưa đủ xa rồi chạm: cú chạm mở menu ngay, không bị nuốt', () => {
+    load([task('a', 'Việc A')]);
+    renderPage();
+    swipe(row('Việc A'), -40, 'up'); // điện thoại không gửi click sau cú vuốt
+    const ten = screen.getByText('Việc A', { selector: '.hv-name' });
+    fireEvent.pointerDown(ten, { pointerId: 3, pointerType: 'touch', clientX: 60, clientY: 100 });
+    fireEvent.pointerUp(ten, { pointerId: 3, pointerType: 'touch', clientX: 60, clientY: 100 });
+    fireEvent.click(ten);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
   it('vuốt trái mở Xếp lịch, không đổi việc', () => {
     load([task('a', 'Việc A')]);
     renderPage();
