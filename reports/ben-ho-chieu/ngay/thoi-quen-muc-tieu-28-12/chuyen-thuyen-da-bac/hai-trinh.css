@@ -1,0 +1,47 @@
+/* Mục tiêu: chuyến thuyền tới thủy tạ, mỗi chặng một bến */
+@media (min-width:901px){.pg-goals .cols>.det.muc{padding:0 0 12px;overflow:hidden}}
+.muc>:not(.ht){margin-inline:32px}
+.ht{position:relative;overflow:hidden;background:#101640}
+.htDau{position:absolute;z-index:120;left:0;right:0;top:0;padding:22px 32px 40px;background:linear-gradient(#0b1034c7,#0b103480 62%,#0b103400);text-shadow:0 1px 3px #0a1030b3;pointer-events:none}
+.htDau>*{pointer-events:auto}
+.pg-goals .det .htDau .gT h2{font-size:36px}
+.pg-goals .htDau .gDong{margin:4px 0 0;color:#f6f0fa}
+.htCuon{overflow-x:auto;scrollbar-width:none}
+.htCuon::-webkit-scrollbar{display:none}
+.htK{position:relative;container-type:inline-size;min-width:760px;aspect-ratio:1.86}
+.htK::before{content:'';position:absolute;inset:0;background:var(--tranh) 0 100%/100% auto no-repeat}
+.ht[data-c=day] .htK::before{filter:brightness(.8) saturate(.92)}
+.htK::after{content:'';position:absolute;inset:46% 0 0;background:linear-gradient(#0b103400,#0b103466)}
+.htK svg{position:absolute;z-index:1;inset:0;width:100%;height:100%;overflow:visible}
+.htK path{fill:none;stroke:#fff;stroke-opacity:.5;stroke-width:2.5;stroke-dasharray:.1 9;stroke-linecap:round;vector-effect:non-scaling-stroke}
+.htK path.qua{stroke:#ffd2a1;stroke-opacity:1;stroke-width:4}
+.s3 .htB{position:absolute;display:block;width:calc(15.5% * var(--co));translate:-50% -78%}
+.htB i{position:relative;display:block;aspect-ratio:1;background:url(/dao/ben-tat.webp) center/contain no-repeat;transition:scale .2s}
+.htB.xong i{background-image:url(/dao/ben-sang.webp)}
+.htB.xong i::before{content:'';position:absolute;left:18%;top:2%;width:80%;aspect-ratio:1;background:radial-gradient(closest-side,#ffb35a8c,#ffa04a33 50%,#ffa04a00);mix-blend-mode:screen}
+/* bóng nước dưới chân cọc */
+.htB i::after{content:'';position:absolute;left:6%;right:4%;top:88%;height:16%;border-radius:50%;background:radial-gradient(closest-side,#060a2480,#060a2400)}
+.htB span{position:absolute;left:50%;top:92%;display:grid;justify-items:center;width:max-content;max-width:max(var(--rong),64px);translate:-50% 0;color:#fff;text-shadow:0 0 12px #0a1030,0 0 5px #0a1030,0 1px 2px #0a1030;text-align:center}
+.s3 .htB b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;font:600 14px/1.25 var(--sans)}
+.htK.dong .htB:not([aria-pressed=true]) b{display:none}
+.htK.dong .htB[aria-pressed=true]{z-index:110!important}
+.htK.dong .htB[aria-pressed=true] span{max-width:150px}
+.s3 .htB small{font-size:13.5px;color:#f1e9f6}
+.s3 .htB small.lte{color:#ffc0b2}
+.s3 .htB.xong small{color:#ffd9ae}
+.s3 .htB[aria-pressed=true] b{color:var(--acc);text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+@media (hover:hover){.htB:hover i{scale:1.05}}
+.htT{position:absolute;width:calc(12.5% * var(--co));translate:-50% -82%;pointer-events:none;transition:left 1.1s cubic-bezier(.3,.7,.2,1),top 1.1s cubic-bezier(.3,.7,.2,1)}
+.htT i{display:block;aspect-ratio:1;background:url(/ho/form-thuyen.webp) 100% 0/600% 100%;transform-origin:50% 82%}
+.htT::after{content:'';position:absolute;z-index:-1;left:12%;right:12%;top:76%;height:16%;border-radius:50%;background:radial-gradient(closest-side,#060a2499,#060a2400)}
+@media (prefers-reduced-motion:no-preference){.htT i{animation:htLac 4.6s ease-in-out infinite}}
+@media (prefers-reduced-motion:reduce){.htT{transition:none}}
+@keyframes htLac{0%,100%{transform:rotate(-2.4deg)}50%{transform:rotate(2.4deg) translateY(2%)}}
+.muc .stgHd{cursor:default}
+@media (max-width:900px){
+  .muc>:not(.ht){margin-inline:2px}
+  .muc>.ht{margin-inline:-16px}
+  .htDau{padding:10px 16px 36px}
+  .pg-goals .det .htDau .gT h2{font-size:28px}
+  .htK{min-width:0;width:760px;aspect-ratio:1.72}
+}
