@@ -35,6 +35,10 @@ const vai = (s: number) => {
   return { cho, dat: new THREE.Matrix4().compose(cho, xoay, new THREE.Vector3(1, 1, 1)) };
 };
 const NAU = [74, 44, 34];
+const muot = (x: number) => {
+  const e = Math.min(1, Math.max(0, x));
+  return e * e * (3 - 2 * e);
+};
 const VAI_P = vai(-1),
   VAI_T = vai(1);
 /** Khối của khớp `k` nằm ở đâu trong hệ của thân. */
@@ -128,6 +132,11 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
             break;
           case 2:
             q = lo;
+            // cáo: lông trắng từ cằm lượn lên hai má, sống mũi vẫn màu lông
+            if (t === 'cao.dau') {
+              const f = muot((-0.088 + Math.min(0.075, 0.6 * Math.max(0, Math.abs(y) - 0.035)) - z) / 0.03 + 0.5) * muot((x - 0.03) / 0.09);
+              q = lo.map((c0, h) => c0 + (sa[h]! - c0) * f);
+            }
             break;
           case 3:
             q = sa;

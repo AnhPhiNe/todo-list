@@ -121,3 +121,9 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 - Dựng lại riêng nhân vật: `nguon/dung_nguoi.py`. Tệp `thu.tv` từ 0,85 lên 1,1 MB.
 
 ![Trước và sau](ben-ho-chieu/ngay/thu-vien-27-12/nhan-vat-truoc-sau.jpg)
+
+### Sửa mặt nhân vật
+
+Cáo: mõm và hai má trắng từng là ba khối dán lên mặt, nay mõm liền đầu, lông trắng tô chuyển màu mềm. Gấu, rái cá: mõm thu lại, không chạm mắt khi cười. Mèo, rái cá: ria ngắn và cong. Mắt cả sáu con tròn mịn hơn.
+
+![Mặt trước và sau](ben-ho-chieu/ngay/thu-vien-27-12/mat-truoc-sau.jpg)
