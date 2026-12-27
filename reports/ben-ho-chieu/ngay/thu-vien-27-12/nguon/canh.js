@@ -75,6 +75,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     if(vC.a>.65&&vC.a<.75)o=al*(.12+.5*a.b)+vec3(1.,.56,.20)*dg*(1.0+.5*smoothstep(1.55,1.25,vP.y));
     gl_FragColor=vec4(o,1.);${CUOI}}` });
   const gocBan = new THREE.Group(); gocBan.position.z = DAY; { const q = new THREE.Group(); q.rotation.x = -Math.PI / 2; q.add(dat(new THREE.Mesh(Gb.khoi.goc.g, mGoc), Gb.khoi.goc)); gocBan.add(q); } gocBan.visible = false; s.add(gocBan);
+  { const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), new THREE.MeshBasicMaterial({ color: '#6b2c14' })); e.position.set(0, -2.9, 1.16); gocBan.add(e); } // vách trước bàn, che khoảng trống khi màn cao
   // hơi nóng trên cốc
   const hoi = new THREE.Mesh(new THREE.PlaneGeometry(.26, .75), new THREE.ShaderMaterial({ uniforms: U, transparent: true, depthWrite: false, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform float t;${NHIEU}void main(){float x=u.x-.5+(nh(vec2(u.y*3.-t*.5,1.))-.5)*.5*u.y;float a=smoothstep(.20,.0,abs(x))*smoothstep(0.,.15,u.y)*smoothstep(1.,.35,u.y)*nh(vec2(u.x*5.,u.y*4.-t*.8));gl_FragColor=vec4(1.,.95,.88,a*.34);}` })); hoi.position.set(1.12, 1.37, -.72); gocBan.add(hoi);
 
