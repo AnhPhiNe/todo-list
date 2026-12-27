@@ -1,0 +1,63 @@
+# Học cùng bạn: đánh giá và mẫu thư viện 3D, 27/12/2026
+
+## Trả lời thẳng
+
+**Có nên thiết kế lại không?** Nên đổi không gian và dáng ngồi. Giữ nguyên sáu con vật, tủ đồ, màu lông, hộp Mời bạn, ba câu cổ vũ và cách mỗi người một đồng hồ.
+
+**Vì sao**, xem trên bản hiện nay ở khổ 390 và 1440:
+
+| Hiện nay | Ảnh hưởng | Mẫu mới |
+|---|---|---|
+| Nhân vật ngồi thành hàng, đầu to, nhìn thẳng vào người dùng | Giống ảnh lớp, cảm giác bị nhìn chứ không phải học cùng | Ngồi hai bên bàn dài, quay vào nhau, cúi xuống trang vở |
+| Dáng học gần giống dáng nghỉ | Không biết ai đang học nếu không đọc chữ | Đang học thì viết, đèn bàn sáng. Chưa học thì đèn tắt |
+| Phòng nâu đỏ, tối; Ôn thi, Lập trình, Đọc sách cùng một cảnh | Không có cảm giác chọn phòng | Phòng sáng, gỗ ấm. Bấm tên phòng là thấy ngay phòng đó, ai đang ở trong |
+| Đồng hồ lúc học nhỏ, nằm trên thảm | Thứ cần nhìn nhất lại khó thấy nhất | Đồng hồ lớn, camera vào sát bàn của mình |
+| Cả nhóm học hay một người học thì phòng vẫn vậy | Thiếu động lực chung | Càng nhiều người học, đèn chùm và cả phòng càng sáng |
+| "Vào học ngay" rồi lại "Bắt đầu" | Hai nút gần nghĩa | Một nút: "Bắt đầu 25 phút" |
+
+## Mẫu
+
+Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem thử. Bấm được cả luồng: chọn phòng, vào, chọn số phút, học, chạm bạn để cổ vũ, xong phiên. Thanh Sáng, Trưa, Chiều, Đêm, Mưa ở trên chỉ để thử, app sẽ theo giờ thật.
+
+- **Chọn phòng:** nhìn cả thư viện hai tầng, cửa vòm lớn ra hồ.
+- **Trong phòng:** tám chỗ, tên và số phút cạnh từng người.
+- **Đang học:** nhìn sát bàn mình, đồng hồ lớn, cảnh gần như đứng yên. Muốn xem mọi người thì bấm "Xem cả phòng".
+- **Xong:** một đốm sáng từ đèn bàn bay lên đèn chùm, cả phòng sáng bừng, các bạn vẫy tay.
+
+![Điện thoại](ben-ho-chieu/ngay/thu-vien-27-12/dien-thoai.jpg)
+![Máy tính](ben-ho-chieu/ngay/thu-vien-27-12/may-tinh.jpg)
+
+Đã thử hướng tháp hải đăng giữa hồ trước, bỏ vì nhân vật quá nhỏ và không ấm bằng trong phòng.
+
+## Cách làm
+
+- Blender dựng phòng và sáu con vật bằng mã (`nguon/dung_canh.py`, `nguon/thu.py`), không dùng mẫu của người khác.
+- Ánh sáng tính sẵn trong Blender, mỗi đèn bàn một kênh riêng. Nhờ vậy từng đèn bật tắt được mà điện thoại không phải tính bóng.
+- Three.js vẽ cảnh. Trời, nước, mưa là công thức, không phải ảnh.
+
+## Đo được
+
+Chrome trên laptop, chip Intel UHD tích hợp.
+
+| Màn | Khung/giây |
+|---|---|
+| Điện thoại 390, máy bình thường | 144 |
+| Máy tính 1024 | 129 đến 135 |
+| Máy tính 1440 | 80 đến 83 |
+| Điện thoại 390, giả lập CPU chậm 4 lần | 28 đến 30 khi đứng yên, có lúc giật khoảng 0,1 giây khi camera bay |
+| Đang học | tự giữ 30 để đỡ nóng máy |
+
+Số 28 đến 30 là số khung thật sự vẽ: mẫu tự hạ về 30 khi thấy máy chậm.
+
+- Tải lần đầu khoảng 4 MB sau nén, chỉ khi mở Học cùng bạn. Ảnh phòng học hiện nay là 14 MB (cả thư mục, không phải tải hết một lần).
+- Điểm nặng: mỗi nhân vật đang là 4 đến 5 mảnh vẽ riêng. Khi vào app cần gộp thành một mảnh có khớp, việc này nên làm trước khi thử trên A25.
+- Đã soi ở 320, 390, 1024, 1440; tên không đè nhau ở 390, không lỗi console. Đã bấm hết luồng ở 390, 1024, 1440. Ở 1024, lúc xong phiên khung chạm của hai tên gần nhau, chữ không đè.
+- Tắt chuyển động trong máy thì cảnh đứng yên hoàn toàn.
+
+
+## Chưa có trong mẫu
+
+- Dữ liệu là giả; mới có 5 món trong tủ đồ (mũ len, mũ nồi, tai nghe, kính, khăn), chưa đổi được màu lông.
+- "Nhập mã" chưa làm gì. "Mời bạn" chỉ hiện mã giả.
+- Máy yếu hoặc tắt chuyển động: mẫu mới có cảnh đứng yên khi tắt chuyển động. Bản tranh tĩnh cho máy không vẽ được 3D thì chưa làm, app sẽ quay về phòng hiện nay.
+- Chưa thử trên điện thoại thật.
