@@ -83,7 +83,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     #define VE(X,Y) banTrong(vec2(.14+(X)*.99756+(Y)*.06976,.10-(X)*.06976+(Y)*.99756))
     a=mix(a,VE(-.41,b.y)*T.x+VE(b.x,-.30)*T.y+VE(b.x,.30)*T.z,smoothstep(0.,.35,gap));}}a*=a*2.;a=mix(a,vec3(.22,.62,.40),vG*.9);vec3 al=pow(vC.a<.3?son:vC.rgb,vec3(2.2));float q=a.g*dg;q=q/(1.+.35*q);vec3 am=vec3(1.,.70,.40);
     vec3 o=al*(nang*a.r*mix(1.15,.55,sao)+anh*(a.b*.85+a.r*.15)+am*(.05+.10*den)+mix(am,vec3(1.,.82,.58),clamp(q*.7,0.,1.))*q*1.7);
-    if(vC.a>.55&&vC.a<.65)o=vec3(1.,.62,.26)*(.45+1.1*den);
+    o*=mix(1.,.80,gap);if(vC.a>.55&&vC.a<.65)o=vec3(1.,.62,.26)*(.45+1.1*den+1.6*gap);
     if(vC.a>.65&&vC.a<.75)o=al*(.12+.5*a.b)+vec3(1.,.56,.20)*dg*(1.0+.5*smoothstep(1.55,1.25,vP.y));
     gl_FragColor=vec4(o,1.);${CUOI}}` });
   // mặt bàn phẳng nên toạ độ ảnh sáng là hàm bậc nhất của vị trí: tính sẵn từ tam giác nằm dưới cuốn sách
@@ -105,20 +105,15 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     vec3 L=anh*(.40+.22*n.y+.22*max(dot(n,normalize(vec3(-.2,.5,.8))),0.))+vec3(1.,.74,.46)*hai*(.42+.40*max(n.y,0.))+vec3(1.,.70,.40)*(d*1.45+.10)*sang+nang*rim*(.55+.6*max(-n.z,0.));
     gl_FragColor=vec4(c*L+vec3(1.,.72,.4)*bo*rim,1.);${CUOI}}` });
   const NHOM = [];
-  // ghép vài khối cơ bản thành một mảnh, màu nằm ở đỉnh
-  const gop = (ds) => { const v = [], n = [], c = []; for (const [g0, mau, M] of ds) { const g = g0.index ? g0.toNonIndexed() : g0, k = new THREE.Color().setStyle(mau, THREE.LinearSRGBColorSpace); if (M) g.applyMatrix4(M); v.push(...g.attributes.position.array); n.push(...g.attributes.normal.array); for (let i = 0; i < g.attributes.position.count; i++) c.push(k.r, k.g, k.b, 1); } const r = new THREE.BufferGeometry(); r.setAttribute('position', new THREE.Float32BufferAttribute(v, 3)); r.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); r.setAttribute('color', new THREE.Float32BufferAttribute(c, 4)); return r; };
-  const cho4 = (x, y, z, rx = 0, ry = 0, rz = 0) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(1, 1, 1));
-  const gCoc = gop([[new THREE.LatheGeometry([[.001, -.055], [.044, -.055], [.050, -.045], [.052, .055], [.045, .057], [.043, .040], [.001, .040]].map((q) => new THREE.Vector2(...q)), 20), '#3f8f8a', cho4(0, 0, 0, Math.PI / 2)], [new THREE.CircleGeometry(.043, 18), '#7a4424', cho4(0, 0, .042)]]);
   const thu = (goc, o) => {
     const g = new THREE.Group(); g.matrixAutoUpdate = false; const M = A.goc[goc].m; g.matrix.set(...M[0], ...M[1], ...M[2], ...M[3]); truc.add(g);
     const than = new THREE.Group(); than.position.set(.10, 0, .455); than.scale.setScalar(.93); g.add(than); const m = mThu(o), p = {};
     m.uniforms.den0.value.set(A.goc[goc].den[0], A.goc[goc].den[2] + .02, -A.goc[goc].den[1]);
     for (const t of ['than', 'dau', 'tayp', 'tayt']) { const q = B.khoi[`${o.loai}.${t}`], e = new THREE.Group(); e.position.set(...q.at); e.add(dat(new THREE.Mesh(q.g, m), q)); than.add(e); p[t] = e; }
     { const q = B.khoi['do.but']; p.but = dat(new THREE.Mesh(q.g, m), q); p.tayp.add(p.but); }
-    { p.coc = new THREE.Mesh(gCoc, m); p.coc.position.set(.385, 0, .385); p.coc.scale.setScalar(1.25); p.coc.visible = false; than.add(p.coc); }
     for (const t of o.do ?? []) { const q = B.khoi['do.' + t], mm = t === 'kinh' ? m : (() => { const x = mThu({ ao: o.mau ?? '#c9543f' }); x.uniforms.den0 = m.uniforms.den0; x.uniforms.sang = m.uniforms.sang; x.uniforms.bo = m.uniforms.bo; return x; })(); (t === 'khan' ? p.than : p.dau).add(dat(new THREE.Mesh(q.g, mm), q)); }
     if (o.loai === 'tho' || o.loai === 'cao') p.dau.scale.setScalar(.95);
-    const n = { goc, o, g, than, p, m, dang: o.dang, pha: Math.random() * 9, e: { gat: 0, vay: 0, ngu: 0, nhin: 0, coc: 0 }, nay: 0 }; NHOM.push(n); return n;
+    const n = { goc, o, g, than, p, m, dang: o.dang, pha: Math.random() * 9, e: { gat: 0, vay: 0, ngu: 0, nhin: 0 }, nay: 0 }; NHOM.push(n); return n;
   };
 
   /* trời, núi, nước */
@@ -152,6 +147,8 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const HG = A.goc.map(({ den }) => hao(den[0], den[2] + .08, -den[1] + .12, .95, .5));
   const yD = 5.0, HD = hao(0, yD, -.6, 5, .3), HT = [-1, 1].flatMap((x) => [-3, 0, 3.05].map((y) => hao(x * 3.12, 2.72, -y, .9, .4)));
   const HB = hao(-.62, 1.40, -.90 + DAY, 1.9, 0), noc = new THREE.Group(); s.add(noc);
+  // dây đèn quanh cửa sổ ở bàn mình, sáng lên lúc nghỉ
+  const HD2 = []; for (let i = 2; i < 39; i += 3) { const q = Math.PI * i / 40; HD2.push(hao(2.75 * Math.cos(q), 2.805 + .62 * Math.sin(q) - .05 * Math.abs(Math.sin(i * Math.PI / 4)), DAY - 2.84, .62, 0)); }
   // vệt nắng từ cửa sổ đổ xuống bàn
   const mV = new THREE.ShaderMaterial({ uniforms: { ...U, m: { value: 1 } }, transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec2 u;uniform vec3 nang;uniform float t,m;${NHIEU}void main(){float a=smoothstep(0.,.18,u.x)*smoothstep(1.,.82,u.x)*smoothstep(0.,.55,u.y)*smoothstep(1.,.94,u.y)*(.55+.6*nh(vec2(u.x*7.+t*.05,u.y*1.5)));gl_FragColor=vec4(nang*a*m,1.);}` });
   for (let i = 0; i < 3; i++) { const x = -1.3 + i * 1.3, w = .6, g = new THREE.BufferGeometry(), dx = -.30 * 8, dz = 8, dy = -.62 * 8; g.setAttribute('position', new THREE.Float32BufferAttribute([x - w + dx, 5.6 + dy, -4.9 + dz, x + w + dx, 5.6 + dy, -4.9 + dz, x - w, 5.9, -4.9, x + w, 5.9, -4.9], 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2)); g.setIndex([0, 1, 2, 2, 1, 3]); const e = new THREE.Mesh(g, mV); e.renderOrder = 5; noc.add(e); }
@@ -181,10 +178,9 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const cho = (dt, l = 2.6) => { V.c.x = damp(V.c.x, dich.c.x, l, dt); V.c.y = damp(V.c.y, dich.c.y, l, dt); V.c.z = damp(V.c.z, dich.c.z, l, dt); V.d = Math.exp(damp(Math.log(V.d), Math.log(dich.d), l, dt)); for (const k of ['p', 'y', 'sx', 'sy']) V[k] = damp(V[k], dich[k], l, dt); };
   const datCam = () => { const { y, p } = V; cam.position.set(V.c.x + V.d * Math.sin(y) * Math.cos(p), Math.max(.5, V.c.y + V.d * Math.sin(p)), V.c.z + V.d * Math.cos(y) * Math.cos(p)); cam.lookAt(V.c); cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = -V.sx; cam.projectionMatrix.elements[9] = -V.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); };
 
-  const tayNghi = new THREE.Vector3(.275, 0, -.195).normalize(), tayNghiP = tayNghi, tayNghiT = tayNghi, huong = new THREE.Vector3(), qv = new THREE.Quaternion();
+  const tayNghi = new THREE.Vector3(.275, 0, -.195).normalize(), huong = new THREE.Vector3(), qv = new THREE.Quaternion();
   const cur = {}; for (const m of MAUG) cur[m] = C(GIO.chieu[m]); const so = { ...GIO.chieu, tam: [...GIO.chieu.tam] };
   let khong = false, dpr = 1, xong = null;
-  const datMinh = (n, quay) => n.g.matrix.compose(new THREE.Vector3(-1.62, .60 - DAY, .655), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), quay), new THREE.Vector3(.62, .62, .62));
   const buoc = (dt, t) => {
     U.t.value = t; const g = GIO[T.gio], e = 1 - Math.exp(-1.8 * dt); for (const m of MAUG) { cur[m].lerp(C(g[m]), e); U[m].value.copy(cur[m]); }
     for (const k of ['den', 'sao', 'mua']) { so[k] += (g[k] - so[k]) * e; U[k].value = so[k]; } so.tam[0] += (g.tam[0] - so.tam[0]) * e; so.tam[1] += (g.tam[1] - so.tam[1]) * e; U.tam.value.set(...so.tam);
@@ -192,19 +188,18 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     const co = new Array(8).fill(.0), a = 1 - Math.exp(-4 * dt);
     for (const n of NHOM) {
       const hoc = n.dang === 'hoc', vay = n.dang === 'vay' || n.nay > 0; if (n.nay > 0) n.nay -= dt; n.g.visible = n.dang !== 'vang' && !(n.goc === T.che) && !(trongGoc && !n.o.toi); if (n.dang === 'vang') continue; co[n.goc] = hoc ? 1 : n.dang === 'nghi' || vay ? (trongGoc ? .22 : .55) : 0;
-      const c = t + n.pha, x = n.e, nhin = Math.sin(c * .13) > .93 ? 1 : 0; x.gat += ((hoc && !vay ? 1 : 0) - x.gat) * a; x.vay += ((vay ? 1 : 0) - x.vay) * a; x.ngu += ((n.dang === 'lim' ? 1 : 0) - x.ngu) * a; x.nhin += ((hoc ? nhin : 0) - x.nhin) * a * .5; x.coc += ((n.dang === 'nghi' && !vay ? 1 : 0) - x.coc) * a * .6; if (trongGoc && n.o.toi) datMinh(n, -.72 + 1.10 * x.coc);
+      const c = t + n.pha, x = n.e, nhin = Math.sin(c * .13) > .93 ? 1 : 0; const ngoi = hoc || (trongGoc && n.dang === 'nghi'); x.gat += ((ngoi && !vay ? 1 : 0) - x.gat) * a; x.vay += ((vay ? 1 : 0) - x.vay) * a; x.ngu += ((n.dang === 'lim' ? 1 : 0) - x.ngu) * a; x.nhin += ((hoc ? nhin : 0) - x.nhin) * a * .5;
       const { dau, tayp, tayt, than } = n.p, tho = Math.sin(c * 1.5); than.scale.set(1 + tho * .006, 1 + tho * .006, 1 + tho * .010);
-      dau.rotation.set(Math.sin(c * .31) * .03 * (1 - x.ngu), .10 + .30 * x.gat * (1 - .8 * x.nhin) + .34 * x.ngu - .16 * x.vay + tho * .008, Math.sin(c * .23) * .10 * x.gat + (trongGoc ? .55 * x.coc : 0) + (trongGoc && n.dang !== 'vay' ? 0 : 1) * (n.goc % 2 ? 1 : -1) * (.95 * x.vay + .34 * (1 - x.gat) * (1 - x.ngu)) + x.nhin * .5 * Math.sin(n.pha)); dau.position.z = B.khoi[n.o.loai + '.dau'].at[2] + tho * .004 - .03 * x.gat; dau.position.x = .045 + .05 * x.gat;
-      const viet = x.gat * (1 - x.nhin), l = Math.sin(c * .5) > -.35 ? 1 : 0; tayp.rotation.set(0, Math.sin(c * 9) * .020 * viet * l, .22 + (Math.sin(c * 11.3) * .030 + ((c * .22) % 1 - .5) * .16) * viet * l); tayt.rotation.set(0, 0, -.22);
-      n.p.coc.visible = x.coc > .25; if (x.coc > .01) for (const [q, b] of [[tayp, 1], [tayt, -1]]) { huong.set(.30, b * .085, -.135).normalize(); qv.setFromUnitVectors(b > 0 ? tayNghiP : tayNghiT, huong); q.quaternion.slerp(qv, x.coc); }
-      const tay = n.goc % 2 ? tayt : tayp; n.p.but.visible = !(tay === tayp && x.vay > .12) && x.coc < .2; /* vẫy thì đặt bút xuống */ if (x.vay > .01) { const ben = tay === tayp ? -1 : 1, lac = Math.sin(c * 7) * .16; huong.set(-.80 + lac * .9, ben * .46, .56 + lac).normalize(); tay.scale.setScalar(1 + .26 * x.vay); qv.setFromUnitVectors(tayNghi, huong); tay.quaternion.slerp(qv, x.vay); }
+      dau.rotation.set(Math.sin(c * .31) * .03 * (1 - x.ngu), .10 + .30 * x.gat * (1 - .8 * x.nhin) + .34 * x.ngu - .16 * x.vay + tho * .008, Math.sin(c * .23) * .10 * x.gat + (trongGoc && n.dang !== 'vay' ? 0 : 1) * (n.goc % 2 ? 1 : -1) * (.95 * x.vay + .34 * (1 - x.gat) * (1 - x.ngu)) + x.nhin * .5 * Math.sin(n.pha)); dau.position.z = B.khoi[n.o.loai + '.dau'].at[2] + tho * .004 - .03 * x.gat; dau.position.x = .045 + .05 * x.gat;
+      const viet = hoc ? x.gat * (1 - x.nhin) : 0, l = Math.sin(c * .5) > -.35 ? 1 : 0; tayp.rotation.set(0, Math.sin(c * 9) * .020 * viet * l, .22 + (Math.sin(c * 11.3) * .030 + ((c * .22) % 1 - .5) * .16) * viet * l); tayt.rotation.set(0, 0, -.22);
+      const tay = n.goc % 2 ? tayt : tayp; n.p.but.visible = !(tay === tayp && x.vay > .12); /* vẫy thì đặt bút xuống */ if (x.vay > .01) { const ben = tay === tayp ? -1 : 1, lac = Math.sin(c * 7) * .16; huong.set(-.80 + lac * .9, ben * .46, .56 + lac).normalize(); tay.scale.setScalar(1 + .26 * x.vay); qv.setFromUnitVectors(tayNghi, huong); tay.quaternion.slerp(qv, x.vay); }
       n.than.position.z = .455 + (n.nay > 0 ? Math.abs(Math.sin(n.nay * 7)) * .05 : 0);
       n.m.uniforms.sang.value = co[n.goc] * U.k.value[n.goc] / 1.0; n.m.uniforms.bo.value = damp(n.m.uniforms.bo.value, n.nay > 0 ? .22 : 0, 4, dt);
     }
     for (let i = 0; i < 8; i++) { U.k.value[i] += (co[i] * (.45 + .55 * so.den) * (1 + .015 * Math.sin(t * 7 + i * 9) * Math.sin(t * 3.1 + i)) - U.k.value[i]) * a; HG[i].material.opacity = U.k.value[i] * .28; }
     const q = T.quet, ng = co.filter((x) => x > .9).length / 8; T.sang += (ng - T.sang) * a * .4; U.hai.value = (.16 + .62 * T.sang) * so.den + q * .55; HD.material.opacity = Math.min(.8, U.hai.value * .42 + q * .4); HD.scale.setScalar(4.5 + q * 4); mV.uniforms.m.value = .16 * (1 - so.sao) * (1 - so.mua); U.cam2.value = cam.position.y > 6.6 ? 1 : 0;
     for (const h of HT) h.material.opacity = .6 * U.hai.value;
-    { const n = NHOM.find((x) => x.o.toi), f = 1 - Math.exp(-1.7 * dt); U.dg.value += ((n.dang === 'hoc' ? 1 : n.dang === 'nghi' ? .16 : 0) - U.dg.value) * f; U.gap.value += ((n.dang === 'nghi' ? 1 : 0) - U.gap.value) * f; } HB.material.opacity = trongGoc ? .42 * U.dg.value : 0;
+    { const n = NHOM.find((x) => x.o.toi), f = 1 - Math.exp(-1.7 * dt); U.dg.value += ((n.dang === 'hoc' ? 1 : n.dang === 'nghi' ? .16 : 0) - U.dg.value) * f; U.gap.value += ((n.dang === 'nghi' ? 1 : 0) - U.gap.value) * f; } HB.material.opacity = trongGoc ? .42 * U.dg.value : 0; for (const h of HD2) h.material.opacity = trongGoc ? (.12 + .5 * so.den) * U.gap.value : 0;
     if (xong) { xong.t += dt / 2.6; const v = Math.min(1, xong.t), w = v * v * (3 - 2 * v), p0 = A.goc[T.goc].den; dom2.position.set(p0[0] * (1 - w) + Math.sin(w * 9) * .5 * (1 - w), p0[2] + (yD - p0[2]) * w, -p0[1] * (1 - w) - .6 * w + .5 * Math.sin(Math.PI * w)); dom2.material.opacity = Math.sin(Math.PI * Math.min(1, v * 1.02)) * 1; if (v >= 1) { T.quet = 1; xong = null; dom2.material.opacity = 0; } } else if (T.quet > .12) T.quet = Math.max(.12, T.quet - dt * .055);
     hoa.visible = so.mua < .5; dom.visible = so.mua < .5; muaV.visible = so.mua > .02;
   };
@@ -221,7 +216,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   // vào hay rời góc bàn: đổi cảnh ngay, giao diện che bằng một nhịp mờ
   const vaoGoc = (n, vao) => {
     if (trongGoc !== vao) { trongGoc = vao; phong.visible = noc.visible = !vao; gocBan.visible = vao; for (const h of [HD, ...HT, ...HG]) h.visible = !vao; if (!vao) doiCho(n, n.goc); }
-    if (vao) { datMinh(n, -.72 + 1.10 * n.e.coc); n.m.uniforms.den0.value.set(-.75, 1.45, -.75 + DAY); }
+    if (vao) { n.g.matrix.compose(new THREE.Vector3(-1.62, .60 - DAY, .655), new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -.72), new THREE.Vector3(.62, .62, .62)); n.m.uniforms.den0.value.set(-.75, 1.45, -.75 + DAY); }
     ngam(); V.c.copy(dich.c); for (const k of ['p', 'y', 'sx', 'sy']) V[k] = dich[k]; V.d = dich.d * (vao ? 1.10 : 1.06);
   };
   return { vaoGoc, doiCho, chanDung, T, NHOM, thu, buoc, ve: () => ve.render(s, cam), chieu, A, thongTin: () => ve.info.render, soi: () => ({ den: +U.dg.value.toFixed(2), sach: +U.gap.value.toFixed(2), cam: cam.position.toArray().map((x) => +x.toFixed(3)).join() }), ketPhien: () => { xong = { t: 0 }; }, son: (h) => { U.son.value = C(h).convertLinearToSRGB(); },

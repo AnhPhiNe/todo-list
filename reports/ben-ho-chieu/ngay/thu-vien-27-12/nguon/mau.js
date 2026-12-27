@@ -34,7 +34,7 @@ function doi(m) {
 let dangVao = false;
 const cap = () => { const n = C.NHOM.filter((x) => x.dang === 'hoc').length; $('#soHoc').textContent = `${n} trong ${trong().length} người đang học`; };
 function batDau() { const t = toi(); nghi = hetNghi = false; tua = 0; $('#hoc h2').textContent = 'Ôn từ vựng chương 4'; t.dang = 'hoc'; t.o.dang = 'hoc'; t.o.con = undefined; dai = phut * 60000; het = Date.now() + dai; cap(); doi('hoc'); $('#cungHoc').textContent = `${C.NHOM.filter((x) => x.dang === 'hoc' && !x.o.toi).length} bạn khác cũng đang học`; }
-// nghỉ ngay ở bàn mình: đèn và nhạc dịu xuống, sách gấp lại, bạn nhỏ cầm cốc nhìn ra hồ
+// nghỉ ngay ở bàn mình: đèn và nhạc dịu xuống, sách gấp lại, dây đèn quanh cửa sổ sáng lên
 function vaoNghi() { const t = toi(); t.dang = t.o.dang = 'nghi'; nghi = true; hetNghi = false; tua = 0; dai = 5 * 60000; het = Date.now() + dai; cap(); $('#hoc h2').textContent = 'Nghỉ 5 phút'; $('#cungHoc').textContent = 'Nhìn ra hồ cho đỡ mỏi mắt'; doi('hoc'); }
 function xongNghi() { hetNghi = true; tua = 0; het = 0; nhac.chuong(false); $('#hoc h2').textContent = 'Hết giờ nghỉ'; $('#cungHoc').textContent = 'Học tiếp khi bạn sẵn sàng'; if (man === 'hoc') hienNut(); else doi(man); }
 function ngung() { tua = 0; const t = toi(); t.dang = 'cho'; t.o.dang = 'cho'; het = 0; cap(); doi('thap'); }

@@ -48,7 +48,7 @@ Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem th
 ### Bản 4: bàn mình nhìn ra hồ, giờ nghỉ
 
 - **Về bàn mình** là một cảnh riêng: bàn, đèn, cửa sổ vòm nhìn thẳng ra hồ, nhân vật của bạn ngồi nhỏ trên chồng sách. Không thấy người khác. Góc chéo từ sau vai đã thử và bỏ.
-- **Nghỉ 5 phút ngay ở bàn:** đèn dịu xuống, sách gấp lại, nhân vật cầm cốc quay ra nhìn hồ, nhạc nhỏ còn khoảng một phần ba. Học tiếp thì mọi thứ trở lại. Hết giờ nghỉ thì chờ bạn bấm, không tự chạy phiên mới.
+- **Nghỉ 5 phút ngay ở bàn:** đèn bàn dịu xuống, dây đèn quanh cửa sổ sáng lên, sách gấp lại, nhạc nhỏ còn khoảng một phần ba. Nhân vật ngồi y như lúc học, chỉ thôi viết (dáng quay lưng cầm cốc đã thử và bỏ). Học tiếp thì mọi thứ trở lại. Hết giờ nghỉ thì chờ bạn bấm, không tự chạy phiên mới.
 - **Cảnh không xoay theo chuột nữa**, cả phòng chung lẫn bàn mình, vì gây chóng mặt.
 - **Bỏ thuyền ngoài hồ.** Thời gian còn lại đọc ở thanh tiến độ trong bảng đồng hồ.
 - **Bảng đồng hồ:** số giờ, chữ và nút thẳng hàng giữa; thanh tiến độ nằm hẳn trong bảng.
