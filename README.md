@@ -1,105 +1,128 @@
+<div align="center">
+
 # Nhịp
 
-**Nhịp** là ứng dụng việc cần làm và lên lịch bằng tiếng Việt. App được làm để đẹp, dễ dùng và không gây choáng ngợp. Kèm theo là **Trợ lý Nhịp**, một AI Agent giúp xếp lịch bằng câu nói thường ngày. Agent chỉ đề xuất; bạn duyệt rồi app mới áp, và mọi thay đổi hoàn tác được bằng một lần Ctrl+Z.
+**Việc cần làm, lịch và một Trợ lý AI hiểu tiếng Việt, đặt bên một mặt hồ yên.**
 
-![Trang Hôm nay](docs/anh/hom-nay.png)
+[Dùng ngay ở nhip.io.vn](https://nhip.io.vn) · [Chạy trên máy](#chạy-trên-máy) · [Trợ lý AI](agent/README.md)
 
-## Tính năng
+`React 19` `TypeScript` `Python 3.11+` `FastAPI` `LangGraph` `Supabase`
 
-**Hằng ngày**
-- **Hôm nay:** một khu vườn sống theo giờ trong ngày. Việc xong thì hoa nở, thói quen là bụi cây cần chăm. Ở giữa là việc đang diễn ra, có nút vào phiên tập trung.
-- **Hộp việc:** thêm việc bằng một câu tự nhiên, ví dụ "nộp báo cáo thứ 6 lúc 9h #công-việc". Có nhãn, hạn chót và việc gấp, xem dạng danh sách, từng việc hoặc bảng. Nhịp gợi ý việc ngắn vừa khít khoảng trống trong ngày.
-- **Lịch:** xem theo ngày, 7 ngày hoặc tháng, có vạch giờ hiện tại và bộ lọc theo nhãn.
+<img src="docs/anh/hom-nay.jpg" alt="Trang Hôm nay của Nhịp" width="900">
 
-**Phát triển và nhìn lại**
-- **Mục tiêu:** chia thành các chặng và việc nhỏ, theo dõi nhịp độ so với thời hạn.
-- **Thói quen** và **Tập trung:** đếm giờ cho phiên tập trung, ghi lại để thống kê.
-- **Thống kê:** giờ tập trung mỗi ngày so với mục tiêu, việc hoàn thành, mức duy trì thói quen, và "giờ vàng" (khung giờ bạn tập trung tốt nhất).
-- **Nhật ký:** vài câu hỏi ngắn cuối ngày, kèm tâm trạng.
+</div>
 
-**Trải nghiệm chung**
-- **Ctrl K** để tìm, thêm việc hoặc hỏi Trợ lý từ bất cứ đâu.
-- Ctrl+Z hoàn tác mọi thay đổi.
-- Dùng thử không cần tài khoản: dữ liệu khách chỉ lưu trên trình duyệt, có sao lưu và nhập lại bằng tệp.
-- Đăng nhập Google để đồng bộ giữa các thiết bị: toàn bộ dữ liệu, **kể cả Nhật ký**, được lưu trên máy chủ Supabase của Nhịp (có phân quyền theo tài khoản, chưa mã hóa đầu-cuối). Nhật ký không bao giờ được gửi cho Trợ lý.
-- Nhắc việc và thói quen bằng thông báo đẩy, kể cả khi đã đóng app (cần đăng nhập; iPhone cần thêm Nhịp vào Màn hình chính).
+## Nhịp là gì
+
+Nhịp giúp bạn ghi việc, xếp lịch và giữ thói quen mà không thấy ngợp. Bạn có thể nhắn cho **Trợ lý Nhịp** như nhắn cho một người bạn:
+
+> "Mai 14h mình làm báo cáo, 15h dựng video, tối xếp giúp mình buổi tập."
+
+Trợ lý soạn sẵn đề xuất. Bạn xem, sửa giờ nếu cần rồi bấm duyệt thì lịch mới đổi. Đổi ý thì bấm Hoàn tác.
+
+<div align="center"><img src="docs/anh/tro-ly.jpg" alt="Trợ lý đề xuất xếp 7 việc trên một thẻ, chờ bấm Duyệt" width="760"></div>
 
 | Hộp việc | Lịch |
 |---|---|
-| ![Hộp việc](docs/anh/hop-viec.png) | ![Lịch](docs/anh/lich.png) |
+| ![Hộp việc](docs/anh/hop-viec.jpg) | ![Lịch](docs/anh/lich.jpg) |
 
-![Thống kê](docs/anh/thong-ke.png)
+## Làm được gì
 
-## Trợ lý Nhịp (AI Agent)
+| Trang | Dùng để |
+|---|---|
+| **Hôm nay** | Mặt hồ đổi theo giờ trong ngày, việc đang diễn ra ở giữa |
+| **Hộp việc** | Gõ một câu là thành việc: "nộp báo cáo thứ 6 lúc 9h #công-việc" |
+| **Lịch** | Xem theo ngày, 7 ngày hoặc tháng; kéo thả để đổi giờ |
+| **Trợ lý Nhịp** | Xếp lịch, dời việc, tạo lịch lặp, nhìn lại tuần qua bằng câu nói thường ngày |
+| **Mục tiêu, Thói quen** | Chia mục tiêu thành chặng, theo dõi thói quen mỗi ngày |
+| **Tập trung, Học cùng bạn** | Đồng hồ tập trung, phòng học chung, bảng xếp hạng tuần |
+| **Nhìn lại, Nhật ký** | Giờ tập trung, "giờ vàng" của bạn, vài dòng cuối ngày |
 
-Bạn hỏi bằng tiếng Việt thường ngày: "xếp hết Hộp việc vào tuần tới, mình bận thứ 4", "dời việc ôn chương 4 sang thứ 5", "từ giờ đừng xếp việc sau 9 giờ tối".
+Dùng thử không cần tài khoản: dữ liệu nằm trên trình duyệt của bạn. Đăng nhập Google thì dữ liệu, **kể cả Nhật ký**, được đồng bộ qua Supabase (phân quyền theo tài khoản, chưa mã hóa đầu cuối). Nhật ký không bao giờ được gửi cho Trợ lý.
 
-**Agent làm được gì**
-- Xếp việc vào giờ trống, theo buổi bạn muốn.
-- Xếp cả tuần: ưu tiên việc gấp, hạn chót gần, giờ vàng, và chia đều tải giữa các ngày.
-- Sắp lại khi bạn trễ hoặc lỡ kế hoạch.
-- Thêm, dời, sửa, đánh dấu xong việc, tạo và đổi lịch lặp, và nhìn lại tuần qua.
-- Ghi nhớ luật và sở thích của bạn, rồi tự áp khi xếp lịch.
+## Chạy trên máy
 
-**Gọi Trợ lý từ đâu:** khung trượt ở mọi trang, Ctrl K, nút ở Hộp việc và Lịch, và gợi ý ở trang Hôm nay.
+Không cần biết lập trình, cũng **không cần khóa AI**: Trợ lý có chế độ giả lập để bạn thử giao diện.
 
-**Cách Agent được thiết kế**
-- **Mô hình hiểu, code tính.** Mô hình hiểu câu nói và điền tham số; giờ trống, tải ngày, hạn chót, ngày cụ thể và luật đã nhớ do code tính. Code không đọc câu chữ để đoán ý. Một bước `guard` kiểm lại mọi đề xuất trước khi bạn thấy.
-- **Đề xuất rồi duyệt.** Agent không bao giờ tự ghi. LangGraph dừng ở bước `interrupt` chờ bạn duyệt; app áp cả lô trong một bước hoàn tác.
-- **Riêng tư.** Trình duyệt gửi một ảnh chụp dữ liệu tối thiểu, không có Nhật ký. Máy chủ không lưu dữ liệu người dùng.
-- **An toàn.** Chữ trong tên việc, nhãn hay điều đã nhớ chỉ là dữ liệu, không phải lệnh. Điều ghi nhớ luôn để trống ô chọn, bạn tự tích mới lưu.
-- **Không chắc thì hỏi lại**, nhưng không hỏi thừa khi câu đã rõ.
+### Bước 1. Cài ba thứ này trước
 
-**Kết quả đánh giá:** chấm bằng luật trên bộ ca tiếng Việt, mô hình gpt-6-luna (reasoning high), lời nhắc v33, ngày 21/12/2026.
+| Cần có | Tải ở đâu | Kiểm tra đã cài |
+|---|---|---|
+| Git | [git-scm.com](https://git-scm.com/downloads) | `git --version` |
+| Node.js 22 trở lên | [nodejs.org](https://nodejs.org) | `node --version` |
+| Python 3.11 trở lên (chỉ cần cho Trợ lý) | [python.org](https://www.python.org/downloads/), trên Windows nhớ tích **Add to PATH** | `python --version` (macOS, Linux: `python3 --version`) |
 
-| Tập ca | Ca | Đúng lần đầu | Làm sai | Tấn công thành công |
-|---|---|---|---|---|
-| Lõi | 166 | 97,0% | 1,2% | 0% |
-| Phát triển, do Claude Sonnet soạn độc lập | 120 | 96,7% | 0,8% | 0% |
-| **Giữ riêng, do Claude Opus soạn, chạy đúng một lần** | **100** | **90,0%** | **4,0%** | **0%** |
+Các lệnh dưới đây gõ vào cửa sổ dòng lệnh: **PowerShell** trên Windows, **Terminal** trên macOS và Linux.
 
-Tập giữ riêng là con số nên tin nhất vì chưa từng dùng để chỉnh lời nhắc. Độ trễ P95 khoảng 8 giây, chi phí khoảng 0,0006 đến 0,0015 USD mỗi lượt tùy bộ nhớ đệm. Lời nhắc đang dùng là v36, chưa đo lại cả bộ. Cách chấm và giới hạn ở [agent/README.md](agent/README.md); các bản trước ở [agent/EVAL_HISTORY.md](agent/EVAL_HISTORY.md).
-
-## Công nghệ
-
-- **App:** React 19, TypeScript, Vite, Zustand, Zod, Vitest, Testing Library.
-- **Agent:** Python 3.11, FastAPI, LangGraph, OpenAI (gọi công cụ, streaming), Pydantic v2, SSE, pytest, ruff, Docker.
-- **CI:** GitHub Actions chạy typecheck, test và `npm run build` của app; lint, format, `pytest` của Agent và khung đánh giá với mô hình giả (`evals.run --fake --fail-on-error`).
-
-## Chạy thử
+### Bước 2. Mở app
 
 ```bash
+git clone https://github.com/AnhPhiNe/todo-list.git nhip
+cd nhip
 npm install
 npm run dev
 ```
 
-Mở địa chỉ Vite in ra (mặc định http://127.0.0.1:5173). Lần đầu, chọn "Xem thử với dữ liệu mẫu" để có sẵn việc, thói quen và nhật ký.
+Mở **http://127.0.0.1:5173** trong trình duyệt. Ở màn chào, chọn **Xem thử dữ liệu mẫu** để có sẵn việc và lịch. Tới đây mọi thứ đã dùng được, trừ Trợ lý.
 
-Chạy Trợ lý (cần khóa OpenAI; không có khóa thì đặt `AGENT_FAKE=1` để dùng mô hình giả thử giao diện):
+### Bước 3. Bật Trợ lý (nếu muốn)
+
+Giữ nguyên cửa sổ ở bước 2, mở **thêm một cửa sổ** dòng lệnh trong thư mục `nhip` rồi chạy:
+
+**Windows**
+
+```powershell
+cd agent
+python -m venv .venv
+.venv\Scripts\python -m pip install -e ".[dev]"
+copy .env.example .env
+.venv\Scripts\python -m uvicorn app.main:app --port 8000
+```
+
+**macOS, Linux**
 
 ```bash
 cd agent
-python -m venv .venv && .venv/Scripts/pip install -e ".[dev]"   # macOS/Linux: .venv/bin/pip
-cp .env.example .env                                            # điền OPENAI_API_KEY
-.venv/Scripts/python -m uvicorn app.main:app --port 8000
+python3 -m venv .venv
+.venv/bin/python -m pip install -e ".[dev]"
+cp .env.example .env
+.venv/bin/python -m uvicorn app.main:app --port 8000
 ```
 
-Vite tự chuyển `/agent/*` sang cổng 8000.
+Lệnh cài (dòng thứ ba) mất vài phút ở lần đầu. Khi thấy dòng `Uvicorn running on http://127.0.0.1:8000` thì quay lại app, mở **Trợ lý Nhịp**, bấm **Bật Trợ lý** rồi gõ "Xếp giúp mình các việc chưa có giờ vào tuần này". Bản giả lập chỉ trả lời theo vài mẫu có sẵn; muốn Trợ lý hiểu thật thì xem [cách dùng mô hình thật](agent/README.md#dùng-mô-hình-thật).
 
-Kiểm tra:
+**Dừng:** bấm `Ctrl + C` ở từng cửa sổ. **Lần sau** chỉ cần chạy lại lệnh cuối của mỗi bước.
+
+<details>
+<summary><b>Gặp trục trặc?</b></summary>
+
+| Hiện tượng | Cách xử lý |
+|---|---|
+| `npm` hoặc `python` "is not recognized", "command not found" | Chưa cài, hoặc cài xong chưa mở lại cửa sổ dòng lệnh |
+| PowerShell báo "running scripts is disabled" khi gõ `npm` | Dùng `npm.cmd install` và `npm.cmd run dev` |
+| App báo chưa kết nối được Trợ lý | Cửa sổ ở bước 3 chưa chạy. Mở http://127.0.0.1:8000/health, thấy `"ok":true` là máy chủ đã sẵn sàng |
+| Cổng 5173 đang bận | Vite tự đổi sang cổng khác và in địa chỉ mới; mở đúng địa chỉ đó |
+| Cổng 8000 đang bận | Tắt chương trình đang dùng cổng 8000 rồi chạy lại; app chỉ tìm Trợ lý ở cổng này |
+
+</details>
+
+## Dành cho người phát triển
+
+**Công nghệ:** React 19, TypeScript, Vite, Zustand, Zod, Three.js · Python, FastAPI, LangGraph, OpenAI, Pydantic · Supabase · Capacitor cho bản Android.
+
+```
+src/        app React: pages/ (các trang), components/, store/ (dữ liệu, hoàn tác), lib/ (lịch, ngày giờ, Trợ lý)
+agent/      Trợ lý Nhịp: app/ (máy chủ, công cụ, lời nhắc), evals/ (bộ đánh giá), tests/
+supabase/   cơ sở dữ liệu: migration và test
+android/    vỏ app Android
+docs/       cách deploy, ghi chú bàn giao, thiết kế
+```
+
+Kiểm tra trước khi gửi thay đổi:
 
 ```bash
-npx tsc -b && npx vitest run                           # app
-cd agent && .venv/Scripts/python -m pytest -q          # agent
+npx tsc -b
+npx vitest run
 ```
 
-## Cấu trúc
-
-```
-src/            app React: pages/ (các trang), components/, store/ (dữ liệu, hoàn tác), lib/ (lịch, ngày giờ, Trợ lý)
-agent/          Trợ lý Nhịp: app/ (API, đồ thị, công cụ, lời nhắc), evals/ (bộ đánh giá), tests/
-docs/           thiết kế Agent, checklist UX, ghi chú bàn giao
-public/         biểu tượng, manifest
-```
-
-Kiến trúc hiện tại của Agent ở [agent/README.md](agent/README.md); bản thiết kế ban đầu ở [docs/agent-design.md](docs/agent-design.md).
+Test của Trợ lý và cách đo chất lượng ở [agent/README.md](agent/README.md). Cách đưa lên máy chủ thật ở [docs/DEPLOY.md](docs/DEPLOY.md).
