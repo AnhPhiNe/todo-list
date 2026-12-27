@@ -127,3 +127,7 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 Cáo: mõm và hai má trắng từng là ba khối dán lên mặt, nay mõm liền đầu, lông trắng tô chuyển màu mềm. Gấu, rái cá: mõm thu lại, không chạm mắt khi cười. Mèo, rái cá: ria ngắn và cong. Mắt cả sáu con tròn mịn hơn.
 
 ![Mặt trước và sau](ben-ho-chieu/ngay/thu-vien-27-12/mat-truoc-sau.jpg)
+
+### Chọn phòng gọn (đã vào app, cả điện thoại và máy tính)
+
+Chỉ phòng đầu có tranh; các phòng khác là hàng gồm tên, gương mặt, số người, chỗ còn, nút Vào học. Số người đếm cả người đang nghỉ để cộng với chỗ còn đủ 8. Phòng mình mở ghi "Bạn mở".
