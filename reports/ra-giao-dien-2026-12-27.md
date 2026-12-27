@@ -128,3 +128,88 @@ Mở [hom-nay-khep-ngay-27-12.html](ben-ho-chieu/ngay/hom-nay-khep-ngay-27-12.ht
 1. Duyệt mẫu 1 trước: ảnh hưởng mọi lần mở app và ít việc hơn mẫu 2.
 2. Cắm A25, đo form Thêm và Hộp việc dài, rồi sửa cả hai theo mục 3 và 4.
 3. Mục 6 và 7: nhỏ, có thể làm cùng đợt với mẫu 1.
+
+---
+
+# Phần 2: soi từng nút, form, hộp và dùng thử như tester khó tính
+
+## Trả lời thẳng
+
+Nút, form và hộp của Nhịp đã đẹp và gần như cùng một kiểu. Điểm chưa chuyên nghiệp nằm ở **đáy hộp**: năm cách đặt nút khác nhau, có hộp đặt nút nguy hiểm lên trên, có hộp để nút Đóng sáng nhất. Phần này làm thành mẫu chờ duyệt: [nut-hop-27-12.html](ben-ho-chieu/ngay/nut-hop-27-12.html).
+
+Dùng thử kỹ tìm ra 9 lỗi rõ ràng, **đã sửa cả 9**. Hai lỗi thuộc phần Trợ lý chỉ ghi lại. Không gặp lỗi mất dữ liệu đã lưu, không trang nào tràn ngang ở các khổ đã thử.
+
+## Lỗi đã sửa
+
+| # | Cách gặp lại | Mong đợi | Thật ra | Sửa ở |
+|---|---|---|---|---|
+| 1 | Điện thoại, form Thêm việc, chạm đúp "Thêm vào Hộp việc" | Thêm một việc, form đóng | Thêm một việc, nhưng form tự mở lại vì cú chạm thứ hai rơi trúng nút "Thêm" bên dưới | `src/components/useDialogFocus.ts` |
+| 2 | Điện thoại, đang tập trung, chạm đúp "Kết thúc" | Kết thúc phiên | Kết thúc rồi mở luôn form Việc mới | `src/pages/focus/FocusView.tsx` |
+| 3 | Điện thoại, mở "Báo lỗi gấp", bấm Back | Đóng hộp | Rời khỏi trang | `src/components/FeedbackModal.tsx`, `src/mobile/BottomSheet.tsx` |
+| 4 | Điện thoại, Tập trung, chạm hạng "Sắt", bấm Back | Đóng hộp | Rời trang Tập trung | `src/components/hang/TrangHang.tsx` |
+| 5 | Xóa mục tiêu, xóa thói quen, rời bảng xếp hạng, chỉ dùng bàn phím | Con trỏ vào nút an toàn, Esc là giữ lại | Con trỏ ở lại nút cũ; Esc không tác dụng ở hai hộp xóa | `GoalsPage.tsx`, `HabitDetail.tsx`, `HopXepHang.tsx` |
+| 6 | Máy tính, Lịch, menu ba chấm, Thêm việc | Nhãn đang chọn có vòng và dấu tích | Nhãn vỡ thành một chấm nhỏ và dấu tích rời | `src/styles/form-canh.css` |
+| 7 | 16:50, thêm "Họp 9h" | Biết là giờ đã qua | Lưu xong thành việc lỡ, không báo gì | `src/components/task-form/TaskForm.tsx`: hiện "Giờ này đã qua", vẫn cho lưu |
+| 8 | Mạng chặn hoặc chưa tải được phông, máy Windows | Chữ đủ dấu | "Hê´t việc rô`i", dấu rời khỏi chữ | Đổi phông dự phòng ở 6 tệp, đầu là `src/styles/canh.css` |
+| 9 | Lịch, đi bằng phím Tab tới việc bị lỡ | Có viền sáng | Không có viền | `src/pages/lich/lich.css` |
+
+Kèm theo: nút "Báo lỗi gấp" và nút đóng của nó to lên đủ ngón tay, nút "Lọc" ở Nhật ký và "Đặt nhắc" ở Nhìn lại cũng vậy, tiêu đề hộp "Cài Nhịp" theo đúng chuẩn.
+
+Nhãn trên Lịch, trước và sau:
+
+![Nhãn đang chọn, trước và sau](ra-giao-dien-2026-12-27/nhan-lich.jpg)
+
+Báo lỗi gấp, trước và sau:
+
+![Báo lỗi gấp, trước và sau](ra-giao-dien-2026-12-27/bao-loi-gap.jpg)
+
+Báo giờ đã qua (mới), và chữ rời dấu (trước khi sửa):
+
+![Giờ này đã qua](ra-giao-dien-2026-12-27/gio-da-qua.jpg)
+![Chữ rời dấu](ra-giao-dien-2026-12-27/phong-roi-dau.jpg)
+
+## Lỗi ở phần Trợ lý, chỉ ghi lại
+
+1. Điện thoại, trang Trợ lý chưa bật, mở "Dữ liệu nào được gửi cho AI?": vịt đè lên nút "Bật Trợ lý". ![Vịt che nút](ra-giao-dien-2026-12-27/vit-che-nut.jpg)
+2. Khi không nối được máy chủ, câu báo quá kỹ thuật: "nhận về trang HTML thay vì luồng dữ liệu, kiểm tra lại cấu hình". Nên là "Chưa nối được với Trợ lý. Thử lại sau ít phút."
+
+## Chưa sửa, cần quyết hoặc để sau
+
+- **Phông chữ tải từ Google mỗi lần mở lần đầu.** Khi thử, phông có lúc không về được sau 2,5 giây. Để phông nằm sẵn trong app thì chữ đúng ngay cả khi mất mạng, nhưng phải tải tệp phông về dự án nên cần bạn đồng ý.
+- **Tải lại trang khi đang gõ dở form thì mất chữ.** Esc, Back, chạm ra ngoài và xoay máy thì vẫn giữ. Nút ✕ bỏ bản nháp là đúng thiết kế.
+- **Ngày không có thật** ("31/2 9h") bị coi là một phần tên việc và xếp vào hôm nay, không nhắc gì.
+- **Rê chuột chưa thấy đổi gì** ở vài hàng bấm được: tên chặng và tên việc trong Mục tiêu, "Chi tiết tuần" ở Nhìn lại, "Cách tính" ở Xếp hạng, dòng "việc bị lỡ" trên Lịch.
+- **Chữ 11 đến 12 điểm** ở thứ trong tuần, giờ trên Lịch, biểu đồ thói quen.
+
+## Mẫu chờ duyệt: nút, form, hộp theo một luật
+
+- Bốn loại nút, bảy trạng thái. Mới: nút khóa nói còn thiếu gì ("Đặt tên trước"), nút đang chạy có gợn sóng ở đáy, xong thì vẽ dấu tích.
+- Đáy hộp một luật: nút chính bên trái rộng hết phần còn lại, nút chữ bên phải. Hộp chỉ để xem hoặc chọn thì bỏ nút Đóng, Hủy, Xong.
+- Báo hỏng có dấu san hô và nút làm tiếp. Báo xong giữ vịt con như hiện nay.
+- Ba hiệu ứng, mỗi cái có lý do: số lăn khi tiến độ đổi, thuyền đi theo tiến độ mục tiêu, ô nhập sai lắc nhẹ và nhận con trỏ. Tắt khi máy đặt giảm chuyển động.
+
+Số đo trên mẫu: 40 lượt, gồm máy tính 1440 và giả lập điện thoại chậm 4 lần. 39 lượt giữ 143 tới 144 khung/giây, một lượt sóng nút xuống 102 lúc máy đang bận 57%. Đây là số trên laptop, chưa phải điện thoại thật.
+
+## Đã xem những gì
+
+Bộ dò bấm từng nút trên 13 trang, ở điện thoại 390 và máy tính 1440, mở mọi hộp ra xem bằng mắt.
+
+| Trang | Mục đã thử (390 / 1440) | Hộp, menu đã xem |
+|---|---|---|
+| Hôm nay | 56 / 78 | Sửa việc, Lịch trình, Thói quen, Xếp lại, chọn giờ, Nhãn mới, Việc mới, Có gì mới, Cảnh bên hồ, Âm thanh |
+| Hộp việc | 116 / 104 | Hộp việc của từng việc, Sửa việc, Xếp lịch, Xếp nhanh, Quản lý nhãn, Cài đặt, Lưu và đồng bộ |
+| Lịch | 57 / 81 | Hộp của từng việc, Thêm việc, Dời việc, Xếp giờ, Xếp nhanh, Chưa xếp giờ |
+| Mục tiêu | 14 / 55 | Mục tiêu mới, Sửa, Hỏi xóa, Xếp vào Lịch, Sửa việc |
+| Thói quen | 34 / 36 | Thói quen mới, Sửa, Hỏi xóa, Giờ nhắc, Lọc theo nhãn |
+| Tập trung | 44 / 44 | Việc hiện tại, Âm thanh nền, Tùy chọn, Phiên hôm nay, Hạng, Ghi nhanh |
+| Xếp hạng | 24 / 24 | Tên của bạn, Cách tính, hồ sơ từng người, Rời bảng |
+| Nhìn lại, Nhật ký, Góp ý | 44 / 46 | Lọc tâm trạng, Có gì mới |
+| Tất cả (máy tính chuyển về Hôm nay) | 29 / 48 | Cài Nhịp, Cài đặt, Báo lỗi gấp |
+| Trợ lý | 9 / 9 | Điều đã nhớ, Cách nhắn hiệu quả |
+| Phòng học | 48 / 44 | Đổi nhân vật, thẻ từng người, Mời bạn, Việc hiện tại |
+
+Trạng thái đã xem: thường và mở hộp (tất cả); rê chuột (13 trang, mỗi kiểu nút một lần); bàn phím (13 trang); khóa, trống, lỗi nhập và chữ dài (form việc, thói quen, mục tiêu, giờ tập trung); trang trống (5 trang). Nhấn giữ dùng chung một hiệu ứng cho cả app nên chỉ xem vài nút. Màn 300, 360 và máy tính phóng to chỉ xem trang, không mở từng hộp.
+
+Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 24:00, bấm đúp nút tạo và nút hoàn tác, đóng form gõ dở bằng bốn cách, Back lồng nhau, mất mạng vẫn thêm được việc, tải lại giữa phiên tập trung, qua nửa đêm, dữ liệu hỏng, hai tab cùng lúc, bàn phím ảo, xoay máy, 112 việc cùng 25 thói quen và 20 mục tiêu.
+
+**Chưa xem được:** đăng nhập Google thật, gửi góp ý và Trợ lý trả lời thật (không dùng tài khoản thật), thông báo của điện thoại, nút đang tải khi mạng chậm (chỉ có trong mẫu), trình đọc màn hình, Safari, và máy thật vì A25 không cắm.

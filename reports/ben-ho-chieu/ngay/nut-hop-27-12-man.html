@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hộp theo một luật: màn thử</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600&family=Newsreader:ital,opsz,wght@0,6..72,400;1,6..72,400&display=swap">
+<link rel="stylesheet" href="nut-hop-27-12.css">
+<style>
+html,body{height:100%;overflow:hidden}body{background:#0c0f28 url(../../../public/canh/sunset-900.webp) center/cover}
+@media (min-width:900px){body{background-image:url(../../../public/canh/sunset-1600.webp)}}
+.mo-lai{position:fixed;left:50%;top:42%;translate:-50% 0}
+.nen{position:fixed;inset:0;background:#120f2e94;display:grid;grid-template-columns:minmax(0,1fr);align-items:end;padding:8px;opacity:0;visibility:hidden;transition:opacity .22s,visibility 0s .22s}
+.nen.mo{opacity:1;visibility:visible;transition:opacity .22s}
+.hop{width:100%;max-height:calc(100vh - 90px);display:flex;flex-direction:column;border-radius:32px;background:linear-gradient(160deg,#3d2747,#2a1f40);box-shadow:inset 0 0 0 1px #ffd9c22e;transform:translateY(40px);transition:transform .32s cubic-bezier(.22,.9,.28,1)}
+.mo .hop{transform:none}
+.hop::before{content:'';width:44px;height:4px;margin:8px auto 0;border-radius:4px;background:#ffffff45}
+.hop{outline:0}.hop header .icon{margin-left:auto}.bao{bottom:auto;top:14px}
+.hop header{display:flex;align-items:flex-start;gap:8px;padding:8px 8px 0 20px}.hop h2{flex:1;padding-top:7px;font:400 26px/1.2 var(--serif)}
+.than{padding:6px 20px 16px;overflow:auto;color:#e6deee;font-size:15.5px;line-height:1.55}
+.than p+p{margin-top:8px}
+.chan{padding:6px 20px 20px}
+.nhom{font:italic 400 20px/26px var(--serif);color:#ffe2bd;margin:12px 0 2px}
+.viec{display:flex;align-items:center;gap:12px;width:100%;min-height:50px;border:0;background:none;color:#fff;font:600 16px var(--sans);text-align:left;cursor:pointer;border-radius:10px;padding:0 6px}
+.viec+.viec{box-shadow:0 -1px #ffffff1f}.viec i{width:8px;height:8px;border-radius:50%;background:var(--c)}.viec span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.viec small{font:400 14.5px var(--sans);color:#e6deee}
+.viec:hover{background:#ffffff0f}.viec[aria-pressed=true]{color:#ffd2a1}
+.ho-so{text-align:center;padding-bottom:4px}.ho-so img{width:150px;height:150px;object-fit:contain}.ho-so h3{font:400 28px/1.2 var(--serif);color:#fff}.ho-so b{color:#ffd2a1;font-weight:600}
+.am{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:12px}.am button{min-height:64px;border:0;border-radius:12px;background:#ffffff12;color:#fff;font:600 15px var(--sans);cursor:pointer}.am button[aria-pressed=true]{background:#ffd2a130;box-shadow:inset 0 0 0 1.5px #ffd2a1;color:#ffe2bd}
+@media (min-width:900px){.nen{align-items:center;justify-items:center;padding:24px}.hop{width:440px;border-radius:20px;box-shadow:inset 0 0 0 1px #ffd9c22e,0 24px 60px #0007;transform:translateY(12px) scale(.98)}.hop::before{display:none}.hop{outline:0}.hop header .icon{margin-left:auto}.bao{bottom:auto;top:14px}
+.hop header{padding:16px 12px 0 28px}.hop h2{font-size:30px}.than{padding:6px 28px 16px}.chan{padding:6px 28px 26px}}
+@media (prefers-reduced-motion:reduce){.nen,.hop{transition:none}}
+</style></head><body>
+<button class="b phu mo-lai" id="lai">Mở lại hộp</button>
+<div class="nen" id="nen"><section class="hop" id="hop" role="dialog" aria-modal="true" aria-labelledby="ten" tabindex="-1"></section></div>
+<div class="bao" id="bao" role="status"></div>
+<script src="nut-hop-27-12.js"></script>
+<script>
+const X='<button class="b icon" data-dong aria-label="Đóng"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>';
+const dau=t=>`<header><h2 id="ten">${t}</h2>${X}</header>`;
+const H={
+ roi:()=>dau('Rời bảng xếp hạng?')+'<div class="than"><p>Tên và giờ học của bạn sẽ được xóa khỏi bảng. Hạng và lịch sử tập trung trong app vẫn còn.</p><p>Tham gia lại lúc nào cũng được, nhưng bảng chỉ tính giờ học từ 3 ngày trước đó.</p></div><div class="chan"><button class="b chinh" data-dong>Ở lại</button><button class="b nguy" data-gui="Đang rời" data-xong="Đã rời" data-bao="Bạn đã rời bảng.">Rời bảng</button></div>',
+ nguoi:()=>`<header><h2 id="ten" class="an">Sao Khuya</h2>${X}</header><div class="than ho-so"><img src="../../../public/ranks/light/08-kim-cuong.webp" alt=""><h3>Sao Khuya</h3><p><b>Hạng Kim Cương</b></p><p>Thứ 1 bảng Tập trung, 42 giờ</p></div><div class="chan"><button class="b chu" data-gui="Đang gửi" data-xong="Đã báo" data-bao="Đã nhận. Tên này sẽ được xem lại.">Báo tên không phù hợp</button></div>`,
+ viec:()=>dau('Việc hiện tại')+'<div class="than"><h3 class="nhom">Hôm nay</h3>'+[['Gọi điện chốt tiến độ với nhóm thiết kế','14:00','#ff9e88'],['Rà soát biểu đồ báo cáo','15:15','#ff9e88'],['Đi chợ','17:00','#f28fb8'],['Tổng kết tuần','20:30','#f28fb8']].map(v=>`<button class="viec" aria-pressed="false" data-chon="${v[0]}" style="--c:${v[2]}"><i></i><span>${v[0]}</span><small>${v[1]}</small></button>`).join('')+'<h3 class="nhom">Tự do</h3><button class="viec" aria-pressed="true" data-chon="Tập trung tự do" style="--c:#cbc3dc"><i></i><span>Tập trung tự do</span><small>đang chọn</small></button></div>',
+ am:()=>dau('Âm thanh nền')+'<div class="than"><p>Bấm một ô để nghe. Bấm lại để tắt.</p><div class="am">'+['Sóng hồ','Mưa nhẹ','Ồn nâu','Lửa trại','Gió nhẹ'].map(t=>`<button aria-pressed="false">${t}</button>`).join('')+'</div></div>',
+ loi:()=>dau('Báo lỗi gấp')+'<form class="than" novalidate><label class="o"><span>Bạn bấm gì và lỗi xảy ra thế nào?</span><textarea rows="4" id="mota"></textarea><em role="alert"></em></label><label class="o"><span>Email hoặc @Threads <small>không bắt buộc</small></span><input id="lh"></label></form><div class="chan"><button class="b chinh" data-can="mota" data-thieu="Viết vài chữ để gửi" data-gui="Đang gửi" data-xong="Đã gửi" data-bao="Đã nhận báo lỗi. Mình sẽ xem sớm.">Gửi báo lỗi</button></div>'
+};
+const nen=document.getElementById('nen'),hop=document.getElementById('hop'),k=new URLSearchParams(location.search).get('hop')||'roi';
+function mo(){hop.innerHTML=(H[k]||H.roi)();ganNut(hop);nen.classList.add('mo');if(self===top)hop.focus()}
+function dong(){nen.classList.remove('mo')}
+hop.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if('dong' in b.dataset)dong();if(b.dataset.chon){bao('Đã chọn “'+b.dataset.chon+'”');dong()}if(b.closest('.am')){const c=b.getAttribute('aria-pressed')==='true';hop.querySelectorAll('.am button').forEach(x=>x.setAttribute('aria-pressed',x===b&&!c))}});
+hop.addEventListener('xong',()=>setTimeout(dong,700));
+nen.addEventListener('mousedown',e=>e.target===nen&&dong());addEventListener('keydown',e=>e.key==='Escape'&&dong());lai.onclick=mo;requestAnimationFrame(()=>requestAnimationFrame(mo));
+</script></body></html>
