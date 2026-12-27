@@ -146,7 +146,7 @@ export function OPhong3D({ nguoi, canh, son, toi }: { nguoi: KhuonMat[]; canh: C
       tra = muon((x) => {
         c = x;
         ve.current(cho.current);
-      });
+      }, () => location.reload());
     }, { rootMargin: '240px' });
     io.observe(cv);
     let hen = 0;

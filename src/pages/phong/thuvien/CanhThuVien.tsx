@@ -207,7 +207,7 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
         if (tb > qua) {
           dem = 0;
           if (++muc === 2) C.haNet(0.7);
-          if (muc > 2) return baoHong();
+          if (muc > 2) return baoHong('cham');
         }
       }
       const dt = Math.min(0.05, cach / 1000);

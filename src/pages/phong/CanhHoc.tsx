@@ -1,10 +1,11 @@
-import { Component, lazy, Suspense, type ReactNode } from 'react';
+import { Component, type ReactNode } from 'react';
 import type { Canh } from '../../lib/canh';
+import { lazyPage } from '../../lib/lazyRoute';
 import { CanhPhong, type CanhPhongProps } from './CanhPhong';
 import { GIO, baoHong, useCoBa } from './thuvien/kho';
 import './thuvien/thuvien.css';
 
-const CanhThuVien = lazy(() => import('./thuvien/CanhThuVien'));
+const CanhThuVien = lazyPage(() => import('./thuvien/CanhThuVien'), <div className="phg-canh" />);
 
 class Do extends Component<{ children: ReactNode }> {
   override state = { loi: false };
@@ -19,12 +20,10 @@ class Do extends Component<{ children: ReactNode }> {
 
 /** Trong phòng: thư viện 3D; máy yếu, tắt hiệu ứng hay tải hỏng thì về căn phòng gỗ như trước. */
 export function CanhHoc(p: CanhPhongProps) {
-  if (!useCoBa()) return <CanhPhong {...p} />;
+  if (!useCoBa(true)) return <CanhPhong {...p} />;
   return (
     <Do>
-      <Suspense fallback={<div className="phg-canh" />}>
-        <CanhThuVien {...p} />
-      </Suspense>
+      <CanhThuVien {...p} />
     </Do>
   );
 }

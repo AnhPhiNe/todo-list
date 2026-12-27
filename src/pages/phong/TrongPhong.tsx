@@ -62,7 +62,7 @@ const docXong = () => localStorage.getItem(workspaceKey(RU_KEY)) ?? '';
 /** Bên trong phòng: dùng chung đồng hồ với trang Tập trung, nên phiên đang chạy đi theo ra vào phòng. */
 export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Canh; /** phòng mở: người lạ, không mời, rời trang là ra */ mo?: boolean }) {
   const navigate = useNavigate();
-  const ba = useCoBa();
+  const ba = useCoBa(true);
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
   const { today: td } = useClock();
