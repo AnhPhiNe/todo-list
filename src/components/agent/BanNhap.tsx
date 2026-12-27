@@ -8,6 +8,7 @@ import { TenViec } from '../../ui/TenViec';
 import { Duck } from '../duck/Duck';
 import { Changes } from './Changes';
 import { changedOf, foldRows, groupByDay, groupTitle, nounOf, OTHER_GROUP, rowText, SERIES_GROUP, sharedOf, startOf } from './proposalParts';
+import { RichText } from './RichText';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 
 /** Chờ quá chừng này thì báo trước là câu nhiều việc có thể lâu. */
@@ -76,11 +77,16 @@ function Hang({ o, shared }: { o: AgentOp; shared?: ReturnType<typeof sharedOf> 
 }
 
 /** Đề xuất đang soạn, hiện dần trong lúc chờ. Chỉ để xem: chưa lưu, chưa duyệt được cho tới khi máy chủ kiểm xong. */
-export function BanNhap({ ops }: { ops: readonly AgentOp[] }) {
+export function BanNhap({ ops, loi = '', id }: { ops: readonly AgentOp[]; /** lời Trợ lý đang viết, đứng trong tấm như ở thẻ duyệt */ loi?: string; id?: number }) {
   const { shown, hidden } = foldRows(ops, () => false);
   const groups = groupByDay(shown);
   return (
-    <section className="tro-card nhap" aria-label="Bản nháp, chưa lưu vào lịch">
+    <section className="tro-card nhap" aria-label="Bản nháp, chưa lưu vào lịch" data-dau={id}>
+      {loi && (
+        <div className="tro-loi">
+          <RichText text={loi} />
+        </div>
+      )}
       <h2>
         Bản nháp<small>Chưa lưu vào lịch</small>
       </h2>

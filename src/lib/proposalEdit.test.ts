@@ -152,6 +152,25 @@ describe('lịch lặp mới trên thẻ', () => {
     expect(p().ops[0]!.args.breaks_rule).toBeUndefined();
   });
 
+  it('đổi giờ trên thẻ vẫn giữ ngày nghỉ lễ người dùng dặn, không tự bỏ thêm buổi trùng', () => {
+    const off = [addDays(day, 3), addDays(day, 4)];
+    const op = gym(1345, { skip_dates: [`${off[0]}/${off[1]}`], skipped: off });
+    // ngày nghỉ kín lịch cũng không cản gợi ý giờ
+    put(op, {}, [task('kin', { status: 'scheduled', date: off[0], start: 480, duration: 840 }), task('hop', { status: 'scheduled', date: addDays(day, 9), start: 600 })]);
+    expect(nextFree(data(), op, [])).not.toBeNull();
+    expect(editSlot(1, 'chuoi', { start: 1200, end: 1230 })).toBeNull();
+    expect(p().ops[0]!.args.skipped).toEqual(off);
+    approve();
+    expect(data().taskSeries?.find((s) => s.title === 'Đọc sách')?.skipped).toEqual(off);
+  });
+
+  it('dặn cả nghỉ lễ lẫn bỏ buổi trùng: đổi giờ thì chỉ phần trùng tính lại', () => {
+    const op = gym(1345, { skip_dates: [addDays(day, 3)], skip_conflicts: true, skipped: [addDays(day, 1), addDays(day, 3)] });
+    put(op, {}, [task('hop', { status: 'scheduled', date: addDays(day, 9), start: 600 })]);
+    expect(editSlot(1, 'chuoi', { start: 600, end: 630 })).toBeNull();
+    expect(p().ops[0]!.args.skipped).toEqual([addDays(day, 3), addDays(day, 9)]);
+  });
+
   it('không giờ nào trống ở mọi buổi thì không gợi ý', () => {
     put(gym(1345), {}, [task('kin', { status: 'scheduled', date: addDays(day, 3), start: 480, duration: 840 })]);
     expect(nextFree(data(), p().ops[0]!, [])).toBeNull();

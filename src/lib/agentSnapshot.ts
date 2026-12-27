@@ -4,6 +4,7 @@ import { addDays, type IsoDate } from './time';
 import { MAX_MEMORIES, type AppData, type Memory, type PreferredPeriod, type Task } from '../store/types';
 import { isTaskInActiveSeries, seriesOccursOn } from '../store/repeat';
 import type { BusyBlock } from './calendar';
+import type { PendingBlock } from './agentPending';
 import { buildViews, type AgentViews } from './agentViews';
 
 /** Ảnh chụp dữ liệu tối thiểu gửi cho Trợ lý Nhịp. Không có Nhật ký. Khớp agent/app/schemas.py. */
@@ -47,6 +48,8 @@ export interface AgentSnapshot {
   incompleteCalendar?: boolean;
   coveredDates?: IsoDate[];
   additionalBusy?: BusyBlock[];
+  /** giờ các mục trên thẻ cũ chưa duyệt đang giữ: Trợ lý tự chọn giờ thì né */
+  pendingBusy?: PendingBlock[];
 }
 
 const WINDOW_DAYS = 14;

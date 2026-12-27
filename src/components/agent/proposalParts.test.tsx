@@ -1,4 +1,4 @@
-import { approveLabel, cardHeading, changedOf, clashText, dayLabel, groupPickable, hasNewerProposal, initialChoice, keepLabel, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
+import { approveLabel, cardHeading, changedOf, clashText, dayLabel, groupPickable, initialChoice, keepLabel, needsOptIn, reasonsOf, resultSummary, rowText } from './proposalParts';
 import { addDays, today } from '../../lib/time';
 import type { AgentOp } from '../../lib/agentClient';
 
@@ -14,16 +14,6 @@ describe('proposalParts', () => {
   it('đề xuất sau hạn chót nói rõ hạn', () => {
     expect(reasonsOf(op({ after_due: '2026-12-04', deadline_minute: 1020 }))).toEqual(['Sau hạn chót T6 4/12 17:00.']);
     expect(needsOptIn(op({ after_due: '2026-12-04' }))).toBe(true);
-  });
-  it('thẻ còn chờ duyệt biết có thẻ đề xuất mới bên dưới', () => {
-    const proposal = (state: 'pending' | 'applied') => ({ threadId: 't', ops: [], version: 'v', state });
-    const oldCard = { id: 2, role: 'assistant' as const, text: 'a', steps: [], proposal: proposal('pending') };
-    const plain = { id: 4, role: 'assistant' as const, text: 'b', steps: [] };
-    const newCard = { id: 6, role: 'assistant' as const, text: 'c', steps: [], proposal: proposal('pending') };
-    expect(hasNewerProposal([oldCard, plain], oldCard)).toBe(false);
-    expect(hasNewerProposal([oldCard, plain, newCard], oldCard)).toBe(true);
-    expect(hasNewerProposal([oldCard, newCard], newCard)).toBe(false);
-    expect(hasNewerProposal([{ ...oldCard, proposal: proposal('applied') }, newCard], { ...oldCard, proposal: proposal('applied') })).toBe(false);
   });
   it('đề xuất thường không có câu giải thích', () => {
     expect(reasonsOf(op({}))).toEqual([]);
@@ -132,6 +122,15 @@ describe('câu chữ trên thẻ khớp với việc sẽ làm', () => {
       .toBe('Trùng giờ với Đi ngủ (68 buổi), Uống thuốc (68 buổi).');
     // máy chủ chưa quét hết: không nói số chắc chắn
     expect(clashText(op('add_series', { ...read, ...two }))).toBe('Trùng giờ với Đi ngủ (ít nhất 5 buổi), Uống thuốc (ít nhất 5 buổi).');
+  });
+
+  it('buổi nghỉ lễ người dùng dặn ghi riêng, không lẫn với buổi bỏ vì trùng giờ', () => {
+    const off = { ...read, skip_dates: ['2027-03-03', '2027-03-08/2027-03-10', '2027-04-30'], skipped: [day(2), day(7), day(8), day(9)] };
+    expect(rowText(op('add_series', off)).sub).toContain('nghỉ 3/3, 8/3 đến 10/3 (4 buổi)');
+    expect(rowText(op('add_series', off)).sub).not.toContain('trùng giờ');
+    expect(rowText(op('add_series', { ...off, skipped: [...off.skipped, day(20)] })).sub).toContain('(4 buổi) · bỏ 1 buổi trùng giờ');
+    expect(rowText(op('add_series', { ...read, skipped: [day(20)] })).sub).toContain('bỏ 1 buổi trùng giờ');
+    expect(clashText(op('add_series', { ...off, conflicts: hits(24) }))).toBe('Trùng với Đi ngủ (22:30) ở mọi buổi.');
   });
 
   it('nút giữ dùng đúng động từ; nút duyệt nói cần làm gì', () => {

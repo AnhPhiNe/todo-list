@@ -4,7 +4,7 @@ import { liveProposal } from './proposalLive';
 import { applyOps, dueAfter, memoryScope, placeEdits, prospectiveLoad, reviewContext, reviewIssue } from './agentOps';
 import { ceil15 } from './schedule';
 import { addDays, fmtClock, fmtDateShort, fmtEndClock, nowMinutes, today, weekday, type IsoDate } from './time';
-import { blocksOn, newSeriesDates } from './seriesOp';
+import { blocksOn, newSeriesDates, plannedOff } from './seriesOp';
 import { recurrenceConflicts } from '../store/repeat';
 import { DAY_CODES, memoryRuleSchema, type AppData } from '../store/types';
 import { useAssistant, type Proposal } from '../store/assistant';
@@ -114,6 +114,7 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
   const duration = slot.end - slot.start;
   a.start = slot.start;
   a.user_specified = true;
+  delete a.estimated;
   if (isSeriesChange(op)) {
     const next = { ...op, args: a };
     const dates = changedDates(a);
@@ -129,7 +130,12 @@ export function withSlot(data: AppData, op: AgentOp, others: readonly AgentOp[],
     const world = withOthers(data, others);
     // chuỗi hằng tuần bắt đầu hôm nay mà giờ mới đã qua: tính từ mai, như Trợ lý
     if (movesToTomorrow(a) && slot.start < nowMinutes()) a.first_date = addDays(today(), 1);
-    if (Array.isArray(a.skipped)) a.skipped = clashingDates(world, a, slot.start, duration);
+    if (Array.isArray(a.skipped)) {
+      // ngày nghỉ lễ người dùng nói thì giữ nguyên dù đổi giờ; thẻ chỉ có ngày nghỉ thì không tự bỏ thêm buổi trùng
+      const off = plannedOff(a);
+      const clash = Array.isArray(a.skip_dates) && a.skip_conflicts !== true ? [] : clashingDates(world, a, slot.start, duration);
+      a.skipped = [...new Set([...off, ...clash])].sort();
+    }
     const skipped = Array.isArray(a.skipped) ? a.skipped : [];
     const dates = newSeriesDates(a).filter((d) => !skipped.includes(d));
     const rule = firstBrokenRule(data, a, dates, slot.start, slot.end);
@@ -180,7 +186,8 @@ const LATEST = 22 * 60;
 /** Giờ gần giờ bị trùng nhất mà mọi buổi của chuỗi mới đều trống, trong 8:00–22:00 và không trái điều đã nhớ. */
 function nextFreeSeries(data: AppData, op: AgentOp, others: readonly AgentOp[], duration: number): number | null {
   const wantedStart = Number(op.args.start);
-  const dates = newSeriesDates(op.args);
+  const off = plannedOff(op.args);
+  const dates = newSeriesDates(op.args).filter((d) => !off.includes(d));
   if (!dates.length || dates[0]! < today()) return null;
   const busy = [...blocksOn(withOthers(data, others), dates).values()].flat();
   const from = dates[0] === today() && !movesToTomorrow(op.args) ? Math.max(EARLIEST, nowMinutes() + 5) : EARLIEST;
@@ -315,6 +322,29 @@ export function editSlot(msgId: number, opId: string, slot: Slot): string | null
     settled: without(x.settled ?? [], [opId]),
   }));
   return null;
+}
+
+/** Đặt lại một mục đúng như bản đã có (đổi qua đổi lại giữa giờ trống và giờ đang trùng). */
+export function restoreOp(msgId: number, op: AgentOp): void {
+  patchProposal(msgId, (p) => ({ ...p, ...replaceOps(p, useStore.getState().data, new Map([[op.id, op]])) }));
+}
+
+/**
+ * Thẻ cũ nhìn theo lịch lúc này cộng `others` (các mục sẽ duyệt cùng): mục có giờ mà chỗ đó đã có việc thì mang cờ trùng giờ, để
+ * người dùng chọn giờ trước thay vì bấm duyệt rồi mới bị từ chối.
+ */
+export function markClashes(data: AppData, p: Proposal, others: readonly AgentOp[]): Proposal {
+  let world: AppData | undefined;
+  const ops = p.ops.map((o) => {
+    const start = int(o.args.start);
+    const duration = durationOf(o);
+    if (!isPlace(o) || typeof o.args.date !== 'string' || start === undefined || !duration || p.superseded?.[o.id] || p.settled?.includes(o.id)
+      || (Array.isArray(o.args.conflicts) && o.args.conflicts.length)) return o;
+    world ??= withOthers(data, others);
+    const clash = recurrenceConflicts(world, o.args.date, start, duration, typeof o.args.task_id === 'string' ? o.args.task_id : undefined);
+    return clash.length ? { ...o, args: { ...o.args, conflicts: clash.map((title) => ({ title })) } } : o;
+  });
+  return ops.some((o, i) => o !== p.ops[i]) ? { ...p, ops } : p;
 }
 
 /** Vẫn dùng giờ đang trùng. Mục khác trên thẻ bị trùng cũng được đánh dấu, để lúc áp không từ chối lẫn nhau. */

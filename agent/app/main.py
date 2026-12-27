@@ -389,7 +389,7 @@ class _TurnStream:
                 yield from self._tool_starts(update.get("messages", []))
             elif node == "tools" and update:
                 yield from self._tool_ends(update.get("messages", []))
-                yield from self._draft(update.get("ops"))
+                yield from self._draft(update.get("ops"), update.get("withdrawn_ids") or [])
             elif node == "guard" and update and update.get("guard_notes"):
                 yield _sse("step", {"tool": "guard", "phase": "end", "ok": False, "notes": update["guard_notes"]})
 
@@ -399,13 +399,13 @@ class _TurnStream:
                 self.first_token_ms = self.elapsed_ms()
             yield _sse("token", {"text": text})
 
-    def _draft(self, ops: list[dict] | None) -> Iterator[dict[str, str]]:
+    def _draft(self, ops: list[dict] | None, withdrawn: list[str]) -> Iterator[dict[str, str]]:
         """Bản nháp tới lúc này, chỉ để người dùng xem trong lúc chờ. Lọc bằng đúng bước kiểm cuối nên không khoe mục sẽ bị bỏ;
         thẻ duyệt vẫn chỉ gửi ở cuối lượt. Lỗi ở đây không được làm hỏng lượt."""
         if ops is None or self.snapshot is None:
             return
         try:
-            kept, _ = guard_ops(Snapshot.model_validate(self.snapshot), [Op.model_validate(o) for o in ops])
+            kept, _ = guard_ops(Snapshot.model_validate(self.snapshot), [Op.model_validate(o) for o in ops], withdrawn)
         except Exception as e:  # noqa: BLE001
             log.warning("draft_preview_failed error_type=%s", type(e).__name__)
             return

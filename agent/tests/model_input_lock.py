@@ -14,6 +14,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 LOCK = Path(__file__).resolve().parent / "fixtures" / "model_input.lock.json"
 
+PIANO = {"title": "Học piano", "first_date": "2026-11-24", "weekdays": [1, 3], "start": "19:00", "end": "20:00"}
 # (tên công cụ, tham số) chạy lần lượt trên CÙNG một ngữ cảnh, như một lượt thật
 CALLS: list[tuple[str, dict[str, Any]]] = [
     ("get_tasks", {"query": "slide"}),
@@ -37,7 +38,8 @@ CALLS: list[tuple[str, dict[str, Any]]] = [
     ("propose_complete", {"task_id": "t4"}),
     ("propose_week_plan", {"date_from": "2026-11-24", "date_to": "2026-11-27", "task_ids": ["t5", "t6"]}),
     ("propose_remember", {"text": "Không xếp việc sau 21:00", "rule_type": "no_after", "end": "21:00"}),
-    ("propose_add_series", {"title": "Học piano", "first_date": "2026-11-24", "weekdays": [1, 3], "start": "19:00", "end": "20:00"}),
+    ("propose_add_series", PIANO),
+    ("propose_add_series", PIANO | {"user_specified": True}),
     ("propose_update_series", {"series_id": "khong-co", "stop": True}),
     ("propose_forget", {"memory_id": "khong-co"}),
     ("withdraw_pending", {"draft_ids": ["op99"]}),

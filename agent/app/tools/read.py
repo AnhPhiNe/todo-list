@@ -84,8 +84,8 @@ MAX_SLOT_DAYS = 14
 
 
 class FindFreeSlotsArgs(BaseModel):
-    """Tìm giờ trống trong một ngày, hoặc mọi ngày từ date tới date_to trong một lần gọi; đã né việc, luật đã nhớ và các đề xuất
-    của lượt này. Dùng cho việc mới hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng
+    """Tìm giờ trống trong một ngày, hoặc mọi ngày từ date tới date_to trong một lần gọi; đã né việc, luật đã nhớ, đề xuất
+    của lượt này và thẻ cũ chưa duyệt. Dùng cho việc mới hoặc khi người dùng hỏi giờ rảnh; xếp việc có sẵn mà Trợ lý tự chọn giờ thì dùng
     propose_week_plan."""
 
     label_id: str | None = Field(None, description="nhãn của việc cần xếp: luật đã nhớ theo nhãn được áp")

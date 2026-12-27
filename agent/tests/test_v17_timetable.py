@@ -82,6 +82,7 @@ def test_toi_da_de_xuat_deu_trung_gio_van_khong_bi_rut_gon(snap):
             "weekdays": [i % 6],
             "start": [420, 480, 780, 840, 900, 960][i % 6],
             "duration": 45,
+            "user_specified": True,
         }
         results.append((f"c{i}", args, run_tool(ctx, "propose_add_series", args)))
     assert all(r.get("ok") and r.get("conflicts") for *_, r in results)

@@ -1,5 +1,5 @@
 import type { AgentOp } from './agentClient';
-import { APPLIED_MEANWHILE, SUPERSEDED, WITHDRAWN, clashesOf, findTarget, reviewIssue } from './agentOps';
+import { APPLIED_MEANWHILE, MOVED, SUPERSEDED, WITHDRAWN, clashesOf, findTarget, reviewIssue } from './agentOps';
 import { matchesApprovedEffect } from './agentVerification';
 import { taskNameKey } from './agentSnapshot';
 import { foldName } from './fold';
@@ -155,7 +155,7 @@ export function liveMsg(data: AppData, m: Msg): Msg {
   return live;
 }
 
-const LASTING = new Set([SUPERSEDED, WITHDRAWN, APPLIED_MEANWHILE]);
+const LASTING = new Set([SUPERSEDED, WITHDRAWN, APPLIED_MEANWHILE, MOVED]);
 /** Chỉ giữ lý do do thẻ khác hay Trợ lý gây ra; lý do theo lịch thì tính lại. */
 export const lastingReasons = (p: Proposal): Proposal['superseded'] =>
   p.superseded && Object.fromEntries(Object.entries(p.superseded).filter(([, reason]) => LASTING.has(reason)));

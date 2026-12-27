@@ -456,6 +456,7 @@ def propose_week_plan(ctx: Ctx, a: WeekPlanArgs) -> dict[str, Any]:
     tasks.sort(key=lambda t: _plan_order(t, bool(a.late_minutes)))
     fixed = PERIODS[a.period] if a.period else None
     gw = golden_window(ctx) if a.use_golden else None
+    ctx.replanned |= {t.id for t in tasks}  # các việc này đang được xếp lại cả nhóm: chỗ cũ trên thẻ chưa duyệt không còn giữ
     plan = _Plan()
     for t in tasks:
         draft = edits.get(t.id)

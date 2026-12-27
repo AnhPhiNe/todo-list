@@ -8,7 +8,8 @@ def recurring_snapshot():
 
 
 def create_args():
-    return dict(title="Ôn TOEIC", first_date="2026-11-23", until="2026-12-31", weekdays=[1, 3], start=1140, duration=60)
+    days = dict(first_date="2026-11-23", until="2026-12-31", weekdays=[1, 3])
+    return dict(title="Ôn TOEIC", start=1140, duration=60, user_specified=True) | days
 
 
 def test_agent_creates_one_reviewable_series_and_flags_future_clashes():
@@ -77,7 +78,7 @@ def test_long_clash_list_keeps_full_counts_for_the_card():
         for sid, title, start in (("s1", "Đi ngủ", 1350), ("s2", "Uống thuốc", 1365))
     ]
     ctx = Ctx(snap)
-    call = {"title": "Đọc sách", "weekdays": list(range(7)), "start": "22:15", "duration": 60}
+    call = {"title": "Đọc sách", "weekdays": list(range(7)), "start": "22:15", "duration": 60, "user_specified": True}
     assert run_tool(ctx, "propose_add_series", call)["ok"]
     kept, _ = guard_ops(snap, ctx.ops)
     args = kept[0].args

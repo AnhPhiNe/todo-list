@@ -11,7 +11,7 @@ from typing import Any
 from pydantic import BaseModel, Field
 from pydantic.json_schema import SkipJsonSchema
 
-from ..defaults import LONG_DURATION
+from ..defaults import DEFAULT_EARLIEST, LONG_DURATION
 from ..recurrence import (
     MAX_EVERY_WEEKS,
     default_series_until,
@@ -40,12 +40,14 @@ from ..timeparse import (
 )
 from .base import (
     DURATION_DESC,
+    ESTIMATE_DESC,
     MAX_DURATION,
     NEW_LABEL_DESC,
     REMIND_DESC,
     REMIND_EDIT_DESC,
     SERIES_DEFAULT_WEEKS,
     START_DESC,
+    USER_SPECIFIED_DESC,
     Clock,
     Ctx,
     Duration,
@@ -65,8 +67,11 @@ from .common import (
     MIDNIGHT_START,
     breaks_rule,
     busy_events,
+    clash_rows,
+    common_free_starts,
     earliest_today,
     extra_busy,
+    fit_estimate,
     follows_template,
     label_args,
     new_label_text,
@@ -75,6 +80,8 @@ from .common import (
     off_hours,
     op_reply,
     op_rule,
+    pending_card_events,
+    search_busy,
     slot_review,
     update_occurs,
 )
@@ -82,8 +89,9 @@ from .common import (
 
 class AddSeriesArgs(BaseModel):
     """Đề xuất một chuỗi lịch lặp (cùng giờ) từ first_date đến until: hoạt động có tên, có giờ, lặp lại và hiện trên lịch
-    (lịch dạy, lịch học, đi làm, tập luyện, họp định kỳ…). Hằng tuần: một hay nhiều thứ; hằng ngày = cả 7 thứ. Trùng giờ
-    không chặn: đề xuất liệt kê các buổi trùng (conflicts). Người dùng sẽ duyệt."""
+    (lịch dạy, lịch học, đi làm, tập luyện, họp định kỳ…). Hằng tuần: một hay nhiều thứ; hằng ngày = cả 7 thứ. Người
+    dùng nói rõ giờ thì user_specified=true: trùng giờ không chặn, đề xuất liệt kê các buổi trùng (conflicts). Họ không nói giờ thì bạn
+    chọn và nói rõ là giờ bạn chọn: trùng thì bị từ chối kèm các giờ trống ở mọi buổi. Người dùng sẽ duyệt."""
 
     title: str = Field(min_length=1, max_length=120, description="tên các buổi trong chuỗi")
     first_date: IsoDate | None = Field(
@@ -94,7 +102,7 @@ class AddSeriesArgs(BaseModel):
         None,
         description=(
             "ngày kết thúc chuỗi (tính cả ngày này), YYYY-MM-DD; người dùng không nói thì bỏ trống: mặc định "
-            f"{SERIES_DEFAULT_WEEKS} lần lặp"
+            f"{SERIES_DEFAULT_WEEKS} tuần (cách tuần thì gấp đôi), monthly thì {SERIES_DEFAULT_WEEKS} tháng"
         ),
     )
     weekdays: list[int] | SkipJsonSchema[None] = Field(
@@ -106,12 +114,16 @@ class AddSeriesArgs(BaseModel):
     remind_before: RemindArg = Field(None, description=REMIND_DESC)
     start: Clock = Field(description=START_DESC)
     end: Clock | None = Field(None, description="giờ kết thúc 'HH:MM' nếu người dùng nói khoảng giờ (mã tự tính thời lượng)")
-    duration: Duration | None = Field(
-        None, description=f"{DURATION_DESC} mỗi buổi; người dùng không nói giờ kết thúc thì ước lượng theo loại hoạt động và nói ra"
-    )
+    duration: Duration | None = Field(None, description=f"{DURATION_DESC} mỗi buổi, chỉ khi người dùng nói độ dài")
+    estimate: Duration | None = Field(None, description=ESTIMATE_DESC)
+    user_specified: bool = Field(False, description=USER_SPECIFIED_DESC)
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
     new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     skip_conflicts: bool = Field(False, description="true CHỈ khi người dùng muốn bỏ qua các buổi trùng giờ việc khác")
+    skip_dates: list[str] | SkipJsonSchema[None] = Field(
+        None,
+        description="CHỈ khi người dùng bảo nghỉ (lễ, Tết, tuần nghỉ): các ngày nghỉ, mỗi mục YYYY-MM-DD hoặc khoảng YYYY-MM-DD/YYYY-MM-DD",
+    )
 
 
 class MoveSeriesArgs(BaseModel):
@@ -342,12 +354,36 @@ def _series_preview(args: dict[str, Any], action: str, conflicts: list[dict[str,
     tail = ""
     if conflicts:
         tail += f" Trùng giờ {len({c['date'] for c in conflicts})} buổi."
-    if args.get("skipped"):
-        tail += f" Bỏ {len(args['skipped'])} buổi trùng giờ."
+    off = _planned_off(args)
+    if off:
+        hit = [r for r in _split_ranges(args["skip_dates"]) if any(in_ranges([r], d) for d in off)]
+        tail += f" Nghỉ {_range_text(hit)} ({len(off)} buổi)."
+    if clashing := len(args.get("skipped") or []) - len(off):
+        tail += f" Bỏ {clashing} buổi trùng giờ."
     return (
         f"{action} · {args['title']} · {rule_text(*op_rule(args))}, {times}{ending}"
         f"{remind_text(args.get('remind_before'))}{new_label_text(args)}. Các buổi đầu: {', '.join(upcoming)}.{tail}"
     )
+
+
+def _split_ranges(items: list[str]) -> list[tuple[str, str]]:
+    """skip_dates đã chuẩn hóa ("ngày" hoặc "ngày/ngày") thành các khoảng gồm hai đầu."""
+    return [(x.split("/")[0], x.split("/")[-1]) for x in items]
+
+
+def _planned_off(args: dict[str, Any]) -> list[str]:
+    """Các buổi của chuỗi mới nghỉ vì người dùng nói (lễ, Tết), khác buổi bỏ vì trùng giờ."""
+    ranges = _split_ranges(args.get("skip_dates") or [])
+    return [d for d in args.get("skipped") or [] if in_ranges(ranges, d)]
+
+
+def _days_off(args: dict[str, Any], first: date, end: date, occ: Occurs) -> set[date]:
+    """Buổi theo mẫu rơi vào những ngày nghỉ người dùng nói."""
+    out: set[date] = set()
+    for a, b in _split_ranges(args.get("skip_dates") or []):
+        lo, hi = max(date.fromisoformat(a), first), min(date.fromisoformat(b), end)
+        out |= {d for i in range((hi - lo).days + 1) if occ(d := lo + timedelta(days=i))}
+    return out
 
 
 def _review_series(
@@ -357,9 +393,12 @@ def _review_series(
     selected: Task | None = None,
     kind: str | None = None,
     action: str | None = None,
+    own_choice: bool = False,
+    estimated: bool = False,
 ) -> dict[str, Any]:
     """Kiểm một chuỗi như sau khi áp. Vi phạm thật (ngày đã qua, ngoài lưới Lịch) là lỗi; trùng giờ và quá tải thành cờ
-    (người dùng chủ động chọn lịch lặp nên không chặn cả chuỗi vì vài buổi trùng)."""
+    (người dùng chủ động chọn lịch lặp nên không chặn cả chuỗi vì vài buổi trùng). own_choice: giờ do Trợ lý tự chọn, trùng là lỗi
+    kèm các giờ trống ở mọi buổi. estimated: độ dài do Trợ lý ước lượng, rút ngắn được."""
     first = date.fromisoformat(args["first_date"])
     end = date.fromisoformat(args["until"]) if args.get("until") else date.max
     if err := _series_error(ctx, args, first, end):
@@ -385,7 +424,15 @@ def _review_series(
     if dates is None:
         return tool_error("INVALID_ARGUMENT", "Có quá nhiều buổi cần kiểm tra trùng giờ. Hãy chia chuỗi thành khoảng ngắn hơn.")
 
+    off = _days_off(args, first, end, occ)
+    dates -= off
     start, duration = args["start"], args["duration"]
+    shortened = False
+    if estimated and args.get("user_specified"):
+        days = [d.isoformat() for d in dates]
+        room = min((fit_estimate(busy_events(ctx, d) + extra_busy(ctx, d), start, duration) for d in days), default=duration)
+        shortened, duration = room < duration, room
+        args["duration"] = duration
     rule = ""
     conflicts: list[dict[str, str]] = []
     over_dates: list[str] = []
@@ -403,11 +450,18 @@ def _review_series(
             ctx.reviewed_slots.add((iso, start, duration))
         rule = rule or breaks_rule(ctx, iso, start, duration, args.get("label_id") or args.get("source_label_id"))
 
+    if own_choice and not args.get("skip_conflicts") and (err := _own_choice_clash(ctx, args, sorted(dates), conflicts)):
+        return err
+
     for k in (*FLAG_KEYS, "conflicts_all", "conflict_counts", "skipped"):
         args.pop(k, None)
     if args.get("skip_conflicts") and conflicts:
         args["skipped"] = sorted({c["date"] for c in conflicts})
         conflicts = []
+    if off:
+        args["skipped"] = sorted({d.isoformat() for d in off} | set(args.get("skipped") or []))
+        if len(args["skipped"]) > MAX_SKIPPED:
+            return tool_error("INVALID_ARGUMENT", "Chuỗi bỏ quá nhiều buổi: rút ngắn khoảng nghỉ hoặc đổi ngày kết thúc.")
     upcoming = _first_dates(first, end, occ, every, month_day, args.get("skipped") or [])
     if not upcoming:
         return tool_error("INVALID_ARGUMENT", "Không có buổi nào trong khoảng ngày đã chọn.")
@@ -427,10 +481,39 @@ def _review_series(
     out = op_reply(op, None, rule, flags)
     if args.get("skipped"):
         out["skipped"] = args["skipped"]
+    if shortened:
+        out["estimate_note"] = f"Độ dài ước lượng đã rút còn {duration} phút để không lấn sang việc kế tiếp; nói đúng giờ này."
     if shift_note:
         out["first_date"] = args["first_date"]
         out["note"] = (shift_note + " " + out.get("note", "")).strip()
     return out
+
+
+def _own_choice_clash(ctx: Ctx, args: dict[str, Any], dates: list[date], conflicts: list[dict[str, str]]) -> dict[str, Any] | None:
+    """Trợ lý tự chọn giờ cho chuỗi mà trùng: từ chối, đưa các giờ trống ở mọi buổi để chọn lại; không có thì để người dùng quyết."""
+    start, duration = args["start"], args["duration"]
+    days = [d.isoformat() for d in dates]
+    clash = conflicts + [
+        {"date": day, **c} for day in days for c in clash_rows(pending_card_events(ctx, day, title=args["title"]), start, duration)
+    ]
+    if not clash:
+        return None
+    label = args.get("label_id")
+    lo = max([DEFAULT_EARLIEST, *(earliest_today(ctx, day) for day in days if day == ctx.snap.today)])
+    free = [fmt_clock(s) for s in common_free_starts([search_busy(ctx, day, label_id=label) for day in days], duration, start, lo)]
+    if free:
+        how = "Giờ do bạn tự chọn thì gọi lại với một giờ trong free_starts (trống ở mọi buổi)."
+    else:
+        how = (
+            "Không có giờ nào trong khung thường trống ở mọi buổi: nói rõ điều đó, hỏi người dùng muốn đổi thứ, chọn giờ khác hay bỏ các "
+            "buổi trùng (skip_conflicts)."
+        )
+    return tool_error(
+        "TIME_CONFLICT",
+        f"Trùng giờ: {'; '.join(_conflict_groups(clash))}. {how} CHỈ khi chính người dùng đã nói đúng giờ này mới gọi lại với "
+        "user_specified=true: đề xuất sẽ mang cờ thay vì bị chặn.",
+        free_starts=free,
+    )
 
 
 def _conflict_args(conflicts: list[dict[str, str]], partial: bool) -> dict[str, Any]:
@@ -465,7 +548,9 @@ def _conflict_groups(conflicts: list[dict[str, str]]) -> list[str]:
 
 def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     """Đề xuất tạo chuỗi lặp mới; thiếu ngày đầu hay ngày kết thúc thì tự điền và báo lại trong kết quả."""
-    args = a.model_dump(exclude={"end"})
+    args = a.model_dump(exclude={"end", "estimate"})
+    if not a.user_specified:
+        args.pop("user_specified")
     if a.first_date is None:
         if a.monthly:
             return tool_error("INVALID_ARGUMENT", "Chuỗi hằng tháng cần first_date (ngày trong tháng của buổi đầu).")
@@ -533,7 +618,9 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
             return tool_error("INVALID_ARGUMENT", "duration không khớp với start–end; chỉ truyền một trong hai.")
         args["duration"] = a.end - a.start
     elif a.duration is None:
-        return tool_error("INVALID_ARGUMENT", "Cần end (giờ kết thúc) hoặc duration (phút).")
+        if a.estimate is None:
+            return tool_error("INVALID_ARGUMENT", "Cần end, duration (người dùng nói) hoặc estimate (bạn ước lượng).")
+        args["duration"] = a.estimate
     if not 5 <= args["duration"] <= MAX_DURATION:
         return tool_error("INVALID_ARGUMENT", f"Thời lượng mỗi buổi từ 5 đến {MAX_DURATION} phút.")
     if not args["skip_conflicts"]:
@@ -541,7 +628,13 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
     defaulted = a.until is None
     if defaulted:
         args["until"] = default_series_until(args["first_date"], args.get("every_weeks", 1), a.monthly)
-    out = _review_series(ctx, args)
+    args.pop("skip_dates")
+    if a.skip_dates:
+        ranges = _skip_ranges(a.skip_dates)
+        if isinstance(ranges, str):
+            return tool_error("INVALID_ARGUMENT", ranges)
+        args["skip_dates"] = [x if x == y else f"{x}/{y}" for x, y in ranges]
+    out = _review_series(ctx, args, own_choice=not a.user_specified, estimated=a.end is None and a.duration is None)
     if defaulted and out.get("ok"):
         until = date.fromisoformat(args["until"])
         out["until"] = args["until"]
@@ -551,6 +644,13 @@ def propose_add_series(ctx: Ctx, a: AddSeriesArgs) -> dict[str, Any]:
             f"(mặc định {periods}). "
             "Nói rõ trong câu trả lời là lặp đến ngày này và họ đổi được. " + out.get("note", "")
         ).strip()
+    if a.skip_dates and out.get("ok"):
+        off = _planned_off(ctx.ops[-1].args)
+        out["days_off_note"] = (
+            f"Chuỗi nghỉ {len(off)} buổi trong {_range_text(ranges)}: kể các ngày này trong câu trả lời."
+            if off
+            else "Chuỗi không có buổi nào trong những ngày nghỉ đó: nói rõ."
+        )
     return out
 
 

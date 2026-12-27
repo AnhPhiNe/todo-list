@@ -1,4 +1,4 @@
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import type { AgentOp } from '../../lib/agentClient';
 import { durationOf, editSlot } from '../../lib/proposalEdit';
 import { addDays, fmtClock, fmtEndClock, parseClockLoose, today } from '../../lib/time';
@@ -21,6 +21,12 @@ export function TimeEdit({ msgId, o, onDone, saveLabel = 'Xong' }: { msgId: numb
   const [dai, setDai] = useState(length);
   const [error, setError] = useState('');
   const cham = useCham();
+  const khoi = useRef<HTMLDivElement>(null);
+  // mục ở cuối thẻ: khối này mở ra dưới hàng nút duyệt, cuộn cho thấy đủ
+  // (ngoặc nhọn là cố ý: trình duyệt mới trả Promise, để effect trả nó về thì React vỡ)
+  useEffect(() => {
+    khoi.current?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, []);
   const now = today();
   const days = [...new Set([...Array.from({ length: DAYS_AHEAD }, (_, i) => addDays(now, i)), dateOf(o)])].filter(Boolean).sort();
   const a = parseClockLoose(from);
@@ -57,9 +63,31 @@ export function TimeEdit({ msgId, o, onDone, saveLabel = 'Xong' }: { msgId: numb
   };
 
   return (
-    <div className="tro-edit" role="group" aria-label="Đổi giờ" onKeyDown={onKey}>
+    <div ref={khoi} className="tro-edit" role="group" aria-label="Đổi giờ" onKeyDown={onKey}>
+      <div className="tro-luc">
+        {cham ? <NutGio label="Bắt đầu" value={from} onPick={doiTu} /> : <input
+          autoFocus
+          aria-label="Bắt đầu"
+          aria-invalid={Boolean(error) && a === null}
+          value={from}
+          maxLength={5}
+          autoComplete="off"
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => doiTu(e.target.value)}
+        />}
+        <span aria-hidden="true">–</span>
+        {cham ? <NutGio label="Kết thúc" value={to} tu={a ?? 0} onPick={doiToi} /> : <input
+          aria-label="Kết thúc"
+          aria-invalid={Boolean(error) && (b === null || (a !== null && b <= a))}
+          value={to}
+          maxLength={5}
+          autoComplete="off"
+          onFocus={(e) => e.target.select()}
+          onChange={(e) => doiToi(e.target.value)}
+        />}
+      </div>
       {day && (
-        <select aria-label="Ngày" value={day} onChange={(e) => setDay(e.target.value)}>
+        <select className="tro-ngay" aria-label="Ngày" value={day} onChange={(e) => setDay(e.target.value)}>
           {days.map((d) => (
             <option key={d} value={d}>
               {dayLabel(d)}
@@ -67,29 +95,6 @@ export function TimeEdit({ msgId, o, onDone, saveLabel = 'Xong' }: { msgId: numb
           ))}
         </select>
       )}
-      {cham ? <NutGio label="Bắt đầu" value={from} onPick={doiTu} /> : <input
-        autoFocus
-        aria-label="Bắt đầu"
-        aria-invalid={Boolean(error) && a === null}
-        value={from}
-        maxLength={5}
-        autoComplete="off"
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => doiTu(e.target.value)}
-      />}
-      <span aria-hidden="true">–</span>
-      {cham ? <NutGio label="Kết thúc" value={to} tu={a ?? 0} onPick={doiToi} /> : <input
-        aria-label="Kết thúc"
-        aria-invalid={Boolean(error) && (b === null || (a !== null && b <= a))}
-        value={to}
-        maxLength={5}
-        autoComplete="off"
-        onFocus={(e) => e.target.select()}
-        onChange={(e) => doiToi(e.target.value)}
-      />}
-      <button type="button" className="u-btn u-btn--quiet" onClick={save}>
-        {saveLabel}
-      </button>
       <div className="tro-dai" role="group" aria-label="Làm trong bao lâu">
         {DAI.map(([phut, ten]) => (
           <button
@@ -108,6 +113,9 @@ export function TimeEdit({ msgId, o, onDone, saveLabel = 'Xong' }: { msgId: numb
           </button>
         ))}
       </div>
+      <button type="button" className="u-btn u-btn--quiet" onClick={save}>
+        {saveLabel}
+      </button>
       {error && (
         <p role="alert" className="tro-why">
           {error}

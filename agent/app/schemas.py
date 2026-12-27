@@ -168,6 +168,14 @@ class BusyBlock(Camel):
         return self
 
 
+class PendingBlock(BusyBlock):
+    """Giờ mà một mục trên thẻ cũ chưa duyệt đang giữ (src/lib/agentPending.ts). key là mã mục "<tin nhắn>.<op>"."""
+
+    key: str = Field(min_length=1, max_length=64)
+    title: str = Field(default="", max_length=300)
+    task_id: str | None = None
+
+
 class MissedView(Camel):
     id: str
     date: IsoDate
@@ -211,6 +219,8 @@ class Snapshot(Camel):
     version: str
     omitted: dict[Literal["tasks", "series", "focus", "habits", "goals", "labels"], int] = Field(default_factory=dict)
     additional_busy: list[BusyBlock] = Field(default_factory=list, max_length=500)
+    # giờ của các mục trên thẻ cũ chưa duyệt: Trợ lý tự chọn giờ thì né; app cũ không gửi
+    pending_busy: list[PendingBlock] = Field(default_factory=list, max_length=500)
     covered_dates: list[IsoDate] = Field(default_factory=list, max_length=15)
     incomplete_calendar: bool = False
     incomplete_calendar_dates: list[IsoDate] = Field(default_factory=list, max_length=128)

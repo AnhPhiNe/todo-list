@@ -14,6 +14,7 @@ from datetime import date, timedelta
 from functools import lru_cache
 
 from .defaults import PERIODS
+from .holidays import holiday_line
 from .memory import rules_of
 from .prompt_parts import STATIC_TEMPLATE
 from .scheduling import DAY_END, GRID_START, fmt_clock
@@ -21,7 +22,7 @@ from .schemas import MAX_MEMORIES, Snapshot
 from .timeparse import WEEK_NAMES, WEEKDAY_LONG, WEEKDAY_SHORT, sunday_note, week_range, weekday_line
 from .tools import DEFAULT_EARLIEST, HARD_DAY_CAP, LONG_DURATION, MAX_OPS, Ctx, golden_label
 
-PROMPT_VERSION = "v41"
+PROMPT_VERSION = "v42"
 # Định tuyến các yêu cầu chung tiền tố về cùng máy đệm của OpenAI; đổi theo phiên bản lời nhắc (tiền tố đổi thì khóa đổi).
 PROMPT_CACHE_KEY = f"nhip-agent-{PROMPT_VERSION}"
 DEFAULT_MAX_STEPS = 10  # khớp Settings.max_steps và build_graph
@@ -33,6 +34,7 @@ Tuần (thứ 2 là đầu tuần): {weeks}.{sunday}
 {weekdays}
 Lịch ngày (mã đã tính; tra ở đây, không tự đếm):
 {calendar}
+Nghỉ lễ sắp tới (lịch cơ quan nhà nước, nơi làm có thể khác; chỉ dùng khi người dùng nhắc tới nghỉ lễ, lịch lặp mặc định KHÔNG nghỉ lễ; "Tết" nói trống là Tết Nguyên đán): {holidays}.
 Giờ vàng (khung 2 giờ tập trung tốt nhất 30 ngày qua): {golden}.
 Mục tiêu tập trung mỗi ngày: {goal} phút.
 Nhãn (id: tên, dạng JSON): {labels}
@@ -98,6 +100,7 @@ def context_prompt(snap: Snapshot) -> str:
         sunday=(" " + sunday) if sunday else "",
         weekdays=weekday_line(today),
         calendar=cal,
+        holidays=holiday_line(today),
         golden=golden or "chưa có (chưa đủ dữ liệu tập trung)",
         goal=snap.settings.focus_goal_minutes,
         labels=labels,

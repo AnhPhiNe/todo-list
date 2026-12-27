@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { ProposalCard } from '../components/agent/ProposalCard';
+import { WaitingCard } from '../components/agent/ProposalCard';
 import { decideProposal, undoProposal } from './agentActions';
 import type { AgentOp } from './agentClient';
 import { applyOps, reviewContext } from './agentOps';
@@ -96,7 +96,7 @@ describe('xóa A, xếp B vào giờ của A', () => {
 
   it('trên thẻ có câu nói rõ vì sao, và một chạm tích cả hai', () => {
     both();
-    const view = () => <MemoryRouter><ProposalCard m={msg()} inline /></MemoryRouter>;
+    const view = () => <MemoryRouter><WaitingCard fresh={msg()} older={[]} /></MemoryRouter>;
     const { rerender } = render(view());
     expect(screen.getByText('Tích mục này là tích luôn xóa “A” để có chỗ trống.')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: 'B' }));

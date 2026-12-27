@@ -187,7 +187,7 @@ class TurnMeter:
         return max(0, self.model_calls - self.measured_calls)
 
 
-_OUT_OF_FUNDS_CODES = frozenset({"insufficient_quota", "billing_hard_limit_reached"})
+_OUT_OF_FUNDS_CODES = frozenset({"insufficient_quota", "billing_hard_limit_reached", "api_key_spend_limit_exceeded"})
 
 
 def provider_error_code(exc: BaseException) -> str:
@@ -216,7 +216,7 @@ def provider_out_of_funds(exc: BaseException) -> bool:
         if code in _OUT_OF_FUNDS_CODES or (isinstance(body, dict) and body.get("code") in _OUT_OF_FUNDS_CODES):
             return True
         text = str(cur)
-        if "insufficient_quota" in text or "exceeded your current quota" in text:
+        if any(s in text for s in ("insufficient_quota", "exceeded your current quota", "reached its configured spend limit")):
             return True
         cur = cur.__cause__ or cur.__context__
     return False

@@ -2,9 +2,10 @@ import type { AgentOp } from '../../lib/agentClient';
 import { fmtRemind } from '../../lib/reminders';
 import { WEEKDAY_SHORT, addDays, fmtClock, fmtDate, fmtDateShort, fmtDuration, today, weekday } from '../../lib/time';
 import { ALREADY_DONE } from '../../lib/proposalLive';
-import { MAX_SESSIONS, newSeriesDates } from '../../lib/seriesOp';
+import { MAX_SESSIONS, newSeriesDates, plannedOff } from '../../lib/seriesOp';
 import { repeatSummary } from '../../store/repeat';
-import type { Msg, Proposal } from '../../store/assistant';
+import type { Proposal } from '../../store/assistant';
+import type { AppData } from '../../store/types';
 
 /** Đọc một đề xuất thành chữ: nhóm nào, tên gì, cần người dùng để ý điều gì. */
 
@@ -257,6 +258,15 @@ export function cardHeading(ops: readonly AgentOp[]): string {
   return `${n} thay đổi`;
 }
 
+/** "nghỉ 1/1, 4/2 đến 10/2 (6 buổi)": nói từng khoảng ngày để người dùng thấy sai mà sửa. Năm đã có ở ngày bắt đầu, kết thúc. */
+function offText(o: AgentOp, off: readonly string[]): string {
+  if (!off.length || !Array.isArray(o.args.skip_dates)) return '';
+  const dayMonth = (d: string) => `${Number(d.slice(8))}/${Number(d.slice(5, 7))}`;
+  // chỉ nêu đợt nghỉ mà chuỗi thật sự có buổi
+  const ranges = o.args.skip_dates.map((x) => String(x).split('/')).filter((r) => off.some((d) => d >= r[0]! && d <= r.at(-1)!)).map((r) => r.map(dayMonth).join(' đến '));
+  return `nghỉ ${ranges.join(', ')} (${off.length} buổi)`;
+}
+
 /** Tên và dòng phụ của một mục. Khi sửa hay đánh dấu xong thì dùng nguyên câu máy chủ viết để nhận ra đúng việc. */
 export function rowText(o: AgentOp, inGroup?: Shared): { title: string; sub: string } {
   const a = o.args;
@@ -271,7 +281,9 @@ export function rowText(o: AgentOp, inGroup?: Shared): { title: string; sub: str
   if (o.type === 'add_series' && name && weekdaysOf(o).length) {
     // chuỗi bắt đầu xa hôm nay hay có buổi bị bỏ vì trùng thì nói ra: nhìn thứ và giờ không đoán được
     const first = typeof o.args.first_date === 'string' && o.args.first_date > addDays(today(), 7) ? `từ ${shortDate(o.args.first_date)}` : '';
-    const skipped = Array.isArray(o.args.skipped) && o.args.skipped.length ? `bỏ ${o.args.skipped.length} buổi trùng giờ` : '';
+    const off = plannedOff(o.args);
+    const clashing = Array.isArray(o.args.skipped) ? o.args.skipped.length - off.length : 0;
+    const skipped = join(offText(o, off), clashing ? `bỏ ${clashing} buổi trùng giờ` : '');
     return { title: name, sub: join(inGroup?.rule ? '' : seriesRuleText(o), first, untilOf(o) && !inGroup?.end ? `đến ${shortDate(untilOf(o))}` : '', skipped, remindText(o), inGroup?.label ? '' : label) };
   }
   const changed = changedSeriesText(o, !inGroup?.end);
@@ -331,7 +343,7 @@ export function clashText(o: AgentOp): string {
   if (full.length) full.forEach((c) => byTitle.set(c.title, c.count));
   else dated.forEach((c) => byTitle.set(c.title, (byTitle.get(c.title) ?? 0) + 1));
   const least = !full.length && o.args.conflicts_all === true ? 'ít nhất ' : '';
-  const all = o.type === 'add_series' ? newSeriesDates(o.args).length : 0;
+  const all = o.type === 'add_series' ? newSeriesDates(o.args).length - plannedOff(o.args).length : 0;
   const top = [...byTitle].sort((x, y) => y[1] - x[1]);
   if (top.length === 1) {
     const [title, n] = top[0]!;
@@ -342,6 +354,20 @@ export function clashText(o: AgentOp): string {
   }
   const named = top.slice(0, 2).map(([t, n]) => `${t} (${least}${n} buổi)`).join(', ') + (top.length > 2 ? `, và ${top.length - 2} việc khác` : '');
   return `Trùng giờ với ${named}.`;
+}
+
+/** Lý do trùng gọn cho ô chọn giờ: "Trùng Họp nhóm"; chuỗi hay nhiều việc thì nguyên câu. */
+export function clashShort(o: AgentOp): string {
+  const clash = conflictsOf(o);
+  return new Set(clash.map((c) => c.title)).size === 1 && !clash.some((c) => c.date) ? `Trùng ${clash[0]!.title}` : clashText(o).replace(/\.$/, '');
+}
+
+/** Màu nhãn của việc trong mục, để dấu tích cùng màu với việc đó ở mọi trang; không có nhãn thì màu nhấn. */
+export function labelColor(data: Pick<AppData, 'labels' | 'tasks' | 'taskSeries'>, o: AgentOp): string {
+  const a = o.args;
+  const sid = a.series_id ?? a.source_series_id;
+  const id = rec(a.edits).label_id ?? a.label_id ?? data.tasks.find((t) => t.id === a.task_id)?.labelId ?? data.taskSeries?.find((s) => s.id === sid)?.labelId;
+  return data.labels.find((l) => l.id === id)?.color ?? 'var(--acc)';
 }
 
 /** Nút đồng ý dù trùng giờ, đúng với việc mục này làm. */
@@ -405,12 +431,6 @@ export function conflictText(clash: Conflict[]): string {
 }
 
 export const STALE_NOTE = 'Lịch vừa thay đổi, mình sẽ kiểm lại khi bạn duyệt.';
-export const NEWER_PROPOSAL_NOTE = 'Có đề xuất mới hơn ở bên dưới.';
-
-/** Thẻ còn chờ duyệt mà sau nó trong cuộc trò chuyện đã có thẻ đề xuất mới (thường gồm cả các mục của thẻ này). */
-export function hasNewerProposal(msgs: readonly Msg[], m: Msg): boolean {
-  return m.proposal?.state === 'pending' && msgs.some((x) => x.id > m.id && x.proposal);
-}
 
 /** Nhãn nút duyệt nói rõ số mục; chưa tích mục nào thì nút tắt và nói cần làm gì trước. */
 export const approveLabel = (chosen: number, total = 0, noun = 'mục'): string =>

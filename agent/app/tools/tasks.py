@@ -15,6 +15,7 @@ from ..schemas import IsoDate, Op, Task
 from ..timeparse import Period, short_label
 from .base import (
     DURATION_DESC,
+    ESTIMATE_DESC,
     MAX_DURATION,
     MAX_LIST,
     NEW_LABEL_DESC,
@@ -36,6 +37,7 @@ from .base import (
     valid_date,
 )
 from .common import (
+    MIN_ESTIMATE,
     PLACE_EDITS,
     after_due_suffix,
     breaks_rule,
@@ -46,6 +48,7 @@ from .common import (
     edited_task,
     existing_candidates,
     extra_busy,
+    fit_estimate,
     label_args,
     moved_ids,
     new_label_text,
@@ -78,7 +81,8 @@ class ProposeAddTaskArgs(BaseModel):
     """Thêm việc MỚI. date+start đặt lên lịch; chỉ date là thuộc ngày đó nhưng chưa có giờ; thiếu cả hai vào Hộp việc."""
 
     title: str = Field(min_length=1, max_length=120, description="tên việc ngắn gọn, giữ đúng dấu tiếng Việt")
-    duration: Duration | None = Field(None, description=DURATION_DESC + "; người dùng không nói thì ước lượng theo loại việc")
+    duration: Duration | None = Field(None, description=DURATION_DESC + ", chỉ khi người dùng nói độ dài")
+    estimate: Duration | None = Field(None, description=ESTIMATE_DESC)
     label_id: str | None = Field(None, description="id nhãn; bỏ trống thì là Cá nhân")
     new_label: str | SkipJsonSchema[None] = Field(None, description=NEW_LABEL_DESC)
     date: IsoDate | None = Field(None, description="ngày làm việc, YYYY-MM-DD")
@@ -221,6 +225,47 @@ def place_name(ctx: Ctx, t: Task, changes: dict[str, Any], peer_ids: list[str] |
     return f"“{t.title}”{task_detail(ctx, t, peer_ids)}" + (f" ({note})" if (note := edit_note(ctx, changes)) else "")
 
 
+SHORTENED_NOTE = (
+    "Độ dài ước lượng đã được rút ngắn để không lấn sang việc kế tiếp; xem preview để nói đúng giờ. Không phải trùng giờ, không cần hỏi."
+)
+
+
+def _add_preview(ctx: Ctx, a: dict[str, Any]) -> str:
+    if a["date"] and a["start"] is not None:
+        where = f"{day_label(a['date'], ctx.today)} {fmt_clock(a['start'])}–{fmt_clock(a['start'] + a['duration'])}"
+    elif a["date"]:
+        # app đặt việc có ngày mà chưa có giờ là "scheduled" không có start (agentOps.ts): nằm trong ngày đó, không vào Hộp việc
+        where = f"{day_label(a['date'], ctx.today)}, chưa có giờ"
+    else:
+        where = "Hộp việc"
+    due = f", hạn {a['due']}" if a["due"] else ""
+    remind = remind_text(a.get("remind_before")) if a["start"] is not None else ""
+    return f"Thêm “{a['title']}” ({a['duration']} phút) vào {where}{due}{remind}{new_label_text(a)}"
+
+
+def shorten_estimates(ctx: Ctx, day: str, start: int) -> list[Op]:
+    """Người dùng nói rõ một việc bắt đầu lúc `start`: việc mới đứng trước nó trong lượt mà độ dài chỉ là ước lượng thì kết thúc ở
+    đó ("14h làm A, 15h làm B" → A 14:00–15:00). Trả các bản nháp vừa rút ngắn."""
+    changed = []
+    for i, op in enumerate(ctx.ops):
+        a = op.args
+        if op.type != "add_task" or not a.get("estimated") or a.get("date") != day or a.get("start") is None:
+            continue
+        room = start - a["start"]
+        if MIN_ESTIMATE <= room < a["duration"]:
+            args = {k: v for k, v in a.items() if k != "long_duration" or room > LONG_DURATION} | {"duration": room}
+            ctx.ops[i] = op.model_copy(update={"args": args, "preview": _add_preview(ctx, args)})
+            changed.append(ctx.ops[i])
+    return changed
+
+
+def _shortened_reply(shortened: list[Op], own: bool = False) -> dict[str, Any]:
+    if not shortened and not own:
+        return {}
+    out: dict[str, Any] = {"estimate_note": SHORTENED_NOTE}
+    return out | ({"shortened_drafts": [{"op_id": o.id, "preview": o.preview} for o in shortened]} if shortened else {})
+
+
 def place_task(
     ctx: Ctx,
     t: Task,
@@ -238,8 +283,11 @@ def place_task(
     if err := place_changes_error(ctx, changes):
         return rejected(err)
     after = edited_task(t, changes)
+    drafts = list(ctx.ops)
+    shortened = shorten_estimates(ctx, day, start) if user_specified else []
     err, flags = slot_flags(ctx, day, start, after.duration, t.id, user_specified, task_period, dense_ok)
     if err:
+        ctx.ops[:] = drafts
         return rejected(err)
     late = after_due_suffix(after, day, start)  # sau hạn chót: đề xuất mang cờ after_due, thẻ để trống ô chọn
     broke = breaks_rule(ctx, day, start, after.duration, after.label_id)
@@ -262,7 +310,7 @@ def place_task(
     else:
         risk = "medium" if late or broke or flags.get("conflicts") else "low"
         op = new_op(ctx, "schedule", args, f"Xếp {name} vào {when}{end}{length}{late}", risk)
-    return op_reply(op, after.due if late else None, broke, flags) | _other_reading(ctx, day)
+    return op_reply(op, after.due if late else None, broke, flags) | _shortened_reply(shortened) | _other_reading(ctx, day)
 
 
 def propose_schedule(ctx: Ctx, a: ProposeScheduleArgs) -> dict[str, Any]:
@@ -329,23 +377,25 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
     span, err = span_minutes(a.start, a.end, a.duration)
     if err:
         return tool_error("INVALID_ARGUMENT", err)
-    duration = span or 30
+    duration = guess = span or a.estimate or 30
     if a.date and date.fromisoformat(a.date) < ctx.today:
         return tool_error("INVALID_ARGUMENT", "Không thêm việc vào ngày đã qua.")
     flags: dict[str, Any] = {}
+    drafts, shortened = list(ctx.ops), []
     if a.date and a.start is not None:
-        err, flags = slot_flags(ctx, a.date, a.start, duration, None, a.user_specified, a.task_period)
+        if a.user_specified:
+            shortened = shorten_estimates(ctx, a.date, a.start)
+            if span is None:
+                duration = fit_estimate(busy_events(ctx, a.date) + extra_busy(ctx, a.date), a.start, guess)
+        err, flags = slot_flags(ctx, a.date, a.start, duration, None, a.user_specified, a.task_period, title=title)
         if err:
+            ctx.ops[:] = drafts
             return rejected(err)
-        where = f"{day_label(a.date, ctx.today)} {fmt_clock(a.start)}–{fmt_clock(a.start + duration)}"
-    elif a.date:
-        # app đặt việc có ngày mà chưa có giờ là "scheduled" không có start (agentOps.ts): nằm trong ngày đó, không vào Hộp việc
-        where = f"{day_label(a.date, ctx.today)}, chưa có giờ"
-    else:
-        where = "Hộp việc"
     if duration > LONG_DURATION:
         flags["long_duration"] = duration
     args = {"title": title, "duration": duration, **label, "date": a.date, "start": a.start, "due": a.due}
+    if span is None:
+        args["estimated"] = True  # độ dài do Trợ lý đoán: việc sau người dùng nói rõ giờ thì được rút ngắn (shorten_estimates)
     if a.remind_before is not None:
         args["remind_before"] = a.remind_before
     if a.duplicate_ok:
@@ -363,13 +413,11 @@ def propose_add_task(ctx: Ctx, a: ProposeAddTaskArgs) -> dict[str, Any]:
         ctx,
         "add_task",
         args,
-        f"Thêm “{title}” ({duration} phút) vào {where}"
-        + (f", hạn {a.due}" if a.due else "")
-        + (remind_text(a.remind_before) if a.start is not None else "")
-        + new_label_text(args),
+        _add_preview(ctx, args),
         "medium" if late or broke or flags.get("conflicts") else "low",
     )
-    reply = op_reply(op, a.due if late else None, broke, flags) | _other_reading(ctx, a.date)
+    reply = op_reply(op, a.due if late else None, broke, flags)
+    reply |= _shortened_reply(shortened, duration < guess) | _other_reading(ctx, a.date)
     if not a.duplicate_ok and (near := similar_tasks(ctx, title)):
         reply |= {"similar_existing": [candidate_row(ctx, t) for t in near], "similar_note": SIMILAR_NOTE.format(op=op.id)}
     return reply

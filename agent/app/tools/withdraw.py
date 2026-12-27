@@ -25,6 +25,9 @@ def withdraw_pending(ctx: Ctx, a: WithdrawArgs) -> dict[str, Any]:
             "Nêu đúng mã cần rút: draft_ids của lượt này hoặc pending_ids của thẻ cũ.",
             available=sorted(ctx.pending_cards),
         )
+    # mã thẻ cũ ("12.op1") gửi nhầm ô draft_ids: hai kiểu mã không lẫn nhau được, nên nhận luôn thay vì tốn thêm một vòng
+    old = [x for x in a.draft_ids if x in ctx.pending_cards]
+    a = a.model_copy(update={"draft_ids": [x for x in a.draft_ids if x not in old], "pending_ids": [*a.pending_ids, *old]})
     ids = set(a.draft_ids)
     if ids - {op.id for op in ctx.ops}:
         return tool_error("NOT_FOUND", "Không tìm thấy đầy đủ các mã bản nháp trong lượt này.", draft_ids=[op.id for op in ctx.ops])

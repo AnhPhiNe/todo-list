@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, get_args
 
@@ -29,6 +30,7 @@ from .tools import (
     placed_minutes,
     real_changes,
     remember_error,
+    replanned_keys,
     run_tool,
     session_key,
     slot_flags,
@@ -70,6 +72,7 @@ NO_EFFECT = "duyệt xong không có gì thay đổi"
 def _check_series(ctx: Ctx, op: Op, seen: set[str], slots: Slots) -> _Checked:
     """Chuỗi lặp: chạy lại đúng công cụ đã soạn đề xuất trên ảnh chụp sạch."""
     trial = Ctx(snap=ctx.snap, ops=list(ctx.ops), forgotten=ctx.forgotten, reviewed_slots=slots.setdefault(op.id, set()))
+    trial.replanned, trial.withdrawn_ids = ctx.replanned, ctx.withdrawn_ids
     name = f"propose_{op.type}"
     # đề xuất còn mang cờ hiển thị và giá trị gốc: chỉ chạy lại các trường đầu vào của công cụ
     result = run_tool(trial, name, {key: value for key, value in op.args.items() if key in BY_NAME[name].args.model_fields})
@@ -160,7 +163,8 @@ def _check_add_task(ctx: Ctx, op: Op) -> _Checked:
     err = _add_task_error(ctx, a)
     flags: dict[str, Any] = {}
     if not err and a.get("start") is not None:
-        err, flags = slot_flags(ctx, a["date"], a["start"], a["duration"], None, a.get("user_specified") is True, a.get("task_period"))
+        pinned = a.get("user_specified") is True
+        err, flags = slot_flags(ctx, a["date"], a["start"], a["duration"], None, pinned, a.get("task_period"), title=a["title"])
     if not err and a["duration"] > LONG_DURATION:
         flags["long_duration"] = a["duration"]
     return _Checked(op, err, flags=flags)
@@ -238,7 +242,7 @@ def _sessions_before_series(ctx: Ctx, ops: list[Op]) -> list[Op]:
     return out
 
 
-def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op], list[str]]:
+def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots, withdrawn: Sequence[str]) -> tuple[list[Op], list[str]]:
     """Kiểm lại toàn bộ đề xuất bằng mã thuần, không tin vào việc từng công cụ đã kiểm.
 
     Phát lại từng đề xuất trên một ảnh chụp sạch; cái nào sai (loại lạ, id không có, vi phạm thật như ngày đã qua hay
@@ -246,7 +250,7 @@ def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op]
     long_duration) được tính lại ở đây, không tin cờ có sẵn. Trùng giờ và quá tải chỉ được thành cờ khi mô hình đánh dấu
     user_specified (người dùng nói rõ giờ đó, kể cả "30 phút nữa"); còn lại vẫn là lỗi. Mã không đọc câu chữ để đoán điều này.
     """
-    ctx = Ctx(snap=snap, forgotten=gone_memory_ids(ops))
+    ctx = Ctx(snap=snap, forgotten=gone_memory_ids(ops), replanned=replanned_keys(ops), withdrawn_ids=list(withdrawn))
     notes: list[str] = []
     seen: set[str] = set()
     waiting = _sessions_before_series(ctx, ops[:MAX_OPS])
@@ -278,11 +282,12 @@ def _validate_ops(snap: Snapshot, ops: list[Op], slots: Slots) -> tuple[list[Op]
 def guard_ops(
     snap: Snapshot,
     ops: list[Op],
+    withdrawn: Sequence[str] = (),
 ) -> tuple[list[Op], list[str]]:
     """Đề xuất còn hợp lệ kèm cờ, và lý do của các mục bị bỏ. Mục trái một luật mới trong cùng lượt mang cờ incompatible_with."""
     # dùng lại đúng các khoảng bước kiểm đã đi qua, không phát lại cả kế hoạch cho từng luật
     slots: Slots = {}
-    kept, notes = _validate_ops(snap, ops, slots)
+    kept, notes = _validate_ops(snap, ops, slots, withdrawn)
     rules = [Memory.model_validate({**op.args, "id": op.id}) for op in kept if op.type == "remember" and op.args.get("rule")]
     if not rules:
         return kept, notes

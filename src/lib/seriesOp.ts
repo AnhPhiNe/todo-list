@@ -18,6 +18,13 @@ export function newSeriesDates(a: AgentOp['args']): IsoDate[] {
   return repeatDates({ cadence: 'weekly', firstDate, until, weekdays: weekdays as number[], skipped: [], ...shape }, firstDate, until, MAX_SESSIONS);
 }
 
+/** Trong các buổi bị bỏ (args.skipped), những buổi nghỉ vì người dùng nói (lễ, Tết: args.skip_dates), khác buổi bỏ vì trùng giờ. */
+export function plannedOff(a: AgentOp['args']): IsoDate[] {
+  if (!Array.isArray(a.skipped) || !Array.isArray(a.skip_dates)) return [];
+  const ranges = a.skip_dates.filter((x): x is string => typeof x === 'string').map((x) => x.split('/'));
+  return a.skipped.filter((d): d is IsoDate => isIso(d) && ranges.some((r) => d >= r[0]! && d <= r.at(-1)!));
+}
+
 export interface Block {
   start: number;
   end: number;

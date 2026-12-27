@@ -880,8 +880,8 @@ export function applyOps(d: AppData, ops: AgentOp[], today: IsoDate, makeId: () 
   }
 }
 
-/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py. */
-const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'conflict_counts', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'outside_window', 'pick_unconfirmed', 'edit_note']);
+/** Cờ máy chủ gắn để hiển thị (không phải nội dung thay đổi): bỏ khi so hai đề xuất. Khớp FLAG_KEYS ở agent/app/tools/common.py, thêm `estimated` (độ dài do Trợ lý ước lượng). */
+const DISPLAY_ARGS = new Set(['after_due', 'breaks_rule', 'conflicts', 'conflicts_all', 'conflict_counts', 'over_capacity', 'off_hours', 'long_duration', 'user_specified', 'estimated', 'outside_window', 'pick_unconfirmed', 'edit_note']);
 
 const ORIGINAL_FIELDS: Record<string, keyof Task> = {
   status: 'status', date: 'date', start: 'start', duration: 'duration', due: 'due', title: 'title', label_id: 'labelId', urgent: 'urgent', due_time: 'dueTime', remind_before: 'remindBefore',
@@ -951,6 +951,8 @@ export function entityKeys(op: AgentOp): string[] {
 }
 
 export const SUPERSEDED = 'đã thay bằng đề xuất mới bên dưới';
+/** Người dùng duyệt hay bỏ mục này chung với thẻ mới hơn (proposalMerge). */
+export const MOVED = 'đã gộp vào thẻ bên dưới';
 export const WITHDRAWN = 'Trợ lý đã rút lại theo yêu cầu của bạn';
 export const APPLIED_MEANWHILE = 'mục cùng việc đã được áp ở thẻ trước trong lúc Trợ lý trả lời';
 
