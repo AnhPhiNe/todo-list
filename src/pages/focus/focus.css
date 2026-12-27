@@ -355,3 +355,11 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 /* có phiên hoặc toàn màn hình: đồng hồ đứng giữa cả màn */
 @media (min-width:1100px){body.nhip-tt-giua .page{left:0!important}}
 @media (min-width:901px) and (max-width:1099px){body:is(.nhip-tt-chay,.nhip-zen) .page{left:0!important}}
+.fcv-go{display:grid;gap:8px;margin:2px 0 18px}
+.fcv-go label{font-weight:600}
+.fcv-go .none{margin:0}
+.fcv-go>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px}
+.fcv-go input{min-width:0;height:48px;padding:0 14px;border:1.5px solid var(--hair);border-radius:12px;background:#ffffff70;color:inherit;font:16px var(--sans)}
+.fcv-go input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
+.fcv-go .u-btn{height:48px;min-height:48px;padding:0 16px}
+@media (max-width:360px){.fcv-go>div{grid-template-columns:minmax(0,1fr)}}

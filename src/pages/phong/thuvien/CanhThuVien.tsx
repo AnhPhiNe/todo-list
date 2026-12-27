@@ -21,7 +21,7 @@ const dangCua = (m: ThanhVien, now: number, hocToi: boolean): Dang => {
 };
 
 /** Thư viện 3D bên hồ: cả phòng ngồi hai dãy bàn, và bàn mình nhìn ra cửa sổ. */
-export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = false, vay = KHONG_AI, mung, bay, moi, chuToi, doiDuoc, onNguoi, onMoi, son = sonCua() }: CanhPhongProps) {
+export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = false, vay = KHONG_AI, mung, bay, moi, chuToi, doiDuoc, onNguoi, onMoi, the = '', sach = 0, son = sonCua() }: CanhPhongProps) {
   const khung = useRef<HTMLDivElement>(null);
   const oVe = useRef<HTMLDivElement>(null);
   const oBay = useRef<HTMLDivElement>(null);
@@ -60,6 +60,13 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
     };
   }, []);
   useEffect(() => C?.son(son), [C, son]);
+  useEffect(() => void C?.vietThe(the), [C, the]);
+  useEffect(() => {
+    if (C) C.T.sach = Math.min(8, sach);
+  }, [C, sach]);
+  useEffect(() => {
+    if (C && san) C.napBan();
+  }, [C, san]);
 
   /* người, bộ đồ, trạng thái */
   const khoa = JSON.stringify(ngoi.map(({ m, g }) => [m.id, g, m.nv, dangCua(m, now, hoc), !!m.me]));

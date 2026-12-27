@@ -25,3 +25,5 @@
 .tv-san.co{opacity:1}
 .phg-san:has(>.tv-san){background:#3a2118}
 .phg-mnv canvas.ba{inset:0!important;width:100%!important;height:100%!important;object-fit:cover;transform:none!important}
+/* ở bàn mình, máy tính đọc được việc ngay trên thẻ giấy */
+@media (min-width:900px) and (min-height:600px){.phg-viec.the{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}

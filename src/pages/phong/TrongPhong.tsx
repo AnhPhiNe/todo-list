@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import type { Canh } from '../../lib/canh';
 import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, pauseRun, resumeRun, startRun, suggestBreak } from '../../lib/focus';
-import { hangBat, hangCua } from '../../lib/hang';
+import { PHIEN_TOI_THIEU, hangBat, hangCua } from '../../lib/hang';
 import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
 import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuPin, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
 import { fmtDuration } from '../../lib/time';
@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
 import { doorbell } from '../focus/audio';
 import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
+import { KetPhienBan } from './KetPhienBan';
 import { boCuc, choNgoi } from './boCuc';
 import { CanhHoc } from './CanhHoc';
 import type { Bay } from './CanhPhong';
@@ -172,7 +173,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const hocTiep: BuocKe = {
     chu: `Học tiếp ${m0} phút`,
     lam: () => {
-      const p = run?.title ? { title: run.title, taskId: run.taskId, labelId: run.labelId } : pick;
+      const p = daTra?.xong && daTra.id === ket?.id ? TRONG : run?.title ? { title: run.title, taskId: run.taskId, labelId: run.labelId } : pick;
       chot();
       batDau(m0, p);
     },
@@ -183,6 +184,9 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
       ? [{ chu: `Nghỉ ${run.brk || suggestBreak(run.work)} phút`, lam: () => { chot(true); nghiNgay(); } }, hocTiep]
       : [hocTiep, { chu: 'Về phòng', lam: () => chot(true) }];
   const thoiHoc: BuocKe | undefined = run ? { chu: 'Thôi học', lam: () => { chot(true); thoi(); } } : undefined;
+  /* đã xong việc chưa: xong thì gạch việc và cất thẻ, còn dở thì phiên sau giữ nguyên */
+  const [daTra, setDaTra] = useState<{ id: string; xong: boolean } | null>(null);
+  const soSach = data.focus.filter((f) => f.date === td && f.minutes >= PHIEN_TOI_THIEU).length;
   const hopKet = !!ket && !!phienKet && canhHang === null && !(active && !nghi);
 
   /* người trong phòng */
@@ -259,6 +263,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
       })
       .finally(() => setDangRu(false));
   };
+  // hết phiên thì về bàn mình: quyển sách vừa học xong nằm trên chồng
+  useEffect(() => {
+    if (!hopKet || !ba) return;
+    setVeBan(true);
+    // thẻ đã nói xong bao nhiêu phút, khỏi thông báo lần nữa
+    const { toast, dismissToast } = useStore.getState();
+    if (toast?.message.startsWith('Xong ')) dismissToast();
+  }, [hopKet, ba]);
   const cuDong = useCuDong(members, luc, hopKet);
   const vay = new Set([...cuDong.vay, ...(ru && ru.luc > luc && ranh ? [ru.by, ...ru.joined] : [])]);
   const khach = ru ? phong.members.filter((m) => m.id !== ru.by && (ru.joined.includes(m.id) || !dangHoc(m, luc))).map((m) => ({ m: m.me ? { ...m, nv } : m, co: ru.joined.includes(m.id) })) : [];
@@ -281,7 +293,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
     say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
   };
   const dk = useRef<HTMLElement>(null);
-  useTruot(dk, ranh && ru ? `ru-${daVao}` : toiHen ? 'hen' : active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
+  useTruot(dk, hopKet && ba ? `ket-${daTra?.id === ket.id}` : ranh && ru ? `ru-${daVao}` : toiHen ? 'hen' : active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
   const chuGio = them ? `+${fmtTimer(overtimeSeconds(run, now))}` : cho ? '00:00' : fmtTimer(left);
 
   return (
@@ -298,6 +310,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         vay={vay}
         mung={cuDong.mung}
         bay={bay}
+        the={run?.title || 'Tập trung'}
+        sach={soSach}
         moi={motMinh && !active && !mo}
         chuToi={active && toi ? chuTrangThai(toi, luc) : 'Đổi nhân vật'}
         doiDuoc={!active}
@@ -352,7 +366,28 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
       )}
 
       <section ref={dk} className="phg-dk" aria-label="Phiên học của bạn">
-        {ru && ranh && daVao ? (
+        {hopKet && ba ? (
+          <KetPhienBan
+            key={ket.id}
+            ket={ket}
+            phien={phienKet}
+            data={data}
+            tong={dayStats(data.focus, td).total}
+            sach={soSach}
+            coVu={mo ? phong.soCoVu : phong.cheers}
+            dem={nghi ? fmtTimer(left) : undefined}
+            tra={daTra?.id === ket.id ? daTra.xong : null}
+            onTra={(xong) => {
+              setDaTra({ id: ket.id, xong });
+              setPick(xong ? TRONG : { title: ket.title, taskId: ket.taskId, labelId: run?.labelId ?? '' });
+              const viec = xong && ket.taskId ? data.tasks.find((t) => t.id === ket.taskId) : undefined;
+              if (viec && viec.status !== 'done') useStore.getState().patchTask(viec.id, { status: 'done' }, 'Xong');
+            }}
+            buoc={buoc}
+            thoi={thoiHoc}
+            onXemHang={(b) => { chot(); setCanhHang(b); }}
+          />
+        ) : ru && ranh && daVao ? (
           <TheDem
             cuaToi={cuaToi}
             ten={nguoiRu?.name ?? 'bạn'}
@@ -404,7 +439,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
               {hoc && !them && !taiBan ? (
                 <CungAi ds={banHoc} dau="Học cùng" rong="Đang học một mình" viec={run?.title} />
               ) : (
-                <p className="phg-viec">
+                <p className={'phg-viec' + (ba && taiBan && hoc && !them ? ' the' : '')}>
                   {run?.ended
                     ? run.phase === 'break' ? 'Hết giờ nghỉ, sẵn sàng thì học tiếp.' : 'Hết giờ.'
                     : nghi
@@ -498,7 +533,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         )}
       </section>
 
-      <ChonViec open={bang === 'viec'} onClose={() => setBang(null)} data={data} td={td} chon={pick} ghiChu="Chỉ mình bạn thấy việc này." onChon={(p) => { setPick(p); setBang(null); }} />
+      <ChonViec open={bang === 'viec'} onClose={() => setBang(null)} data={data} td={td} chon={pick} tuGo={ba} ghiChu="Chỉ mình bạn thấy việc này." onChon={(p) => { setPick(p); setBang(null); }} />
       {hoi && <HoiLai c={hoi} onThoi={() => setHoi(null)} />}
       {!hoi && bang === 'moi' && <HopMoi phong={phong} mo={mo} onHoi={setHoi} onDong={() => setBang(null)} />}
       {!hoi && bang === 'ra' && <HopRa phong={phong} nv={nv} hoc={active} onVe={roi} onMa={() => setBang('ma')} onHoi={setHoi} onDong={() => setBang(null)} />}
@@ -565,7 +600,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
         />
       )}
 
-      {hopKet && (
+      {hopKet && !ba && (
         <HopKet
           key={ket.id}
           ket={ket}

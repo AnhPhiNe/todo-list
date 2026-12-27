@@ -76,6 +76,9 @@ export interface CanhPhongProps {
   son?: string;
   /** chạm vào mình thì đổi nhân vật */
   doiDuoc?: boolean;
+  /** chữ trên thẻ giấy và số quyển sách đã học xong hôm nay, chỉ bàn mình 3D dùng */
+  the?: string;
+  sach?: number;
   onNguoi?: (id: string) => void;
   onMoi?: () => void;
 }

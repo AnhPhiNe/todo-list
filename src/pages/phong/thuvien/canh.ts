@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import type { NhanVat } from '../../../lib/nhanVat';
+import { dungBan } from './ban';
 import { coDuoi, KHOP_VS, taoNguoi, type Khoi, type Nguoi } from './nguoi';
 
 /* ---------- đọc khối ---------- */
@@ -187,7 +188,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   };
   for (const m of MAUG) U[m] = { value: C('#000') };
 
-  const [A, B, Gb] = await Promise.all([doc('canh'), doc('thu'), doc('goc')]);
+  const [A, B] = await Promise.all([doc('canh'), doc('thu')]);
   // giải nén và lật ảnh ở luồng khác, trang không phải chờ
   const tx = new THREE.ImageBitmapLoader();
   tx.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
@@ -197,9 +198,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     a.needsUpdate = true;
     return a;
   };
-  U.L!.value = await Promise.all([0, 1, 2, 3, 4].map(anh));
+  U.L!.value = await Promise.all([0, 1, 2, 3].map(anh));
   for (const m of U.L!.value) m.anisotropy = 4;
-  U.Lg = { value: U.L!.value.pop() };
   U.dg = { value: 1 };
   const ve = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
   ve.toneMapping = THREE.ACESFilmicToneMapping;
@@ -235,91 +235,37 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   phong.frustumCulled = false;
   truc.add(phong);
 
-  // góc bàn mình: một cảnh riêng, cửa sổ trùng mặt cửa sổ thư viện nên dùng chung trời, hồ, mưa
+  // bàn mình: căn góc vẽ sẵn, xem ban.ts
   const DAY = -2,
-    mGoc = new THREE.ShaderMaterial({
-      uniforms: U,
-      vertexColors: true,
-      // lúc nghỉ, nửa trái cuốn sách lật sang phải: gập quanh gáy sách
-      vertexShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;varying float vG;uniform float gap;void main(){vec4 w=modelMatrix*vec4(position.xyz,1.);vN=mat3(modelMatrix)*normal;vG=0.;
-    vec2 b=vec2(w.x-.14,-w.z+(${DAY.toFixed(1)})-.10);b=vec2(b.x*.99756-b.y*.06976,b.x*.06976+b.y*.99756);float z=w.y-.78;
-    if(abs(b.x)<.375&&abs(b.y)<.265&&z>.0035&&z<.11){z*=mix(1.,.62,gap);if(b.x<-.0002){float q=gap*3.14159,Z=z-.052;z=.052+Z*cos(q)-b.x*sin(q);b.x=b.x*cos(q)+Z*sin(q);vN.xy*=cos(q);vG=gap;}
-    w.x=.14+b.x*.99756+b.y*.06976;w.z=(${DAY.toFixed(1)})-(.10-b.x*.06976+b.y*.99756);w.y=.78+z;}
-    vP=w.xyz;vC=color;vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;varying float vG;uniform sampler2D Lg;uniform vec3 anh,nang,son,bu,bv;uniform float dg,den,sao,gap;
-    vec3 banTrong(vec2 q){return texture2D(Lg,vec2(dot(bu,vec3(q,1.)),dot(bv,vec3(q,1.)))).rgb;}
-    void main(){vec3 a=texture2D(Lg,vU).rgb;
-    // chỗ mặt bàn vừa lộ ra khi gấp sách: lấy ánh sáng ở mép bên cạnh thay cho bóng cũ của sách
-    if(gap>.01&&vG==0.&&vP.y<.7835){vec2 m=vec2(vP.x,-vP.z+(${DAY.toFixed(1)}))-vec2(.14,.10);vec2 b=vec2(m.x*.99756-m.y*.06976,m.x*.06976+m.y*.99756);
-    if(b.x>-.405&&b.x<.02&&abs(b.y)<.295){vec3 T=vec3(1./(.03+b.x+.405),1./(.03+b.y+.295),1./(.03+.295-b.y));T/=T.x+T.y+T.z;
-    #define VE(X,Y) banTrong(vec2(.14+(X)*.99756+(Y)*.06976,.10-(X)*.06976+(Y)*.99756))
-    a=mix(a,VE(-.41,b.y)*T.x+VE(b.x,-.30)*T.y+VE(b.x,.30)*T.z,smoothstep(0.,.35,gap));}}a*=a*2.;a=mix(a,vec3(.22,.62,.40),vG*.9);vec3 al=pow(vC.a<.3?son:vC.rgb,vec3(2.2));float q=a.g*dg;q=q/(1.+.35*q);vec3 am=vec3(1.,.70,.40);
-    vec3 o=al*(nang*a.r*mix(1.15,.55,sao)+anh*(a.b*.85+a.r*.15)+am*(.05+.10*den)+mix(am,vec3(1.,.82,.58),clamp(q*.7,0.,1.))*q*1.7);
-    o*=mix(1.,.80,gap);if(vC.a>.55&&vC.a<.65)o=vec3(1.,.62,.26)*(.45+1.1*den+1.6*gap);
-    if(vC.a>.65&&vC.a<.75)o=al*(.12+.5*a.b)+vec3(1.,.56,.20)*dg*(1.0+.5*smoothstep(1.55,1.25,vP.y));
-    gl_FragColor=vec4(o,1.);${CUOI}}`,
-    });
-  // mặt bàn phẳng nên toạ độ ảnh sáng là hàm bậc nhất của vị trí: tính sẵn từ tam giác nằm dưới cuốn sách
-  {
-    const { g, k, lo } = Gb.khoi.goc!,
-      P = g.attributes.position!,
-      T2 = g.attributes.uv!,
-      I = g.index!,
-      d = (i: number): B3 => [P.getX(i) * k + lo.x, P.getY(i) * k + lo.y, P.getZ(i) * k + lo.z];
-    let nhat = 0;
-    for (let i = 0; i < I.count; i += 3) {
-      const j: B3 = [I.getX(i), I.getX(i + 1), I.getX(i + 2)],
-        q = j.map(d) as [B3, B3, B3];
-      if (q.some((x) => Math.abs(x[2] - 0.78) > 0.004)) continue;
-      const s2 = (q[1][0] - q[0][0]) * (q[2][1] - q[0][1]) - (q[2][0] - q[0][0]) * (q[1][1] - q[0][1]);
-      if (Math.abs(s2) <= nhat) continue;
-      nhat = Math.abs(s2);
-      const M = new THREE.Matrix3().set(q[0][0], q[0][1], 1, q[1][0], q[1][1], 1, q[2][0], q[2][1], 1).invert();
-      U.bu = { value: new THREE.Vector3(T2.getX(j[0]), T2.getX(j[1]), T2.getX(j[2])).applyMatrix3(M) };
-      U.bv = { value: new THREE.Vector3(T2.getY(j[0]), T2.getY(j[1]), T2.getY(j[2])).applyMatrix3(M) };
-    }
-  }
-  const gocBan = new THREE.Group();
-  gocBan.position.z = DAY;
-  {
-    const q = new THREE.Group();
-    q.rotation.x = -Math.PI / 2;
-    q.add(dat(new THREE.Mesh(Gb.khoi.goc.g, mGoc), Gb.khoi.goc));
-    gocBan.add(q);
-  }
-  gocBan.visible = false;
+    Ban = dungBan(U, DAY, CUOI, nhe),
+    gocBan = Ban.nhom;
   s.add(gocBan);
-  {
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(14, 7), new THREE.MeshBasicMaterial({ color: '#6b2c14' }));
-    e.position.set(0, -2.9, 1.16);
-    gocBan.add(e);
-  } // vách trước bàn, che khoảng trống khi màn cao
   // hơi nóng trên cốc
   const hoi = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.26, 0.75),
+    new THREE.PlaneGeometry(0.2, 0.55),
     new THREE.ShaderMaterial({
       uniforms: U,
       transparent: true,
       depthWrite: false,
       vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}',
-      fragmentShader: `varying vec2 u;uniform float t;${NHIEU}void main(){float x=u.x-.5+(nh(vec2(u.y*3.-t*.5,1.))-.5)*.5*u.y;float a=smoothstep(.20,.0,abs(x))*smoothstep(0.,.15,u.y)*smoothstep(1.,.35,u.y)*nh(vec2(u.x*5.,u.y*4.-t*.8));gl_FragColor=vec4(1.,.95,.88,a*.34);}`,
+      fragmentShader: `varying vec2 u;uniform float t;${NHIEU}void main(){float x=u.x-.5+(nh(vec2(u.y*3.-t*.5,1.))-.5)*.5*u.y;float a=smoothstep(.20,.0,abs(x))*smoothstep(0.,.15,u.y)*smoothstep(1.,.35,u.y)*nh(vec2(u.x*5.,u.y*4.-t*.8));gl_FragColor=vec4(1.,.95,.88,a*.30);}`,
     }),
   );
-  hoi.position.set(1.12, 1.37, -0.72);
+  hoi.position.set(-0.68, 1.24, DAY - 0.02);
   gocBan.add(hoi);
 
   /* bạn học: đất nặn mềm, sáng bằng đèn bàn của chính họ */
   const mThu = () =>
     new THREE.ShaderMaterial({
       vertexColors: true,
-      uniforms: { ...U, den0: { value: new THREE.Vector3() }, sang: { value: 1 }, bo: { value: 0 } },
+      uniforms: { ...U, den0: { value: new THREE.Vector3() }, sang: { value: 1 }, bo: { value: 0 }, mo: { value: 1 } },
       vertexShader: `${KHOP_VS}varying vec3 vP,vN;varying vec4 vC;varying float vK;void main(){float k=khop.z/255.;mat4 M=J[int(khop.x+.5)]*(1.-k)+J[int(khop.y+.5)]*k;vK=khop.w/254.;vec4 w=M*vec4(position,1.);vP=w.xyz;vN=mat3(M)*normal;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying float vK;uniform vec3 den0,anh,nang,giua;uniform float sang,den,bo,hai;${NHIEU}
+      fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying float vK;uniform vec3 den0,anh,nang,giua;uniform float sang,den,bo,hai,mo;${NHIEU}
     void main(){vec3 n=normalize(vN);vec3 c=pow(vC.rgb,vec3(2.2));
     if(vC.a<.25){float s=sin(vP.y*190.)*.5+.5;c*=.86+.14*s;}
     vec3 l=den0-vP;float r=length(l);l/=r;float w=clamp((dot(n,l)+.45)/1.45,0.,1.);float d=w*w*1.5/(.35+r*r*1.6);
     vec3 v=normalize(cameraPosition-vP);float rim=pow(1.-max(dot(n,v),0.),3.);
-    vec3 L=anh*(.40+.22*n.y+.22*max(dot(n,normalize(vec3(-.2,.5,.8))),0.))+vec3(1.,.74,.46)*hai*(.42+.40*max(n.y,0.))+vec3(1.,.70,.40)*(d*1.45+.10)*sang+nang*rim*(.55+.6*max(-n.z,0.))+vec3(1.,.86,.62)*step(.25,vC.a)*step(vC.a,.75)*pow(w,14.)*sang*.9;
+    vec3 L=anh*mo*(.40+.22*n.y+.22*max(dot(n,normalize(vec3(-.2,.5,.8))),0.))+vec3(1.,.74,.46)*hai*mo*(.42+.40*max(n.y,0.))+vec3(1.,.70,.40)*(d*1.45+.10)*sang*mix(.72,1.,mo)+nang*rim*(.55+.6*max(-n.z,0.))+vec3(1.,.86,.62)*step(.25,vC.a)*step(vC.a,.75)*pow(w,14.)*sang*.9;
     vec3 kh=mix(vec3(.50,.36,.34),vec3(1.),smoothstep(.15,.95,vK));gl_FragColor=vec4(c*L*kh+vec3(1.,.72,.4)*bo*rim,1.);${CUOI}}`,
     });
   const NHOM: Ngoi[] = [];
@@ -467,14 +413,15 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const yD = 5.0,
     HD = hao(0, yD, -0.6, 5, 0.3),
     HT = [-1, 1].flatMap((x) => [-3, 0, 3.05].map((y) => hao(x * 3.12, 2.72, -y, 0.9, 0.4)));
-  const HB = hao(-0.62, 1.4, -0.9 + DAY, 1.9, 0),
+  const HB = hao(-0.62, 1.46, DAY - 0.95, 1.7, 0),
     noc = new THREE.Group();
   s.add(noc);
   // dây đèn quanh cửa sổ ở bàn mình, sáng lên lúc nghỉ
   const HD2: THREE.Sprite[] = [];
-  for (let i = 2; i < 39; i += 3) {
-    const q = (Math.PI * i) / 40;
-    HD2.push(hao(2.75 * Math.cos(q), 2.805 + 0.62 * Math.sin(q) - 0.05 * Math.abs(Math.sin((i * Math.PI) / 4)), DAY - 2.84, 0.62, 0));
+  for (let i = 11; i < 55; i += 4) {
+    // hai bên có rèm che mất vài bóng
+    const q = (Math.PI * i) / 64;
+    HD2.push(hao(2.72 * 0.985 * Math.cos(q), 2.98 + 0.66 * 0.97 * Math.sin(q) - 0.115 - 0.055 * Math.abs(Math.sin((i * Math.PI) / 6.4)), DAY - 2.885, 0.42, 0));
   }
   // vệt nắng từ cửa sổ đổ xuống bàn
   const mV = new THREE.ShaderMaterial({
@@ -561,11 +508,15 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   muaV.frustumCulled = false;
   s.add(muaV);
 
+  /** cảnh ngoài trời thật chỉ cần khi nhìn cả phòng */
+  const ngoai = s.children.filter((e) => e instanceof THREE.Mesh);
+  let vuaVao = false;
+
   // đốm sáng gửi lên đỉnh tháp khi xong phiên
   const dom2 = hao(0, 0, 0, 0.9, 0);
 
   /* ---------- camera: vừa khung vào phần màn trống ---------- */
-  const T = { t: 20, bo: false, gio, nhin: 'thap' as Nhin, goc: 1, sang: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, W: 1, HH: 1 };
+  const T = { t: 20, bo: false, gio, nhin: 'thap' as Nhin, sach: 0, goc: 1, sang: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, W: 1, HH: 1 };
   const doc_ = () => T.W < 900 && T.W < T.HH * 1.05;
   const NHIN: Record<Nhin, () => { c: B3; r: number; h: number; p: number; y: number }> = {
     thap: () => (T.HH < 480 ? { c: [0, 1.25, 0.1], r: 4.6, h: 3.3, p: 0.29, y: 0.06 } : doc_() ? { c: [0, 1.75, 0], r: 5.0, h: 6.2, p: 0.34, y: 0 } : { c: [0, 1.55, 0.1], r: 5.6, h: 5.0, p: 0.29, y: 0.06 }),
@@ -641,7 +592,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     net = 1;
   const datMinh = (n: Ngoi) =>
     n.g.matrix.compose(
-      new THREE.Vector3(-1.62, 0.6 - DAY, 0.655),
+      new THREE.Vector3(-1.44, 0.6 - DAY, 0.668),
       new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), -0.72),
       new THREE.Vector3(0.62, 0.62, 0.62),
     );
@@ -661,9 +612,17 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     so.tam[0] += (g.tam[0] - so.tam[0]) * e;
     so.tam[1] += (g.tam[1] - so.tam[1]) * e;
     U.tam!.value.set(...so.tam);
-    ngam();
-    cho(dt);
-    datMay(cam, V);
+    if (trongGoc) {
+      Ban.may(cam, T.W, T.HH, T.o, dt, vuaVao);
+      Ban.datHo(T.gio);
+      Ban.buoc(dt, T.sach, U.gap!.value as number, U.dg!.value as number);
+      vuaVao = false;
+    } else {
+      ngam();
+      cho(dt);
+      datMay(cam, V);
+    }
+    for (const e of ngoai) e.visible = !trongGoc;
     const co = new Array<number>(8).fill(0),
       a = 1 - Math.exp(-4 * dt);
     for (const n of NHOM) {
@@ -803,9 +762,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
         dom2.material.opacity = 0;
       }
     } else if (T.quet > 0.12) T.quet = Math.max(0.12, T.quet - dt * 0.055);
-    hoa.visible = so.mua < 0.5;
-    dom.visible = so.mua < 0.5;
-    muaV.visible = so.mua > 0.02;
+    hoa.visible = dom.visible = so.mua < 0.5 && !trongGoc;
+    muaV.visible = so.mua > 0.02 && !trongGoc;
   };
   const coHat = (h: number) => {
     const px = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
@@ -975,6 +933,12 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       trongGoc = vao;
       phong.visible = noc.visible = !vao;
       gocBan.visible = vao;
+      vuaVao = vao;
+      if (vao) {
+        void Ban.nap().catch(() => undefined);
+        Ban.datSach(T.sach);
+      }
+      n.m.uniforms.mo!.value = vao ? 0.5 : 1;
       for (const h of [HD, ...HT, ...HG]) h.visible = !vao;
       if (!vao) datCho(n, n.goc);
       n.nguoi.bet = vao;
@@ -982,7 +946,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     }
     if (vao) {
       datMinh(n);
-      (n.m.uniforms.den0!.value as THREE.Vector3).set(-0.75, 1.45, -0.75 + DAY);
+      (n.m.uniforms.den0!.value as THREE.Vector3).set(-0.66, 1.42, DAY - 0.86);
     }
     nhay(vao && !giam ? 1.1 : 1);
   };
@@ -1019,13 +983,16 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     datCho: (n: Ngoi, goc: number) => (trongGoc && n.toi ? void (n.goc = goc) : datCho(n, goc)),
     lam,
     vaoGoc,
+    /** tải sẵn căn góc và viết chữ lên thẻ */
+    napBan: () => void Ban.nap().then(() => Ban.datHo(T.gio), () => undefined),
+    vietThe: Ban.viet,
     buoc,
     /** dịch sẵn mọi chương trình vẽ và nạp ảnh góc bàn */
     san: async () => {
       const mau: NhanVat = { loai: 'vit', long: 'vang', doi: 'khong', vai: 'mo', kinh: 'khong', co: 'khong', ao: 'khong', mau: 'cham' };
       const n = soan(0, mau, false, 'cho');
       await ve.compileAsync(s, cam).catch(() => undefined);
-      for (const a of [...(U.L!.value as THREE.Texture[]), U.Lg!.value as THREE.Texture]) {
+      for (const a of U.L!.value as THREE.Texture[]) {
         await nhip();
         ve.initTexture(a);
       }
@@ -1059,12 +1026,13 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       T.bo = true;
       xemCo.disconnect();
       cv.remove();
+      Ban.huy();
       s.traverse((e) => {
         const m = e as THREE.Mesh;
         m.geometry?.dispose();
         for (const x of [m.material].flat()) (x as THREE.Material | undefined)?.dispose();
       });
-      for (const a of [...(U.L!.value as THREE.Texture[]), U.Lg!.value as THREE.Texture, quang]) a.dispose();
+      for (const a of [...(U.L!.value as THREE.Texture[]), quang]) a.dispose();
       ve.dispose();
       ve.forceContextLoss();
     },
