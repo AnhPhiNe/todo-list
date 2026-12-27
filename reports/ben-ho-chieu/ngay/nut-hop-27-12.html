@@ -40,10 +40,9 @@ p{max-width:66ch}.moi{margin-top:14px;font-size:18px;color:#dcd7ee}
 <div class="tins"><div><div class="tin"><img src="anh-27-12/vit-sang.webp" alt="" width="36"><span>Đã xếp 2 việc vào sáng mai</span><button class="b chu">Hoàn tác</button></div><p>Xong, còn lùi lại được (như hiện nay)</p></div>
 <div><div class="tin hong"><svg viewBox="0 0 24 24"><path d="M12 7v6M12 17h.01"/><circle cx="12" cy="12" r="9"/></svg><span>Chưa gửi được. Kiểm tra mạng rồi thử lại.</span><button class="b chu">Thử lại</button></div><p>Hỏng, có nút làm tiếp ngay tại chỗ</p></div>
 <div><div class="tin"><img src="anh-27-12/vit-sang.webp" alt="" width="36"><span>Đã thêm “Gọi điện cho khách hàng miền Trung để chốt hợp đồng bảo trì năm sau”</span><button class="b chu">Hoàn tác</button></div><p>Tên dài xuống dòng, không đẩy nút ra ngoài</p></div></div>
-<h2>4. Ba hiệu ứng thêm, mỗi cái có việc để làm</h2>
+<h2>4. Hai hiệu ứng thêm, mỗi cái có việc để làm</h2>
 <p>Mỗi hiệu ứng chỉ chạy khi có thao tác, dưới một giây, và tắt khi máy đặt giảm chuyển động.</p>
 <div class="thu">
-<div><h3>Số lăn khi tiến độ đổi</h3><div class="be"><div class="dong"><span class="dem" id="dem" aria-label="2"><i><b>0</b><b>1</b><b>2</b><b>3</b><b>4</b><b>5</b><b>6</b></i></span>/6 <small>việc xong hôm nay</small></div></div><div class="hang"><button class="b phu" id="tang">Xong thêm một việc</button><button class="b chu" id="giam">Hoàn tác</button></div><p>Bây giờ số nhảy tức thì ở góc khác với chỗ bấm nên dễ bỏ lỡ. Số lăn kéo mắt tới đúng chỗ vừa đổi.</p></div>
 <div><h3>Thanh tiến độ chạy êm tới mức mới</h3><div class="be"><b>Đạt TOEIC 750</b><div class="song" id="song" style="--p:.62"><div class="ke"><i></i></div></div><span id="pt">62%</span></div><div class="hang"><button class="b phu" id="buoc">Xong một chặng</button><button class="b chu" id="lai">Về đầu</button></div><p>Giữ thanh như hiện nay, chỉ cho nó chạy tới mức mới khi xong một chặng, để thấy mình vừa tiến thêm.</p></div>
 <div><h3>Ô nhập sai tự chỉ chỗ</h3><div class="be" id="sai"><label class="o"><span>Tên việc</span><input id="tenviec" placeholder="Ôn từ vựng mai 8h"><em role="alert"></em></label><button class="b chinh" data-can="tenviec" data-thieu="Đặt tên trước" data-gui="Đang thêm" data-xong="Đã thêm" data-bao="Đã thêm vào Hộp việc" data-lap>Thêm vào Hộp việc</button></div><p>Bấm khi còn trống: ô lắc nhẹ một lần, con trỏ nhảy vào ô, câu lỗi hiện ngay dưới. Người dùng không phải tìm lỗi ở đâu.</p></div>
 </div>
@@ -52,7 +51,6 @@ p{max-width:66ch}.moi{margin-top:14px;font-size:18px;color:#dcd7ee}
 </main><div class="bao" role="status"></div><script src="nut-hop-27-12.js"></script><script>
 document.querySelectorAll('.san,#sai').forEach(ganNut);
 document.querySelectorAll('[data-mo]').forEach(b=>b.onclick=()=>{const f=document.getElementById('f-'+b.dataset.mo);f.src=f.src});
-let n=2;const dem=document.getElementById('dem'),dat=()=>{dem.firstChild.style.transform=`translateY(${-n*1.1}em)`;dem.setAttribute('aria-label',n)};dat();tang.onclick=()=>{n=Math.min(6,n+1);dat()};giam.onclick=()=>{n=Math.max(0,n-1);dat()};
 let p=62;const s=document.getElementById('song'),di=v=>{p=v;s.style.setProperty('--p',p/100);pt.textContent=p+'%';};buoc.onclick=()=>di(Math.min(100,p+13));document.getElementById('lai').onclick=()=>di(0);
 const co=()=>document.querySelectorAll('.rong').forEach(e=>e.firstChild.style.transform=`scale(${e.clientWidth/1440})`);co();addEventListener('resize',co);
 </script></body></html>

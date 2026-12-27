@@ -219,3 +219,4 @@ Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 2
 - Hôm nay trên điện thoại: dưới thuyền chỉ còn giờ, riêng việc sắp tới có tên. Tên cả bốn việc thì rối và lặp với dòng chữ lớn.
 - Thuyền đã lỡ giữ buồm, chỉ mờ hơn. Thuyền không buồm trông như hỏng.
 - Mục tiêu: giữ thanh tiến độ, bỏ thuyền vì thuyền đã có ở nhiều trang.
+- Bỏ hiệu ứng số lăn: xong việc đã có hoa rơi và thông báo, thêm nữa là thừa.
