@@ -14737,70 +14737,11 @@ index d0b6bfb7..3ed023d3 100644
        <div className="fcv-grp">Hôm nay</div>
        {today.length ? today.map((t) => dong(t, t.start !== undefined ? fmtClock(t.start) : 'chưa có giờ')) : <p className="none">Hôm nay chưa có việc nào.</p>}
        {inbox.length > 0 && <div className="fcv-grp">Trong Hộp việc</div>}
-diff --git a/src/pages/focus/HopKet.tsx b/src/pages/focus/HopKet.tsx
-index 5707195a..34ad501d 100644
---- a/src/pages/focus/HopKet.tsx
-+++ b/src/pages/focus/HopKet.tsx
-@@ -19,7 +19,7 @@ export interface BuocKe {
-  * Hộp hết phiên: bao nhiêu phút, câu danh ngôn, sửa giờ và bước tiếp theo.
-  * Phiên đã ghi rồi, nên đóng hộp cũng không mất gì; còn mở là còn bớt giờ được.
-  */
--export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc, phu, onXemHang, onDong }: {
-+export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc, phu, onXemHang, onDong, hoiXong }: {
-   ket: KetPhien;
-   phien: FocusSession;
-   data: AppData;
-@@ -38,6 +38,8 @@ export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc
-   phu?: BuocKe;
-   onXemHang: (b: number) => void;
-   onDong: () => void;
-+  /** hỏi việc đã xong chưa; không có thì chỉ ghi tên việc */
-+  hoiXong?: { tra: boolean | null; onTra: (xong: boolean) => void };
- }) {
-   const [bot, setBot] = useState<number | null>(null);
-   const hang = hangCua(data);
-@@ -85,7 +87,26 @@ export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc
-   const nhan = (n: BuocKe) => (dangNghi && n.chu === 'Nghỉ tiếp' ? <>{n.chu} <span className="dem">{dangNghi}</span></> : n.chu);
-   return (
-     <Sheet open onClose={onDong} title={`Xong ${fmtDuration(phien.minutes)}`} mid={440} className="fcv-ket" tren={<CanhHo vit="mung" thuyen />}>
--      {ket.title.trim() && <p className="viec">{ket.title}</p>}
-+      {ket.title.trim() && hoiXong ? (
-+        <div className="hoix" role="group" aria-label="Việc của phiên này">
-+          <p className="viec">{ket.title}</p>
-+          {hoiXong.tra === null ? (
-+            <div>
-+              <p>Việc này xong chưa?</p>
-+              <Button variant="quiet" onClick={() => hoiXong.onTra(true)}>
-+                Xong rồi
-+              </Button>
-+              <Button variant="quiet" onClick={() => hoiXong.onTra(false)}>
-+                Còn dở
-+              </Button>
-+            </div>
-+          ) : (
-+            <p role="status">{hoiXong.tra ? 'Giỏi quá, gạch được một việc.' : 'Phiên sau làm tiếp, thẻ vẫn để trên bàn.'}</p>
-+          )}
-+        </div>
-+      ) : (
-+        ket.title.trim() && <p className="viec">{ket.title}</p>
-+      )}
-       <p className="tt">
-         {tomTat}
-         {suaDuoc && (
-@@ -109,7 +130,7 @@ export function HopKet({ ket, phien, data, tomTat, mucTieu, coVu, dangNghi, buoc
-       {bat && them.chamTran && <p>Hôm nay đã đủ 10 giờ tính hạng, nghỉ ngơi nhé.</p>}
-       {!!(typeof coVu === 'number' ? coVu : coVu?.length) && <p className="covu">{typeof coVu === 'number' ? `${coVu} người` : keTen(coVu!)} đã cổ vũ bạn</p>}
-       {/* lên hạng là tin chính, câu danh ngôn nhường chỗ */}
--      {!len && (
-+      {!len && !(ket.title.trim() && hoiXong) && (
-         <blockquote>
-           <p>“{cau}”</p>
-           <cite>{tacGia}</cite>
 diff --git a/src/pages/focus/focus.css b/src/pages/focus/focus.css
-index 633da510..9bd7230e 100644
+index 633da510..e224b8e6 100644
 --- a/src/pages/focus/focus.css
 +++ b/src/pages/focus/focus.css
-@@ -355,3 +355,18 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
+@@ -355,3 +355,11 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
  /* có phiên hoặc toàn màn hình: đồng hồ đứng giữa cả màn */
  @media (min-width:1100px){body.nhip-tt-giua .page{left:0!important}}
  @media (min-width:901px) and (max-width:1099px){body:is(.nhip-tt-chay,.nhip-zen) .page{left:0!important}}
@@ -14812,13 +14753,6 @@ index 633da510..9bd7230e 100644
 +.fcv-go input:focus-visible{outline:2px solid var(--acc);outline-offset:1px}
 +.fcv-go .u-btn{height:48px;min-height:48px;padding:0 16px}
 +@media (max-width:360px){.fcv-go>div{grid-template-columns:minmax(0,1fr)}}
-+.fcv-ket .hoix{display:grid;justify-items:center;gap:12px;width:100%;margin:2px 0 4px;padding:14px 0;border-block:1px solid var(--hair)}
-+.fcv-ket .hoix .viec{margin:0;color:inherit;font:400 21px/1.3 var(--serif);white-space:normal;overflow-wrap:anywhere}
-+.fcv-ket .hoix>div{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%}
-+.fcv-ket .hoix [role=status]{color:var(--soft)}
-+.fcv-ket .hoix>div p{grid-column:1/-1;color:var(--soft)}
-+.fcv-ket .hoix .u-btn{min-height:46px;border:1.5px solid var(--hair);background:none;color:inherit;box-shadow:none}
-+.fcv-ket .hoix .u-btn:is(:hover,:active){background:#0000000d}
 diff --git a/src/pages/phong/CanhPhong.tsx b/src/pages/phong/CanhPhong.tsx
 index d9340204..642ea93d 100644
 --- a/src/pages/phong/CanhPhong.tsx
@@ -14833,8 +14767,137 @@ index d9340204..642ea93d 100644
    onNguoi?: (id: string) => void;
    onMoi?: () => void;
  }
+diff --git a/src/pages/phong/KetPhienBan.tsx b/src/pages/phong/KetPhienBan.tsx
+new file mode 100644
+index 00000000..920090e6
+--- /dev/null
++++ b/src/pages/phong/KetPhienBan.tsx
+@@ -0,0 +1,123 @@
++import { useState } from 'react';
++import { HuyHieu, Sao } from '../../components/hang/HuyHieu';
++import { HANG, hangBat, hangCua, phienThem } from '../../lib/hang';
++import { keTen } from '../../lib/phong';
++import { fmtDuration } from '../../lib/time';
++import { BOT_BUOC, suaGioPhien, type KetPhien } from '../../store/focus';
++import type { AppData, FocusSession } from '../../store/types';
++import { Button } from '../../ui/Button';
++import type { BuocKe } from '../focus/HopKet';
++
++/**
++ * Hết phiên ở bàn mình: một thẻ nhỏ dưới bàn, không che cảnh.
++ * Có ghi việc thì hỏi xong chưa trước, trả lời rồi mới tới nghỉ hay học tiếp.
++ */
++export function KetPhienBan({ ket, phien, data, tong, sach, coVu, dem, tra, onTra, buoc, thoi, onXemHang }: {
++  ket: KetPhien;
++  phien: FocusSession;
++  data: AppData;
++  /** phút đã học hôm nay */
++  tong: number;
++  /** số phiên đã xong hôm nay */
++  sach: number;
++  coVu?: readonly string[] | number;
++  /** đồng hồ nghỉ đang chạy */
++  dem?: string;
++  tra: boolean | null;
++  onTra: (xong: boolean) => void;
++  buoc: BuocKe[];
++  thoi?: BuocKe;
++  onXemHang: (b: number) => void;
++}) {
++  const [bot, setBot] = useState<number | null>(null);
++  const viec = ket.title.trim();
++  const hang = hangCua(data);
++  const bat = hangBat(data);
++  const len = bat && hang.moi;
++  const them = phienThem(data, phien.id);
++
++  if (bot !== null)
++    return (
++      <div className="phg-ket" role="group" aria-label="Sửa giờ">
++        <h2>Bạn thật sự học bao lâu?</h2>
++        <div className="bot">
++          <Button variant="quiet" aria-label={`Bớt ${BOT_BUOC} phút`} disabled={bot <= BOT_BUOC} onClick={() => setBot(Math.max(BOT_BUOC, bot - BOT_BUOC))}>
++            −
++          </Button>
++          <p role="status">
++            <b>{bot}</b> phút
++          </p>
++          <Button variant="quiet" aria-label={`Thêm lại ${BOT_BUOC} phút`} disabled={bot >= ket.goc} onClick={() => setBot(Math.min(ket.goc, bot + BOT_BUOC))}>
++            +
++          </Button>
++        </div>
++        <div className="hai">
++          <Button onClick={() => { suaGioPhien(ket, bot); setBot(null); }}>Lưu</Button>
++          <Button variant="quiet" onClick={() => setBot(null)}>
++            Hủy
++          </Button>
++        </div>
++      </div>
++    );
++
++  if (viec && tra === null)
++    return (
++      <div className="phg-ket" role="group" aria-label="Hết phiên">
++        <p>Hết {fmtDuration(phien.minutes)} rồi</p>
++        <h2>
++          <q>{viec}</q> xong chưa?
++        </h2>
++        <div className="hai">
++          <Button onClick={() => onTra(true)}>Xong rồi</Button>
++          <Button variant="quiet" onClick={() => onTra(false)}>
++            Còn dở
++          </Button>
++        </div>
++      </div>
++    );
++
++  const soCoVu = typeof coVu === 'number' ? coVu : (coVu?.length ?? 0);
++  return (
++    <div className="phg-ket" role="group" aria-label="Hết phiên">
++      <h2>{viec ? (tra ? 'Giỏi quá, xong một việc' : 'Không sao, lát làm tiếp') : `Xong ${fmtDuration(phien.minutes)}`}</h2>
++      <p>
++        Hôm nay {sach > 1 ? `${sach} phiên, ` : ''}
++        {fmtDuration(tong)}
++        {ket.goc > BOT_BUOC && (
++          <button type="button" className="suag" onClick={() => setBot(phien.minutes)}>
++            Sửa giờ
++          </button>
++        )}
++      </p>
++      {bat && !len && them.themSao && (
++        <p className="sao">
++          <Sao n={hang.sao} /> Bạn vừa lên {HANG[hang.b].ten} {hang.sao} sao
++        </p>
++      )}
++      {soCoVu > 0 && <p>{typeof coVu === 'number' ? `${coVu} người` : keTen(coVu!)} đã cổ vũ bạn</p>}
++      {len && (
++        <Button className="len" onClick={() => onXemHang(hang.b)}>
++          <HuyHieu b={hang.b} co={44} /> Lên hạng {HANG[hang.b].ten}, xem ngay
++        </Button>
++      )}
++      <div className="hai">
++        {buoc.map((n, i) => (
++          <Button key={n.chu} variant={i || len ? 'quiet' : 'primary'} onClick={() => n.lam()}>
++            {n.chu === 'Nghỉ tiếp' && dem ? (
++              <>
++                Nghỉ <span className="dem">{dem}</span>
++              </>
++            ) : (
++              n.chu
++            )}
++          </Button>
++        ))}
++      </div>
++      {thoi && (
++        <button type="button" className="thoi" onClick={() => thoi.lam()}>
++          {thoi.chu}
++        </button>
++      )}
++    </div>
++  );
++}
 diff --git a/src/pages/phong/TrongPhong.tsx b/src/pages/phong/TrongPhong.tsx
-index 43a1a705..c2808664 100644
+index 43a1a705..cca75e11 100644
 --- a/src/pages/phong/TrongPhong.tsx
 +++ b/src/pages/phong/TrongPhong.tsx
 @@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
@@ -14846,7 +14909,15 @@ index 43a1a705..c2808664 100644
  import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
  import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuPin, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
  import { fmtDuration } from '../../lib/time';
-@@ -172,7 +172,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+@@ -18,6 +18,7 @@ import { Button } from '../../ui/Button';
+ import { doorbell } from '../focus/audio';
+ import { ChonViec, type Pick } from '../focus/ChonViec';
+ import { HopKet, type BuocKe } from '../focus/HopKet';
++import { KetPhienBan } from './KetPhienBan';
+ import { boCuc, choNgoi } from './boCuc';
+ import { CanhHoc } from './CanhHoc';
+ import type { Bay } from './CanhPhong';
+@@ -172,7 +173,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
    const hocTiep: BuocKe = {
      chu: `Học tiếp ${m0} phút`,
      lam: () => {
@@ -14855,7 +14926,7 @@ index 43a1a705..c2808664 100644
        chot();
        batDau(m0, p);
      },
-@@ -183,6 +183,9 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+@@ -183,6 +184,9 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
        ? [{ chu: `Nghỉ ${run.brk || suggestBreak(run.work)} phút`, lam: () => { chot(true); nghiNgay(); } }, hocTiep]
        : [hocTiep, { chu: 'Về phòng', lam: () => chot(true) }];
    const thoiHoc: BuocKe | undefined = run ? { chu: 'Thôi học', lam: () => { chot(true); thoi(); } } : undefined;
@@ -14865,7 +14936,31 @@ index 43a1a705..c2808664 100644
    const hopKet = !!ket && !!phienKet && canhHang === null && !(active && !nghi);
  
    /* người trong phòng */
-@@ -298,6 +301,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+@@ -259,6 +263,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+       })
+       .finally(() => setDangRu(false));
+   };
++  // hết phiên thì về bàn mình: quyển sách vừa học xong nằm trên chồng
++  useEffect(() => {
++    if (!hopKet || !ba) return;
++    setVeBan(true);
++    // thẻ đã nói xong bao nhiêu phút, khỏi thông báo lần nữa
++    const { toast, dismissToast } = useStore.getState();
++    if (toast?.message.startsWith('Xong ')) dismissToast();
++  }, [hopKet, ba]);
+   const cuDong = useCuDong(members, luc, hopKet);
+   const vay = new Set([...cuDong.vay, ...(ru && ru.luc > luc && ranh ? [ru.by, ...ru.joined] : [])]);
+   const khach = ru ? phong.members.filter((m) => m.id !== ru.by && (ru.joined.includes(m.id) || !dangHoc(m, luc))).map((m) => ({ m: m.me ? { ...m, nv } : m, co: ru.joined.includes(m.id) })) : [];
+@@ -281,7 +293,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+     say('Bạn đã ra khỏi phòng. Đồng hồ vẫn chạy ở đây.');
+   };
+   const dk = useRef<HTMLElement>(null);
+-  useTruot(dk, ranh && ru ? `ru-${daVao}` : toiHen ? 'hen' : active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
++  useTruot(dk, hopKet && ba ? `ket-${daTra?.id === ket.id}` : ranh && ru ? `ru-${daVao}` : toiHen ? 'hen' : active || run?.ended ? (nghi ? 'nghi' : run?.ended ? 'het' : cho || them ? 'qua' : dung ? 'dung' : 'hoc') : 'cho');
+   const chuGio = them ? `+${fmtTimer(overtimeSeconds(run, now))}` : cho ? '00:00' : fmtTimer(left);
+ 
+   return (
+@@ -298,6 +310,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
          vay={vay}
          mung={cuDong.mung}
          bay={bay}
@@ -14874,7 +14969,37 @@ index 43a1a705..c2808664 100644
          moi={motMinh && !active && !mo}
          chuToi={active && toi ? chuTrangThai(toi, luc) : 'Đổi nhân vật'}
          doiDuoc={!active}
-@@ -404,7 +409,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+@@ -352,7 +366,28 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+       )}
+ 
+       <section ref={dk} className="phg-dk" aria-label="Phiên học của bạn">
+-        {ru && ranh && daVao ? (
++        {hopKet && ba ? (
++          <KetPhienBan
++            key={ket.id}
++            ket={ket}
++            phien={phienKet}
++            data={data}
++            tong={dayStats(data.focus, td).total}
++            sach={soSach}
++            coVu={mo ? phong.soCoVu : phong.cheers}
++            dem={nghi ? fmtTimer(left) : undefined}
++            tra={daTra?.id === ket.id ? daTra.xong : null}
++            onTra={(xong) => {
++              setDaTra({ id: ket.id, xong });
++              setPick(xong ? TRONG : { title: ket.title, taskId: ket.taskId, labelId: run?.labelId ?? '' });
++              const viec = xong && ket.taskId ? data.tasks.find((t) => t.id === ket.taskId) : undefined;
++              if (viec && viec.status !== 'done') useStore.getState().patchTask(viec.id, { status: 'done' }, 'Xong');
++            }}
++            buoc={buoc}
++            thoi={thoiHoc}
++            onXemHang={(b) => { chot(); setCanhHang(b); }}
++          />
++        ) : ru && ranh && daVao ? (
+           <TheDem
+             cuaToi={cuaToi}
+             ten={nguoiRu?.name ?? 'bạn'}
+@@ -404,7 +439,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                {hoc && !them && !taiBan ? (
                  <CungAi ds={banHoc} dau="Học cùng" rong="Đang học một mình" viec={run?.title} />
                ) : (
@@ -14883,7 +15008,7 @@ index 43a1a705..c2808664 100644
                    {run?.ended
                      ? run.phase === 'break' ? 'Hết giờ nghỉ, sẵn sàng thì học tiếp.' : 'Hết giờ.'
                      : nghi
-@@ -498,7 +503,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
+@@ -498,7 +533,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
          )}
        </section>
  
@@ -14892,20 +15017,46 @@ index 43a1a705..c2808664 100644
        {hoi && <HoiLai c={hoi} onThoi={() => setHoi(null)} />}
        {!hoi && bang === 'moi' && <HopMoi phong={phong} mo={mo} onHoi={setHoi} onDong={() => setBang(null)} />}
        {!hoi && bang === 'ra' && <HopRa phong={phong} nv={nv} hoc={active} onVe={roi} onMa={() => setBang('ma')} onHoi={setHoi} onDong={() => setBang(null)} />}
-@@ -578,6 +583,13 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
-           phu={thoiHoc}
-           onXemHang={(b) => { chot(); setCanhHang(b); }}
-           onDong={() => chot()}
-+          hoiXong={ba ? {
-+            tra: daTra?.id === ket.id ? daTra.xong : null,
-+            onTra: (xong) => {
-+              setDaTra({ id: ket.id, xong });
-+              setPick(xong ? TRONG : { title: ket.title, taskId: run?.taskId, labelId: run?.labelId ?? '' });
-+            },
-+          } : undefined}
+@@ -565,7 +600,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
          />
        )}
-       <Suspense fallback={null}>
+ 
+-      {hopKet && (
++      {hopKet && !ba && (
+         <HopKet
+           key={ket.id}
+           ket={ket}
+diff --git a/src/pages/phong/phong.css b/src/pages/phong/phong.css
+index 4d196c59..790a5182 100644
+--- a/src/pages/phong/phong.css
++++ b/src/pages/phong/phong.css
+@@ -2,7 +2,7 @@
+ /* chữ đặt thẳng trên cảnh phòng */
+ .phg{--chu:#fff6e8;--phu:#f1dfc9;--ra:cubic-bezier(.2,.8,.25,1)}
+ /* mọi khung chứa chữ và nút là giấy kem dưới ánh đèn: chữ nâu đậm, nút chính màu mơ. Nền nâu trên phòng tối thì chìm hết */
+-:is(.phg-moi,.phg-thanh,.phg-ru,.phg-hop,.phg-mat,.phg-dau .u-btn,.phg-dk .phg-nut .u-btn,.phg-the,.phg-chonp header .u-btn,.phg-day .u-btn,body.nhip-phong .fcv-pick,body.nhip-phong .fcv-ket){--go:#fbeed8;--chu:#34200f;--phu:#6b4d36;--ke:#34200f24;--o:#f1dcba;--o2:#e9cfa6;--lom:#fffaf0;--acc:#a34a17;--mo:#f7ad62;--nut:#f7ad62;--nutInk:#34200f;--nguy:#ad2f18;--ink:var(--chu);--soft:var(--chu);--dim:var(--phu);--hair:var(--ke);--ra:cubic-bezier(.2,.8,.25,1);color:var(--chu)}
++:is(.phg-moi,.phg-thanh,.phg-ru,.phg-ket,.phg-hop,.phg-mat,.phg-dau .u-btn,.phg-dk .phg-nut .u-btn,.phg-the,.phg-chonp header .u-btn,.phg-day .u-btn,body.nhip-phong .fcv-pick,body.nhip-phong .fcv-ket){--go:#fbeed8;--chu:#34200f;--phu:#6b4d36;--ke:#34200f24;--o:#f1dcba;--o2:#e9cfa6;--lom:#fffaf0;--acc:#a34a17;--mo:#f7ad62;--nut:#f7ad62;--nutInk:#34200f;--nguy:#ad2f18;--ink:var(--chu);--soft:var(--chu);--dim:var(--phu);--hair:var(--ke);--ra:cubic-bezier(.2,.8,.25,1);color:var(--chu)}
+ .phg{animation:phgVao .35s ease-out;position:fixed;inset:0;z-index:70;overflow:clip;background:#1d100d;color:var(--chu);font:16px/1.45 var(--sans)}
+ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){visibility:hidden}
+ .phg :is(h1,h2,p){margin:0}
+@@ -538,3 +538,17 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
+   .phg-day{background:linear-gradient(#12090800,#120908f5 34%)}
+ }
+ @media (max-width:350px){.phg-the .ai>span{display:none}}
++.phg-ket{display:grid;justify-items:center;gap:8px;width:min(440px,100%);padding:20px 20px 18px;border-radius:22px;background:var(--go);box-shadow:0 14px 36px #0006}
++.phg-ket h2{max-width:100%;font:400 25px/1.25 var(--serif);text-wrap:balance;overflow-wrap:anywhere}
++.phg-ket h2 q{quotes:'“' '”'}
++.phg-ket p{color:var(--phu);font-size:15px}
++.phg-ket .hai{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:8px}
++.phg-ket .u-btn{min-height:50px;padding-inline:10px}
++.phg-ket .u-btn--quiet{background:#f0dbb8;color:inherit;box-shadow:none}
++.phg-ket .dem{margin-left:4px;font-variant-numeric:tabular-nums}
++.phg-ket .len{display:flex;gap:10px;width:100%;margin-top:6px}
++.phg-ket :is(.suag,.thoi){min-height:44px;padding:0 10px;border:0;background:none;color:var(--phu);font:600 14.5px var(--sans);text-decoration:underline;text-underline-offset:4px;cursor:pointer}
++.phg-ket .thoi{margin:0 0 -12px}
++.phg-ket p:has(.suag){display:flex;align-items:center;margin-block:-8px}
++.phg-ket .bot{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;width:min(260px,100%)}
++.phg-ket .bot b{color:var(--chu);font:400 34px var(--serif)}
 diff --git a/src/pages/phong/thuvien/CanhThuVien.tsx b/src/pages/phong/thuvien/CanhThuVien.tsx
 index 4a61f21c..fd0ef20b 100644
 --- a/src/pages/phong/thuvien/CanhThuVien.tsx
@@ -15005,10 +15156,10 @@ index 00000000..cc341e29
 \ No newline at end of file
 diff --git a/src/pages/phong/thuvien/ban.ts b/src/pages/phong/thuvien/ban.ts
 new file mode 100644
-index 00000000..7e342d9c
+index 00000000..b6912e87
 --- /dev/null
 +++ b/src/pages/phong/thuvien/ban.ts
-@@ -0,0 +1,251 @@
+@@ -0,0 +1,252 @@
 +// Bàn mình: căn góc vẽ sẵn bằng ánh sáng thật (reports/ben-ho-chieu/ngay/ban-minh-28-12/nguon/ban.py), chia bốn nhóm đèn
 +// để đổi buổi và bật tắt đèn được. Con vật, chữ trên thẻ, mưa và mặt nước là vẽ sống.
 +import * as THREE from 'three';
@@ -15210,7 +15361,8 @@ index 00000000..7e342d9c
 +    const trongH = Math.max(H * 0.3, H - o.tren - o.duoi);
 +    let don = Math.max(can.w / W, can.h / trongH);
 +    // điện thoại thấp: thà gần hơn một chút còn hơn thu nhỏ cả bàn, và nhìn xuống mặt bàn nhiều hơn
-+    const kep0 = doc ? 3.5 / W : Infinity;
++    // không rộng hơn bản cắt nhỏ, kẻo mép bị kéo vệt
++    const kep0 = doc ? Math.min(3.5, (SO.nho[1]! - SO.nho[0]!) * RONG) / W : Infinity;
 +    if (don > kep0) can.y -= Math.min(0.95, (don - kep0) * trongH * 0.95);
 +    don = Math.min(don, kep0, RONG / W, CAO / H);
 +    const nw = (don * W) / 2,
