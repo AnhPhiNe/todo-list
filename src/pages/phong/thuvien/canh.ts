@@ -619,8 +619,22 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   };
 
   const tayNghi = new THREE.Vector3(0.275, 0, -0.195).normalize(),
-    huong = new THREE.Vector3(),
-    qv = new THREE.Quaternion();
+    h1 = new THREE.Vector3(),
+    h2 = new THREE.Vector3(),
+    qv = new THREE.Quaternion(),
+    q2 = new THREE.Quaternion(),
+    q3 = new THREE.Quaternion();
+  /** Đưa cánh tay về hướng `a`, cẳng tay về hướng `b` (trong hệ của thân), nhiều ít theo `m`. */
+  const gap = (tay: THREE.Object3D, a: THREE.Vector3, b: THREE.Vector3, m: number, to: number) => {
+    a.normalize();
+    b.normalize();
+    qv.setFromUnitVectors(tayNghi, a);
+    q2.setFromUnitVectors(a, b);
+    q3.copy(qv).invert().multiply(q2).multiply(qv);
+    tay.quaternion.slerp(qv, m);
+    tay.children[0]!.quaternion.slerp(q3, m);
+    tay.scale.setScalar(1 + (to - 1) * m);
+  };
   const cur = Object.fromEntries(MAUG.map((m) => [m, C(GIO[gio][m])])) as Record<(typeof MAUG)[number], THREE.Color>;
   const so = { ...GIO[gio], tam: [...GIO[gio].tam] as [number, number] };
   let xong: { t: number } | null = null,
@@ -677,19 +691,21 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       x.gat += ((ngoi && !vay && !chuaBat ? 1 : 0) - x.gat) * a;
       x.vay += ((vay ? 1 : 0) - x.vay) * a;
       x.nhin += ((hoc ? nhin : 0) - x.nhin) * a * 0.5;
-      const { dau, tayp, tayt, than, duoi, taip, tait, mat, cuoi, but } = n.nguoi.p,
+      const { dau, tayp, tayt, cangp, cangt, than, duoi, taip, tait, mat, cuoi, but } = n.nguoi.p,
         tho = Math.sin(c * 1.5),
         vuon = len('vuon', 0.7, 0.7),
         gat = len('gat'),
         bat = len('bat'),
         phia = n.goc % 2 ? 1 : -1;
       than.scale.set(0.93 * (1 + tho * 0.006), 0.93 * (1 + tho * 0.006), 0.93 * (1 + tho * 0.01 + vuon * 0.055));
+      // chào thì xoay cả người về phía mình, không chỉ ngoái đầu
+      than.rotation.z = trongGoc ? 0 : phia * 0.75 * x.vay;
       const gd = gat * Math.sin(Math.max(0, q('gat')) * 8.2) ** 2; // gật hai cái
       dau.rotation.set(
         Math.sin(c * 0.31) * 0.03,
         0.1 + 0.3 * x.gat * (1 - 0.8 * x.nhin) - 0.16 * x.vay - 0.3 * vuon - 0.1 * bat + 0.24 * gd + tho * 0.008,
         Math.sin(c * 0.23) * 0.1 * x.gat +
-          (trongGoc ? 0 : phia) * (0.95 * x.vay + 0.34 * (1 - x.gat)) +
+          (trongGoc ? 0 : phia) * (0.3 * x.vay + 0.34 * (1 - x.gat)) +
           bat * (trongGoc ? 0.12 : 0.2) +
           gat * phia * (trongGoc ? 0 : 0.5) +
           x.nhin * 0.5 * Math.sin(n.pha),
@@ -700,6 +716,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
         l = Math.sin(c * 0.5) > -0.35 ? 1 : 0;
       tayp.scale.setScalar(1);
       tayt.scale.setScalar(1);
+      cangp.quaternion.identity();
+      cangt.quaternion.identity();
       tayp.rotation.set(0, Math.sin(c * 9) * 0.02 * viet * l, 0.22 + (Math.sin(c * 11.3) * 0.03 + (((c * 0.22) % 1) - 0.5) * 0.16) * viet * l);
       tayt.rotation.set(0, 0, -0.22);
       // ở bàn mình: hai tay đỡ hai mép sách, lâu lâu lật trang
@@ -712,23 +730,22 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       n.nguoi.an(but, (tay === tayp && x.vay > 0.12) || vuon > 0.05 || n.dang === 'cho'); /* vẫy hay vươn vai thì đặt bút xuống */
       if (x.vay > 0.01) {
         const ben = tay === tayp ? -1 : 1,
-          lac = Math.sin(c * 7) * 0.16;
-        huong.set(-0.8 + lac * 0.9, ben * 0.46, 0.56 + lac).normalize();
-        tay.scale.setScalar(1 + 0.26 * x.vay);
-        qv.setFromUnitVectors(tayNghi, huong);
-        tay.quaternion.slerp(qv, x.vay);
+          lac = Math.sin(Math.max(0, q('chao')) * 9 - 1.2);
+        // cánh tay chỉ đưa ngang ra, cẳng tay dựng lên rồi vẫy
+        gap(tay, h1.set(-0.08, ben * 0.9, 0.26), h2.set(-0.12, ben * (0.55 + 0.36 * lac), 0.85), x.vay, 1.06);
       }
+      // bật đèn: với tay về phía đèn rồi mới cầm bút
+      if (bat > 0.001 && !n.nguoi.bet) gap(tay, h1.set(0.8, (tay === tayp ? -1 : 1) * 0.42, -0.16), h2.set(0.94, (tay === tayp ? -1 : 1) * 0.22, 0.14), bat, 1.04);
       // vươn vai: hai tay đi vòng ra ngoài rồi mới lên cao, không lướt qua mặt
       if (vuon > 0.001)
         for (const [e, b] of [
           [tayp, -1],
           [tayt, 1],
         ] as const) {
-          const g = -0.55 + 1.32 * vuon;
-          huong.set(0.45 * (1 - vuon) - 0.1 * vuon, b * Math.cos(g), Math.sin(g)).normalize();
-          e.scale.setScalar(1 + 0.16 * vuon);
-          qv.setFromUnitVectors(tayNghi, huong);
-          e.quaternion.slerp(qv, Math.min(1, vuon * 2.2));
+          const g = -0.45 + 1.1 * vuon;
+          h1.set(0.4 * (1 - vuon) + 0.04, b * Math.cos(g), Math.sin(g));
+          h2.set(0.3 * (1 - vuon) - 0.05, b * (1 - 0.52 * vuon), -0.35 + 1.3 * vuon);
+          gap(e, h1, h2, Math.min(1, vuon * 2.2), 1 + 0.08 * vuon);
         }
       // nét riêng: vài chục giây mới có một lần, chỉ tai hoặc đuôi
       if ((n.rieng -= dt) < 0) {

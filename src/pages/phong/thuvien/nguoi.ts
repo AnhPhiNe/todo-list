@@ -19,16 +19,18 @@ export interface Khoi {
   at: [number, number, number];
 }
 type Kho = Record<string, Khoi>;
-const KHOP = ['than', 'dau', 'tayp', 'tayt', 'but', 'duoi', 'taip', 'tait', 'mat', 'cuoi'] as const;
+const KHOP = ['than', 'dau', 'tayp', 'tayt', 'cangp', 'cangt', 'but', 'duoi', 'taip', 'tait', 'mat', 'cuoi'] as const;
 type Khop = (typeof KHOP)[number];
 const CON = KHOP.slice(1) as Exclude<Khop, 'than'>[],
-  CHA: Record<Exclude<Khop, 'than'>, Khop> = { but: 'tayp', duoi: 'than', dau: 'than', tayp: 'than', tayt: 'than', taip: 'dau', tait: 'dau', mat: 'dau', cuoi: 'dau' };
+  CHA: Record<Exclude<Khop, 'than'>, Khop> = { but: 'cangp', cangp: 'tayp', cangt: 'tayt', duoi: 'than', dau: 'than', tayp: 'than', tayt: 'than', taip: 'dau', tait: 'dau', mat: 'dau', cuoi: 'dau' };
 export const coDuoi = (l: NhanVat['loai']) => l === 'vit' || l === 'meo' || l === 'cao';
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)),
   toi = (c: number[], k: number) => c.map((x) => Math.round(x * k));
 
 /* Thân và tay là một khối liền, dựng ở thế tay dang nhẹ; khớp vai kéo da theo. Mọi khối đưa về cùng một hệ với thân rồi mới ghép. */
 const NGHI = new THREE.Vector3(0.275, 0, -0.195).normalize();
+/** khuỷu tay, trong toạ độ của cánh tay */
+const KHUYU = NGHI.clone().multiplyScalar(0.165);
 const vai = (s: number) => {
   const cho = new THREE.Vector3(0.05, s * 0.175, 0.5);
   const xoay = new THREE.Quaternion().setFromUnitVectors(NGHI, new THREE.Vector3(0.3, s * 0.8, -0.42).normalize());
@@ -43,8 +45,8 @@ const VAI_P = vai(-1),
   VAI_T = vai(1);
 /** Khối của khớp `k` nằm ở đâu trong hệ của thân. */
 function cho(kho: Kho, loai: string, k: Khop): THREE.Matrix4 {
-  if (k === 'tayp' || k === 'but') return VAI_P.dat;
-  if (k === 'tayt') return VAI_T.dat;
+  if (k === 'tayp' || k === 'cangp' || k === 'but') return VAI_P.dat;
+  if (k === 'tayt' || k === 'cangt') return VAI_T.dat;
   const m = new THREE.Matrix4();
   for (let x: Khop = k; x !== 'than'; x = CHA[x]) {
     const q = kho[`${loai}.${x}`];
@@ -66,7 +68,7 @@ function ghep(kho: Kho, nv: NhanVat, chiDau: boolean, bet: boolean) {
   if (nv.kinh !== 'khong') ds.push(['dau', 'do.' + nv.kinh]);
   if (chiDau) return noi(kho, nv, ds);
   ds.push(['than', `${L}.than`], ['than', `${L}.${bet ? 'chanduoi' : 'chan'}`], bet ? ['than', 'do.sachnho'] : ['but', 'do.but']);
-  if (nv.ao === 'len' || nv.ao === 'mua') ds.push(['tayp', 'do.tayp' + nv.ao], ['tayt', 'do.tayt' + nv.ao]);
+  if (nv.ao === 'len' || nv.ao === 'mua') ds.push(['cangp', 'do.tayp' + nv.ao], ['cangt', 'do.tayt' + nv.ao]);
   if (coDuoi(L)) ds.push(['duoi', `${L}.duoi`]);
   if (nv.co !== 'khong') ds.push(['than', 'do.' + nv.co]);
   if (nv.ao !== 'khong') ds.push(['than', 'do.ao' + nv.ao]);
@@ -118,9 +120,13 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
       }
       // khớp chính, khớp vai kéo theo, kéo bao nhiêu, độ khuất sáng
       const w = da ? p[i * 4 + 3]! / 32767 : 0;
-      J[v] = j;
-      J[v + 1] = KHOP.indexOf(w < 0 ? 'tayp' : 'tayt');
-      J[v + 2] = Math.abs(w) * 255;
+      // dọc cánh tay: từ vai tới khuỷu theo thân và cánh tay, qua khuỷu theo cánh tay và cẳng tay
+      const doc = (x - 0.05) * 0.315 + (Math.abs(y) - 0.175) * 0.84 - (z - 0.5) * 0.441,
+        khuyu = Math.abs(w) > 0.97 ? muot((doc - 0.115) / 0.1) : 0,
+        ben = w < 0 ? 'p' : 't';
+      J[v] = khuyu ? KHOP.indexOf(`tay${ben}`) : j;
+      J[v + 1] = KHOP.indexOf(khuyu ? `cang${ben}` : `tay${ben}`);
+      J[v + 2] = (khuyu || Math.abs(w)) * 255;
       J[v + 3] = Math.max(0, n[i * 4 + 3]!) * 2;
       let q = [c[i * 4], c[i * 4 + 1], c[i * 4 + 2]],
         vat = 255;
@@ -176,10 +182,14 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
         }
       // găng nâu của cáo: chuyển màu mềm dọc cánh tay
       if (da && nv.loai === 'cao' && len === 255 && Math.abs(w) > 0.9) {
-        const u = (x - 0.05) * 0.315 + (Math.abs(y) - 0.175) * 0.84 - (z - 0.5) * 0.441,
-          e = Math.min(1, Math.max(0, (u - 0.265) / 0.045)),
-          f = e * e * (3 - 2 * e);
+        const f = muot((doc - 0.265) / 0.045);
         q = lo.map((c0, h) => c0 + (NAU[h]! - c0) * f);
+      }
+      // áo có tay: ranh giới tay áo và bàn tay nằm gọn dưới cổ tay áo
+      if (da && len !== 255 && Math.abs(w) > 0.9 && doc > 0.2) {
+        const tran = doc > 0.291;
+        q = !tran ? ao : nv.loai === 'cao' ? NAU : lo;
+        vat = tran ? 255 : len;
       }
       M.set(q, v);
       M[v + 3] = vat;
@@ -205,12 +215,16 @@ export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau
   const p = Object.fromEntries(KHOP.map((k) => [k, new THREE.Group()])) as Record<Khop, THREE.Group>,
     than = p.than,
     J = KHOP.map(() => new THREE.Matrix4()),
-    ve = KHOP.map(() => new THREE.Matrix4());
+    ve = KHOP.map(() => new THREE.Matrix4()),
+    dich = new THREE.Matrix4();
   than.position.set(0.1, 0, 0.455);
   than.scale.setScalar(0.93);
   m.uniforms.J = { value: J };
   p.tayp.position.copy(VAI_P.cho);
   p.tayt.position.copy(VAI_T.cho);
+  p.cangp.position.copy(KHUYU);
+  p.cangt.position.copy(KHUYU);
+  p.but.position.copy(KHUYU).negate();
   for (const k of CON) p[CHA[k]].add(p[k]);
   const luoi = new THREE.Mesh(new THREE.BufferGeometry(), m);
   luoi.frustumCulled = false;
@@ -236,7 +250,11 @@ export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau
         const q = kho[`${x.loai}.${k}`];
         if (q) p[k].position.set(...q.at);
       }
-      KHOP.forEach((k, i) => ve[i]!.copy(cho(kho, x.loai, k)).invert());
+      KHOP.forEach((k, i) => {
+        ve[i]!.copy(cho(kho, x.loai, k));
+        if (k === 'cangp' || k === 'cangt') ve[i]!.multiply(dich.makeTranslation(KHUYU));
+        ve[i]!.invert();
+      });
       p.dau.scale.setScalar(x.loai === 'tho' || x.loai === 'cao' ? 0.95 : 1);
       const t = TAI(x);
       for (const k of ['taip', 'tait'] as const) {

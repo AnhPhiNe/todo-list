@@ -138,3 +138,10 @@ Chỉ phòng đầu có tranh; các phòng khác là hàng gồm tên, gương m
 - Đang học có "Tạm dừng", bấm rồi mới hiện "Tiếp tục" và "Kết thúc". Trước đây "Dừng" là hết phiên luôn. Bạn trong phòng thấy mình đang nghỉ.
 
 ![Bàn mình](ben-ho-chieu/ngay/thu-vien-27-12/ngoi-ban-minh.jpg)
+
+## Động tác tự nhiên hơn (27/12, theo góp ý)
+
+- Chào khi vào phòng: trước đây tay quặt ra sau nên kéo căng da ngực. Giờ cả người xoay về phía mình, tay gập ở khuỷu và vẫy bằng cẳng tay.
+- Thêm khớp khuỷu cho cả sáu con; vươn vai và với tay bật đèn dùng khuỷu.
+- Sửa thêm: vành nón lá tách khỏi nón khi ngửa đầu, mép tay áo lởm chởm.
+- Ảnh: `ben-ho-chieu/ngay/thu-vien-27-12/dong-tac.gif`, `chao-khi-vao.jpg`.
