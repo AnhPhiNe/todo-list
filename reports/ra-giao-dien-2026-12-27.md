@@ -239,3 +239,17 @@ Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 2
 **Phông chữ** nằm ở `public/chu/`, không còn gọi Google. Tắt mạng rồi mở lại, Newsreader và DM Sans vẫn lên đủ.
 
 **Số đo** trên laptop: Hôm nay giữ 144 khung/giây ở 1440 và 390, kể cả khi CPU chậm 4 lần. Chưa đo điện thoại thật.
+
+## Khép ngày đã vào app (27/12, commit 047ab7a)
+
+- Mời từ 21:00 khi không còn việc sắp tới; còn việc sắp tới thì đợi tới 22:00. Hết việc sớm thì nút "Khép ngày" có ngay ở màn hết việc.
+- Bước 1: từng việc chọn Sang mai, Để sau, Đã làm; có dời hết một lần và "Để nguyên, tiếp tục". Hoàn tác thì việc hiện lại đúng chỗ.
+- Bước 2: cảm xúc và một điều vui, lưu thẳng vào Nhật ký; phần đã viết trước đó (kể cả nháp) được giữ.
+- Bước 3: đèn bay lên, bảy đêm gần nhất (đêm nào có nhật ký thì sáng), việc đầu tiên của ngày mai. Không đếm chuỗi đêm.
+- Mã: `src/pages/today/KhepNgay.tsx`, `khep-ngay.css`; đèn ở `xepKhep` trong `src/components/ho/engine.ts`.
+- Kiểm: 1758 test đạt, 2 bỏ qua; bấm hết luồng ở 1440, 1024, 390, 320, không tràn, không lỗi. Chưa đo độ mượt, chưa thử điện thoại thật.
+- Biết trước: từ ba việc còn lại trở lên trên điện thoại, thẻ ở bước 1 che mất đèn; sang bước 2 mới thấy.
+
+## Dáng lồng đèn mới, chờ chọn
+
+Ba dáng dựng bằng cùng quy trình với đèn cũ và lắp vào hồ thật: hoa đào năm cánh, đèn giấy tròn, lồng đèn lụa. Ảnh và nguồn ở `reports/ben-ho-chieu/ngay/den-moi-27-12/`. Chọn xong thì thay `public/ho/vat.webp`, hai ảnh `khep-*.webp`, đèn ở form và cảnh báo khác có vẽ đèn cũ.
