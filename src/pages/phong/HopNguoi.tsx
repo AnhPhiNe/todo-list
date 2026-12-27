@@ -14,7 +14,7 @@ export function HopNguoi({ m, luc, g, mo, gui, moiRa, onHoi, onDong }: { m: Than
   const nghi = dangNghi(m, luc);
   const chu = chuTrangThai(m, luc);
   return (
-    <Hop title={m.name} onClose={onDong} phu={hoc ? (m.het === null ? 'Đang học thêm giờ' : `Đang học, ${chu}`) : nghi ? 'Đang nghỉ' : 'Chưa học lúc này'} san={{ nv: m.nv, dang: hoc ? 'doc' : nghi ? 'nghi' : 'lim', den: hoc, g, day: 684 }}>
+    <Hop title={m.name} onClose={onDong} phu={hoc ? (m.het === null ? 'Đang học thêm giờ' : `Đang học, ${chu}`) : nghi ? 'Đang nghỉ' : 'Chưa học lúc này'} san={{ id: m.id, nv: m.nv, dang: hoc ? 'doc' : nghi ? 'nghi' : 'lim', den: hoc, g, day: 684 }}>
       <div className={'so' + (mo ? ' mot' : '')}>
         <div className="hg">
           <HuyHieuTen ten={m.name} b={m.rank} anh={m.photo} />

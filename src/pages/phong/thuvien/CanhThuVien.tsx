@@ -1,17 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Icon } from '../../../components/Icon';
 import { useAnyDialogOpen } from '../../../components/useDialogFocus';
-import type { Canh } from '../../../lib/canh';
-import { useHieuUng } from '../../../lib/mayYeu';
 import { chuTrangThai, dangHoc, tenGon, type ThanhVien } from '../../../lib/phong';
 import type { CanhPhongProps } from '../CanhPhong';
 import { bayGiay } from '../mayBay';
 import { dangVao, vaoXong } from '../moCua';
-import { dungCanh, type Dang, type Gio, type Ngoi, type ThuVien } from './canh';
+import type { Dang, Ngoi, ThuVien } from './canh';
 import { giuGhe, GHE_TOI } from './ghe';
-import './thuvien.css';
+import { GIO, baoHong, muon, sonCua } from './kho';
 
-const GIO: Record<Canh, Gio> = { dawn: 'sang', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua' };
 const KHONG_AI: ReadonlySet<string> = new Set();
 /** Góc bàn mình đổi sau một nhịp mờ */
 const MO_MS = 240;
@@ -23,8 +20,8 @@ const dangCua = (m: ThanhVien, now: number, hocToi: boolean): Dang => {
   return m.state === 'break' && (m.het === null || m.het > now) ? 'nghi' : 'cho';
 };
 
-/** Thư viện 3D bên hồ: cả phòng ngồi hai dãy bàn, và bàn mình nhìn ra cửa sổ. `onHong`: máy không vẽ nổi, để trang dùng căn phòng cũ. */
-export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = false, vay = KHONG_AI, mung, bay, moi, chuToi, doiDuoc, onNguoi, onMoi, onHong }: CanhPhongProps & { onHong: () => void }) {
+/** Thư viện 3D bên hồ: cả phòng ngồi hai dãy bàn, và bàn mình nhìn ra cửa sổ. */
+export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = false, vay = KHONG_AI, mung, bay, moi, chuToi, doiDuoc, onNguoi, onMoi, son = sonCua() }: CanhPhongProps) {
   const khung = useRef<HTMLDivElement>(null);
   const oVe = useRef<HTMLDivElement>(null);
   const oBay = useRef<HTMLDivElement>(null);
@@ -34,7 +31,6 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
   const [san, setSan] = useState(false);
   const [mo, setMo] = useState(false);
   const taiBan = goc === 'ban';
-  const nhe = useHieuUng() !== 'full';
   const hopMo = useAnyDialogOpen();
 
   const ghe = useRef<ReadonlyMap<string, number>>(new Map());
@@ -44,36 +40,26 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
   }, [members]);
   const tenCa = members.map((m) => m.name);
 
-  /* dựng cảnh một lần, rời trang thì trả hết bộ nhớ */
-  const hong = useRef(onHong);
-  hong.current = onHong;
-  const nheDau = useRef(nhe);
+  /* mượn bộ vẽ dùng chung, đặt khung vẽ vào đây */
   const gioDau = useRef(GIO[canh]);
   const giam = useRef(matchMedia('(prefers-reduced-motion: reduce)').matches);
   useEffect(() => {
-    let bo = false;
     let c: ThuVien | null = null;
     const ng = nguoi.current;
-    const cv = document.createElement('canvas');
-    cv.addEventListener('webglcontextlost', () => !bo && hong.current());
-    oVe.current!.append(cv);
-    dungCanh(cv, { nhe: nheDau.current || window.innerWidth < 900, giam: giam.current, gio: gioDau.current }).then(
-      (x) => {
-        if (bo) return x.huy();
-        c = x;
-        setC(x);
-      },
-      () => !bo && hong.current(),
-    );
+    const tra = muon((x) => {
+      c = x;
+      x.ganVao(oVe.current!, gioDau.current, dangVao());
+      setC(x);
+    });
     return () => {
-      bo = true;
       ng.clear();
-      c?.huy();
-      cv.remove();
+      c?.goRa();
+      tra();
       setC(null);
       setSan(false);
     };
   }, []);
+  useEffect(() => C?.son(son), [C, son]);
 
   /* người, bộ đồ, trạng thái */
   const khoa = JSON.stringify(ngoi.map(({ m, g }) => [m.id, g, m.nv, dangCua(m, now, hoc), !!m.me]));
@@ -89,7 +75,7 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
     for (const [id, g, nv, dang, me] of ds) {
       const n = co.get(id);
       if (!n) {
-        co.set(id, C.thu(g, nv, me, dang));
+        co.set(id, Object.assign(C.thu(g, nv, me, dang), { id }));
         continue;
       }
       if (n.goc !== g) C.datCho(n, g);
@@ -107,12 +93,7 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
   const coNguoi = ngoi.length > 0;
   useEffect(() => {
     if (!C || !coNguoi) return;
-    let bo = false;
-    // dịch xong chương trình vẽ rồi mới hiện, kẻo khựng ngay lúc bước vào
-    void C.san().catch(() => undefined).then(() => !bo && setSan(true));
-    return () => {
-      bo = true;
-    };
+    setSan(true);
   }, [C, coNguoi]);
   useEffect(() => {
     if (!san) return;
@@ -209,7 +190,6 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
     if (!C || !san) return;
     let id = 0;
     let truoc = performance.now();
-    let t = 20;
     let muc = 0;
     let tb = 0;
     let dem = 0;
@@ -227,12 +207,12 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
         if (tb > qua) {
           dem = 0;
           if (++muc === 2) C.haNet(0.7);
-          if (muc > 2) return hong.current();
+          if (muc > 2) return baoHong();
         }
       }
       const dt = Math.min(0.05, cach / 1000);
-      if (!giam.current) t += dt;
-      C.buoc(giam.current ? 1 : dt, t);
+      if (!giam.current) C.T.t += dt;
+      C.buoc(giam.current ? 1 : dt, C.T.t);
       C.ve();
       // từ bàn gần tới bàn xa: màn thấp thì đẩy nhãn phía sau lên, không để đè nhau
       const tran = [Infinity, Infinity];

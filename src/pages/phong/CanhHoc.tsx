@@ -1,18 +1,16 @@
-import { Component, lazy, Suspense, useState, type ReactNode } from 'react';
-import { useHieuUng, useMay } from '../../lib/mayYeu';
+import { Component, lazy, Suspense, type ReactNode } from 'react';
+import type { Canh } from '../../lib/canh';
 import { CanhPhong, type CanhPhongProps } from './CanhPhong';
+import { GIO, baoHong, useCoBa } from './thuvien/kho';
+import './thuvien/thuvien.css';
 
 const CanhThuVien = lazy(() => import('./thuvien/CanhThuVien'));
 
-/** Đã thử mà máy không vẽ nổi: tới lần mở app sau mới thử lại. */
-let daHong = false;
-const veDuoc = () => !daHong && typeof WebGL2RenderingContext !== 'undefined' && typeof DecompressionStream !== 'undefined' && !useMay.getState().mem;
-
-class Do extends Component<{ hong: () => void; children: ReactNode }> {
+class Do extends Component<{ children: ReactNode }> {
   override state = { loi: false };
   static getDerivedStateFromError = () => ({ loi: true });
   override componentDidCatch() {
-    this.props.hong();
+    baoHong();
   }
   override render() {
     return this.state.loi ? null : this.props.children;
@@ -21,18 +19,17 @@ class Do extends Component<{ hong: () => void; children: ReactNode }> {
 
 /** Trong phòng: thư viện 3D; máy yếu, tắt hiệu ứng hay tải hỏng thì về căn phòng gỗ như trước. */
 export function CanhHoc(p: CanhPhongProps) {
-  const muc = useHieuUng();
-  const [ba, setBa] = useState(() => veDuoc() && muc !== 'off');
-  if (!ba) return <CanhPhong {...p} />;
-  const hong = () => {
-    daHong = true;
-    setBa(false);
-  };
+  if (!useCoBa()) return <CanhPhong {...p} />;
   return (
-    <Do hong={hong}>
+    <Do>
       <Suspense fallback={<div className="phg-canh" />}>
-        <CanhThuVien {...p} onHong={hong} />
+        <CanhThuVien {...p} />
       </Suspense>
     </Do>
   );
+}
+
+/** Căn phòng phía sau khi chưa vào phòng nào: chỉ là tranh tĩnh. */
+export function NenPhong({ canh }: { canh: Canh }) {
+  return useCoBa() ? <div className="tv-nen" style={{ backgroundImage: `url(/phong/tv/nen-${GIO[canh]}.webp)` }} aria-hidden="true" /> : <CanhPhong canh={canh} members={[]} now={0} />;
 }

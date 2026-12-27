@@ -9,7 +9,7 @@ import { useStore } from '../../store/store';
 import { theoDoiPhien } from '../../store/useFocusRun';
 import { useAuth } from '../../store/auth';
 import { Button } from '../../ui/Button';
-import { CanhPhong } from './CanhPhong';
+import { NenPhong } from './CanhHoc';
 import { Hop } from './Hop';
 import { vaoXong } from './moCua';
 import { TrongPhong } from './TrongPhong';
@@ -66,7 +66,7 @@ export function PhongMo({ canh, onVe }: { canh: Canh; onVe: () => void }) {
   if (phong) return <TrongPhong phong={phong} canh={canh} mo />;
   return (
     <>
-      <CanhPhong canh={canh} members={[]} now={0} />
+      <NenPhong canh={canh} />
       {(tai === 'loi' || tai === 'chuaMo') && (
         <Hop title={tai === 'loi' ? 'Chưa vào được phòng' : 'Phần này chưa mở'} onClose={onVe}>
           <p>{tai === 'loi' ? 'Chưa kết nối được. Bạn kiểm tra mạng rồi thử lại nhé.' : 'Học cùng mọi người đang được chuẩn bị. Bạn quay lại sau nhé.'}</p>

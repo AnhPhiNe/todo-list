@@ -1,6 +1,8 @@
 import { useEffect, useRef } from 'react';
 import { ghiNhanVat, type NhanVat } from '../../lib/nhanVat';
 import { CO_NV, SANG, anhCua, khungCua, napAnh, taiAnh, taoBoVe, type BoVeNhanVat, type Dang } from './nhanVatGL';
+import { Mat3D } from './thuvien/HinhNho';
+import { useCoBa } from './thuvien/kho';
 
 /* Mở một thẻ là hơn chục hình cùng cần vẽ: mỗi khung hình chỉ nạp ảnh hoặc vẽ vài hình cho khỏi khựng. */
 const viec: (() => void)[] = [];
@@ -90,9 +92,9 @@ export function AnhNhanVat({ nv, dang = 'dung', sang = 'hop', den = 0.12, classN
   return <canvas ref={ref} width={CO} height={CO} className={className} aria-hidden="true" />;
 }
 
-/** Mặt nhân vật trong ô tròn. */
-export const MatNhanVat = ({ nv, co }: { nv: NhanVat; co?: number }) => (
+/** Mặt nhân vật trong ô tròn; `ca`: thấy cả áo và khăn. */
+export const MatNhanVat = ({ nv, co, ca }: { nv: NhanVat; co?: number; ca?: boolean }) => (
   <span className="phg-mnv" style={co ? { ['--c' as string]: `${co}px` } : undefined} aria-hidden="true">
-    <AnhNhanVat nv={nv} />
+    {useCoBa() ? <Mat3D nv={nv} ca={ca} /> : <AnhNhanVat nv={nv} />}
   </span>
 );

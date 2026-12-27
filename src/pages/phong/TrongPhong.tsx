@@ -34,6 +34,7 @@ import { useTruot } from '../../ui/truot';
 import { coToan, useLang, useToan } from '../../ui/toanManHinh';
 import { NhapMa } from './NhapMa';
 import { quaToi, raNgoai } from './moCua';
+import { sonCua, useCoBa } from './thuvien/kho';
 
 const TrangHang = lazy(() => import('../../components/hang/TrangHang'));
 const LenHang = lazy(() => import('../../components/hang/LenHang'));
@@ -61,6 +62,7 @@ const docXong = () => localStorage.getItem(workspaceKey(RU_KEY)) ?? '';
 /** Bên trong phòng: dùng chung đồng hồ với trang Tập trung, nên phiên đang chạy đi theo ra vào phòng. */
 export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Canh; /** phòng mở: người lạ, không mời, rời trang là ra */ mo?: boolean }) {
   const navigate = useNavigate();
+  const ba = useCoBa();
   const data = useStore((s) => s.data);
   const say = useStore((s) => s.say);
   const { today: td } = useClock();
@@ -286,6 +288,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
     <>
       <CanhHoc
         canh={canh}
+        son={sonCua(phong.chuDe)}
         members={members}
         now={luc}
         goc={taiBan ? 'ban' : 'phong'}
@@ -479,10 +482,11 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                 motMinh && (phong.chuDe ? 'Bạn bắt đầu học thì phòng hiện trong danh sách cho người khác vào.' : 'Cứ học trước, ai vào sau sẽ ngồi cùng bạn.')
               ) : tong >= 60 ? (
                 <>
-                  Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b>, sáng <b>{Math.min(24, Math.floor(tong / 60))} bóng đèn</b>
+                  Tuần này cả phòng đã học <b>{fmtDuration(tong)}</b>
+                  {!ba && <>, sáng <b>{Math.min(24, Math.floor(tong / 60))} bóng đèn</b></>}
                 </>
               ) : (
-                'Cả phòng học đủ 1 giờ là sáng bóng đèn đầu tiên.'
+                !ba && 'Cả phòng học đủ 1 giờ là sáng bóng đèn đầu tiên.'
               )}
             </p>
           </>

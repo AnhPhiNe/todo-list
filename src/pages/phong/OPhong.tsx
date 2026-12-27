@@ -8,6 +8,8 @@ import { BUOI } from './CanhPhong';
 import { giuaGhe, MEP_BAN } from './canhGL';
 import { nhoVe, trongCua } from './moCua';
 import { CO_NV, catBan } from './nhanVatGL';
+import { OPhong3D } from './thuvien/HinhNho';
+import { useCoBa } from './thuvien/kho';
 
 /* Ảnh căn phòng thu nhỏ, dùng chung cho mọi ô cửa. */
 const RONG = 1200;
@@ -34,7 +36,11 @@ const choNgoi = (nguoi: KhuonMat[], toi: NhanVat | null): Ngoi[] => {
 };
 
 /** Ô cửa nhìn vào một phòng: ai đang học thì đèn sáng, ghế trống là chỗ còn lại. `toi` là mình ngồi thử vào ghế giữa. */
-export function OPhong({ nguoi, canh, toi = null }: { nguoi: KhuonMat[]; canh: Canh; toi?: NhanVat | null }) {
+export function OPhong({ son, toi = null, ...p }: { nguoi: KhuonMat[]; canh: Canh; son: string; toi?: NhanVat | null }) {
+  return useCoBa() ? <OPhong3D {...p} son={son} toi={toi} /> : <OPhongCu {...p} toi={toi} />;
+}
+
+function OPhongCu({ nguoi, canh, toi }: { nguoi: KhuonMat[]; canh: Canh; toi: NhanVat | null }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const buoi = BUOI[canh];
   const ngoi = choNgoi(nguoi, toi);

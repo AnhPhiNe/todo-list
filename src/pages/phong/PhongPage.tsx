@@ -9,7 +9,7 @@ import { dungDuocPhong, nhoLinkCho, taiPhong, usePhong, vaoPhong, xemLink, type 
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
 import { LOI_MANG, OTen, useGui, useTenToi } from './bieuMau';
-import { CanhPhong } from './CanhPhong';
+import { NenPhong } from './CanhHoc';
 import { ChonPhong, Nen } from './ChonPhong';
 import { Hop, type San } from './Hop';
 import { PhongMo } from './PhongMo';
@@ -90,7 +90,7 @@ export function PhongPage() {
 
   return createPortal(
     <main className="phg">
-      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <CanhPhong canh={canh} members={[]} now={0} />}
+      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <NenPhong canh={canh} />}
       {hop}
     </main>,
     document.body,

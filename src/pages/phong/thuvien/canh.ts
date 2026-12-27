@@ -25,6 +25,9 @@ export type Dang = 'hoc' | 'nghi' | 'cho';
 export type DongTac = 'chao' | 'bat' | 'gat' | 'vuon' | 'tai' | 'duoi';
 /** Một người đang ngồi trong thư viện. */
 export interface Ngoi {
+  id?: string;
+  /** chỉ hiện trong khung nhỏ ở đầu hộp */
+  an?: boolean;
   goc: number;
   toi: boolean;
   g: THREE.Group;
@@ -36,6 +39,8 @@ export interface Ngoi {
   hd: { ten: DongTac; t: number } | null;
   rieng: number;
 }
+/** nhường một nhịp cho trang vẽ */
+const nhip = () => new Promise<void>((r) => window.setTimeout(r, 0));
 /** Tệp khối nén gzip sẵn, vì máy chủ không tự nén loại tệp này. */
 async function doc(ten: string): Promise<{ goc: Cho[]; khoi: Record<string, Khoi> }> {
   const r = await fetch(`/phong/tv/${ten}.tv`);
@@ -45,7 +50,12 @@ async function doc(ten: string): Promise<{ goc: Cho[]; khoi: Record<string, Khoi
     d = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 4, n))) as { goc: Cho[]; khoi: KhoiTep[] },
     g0 = 4 + n;
   const ra: Record<string, Khoi> = {};
+  let het = performance.now() + 8;
   for (const k of d.khoi) {
+    if (performance.now() > het) {
+      await nhip();
+      het = performance.now() + 8;
+    }
     let o = g0 + k.o;
     const g = new THREE.BufferGeometry(),
       v = k.v;
@@ -178,12 +188,20 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   for (const m of MAUG) U[m] = { value: C('#000') };
 
   const [A, B, Gb] = await Promise.all([doc('canh'), doc('thu'), doc('goc')]);
-  const tx = new THREE.TextureLoader();
-  U.L!.value = await Promise.all([0, 1, 2, 3, 4].map((i) => tx.loadAsync(`/phong/tv/sang${i}.webp`)));
+  // giải nén và lật ảnh ở luồng khác, trang không phải chờ
+  const tx = new THREE.ImageBitmapLoader();
+  tx.setOptions({ imageOrientation: 'flipY', premultiplyAlpha: 'none', colorSpaceConversion: 'none' });
+  const anh = async (i: number) => {
+    const a = new THREE.Texture(await tx.loadAsync(`/phong/tv/sang${i}.webp`));
+    a.flipY = false;
+    a.needsUpdate = true;
+    return a;
+  };
+  U.L!.value = await Promise.all([0, 1, 2, 3, 4].map(anh));
   for (const m of U.L!.value) m.anisotropy = 4;
   U.Lg = { value: U.L!.value.pop() };
   U.dg = { value: 1 };
-  const ve = new THREE.WebGLRenderer({ canvas: cv, antialias: true, powerPreference: 'high-performance' });
+  const ve = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true, powerPreference: 'high-performance' });
   ve.toneMapping = THREE.ACESFilmicToneMapping;
   ve.toneMappingExposure = 1.08;
   const s = new THREE.Scene(),
@@ -305,13 +323,15 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     gl_FragColor=vec4(c*L+vec3(1.,.72,.4)*bo*rim,1.);${CUOI}}`,
     });
   const NHOM: Ngoi[] = [];
+  let trongGoc = false;
   const datCho = (n: Ngoi, goc: number) => {
     n.goc = goc;
     const { m: M, den: q } = A.goc[goc]!;
     n.g.matrix.set(...M[0], ...M[1], ...M[2], ...M[3]);
     (n.m.uniforms.den0!.value as THREE.Vector3).set(q[0], q[2] + 0.02, -q[1]);
   };
-  const thu = (goc: number, nv: NhanVat, toi: boolean, dang: Dang): Ngoi => {
+  /** Người dựng sẵn nhưng chưa ngồi trong phòng: dùng để chụp ô phòng. */
+  const soan = (goc: number, nv: NhanVat, toi: boolean, dang: Dang): Ngoi => {
     const g = new THREE.Group();
     g.matrixAutoUpdate = false;
     truc.add(g);
@@ -320,11 +340,17 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     g.add(nguoi.than);
     const n: Ngoi = { goc, toi, g, nguoi, m, dang, pha: Math.random() * 9, e: { gat: 0, vay: 0, nhin: 0 }, hd: null, rieng: 20 + Math.random() * 70 };
     datCho(n, goc);
+    g.visible = false;
+    return n;
+  };
+  const thu = (...a: Parameters<typeof soan>): Ngoi => {
+    const n = soan(...a);
     NHOM.push(n);
     return n;
   };
   const bo = (n: Ngoi) => {
-    NHOM.splice(NHOM.indexOf(n), 1);
+    const i = NHOM.indexOf(n);
+    if (i >= 0) NHOM.splice(i, 1);
     truc.remove(n.g);
     n.nguoi.luoi.geometry.dispose();
     n.m.dispose();
@@ -539,7 +565,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const dom2 = hao(0, 0, 0, 0.9, 0);
 
   /* ---------- camera: vừa khung vào phần màn trống ---------- */
-  const T = { gio, nhin: 'thap' as Nhin, goc: 1, sang: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, W: 1, HH: 1 };
+  const T = { t: 20, bo: false, gio, nhin: 'thap' as Nhin, goc: 1, sang: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, W: 1, HH: 1 };
   const doc_ = () => T.W < 900 && T.W < T.HH * 1.05;
   const NHIN: Record<Nhin, () => { c: B3; r: number; h: number; p: number; y: number }> = {
     thap: () => (T.HH < 480 ? { c: [0, 1.25, 0.1], r: 4.6, h: 3.3, p: 0.29, y: 0.06 } : doc_() ? { c: [0, 1.75, 0], r: 5.0, h: 6.2, p: 0.34, y: 0 } : { c: [0, 1.55, 0.1], r: 5.6, h: 5.0, p: 0.29, y: 0.06 }),
@@ -557,23 +583,22 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       };
     },
   };
-  let trongGoc = false;
   const V = { c: new THREE.Vector3(3, 6, -8), d: 90, p: 0.1, y: 0.1, sx: 0, sy: 0 },
     dich = { c: new THREE.Vector3(), d: 1, p: 0, y: 0, sx: 0, sy: 0 };
-  const ngam = () => {
-    const n = NHIN[T.nhin](),
-      o = T.o,
-      w = Math.max(120, T.W - o.trai - o.phai),
-      h = Math.max(160, T.HH - o.tren - o.duoi),
+  type Khung = ReturnType<(typeof NHIN)[Nhin]>;
+  const tinh = (n: Khung, W: number, H: number, o: typeof T.o, ra: typeof dich) => {
+    const w = Math.max(W * 0.3, W - o.trai - o.phai),
+      h = Math.max(H * 0.3, H - o.tren - o.duoi),
       tg = Math.tan((cam.fov * Math.PI) / 360);
-    const dv = Math.max(n.h / (h / T.HH), n.r / (w / T.HH)) / (2 * tg);
-    dich.c.set(...n.c);
-    dich.d = dv;
-    dich.p = n.p;
-    dich.y = n.y;
-    dich.sx = (o.trai - o.phai) / T.W;
-    dich.sy = (o.duoi - o.tren) / T.HH;
+    ra.c.set(...n.c);
+    ra.d = Math.max(n.h / (h / H), n.r / (w / H)) / (2 * tg);
+    ra.p = n.p;
+    ra.y = n.y;
+    ra.sx = (o.trai - o.phai) / W;
+    ra.sy = (o.duoi - o.tren) / H;
+    return ra;
   };
+  const ngam = () => tinh(NHIN[T.nhin](), T.W, T.HH, T.o, dich);
   const damp = (a: number, b: number, l: number, dt: number) => b + (a - b) * Math.exp(-l * dt);
   const cho = (dt: number, l = 2.6) => {
     V.c.x = damp(V.c.x, dich.c.x, l, dt);
@@ -582,15 +607,15 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     V.d = Math.exp(damp(Math.log(V.d), Math.log(dich.d), l, dt));
     for (const k of ['p', 'y', 'sx', 'sy'] as const) V[k] = damp(V[k], dich[k], l, dt);
   };
-  const datCam = () => {
-    const { y, p } = V;
-    cam.position.set(V.c.x + V.d * Math.sin(y) * Math.cos(p), Math.max(0.5, V.c.y + V.d * Math.sin(p)), V.c.z + V.d * Math.cos(y) * Math.cos(p));
-    cam.lookAt(V.c);
-    cam.updateProjectionMatrix();
-    cam.projectionMatrix.elements[8] = -V.sx;
-    cam.projectionMatrix.elements[9] = -V.sy;
-    cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert();
-    cam.updateMatrixWorld();
+  const datMay = (m: THREE.PerspectiveCamera, v: typeof dich) => {
+    const { y, p } = v;
+    m.position.set(v.c.x + v.d * Math.sin(y) * Math.cos(p), Math.max(0.5, v.c.y + v.d * Math.sin(p)), v.c.z + v.d * Math.cos(y) * Math.cos(p));
+    m.lookAt(v.c);
+    m.updateProjectionMatrix();
+    m.projectionMatrix.elements[8] = -v.sx;
+    m.projectionMatrix.elements[9] = -v.sy;
+    m.projectionMatrixInverse.copy(m.projectionMatrix).invert();
+    m.updateMatrixWorld();
   };
 
   const tayNghi = new THREE.Vector3(0.275, 0, -0.195).normalize(),
@@ -624,7 +649,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     U.tam!.value.set(...so.tam);
     ngam();
     cho(dt);
-    datCam();
+    datMay(cam, V);
     const co = new Array<number>(8).fill(0),
       a = 1 - Math.exp(-4 * dt);
     for (const n of NHOM) {
@@ -643,7 +668,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       const hoc = n.dang === 'hoc',
         vay = q('chao') >= 0,
         chuaBat = q('bat') >= 0 && q('bat') < 0.75;
-      n.g.visible = !trongGoc || n.toi;
+      n.g.visible = !n.an && (!trongGoc || n.toi);
       co[n.goc] = hoc ? (chuaBat || (n.hd?.ten === 'bat' && n.hd.t < 0) ? 0 : 1) : n.dang === 'nghi' ? (trongGoc ? 0.22 : 0.55) : 0;
       const c = t + n.pha,
         x = n.e,
@@ -746,7 +771,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       xong.t += dt / 2.6;
       const v = Math.min(1, xong.t),
         w = v * v * (3 - 2 * v),
-        p0 = A.goc[T.goc]!.den;
+        p0 = A.goc[NHOM.find((x) => x.toi)?.goc ?? T.goc]!.den;
       dom2.position.set(p0[0] * (1 - w) + Math.sin(w * 9) * 0.5 * (1 - w), p0[2] + (yD - p0[2]) * w, -p0[1] * (1 - w) - 0.6 * w + 0.5 * Math.sin(Math.PI * w));
       dom2.material.opacity = Math.sin(Math.PI * Math.min(1, v * 1.02)) * 1;
       if (v >= 1) {
@@ -759,21 +784,162 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     dom.visible = so.mua < 0.5;
     muaV.visible = so.mua > 0.02;
   };
+  const coHat = (h: number) => {
+    const px = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
+    for (const e of [hoa, dom]) e.material.uniforms.px!.value = px;
+  };
+  /** khung vẽ đang nằm trên trang (trong phòng) hay chỉ dùng để chụp */
+  const coCho = () => cv.isConnected && cv.clientWidth > 0;
   const doi = () => {
-    T.W = cv.clientWidth || 1;
-    T.HH = cv.clientHeight || 1;
+    if (!coCho()) return;
+    T.W = cv.clientWidth;
+    T.HH = cv.clientHeight;
     const dpr = Math.min(window.devicePixelRatio || 1, nhe ? 1.5 : 2) * net;
     ve.setPixelRatio(dpr);
     ve.setSize(T.W, T.HH, false);
     cam.aspect = T.W / T.HH;
-    const px = (T.HH * dpr) / (2 * Math.tan((cam.fov * Math.PI) / 360));
-    for (const h of [hoa, dom]) h.material.uniforms.px!.value = px;
+    coHat(T.HH * dpr);
   };
   const xemCo = new ResizeObserver(doi);
   xemCo.observe(cv);
-  doi();
-  ngam();
-  Object.assign(V, { c: dich.c.clone(), d: dich.d * 1.25, p: dich.p, y: dich.y, sx: dich.sx, sy: dich.sy });
+  const nhay = (xa = 1) => {
+    ngam();
+    V.c.copy(dich.c);
+    for (const k of ['p', 'y', 'sx', 'sy'] as const) V[k] = dich[k];
+    V.d = dich.d * xa;
+  };
+  /** Đổi buổi ngay, không chuyển màu dần. */
+  const apGio = (g: Gio) => {
+    T.gio = g;
+    for (const m of MAUG) cur[m].set(GIO[g][m]);
+    Object.assign(so, GIO[g], { tam: [...GIO[g].tam] });
+  };
+  const veChinh = () => {
+    if (coCho()) ve.render(s, cam);
+  };
+
+  /* chụp hình nhỏ: vẽ vào một góc của khung vẽ rồi chép ra, xong thì vẽ lại cảnh chính ngay trong cùng một nhịp */
+  const cam3 = new THREE.PerspectiveCamera(cam.fov, 1, 0.1, 400);
+  const V3 = { c: new THREE.Vector3(), d: 1, p: 0, y: 0, sx: 0, sy: 0 };
+  const vung = (ra: HTMLCanvasElement, canh: THREE.Scene, may: THREE.PerspectiveCamera) => {
+    let [w, h] = [ra.width, ra.height];
+    if (coCho()) {
+      const k = Math.min(1, cv.width / w, cv.height / h);
+      [w, h] = [Math.floor(w * k), Math.floor(h * k)];
+    } else if (cv.width < w || cv.height < h) {
+      ve.setPixelRatio(1);
+      ve.setSize(Math.max(w, cv.width), Math.max(h, cv.height), false);
+    }
+    const pr = ve.getPixelRatio();
+    ve.setScissorTest(true);
+    ve.setScissor(0, 0, w / pr, h / pr);
+    ve.setViewport(0, 0, w / pr, h / pr);
+    ve.render(canh, may);
+    const x = ra.getContext('2d')!;
+    x.drawImage(cv, 0, cv.height - h, w, h, 0, 0, ra.width, ra.height);
+    ve.setScissorTest(false);
+    ve.setViewport(0, 0, cv.width / pr, cv.height / pr);
+  };
+  const KHONG = { tren: 0, duoi: 0, trai: 0, phai: 0 };
+  /** Khung nhỏ nhìn vào một ghế. Trả về false khi đang ở bàn mình. */
+  const chupGhe = (ra: HTMLCanvasElement, goc: number, gio: Gio | null) => {
+    if (trongGoc) return false;
+    const cu = [T.gio, MAUG.map((m) => cur[m].clone()), { ...so, tam: [...so.tam] as [number, number] }] as const;
+    const cao = ra.height > ra.width;
+    const [sx, q] = [goc % 2 ? 1 : -1, A.goc[goc]!.m];
+    tinh({ c: [q[0][3] - sx * 0.1, cao ? 1.0 : 1.12, -q[1][3]], r: cao ? 0.95 : 1.5, h: cao ? 1.7 : 1.12, p: 0.13, y: sx * -0.75 }, ra.width, ra.height, KHONG, V3);
+    cam3.aspect = ra.width / ra.height;
+    datMay(cam3, V3);
+    if (gio) {
+      apGio(gio);
+      for (const m of MAUG) U[m]!.value.copy(cur[m]);
+      for (const k of ['den', 'sao', 'mua'] as const) U[k]!.value = so[k];
+      U.tam!.value.set(...so.tam);
+    }
+    // bàn hẹp nên người bên cạnh hay che mất: chỉ để lại người đang xem
+    const hien = NHOM.map((x) => x.g.visible);
+    for (const x of NHOM) x.g.visible = x.goc === goc;
+    U.cam2!.value = 0;
+    coHat(ra.height);
+    vung(ra, s, cam3);
+    NHOM.forEach((x, i) => (x.g.visible = hien[i]!));
+    if (gio) {
+      T.gio = cu[0];
+      MAUG.forEach((m, i) => cur[m].copy(cu[1][i]!));
+      Object.assign(so, cu[2]);
+      for (const m of MAUG) U[m]!.value.copy(cur[m]);
+      for (const k of ['den', 'sao', 'mua'] as const) U[k]!.value = so[k];
+      U.tam!.value.set(...so.tam);
+    }
+    if (coCho()) coHat(cv.height);
+    U.cam2!.value = cam.position.y > 6.6 ? 1 : 0;
+    return true;
+  };
+  /** Chụp cả phòng với đúng những người này. `man`: khung hình y như lúc đã vào phòng. Chỉ dùng khi chưa vào phòng nào. */
+  const chupPhong = (ra: HTMLCanvasElement, ds: readonly Ngoi[], gio: Gio, son: string, man?: { W: number; H: number; o: typeof T.o }) => {
+    if (coCho()) return false;
+    NHOM.splice(0, NHOM.length, ...ds);
+    apGio(gio);
+    datSon(son);
+    T.sang = ds.filter((n) => n.dang === 'hoc').length / 8;
+    if (man) [T.W, T.HH, T.o, T.nhin] = [man.W, man.H, man.o, 'thap'];
+    for (let i = 0; i < 3; i++) buoc(1, 20 + i);
+    const rong = ra.width / ra.height;
+    if (man) nhay();
+    const v = man ? V : tinh({ c: [0, rong > 3 ? 1.3 : 1.2, 0], r: 3.7, h: rong > 3 ? 2.5 : 3.2, p: 0.27, y: 0.05 }, ra.width, ra.height, KHONG, V3);
+    cam3.aspect = rong;
+    datMay(cam3, v);
+    U.cam2!.value = cam3.position.y > 6.6 ? 1 : 0;
+    coHat(ra.height);
+    vung(ra, s, cam3);
+    for (const n of ds) n.g.visible = false;
+    NHOM.length = 0;
+    return true;
+  };
+  ve.setClearAlpha(1);
+  const s2 = new THREE.Scene(),
+    c2 = new THREE.PerspectiveCamera(19, 1, 0.1, 20),
+    g2 = new THREE.Group();
+  g2.rotation.x = -Math.PI / 2;
+  s2.add(g2);
+  /** Mặt nhân vật trong ô tròn; `ca`: thấy cả áo và khăn. */
+  const chanDung = (ra: HTMLCanvasElement, nv: NhanVat, ca: boolean) => {
+    const luu = [U.anh!.value.clone(), U.nang!.value.clone(), U.hai!.value] as const;
+    U.anh!.value.set('#f1ece4');
+    U.nang!.value.set('#fff1d6');
+    U.hai!.value = 0.45;
+    const m = mThu(),
+      n = taoNguoi(B.khoi, m, nv, !ca);
+    n.than.position.set(0, 0, 0);
+    n.than.scale.setScalar(1);
+    n.an(n.p.but, true);
+    n.p.tayp.rotation.z = 0.1;
+    if (!ca) n.p.dau.position.set(0, 0, 0);
+    g2.add(n.than);
+    (m.uniforms.den0!.value as THREE.Vector3).set(1.2, ca ? 1.6 : 1, 0.9);
+    m.uniforms.sang!.value = 0.7;
+    if (ca) {
+      c2.position.set(2.75, 0.56, 0.7);
+      c2.lookAt(0, 0.43, 0);
+    } else {
+      const k = nv.loai === 'tho' || ['ngu', 'la', 'len', 'quyt'].includes(nv.doi) ? 1.22 : 1;
+      c2.position.set(2.15 * k, 0.14, 0.5 * k);
+      c2.lookAt(0, k > 1 ? 0.13 : 0.06, 0);
+    }
+    ra.getContext('2d')!.clearRect(0, 0, ra.width, ra.height);
+    ve.setClearAlpha(0);
+    vung(ra, s2, c2);
+    ve.setClearAlpha(1);
+    g2.remove(n.than);
+    n.luoi.geometry.dispose();
+    m.dispose();
+    U.anh!.value.copy(luu[0]);
+    U.nang!.value.copy(luu[1]);
+    U.hai!.value = luu[2];
+  };
+  const datSon = (h: string) => {
+    U.son!.value = C(h).convertLinearToSRGB();
+  };
   const diem = new THREE.Vector3();
   /** Điểm trong phòng nằm ở đâu trên màn, px. */
   const chieu = (x: number, y: number, z: number): [number, number] => {
@@ -793,15 +959,37 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       datMinh(n);
       (n.m.uniforms.den0!.value as THREE.Vector3).set(-0.75, 1.45, -0.75 + DAY);
     }
-    ngam();
-    V.c.copy(dich.c);
-    for (const k of ['p', 'y', 'sx', 'sy'] as const) V[k] = dich[k];
-    V.d = dich.d * (vao && !giam ? 1.1 : 1);
+    nhay(vao && !giam ? 1.1 : 1);
+  };
+  /** Đặt khung vẽ vào trang. `tiep`: camera đang ở đúng chỗ của hình bước vào phòng thì đi tiếp từ đó. */
+  const ganVao = (o: HTMLElement, g: Gio, tiep: boolean) => {
+    o.append(cv);
+    T.nhin = 'thap';
+    doi();
+    apGio(g);
+    T.quet = 0;
+    xong = null;
+    dom2.material.opacity = 0;
+    if (!tiep) nhay(giam ? 1 : 1.2);
+  };
+  const goRa = () => {
+    for (const n of [...NHOM]) {
+      if (n.toi) vaoGoc(n, false);
+      bo(n);
+    }
+    cv.remove();
   };
   return {
     T,
+    cv,
     NHOM,
     thu,
+    soan,
+    ganVao,
+    goRa,
+    chupGhe,
+    chupPhong,
+    chanDung,
     bo,
     datCho: (n: Ngoi, goc: number) => (trongGoc && n.toi ? void (n.goc = goc) : datCho(n, goc)),
     lam,
@@ -809,25 +997,43 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     buoc,
     /** dịch sẵn mọi chương trình vẽ và nạp ảnh góc bàn */
     san: async () => {
-      ve.initTexture(U.Lg!.value as THREE.Texture);
-      await ve.compileAsync(s, cam);
+      const mau: NhanVat = { loai: 'vit', long: 'vang', doi: 'khong', vai: 'mo', kinh: 'khong', co: 'khong', ao: 'khong', mau: 'cham' };
+      const n = soan(0, mau, false, 'cho');
+      await ve.compileAsync(s, cam).catch(() => undefined);
+      for (const a of [...(U.L!.value as THREE.Texture[]), U.Lg!.value as THREE.Texture]) {
+        await nhip();
+        ve.initTexture(a);
+      }
+      // nạp khối dần dần: vẽ một điểm ảnh, mỗi nhịp thêm một phần cảnh
+      const phan = [truc, gocBan, noc, ...s.children.filter((e) => ![truc, gocBan, noc].includes(e as THREE.Group))];
+      const hien = phan.map((e) => e.visible);
+      ve.setSize(1, 1, false);
+      for (const e of phan) e.visible = false;
+      for (const [i, e] of phan.entries()) {
+        if (i < 6) await nhip();
+        e.visible = true;
+        ve.render(s, cam);
+        e.visible = false;
+      }
+      phan.forEach((e, i) => (e.visible = hien[i]!));
+      bo(n);
     },
-    ve: () => ve.render(s, cam),
+    ve: veChinh,
     dauNguoi: (goc: number) => chieu(A.goc[goc]!.m[0][3], 1.45, -A.goc[goc]!.m[1][3]),
     choTen: (goc: number) => chieu((goc % 2 ? 1 : -1) * 1.6, 0.92, -A.goc[goc]!.m[1][3]),
     ketPhien: () => {
       if (!giam) xong = { t: 0 };
     },
-    son: (h: string) => {
-      U.son!.value = C(h).convertLinearToSRGB();
-    },
+    son: datSon,
     /** máy chậm: vẽ ít điểm hơn */
     haNet: (n: number) => {
       net = n;
       doi();
     },
     huy: () => {
+      T.bo = true;
       xemCo.disconnect();
+      cv.remove();
       s.traverse((e) => {
         const m = e as THREE.Mesh;
         m.geometry?.dispose();

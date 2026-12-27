@@ -2,17 +2,19 @@ import { useCallback, useEffect, useRef, useState, type FocusEvent, type Pointer
 import { useNavigate } from 'react-router-dom';
 import type { Canh } from '../../lib/canh';
 import { nhanVatSan } from '../../lib/nhanVat';
-import { MA_MO, PHONG_TOI_DA, dangHoc, type DanhSachPhong, type KhuonMat, type Phong } from '../../lib/phong';
+import { CHU_DE, MA_MO, PHONG_TOI_DA, dangHoc, type DanhSachPhong, type KhuonMat, type Phong } from '../../lib/phong';
 import { nhanVatToi, useDo } from '../../store/phong';
 import { TEN_MO, xemDanhSach } from '../../store/phongMo';
 import { Button } from '../../ui/Button';
-import { BUOI, CanhPhong } from './CanhPhong';
+import { NenPhong } from './CanhHoc';
+import { BUOI } from './CanhPhong';
 import { Hop } from './Hop';
 import { namMa } from './canhGL';
 import { buocVao, vaoXong } from './moCua';
 import { OPhong } from './OPhong';
 import { NhapMa } from './NhapMa';
 import { TaoPhong } from './TaoPhong';
+import { sonCua, useCoBa } from './thuvien/kho';
 
 const HOI_LAI_MS = 20_000;
 /** Dưới số này thì phòng chung không nói mấy người đang học, kẻo trông vắng. */
@@ -21,7 +23,7 @@ const soHoc = (ds: KhuonMat[]) => ds.filter((n) => n.hoc).length;
 const conCho = (ds: KhuonMat[]) => PHONG_TOI_DA - ds.length;
 
 /** Một phòng: nhìn vào là biết đông hay vắng. Rê chuột hoặc đi tới bằng phím thì mình ngồi thử vào ghế trống. */
-function ThePhong({ ten, nguoi, canh, lon, chu, nut, onVao, children }: { ten: string; nguoi: KhuonMat[]; canh: Canh; lon?: boolean; chu?: string; nut: string; onVao: () => void; children: ReactNode }) {
+function ThePhong({ ten, son = sonCua(), nguoi, canh, lon, chu, nut, onVao, children }: { ten: string; son?: string; nguoi: KhuonMat[]; canh: Canh; lon?: boolean; chu?: string; nut: string; onVao: () => void; children: ReactNode }) {
   const [thu, setThu] = useState(false);
   const cua = useRef<HTMLDivElement>(null);
   const het = conCho(nguoi) <= 0;
@@ -37,7 +39,7 @@ function ThePhong({ ten, nguoi, canh, lon, chu, nut, onVao, children }: { ten: s
   return (
     <article onClick={vao} className={`phg-the${lon ? ' lon' : ''}${het ? ' het' : ''}`} onPointerEnter={re(true)} onPointerLeave={re(false)} onFocus={(e: FocusEvent<HTMLElement>) => e.target.matches(':focus-visible') && setThu(true)} onBlur={() => setThu(false)}>
       <div ref={cua} className="cua">
-        <OPhong nguoi={nguoi} canh={canh} toi={thu ? toi : null} />
+        <OPhong nguoi={nguoi} canh={canh} son={son} toi={thu ? toi : null} />
       </div>
       <div className="loi">
         <div>
@@ -90,7 +92,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
   if (ds === null)
     return (
       <>
-        <CanhPhong canh={canh} members={[]} now={0} />
+        <NenPhong canh={canh} />
         <TaoPhong onVe={onVe} />
       </>
     );
@@ -138,7 +140,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
             <div className="luoi">
               {phong && chung(false)}
               {co.phong.map((p) => (
-                <ThePhong key={p.id} ten={p.ten} nguoi={p.nguoi} canh={canh} chu={p.cuaToi ? 'Phòng bạn mở' : p.chu && `${p.chu} mở phòng`} nut="Vào học" onVao={() => navigate(`/phong/${MA_MO}?p=${p.id}`)}>
+                <ThePhong key={p.id} ten={p.ten} son={sonCua(CHU_DE.findIndex((t) => t === p.ten) + 1)} nguoi={p.nguoi} canh={canh} chu={p.cuaToi ? 'Phòng bạn mở' : p.chu && `${p.chu} mở phòng`} nut="Vào học" onVao={() => navigate(`/phong/${MA_MO}?p=${p.id}`)}>
                   {soHoc(p.nguoi)} người đang học, {conCho(p.nguoi) > 0 ? `còn ${conCho(p.nguoi)} chỗ` : 'hết chỗ'}
                 </ThePhong>
               ))}
@@ -190,6 +192,8 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
 
 /** Căn phòng mờ phía sau, chỉ là tranh tĩnh để máy dành sức vẽ các ô cửa. */
 export function Nen({ canh }: { canh: Canh }) {
+  const ba = useCoBa();
   const b = BUOI[canh];
+  if (ba) return <NenPhong canh={canh} />;
   return <div className="phg-nen" style={{ backgroundImage: `linear-gradient(#160b08c4 0 0),url(/phong/ban-${b}.webp),url(/phong/rong-${b}.webp)` }} aria-hidden="true" />;
 }

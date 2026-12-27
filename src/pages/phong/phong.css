@@ -180,7 +180,7 @@ body.nhip-phong .m-sheet-surface:has(.fcv-pick) .m-sheet-grip::before{background
 .phg-hop .chon .phg-mnv canvas{left:-45%;top:-7%;width:190%;height:190%}
 .phg-hop .chon.than .phg-mnv canvas{top:-64%}
 /* đuôi mèo, cáo dài quá ô thì mờ dần, không bị cắt vuông */
-.phg-hop .chon.than .phg-mnv{-webkit-mask:linear-gradient(90deg,#000 80%,#0000 97%);mask:linear-gradient(90deg,#000 80%,#0000 97%)}
+.phg-hop .chon.than .phg-mnv:not(:has(.ba)){-webkit-mask:linear-gradient(90deg,#000 80%,#0000 97%);mask:linear-gradient(90deg,#000 80%,#0000 97%)}
 .phg-hop .chon.loai .phg-mnv{--c:84px}
 .phg-hop .chon .mau{padding:4px 0;background:none;box-shadow:none}
 .phg-hop .chon .mau:hover{background:var(--o)}
@@ -511,3 +511,4 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
 .phg-dau p .phg-so:hover{text-decoration-color:currentColor}
 .phg-dau p .phg-so:focus-visible{outline:2px solid #ffd2a1;outline-offset:2px;border-radius:6px}
 @media (max-width:900px){.phg-dau p{display:flex;flex-wrap:wrap;align-items:center;column-gap:12px}.phg-dau p .phg-so{margin-left:0}}
+.phg-dau.nhieu p .phg-so{margin-left:12px}

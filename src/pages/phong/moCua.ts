@@ -16,6 +16,10 @@ const TOI_DA_MS = 5000;
 const kho = new WeakMap<Element, (b: BoCuc) => HTMLCanvasElement | null>();
 export const nhoVe = (cv: Element, ve: (b: BoCuc) => HTMLCanvasElement | null) => void kho.set(cv, ve);
 
+/** Ô cửa của thư viện 3D: chụp luôn cả màn như lúc đã vào phòng. */
+const khoToan = new WeakMap<Element, () => HTMLCanvasElement | null>();
+export const nhoToan = (cv: Element, ve: () => HTMLCanvasElement | null) => void khoToan.set(cv, ve);
+
 /** Cảnh gốc nằm ở đâu trong ô cửa rộng `W` cao `H`. */
 export const trongCua = (W: number, H: number) => {
   const s = Math.max(W / 1400, H / 620);
@@ -55,6 +59,8 @@ export function buocVao(cua: Element | null, sang: () => void): void {
   const cv = cua?.querySelector('canvas');
   const b = boCuc(window.innerWidth, window.innerHeight);
   const el = cv ? phu() : null;
+  const man = el && cv ? khoToan.get(cv)?.() : null;
+  if (el && cv && man) return buocVaoBa(el, cv, man, sang);
   const toan = el && cv ? kho.get(cv)?.(b) : null;
   // ô cửa chưa có hình (mạng chậm) thì tối nhẹ rồi sáng lên, đừng nháy sang nền trống
   if (!el || !cv || !toan) return raNgoai(sang);
@@ -82,6 +88,25 @@ export function buocVao(cua: Element | null, sang: () => void): void {
   mo(o, 1, 0, 260, 260);
   o.animate([{ transform: 'none' }, { transform: `translate(${b.x - c.x * k - r.left}px,${b.y - c.y * k - r.top}px) scale(${k})` }], nhip);
   const chinh = toan.animate([{ transform: `translate(${r.left + c.x - b.x}px,${r.top + c.y - b.y}px) scale(${1 / k})` }, { transform: 'none' }], nhip);
+  batDau(el, chinh.finished.catch(() => undefined), sang);
+}
+
+/** Ô cửa của thư viện 3D: khung cửa mở rộng ra tới kín màn, hình bên trong đứng yên nên luôn nét. */
+function buocVaoBa(el: HTMLElement, cv: HTMLCanvasElement, man: HTMLCanvasElement, sang: () => void): void {
+  const [W, H] = [window.innerWidth, window.innerHeight];
+  const r = cv.getBoundingClientRect();
+  const trong = document.createElement('div');
+  Object.assign(trong.style, { position: 'absolute', inset: '0' });
+  Object.assign(man.style, { left: '0', top: '0', width: `${W}px`, height: `${H}px`, borderRadius: '0' });
+  const bong = document.createElement('div');
+  bong.className = 'phg-bong tv-bong';
+  trong.append(man, bong);
+  el.append(trong);
+  document.body.append(el);
+  const o = `inset(${Math.max(0, r.top)}px ${Math.max(0, W - r.right)}px ${Math.max(0, H - r.bottom)}px ${Math.max(0, r.left)}px round 20px)`;
+  el.animate([{ backgroundColor: '#1d100d00' }, { backgroundColor: '#1d100d' }], { duration: CHE_MS - 20, fill: 'both' });
+  trong.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 140, easing: 'linear', fill: 'both' });
+  const chinh = trong.animate([{ clipPath: o }, { clipPath: 'inset(0px 0px 0px 0px round 0px)' }], { duration: 620, delay: 60, easing: 'cubic-bezier(.45,.05,.2,1)', fill: 'both' });
   batDau(el, chinh.finished.catch(() => undefined), sang);
 }
 

@@ -7,8 +7,12 @@ import { AnhNhanVat } from './AnhNhanVat';
 import { BUOI } from './CanhPhong';
 import { giuaGhe, MEP_BAN } from './canhGL';
 import { CO_NV, catBan, type Dang } from './nhanVatGL';
+import { San3D } from './thuvien/HinhNho';
+import { useCoBa } from './thuvien/kho';
 
 export interface San {
+  /** người trong phòng; không có thì là mình */
+  id?: string;
   /** không có thì chỉ là chiếc ghế trống */
   nv?: NhanVat;
   dang?: Dang;
@@ -26,7 +30,17 @@ export interface San {
   nay?: number;
 }
 /** Khung cảnh nhỏ ở đầu hộp: phóng vào đúng căn phòng, đúng nhân vật. */
-export function KhungSan({ nv, dang = 'dung', den = false, g = 3, luc, w = 400, day = 690, cao, nay }: San) {
+export function KhungSan(p: San) {
+  const canh = useCanh({ giuNight: false });
+  if (!useCoBa()) return <KhungSanCu {...p} />;
+  return (
+    <div className="phg-san" aria-hidden="true">
+      <San3D id={p.id} nv={p.nv} vay={p.dang === 'vay'} canh={p.luc === undefined ? canh : canhTheoGio(p.luc)} xemTruoc={p.luc !== undefined} />
+    </div>
+  );
+}
+
+function KhungSanCu({ nv, dang = 'dung', den = false, g = 3, luc, w = 400, day = 690, cao, nay }: San) {
   const ref = useRef<HTMLDivElement>(null);
   const [co, setCo] = useState([468, 216]);
   useLayoutEffect(() => {

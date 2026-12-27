@@ -72,6 +72,8 @@ export interface CanhPhongProps {
   moi?: boolean;
   /** dòng chữ dưới tên mình */
   chuToi?: string;
+  /** màu tường, chỉ thư viện 3D dùng */
+  son?: string;
   /** chạm vào mình thì đổi nhân vật */
   doiDuoc?: boolean;
   onNguoi?: (id: string) => void;

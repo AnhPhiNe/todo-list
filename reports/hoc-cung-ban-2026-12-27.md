@@ -107,3 +107,9 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 - Đã nối: người trong phòng, bộ đồ, giờ từng người, học và nghỉ, vẫy chào, cổ vũ, học xong, mời bạn, năm buổi, bàn mình.
 - Kiểm: 1760 test đạt, 2 bỏ qua. Đo giả lập: 390 với CPU chậm 4 lần 141 khung/giây; 1440 cả phòng 107, bàn mình 144.
 - Chưa làm: màn Chọn phòng, tủ đồ và hộp từng người vẫn dùng hình cũ; màu tường theo chủ đề; chưa thử điện thoại thật và hai tài khoản.
+
+## Bước 2 (27/12): thư viện 3D ở mọi màn của phòng học
+
+- Một bộ vẽ dùng chung (`thuvien/kho.ts`): ô phòng, lúc bước vào, tủ đồ, hộp từng người, mặt tròn đều chụp từ cùng cảnh. Màu tường theo chủ đề phòng.
+- Bỏ chữ hứa "sáng bóng đèn" ở thư viện 3D vì phòng này không có dây bóng đèn đó.
+- Khựng lúc mở màn Chọn phòng: máy tính 527 xuống 62 ms; giả lập 390 với CPU chậm 4 lần 1507 xuống 306 ms.

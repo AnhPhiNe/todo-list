@@ -27,14 +27,9 @@ export const coDuoi = (l: NhanVat['loai']) => l === 'vit' || l === 'meo' || l ==
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)),
   toi = (c: number[], k: number) => c.map((x) => Math.round(x * k));
 
-// ghép các khối của bộ đồ vào một lưới
-function ghep(kho: Kho, nv: NhanVat) {
-  const L = nv.loai,
-    lo = hex(LONG[nv.long][0]),
-    sa = hex(LONG[nv.long][1]),
-    vai = hex(VAI[nv.vai]),
-    ao = nv.ao === 'mua' ? hex('#efb73a') : hex(VAI[nv.mau]),
-    dam = toi(lo, L === 'vit' || nv.long === 'trang' ? 0.8 : 0.62);
+// các khối của bộ đồ; chiDau: chỉ lấy đầu, để vẽ mặt tròn
+function ghep(kho: Kho, nv: NhanVat, chiDau: boolean) {
+  const L = nv.loai;
   const ds: [Khop, string][] = [
     ['dau', `${L}.dau`],
     ['mat', `${L}.mat`],
@@ -43,10 +38,20 @@ function ghep(kho: Kho, nv: NhanVat) {
   if (L !== 'vit') ds.push(['taip', `${L}.taip`], ['tait', `${L}.tait`]);
   if (nv.doi !== 'khong') ds.push(['dau', 'do.' + nv.doi]);
   if (nv.kinh !== 'khong') ds.push(['dau', 'do.' + nv.kinh]);
+  if (chiDau) return noi(kho, nv, ds);
   ds.push(['than', `${L}.than`], ['tayp', `${L}.tayp`], ['tayt', `${L}.tayt`], ['but', 'do.but']);
   if (coDuoi(L)) ds.push(['duoi', `${L}.duoi`]);
   if (nv.co !== 'khong') ds.push(['than', 'do.' + nv.co]);
   if (nv.ao !== 'khong') ds.push(['than', 'do.ao' + nv.ao]);
+  return noi(kho, nv, ds);
+}
+
+function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
+  const lo = hex(LONG[nv.long][0]),
+    sa = hex(LONG[nv.long][1]),
+    vai = hex(VAI[nv.vai]),
+    ao = nv.ao === 'mua' ? hex('#efb73a') : hex(VAI[nv.mau]),
+    dam = toi(lo, nv.loai === 'vit' || nv.long === 'trang' ? 0.8 : 0.62);
   let nV = 0,
     nI = 0;
   for (const [, t] of ds) {
@@ -144,7 +149,7 @@ function ghep(kho: Kho, nv: NhanVat) {
 // tai cụp ra sau hay giấu đi khi đội nón rộng vành
 const TAI = (nv: NhanVat) => (nv.doi !== 'la' ? 0 : nv.loai === 'tho' ? -1.95 : 9);
 
-export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat) {
+export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau = false) {
   const p = Object.fromEntries(KHOP.map((k) => [k, new THREE.Group()])) as Record<Khop, THREE.Group>,
     than = p.than,
     J = KHOP.map(() => new THREE.Matrix4());
@@ -169,7 +174,7 @@ export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat) {
     mac(x: NhanVat) {
       r.nv = x;
       luoi.geometry.dispose();
-      luoi.geometry = ghep(kho, x);
+      luoi.geometry = ghep(kho, x, chiDau);
       for (const k of CON) {
         const q = kho[`${x.loai}.${k}`];
         if (q) p[k].position.set(...q.at);

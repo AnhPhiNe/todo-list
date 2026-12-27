@@ -48,7 +48,7 @@ const TheDo = memo(
                 const mau = typeof x !== 'string';
                 return (
                   <button key={v} type="button" className={mau ? 'mau' : undefined} aria-pressed={nv[k] === v} onClick={() => nv[k] !== v && onDoi({ ...nv, [k]: v } as NhanVat)}>
-                    {mau ? <i style={{ background: `rgb(${x[1].join()})` }} /> : hinh ? <MatNhanVat nv={{ ...nv, [k]: v } as NhanVat} /> : <span className="phg-mnv" />}
+                    {mau ? <i style={{ background: `rgb(${x[1].join()})` }} /> : hinh ? <MatNhanVat nv={{ ...nv, [k]: v } as NhanVat} ca={lop === 'than'} /> : <span className="phg-mnv" />}
                     {mau ? x[0] : x}
                   </button>
                 );
