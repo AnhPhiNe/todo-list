@@ -208,3 +208,4 @@ html[data-phim] .tmSheet{padding-bottom:10px}
 
 /* dấu trước lời báo việc chưa làm được */
 .toast-loi{flex:none;width:24px;height:24px;fill:none;stroke:#ff9e88;stroke-width:2;stroke-linecap:round}
+.settings-status .toast-loi+span{flex:1;text-align:left}
