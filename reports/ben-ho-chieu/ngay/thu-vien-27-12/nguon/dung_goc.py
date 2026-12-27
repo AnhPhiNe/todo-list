@@ -28,7 +28,7 @@ def ban():
     M = dat((-.62, .92, MB)) @ Matrix.Diagonal((1.75, 1.75, 1.75, 1)); den_ban(M)
     # sách mở đúng tầm tay
     B = dat((.14, .10, MB), (0, 0, R(-4))) @ Matrix.Diagonal((1.7, 1.7, 1.5, 1)) @ Matrix.Rotation(R(90), 4, 'Z')
-    hop((0, 0, .010), (.30, .43, .014), 'b9563f', M=B, bo=.005)
+    for t in (-1, 1): hop((0, t * .1078, .010), (.30, .2150, .014), 'b9563f', M=B, bo=.004)   # hai bìa rời để lúc nghỉ gấp sách lại được (canh.js, mGoc)
     for t in (-1, 1):
         for q in range(3):
             b = bmesh.new(); g = [[b.verts.new((u * (.28 - q * .004) - .14, t * v * (.200 - q * .003), .014 + q * .005 + .028 * math.sin(math.pi * min(1, v * 1.2)))) for v in [j / 10 for j in range(11)]] for u in (0, 1)]
@@ -48,10 +48,6 @@ def ban():
 def bau():
     cay(dat((-2.25, YW - .12, z0 + .02)), .15, .42, 15); cay(dat((2.30, YW - .12, z0 + .02)), .13, .34, 13)
     for j in range(3): cuon(dat((1.42, YW - .12, z0 + .02 + j * .062), (0, 0, rnd.uniform(-.12, .12))), -.20, 0, 0, .40 - j * .03, .26, .058, MAUS[j * 3 + 1])
-    # thuyền gỗ nhỏ trên bậu
-    c = dat((-1.02, YW - .14, z0 + .03)); ong([(-.17, 0, .07, .020), (-.08, 0, .035, .050), (.05, 0, .035, .052), (.17, 0, .075, .018)], .05, 'b9563f', M=c); ong([(0, 0, .05), (0, 0, .20), (0, 0, .36)], .008, GOD, M=c)
-    for s, x in ((1, .15), (-1, -.11)):
-        b = bmesh.new(); v = [b.verts.new(p) for p in ((s * .012, 0, .10), (x, 0, .11), (s * .012, 0, .35), (s * .012, -.012, .10), (x, -.012, .11), (s * .012, -.012, .35))]; b.faces.new(v[:3]); b.faces.new(v[3:][::-1]); [b.faces.new((v[i], v[(i + 1) % 3], v[3 + (i + 1) % 3], v[3 + i])) for i in range(3)]; bm_ra(b, 'fff3dc', M=c)
     # dây đèn theo vòm
     day = [(x, YW - .10, z - .10 - .05 * abs(math.sin(i * math.pi / 4))) for i, (x, z) in enumerate(cung)]; ong(day, .007, GOT, res=2, bev=1)
     for i in range(2, 39, 3): x, y, z = day[i]; cau((x, y - .01, z - .045), (.034, .034, .045), 'ffe6ae', sub=2, a=.6)

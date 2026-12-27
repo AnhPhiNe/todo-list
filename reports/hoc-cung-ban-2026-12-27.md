@@ -45,6 +45,16 @@ Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem th
 
 ![Động tác: học, nghỉ, vẫy](ben-ho-chieu/ngay/thu-vien-27-12/dong-tac.jpg)
 
+### Bản 4: bàn mình nhìn ra hồ, giờ nghỉ
+
+- **Về bàn mình** là một cảnh riêng: bàn, đèn, cửa sổ vòm nhìn thẳng ra hồ, nhân vật của bạn ngồi nhỏ trên chồng sách. Không thấy người khác. Góc chéo từ sau vai đã thử và bỏ.
+- **Nghỉ 5 phút ngay ở bàn:** đèn dịu xuống, sách gấp lại, nhân vật cầm cốc quay ra nhìn hồ, nhạc nhỏ còn khoảng một phần ba. Học tiếp thì mọi thứ trở lại. Hết giờ nghỉ thì chờ bạn bấm, không tự chạy phiên mới.
+- **Cảnh không xoay theo chuột nữa**, cả phòng chung lẫn bàn mình, vì gây chóng mặt.
+- **Bỏ thuyền ngoài hồ.** Thời gian còn lại đọc ở thanh tiến độ trong bảng đồng hồ.
+- **Bảng đồng hồ:** số giờ, chữ và nút thẳng hàng giữa; thanh tiến độ nằm hẳn trong bảng.
+- Đã sửa: trên điện thoại khung cảnh tự phình khi về cả phòng, nút tràn ở khổ 320, tên "đang nghỉ" bị cắt ở mép.
+- Nhạc trong mẫu là nhạc tạm tạo tại chỗ. App hiện cho nhạc lặng hẳn khi hết phiên (`src/lib/nhac/index.ts`), khi vào app cần đổi thành nhỏ lại.
+
 ## Cách làm
 
 - Blender dựng phòng và sáu con vật bằng mã (`nguon/dung_canh.py`, `nguon/thu.py`), không dùng mẫu của người khác.
@@ -62,6 +72,8 @@ Chrome trên laptop, chip Intel UHD tích hợp.
 | Máy tính 1440 | 80 đến 83 |
 | Điện thoại 390, giả lập CPU chậm 4 lần | 28 khi đang học, 17 khi camera đang bay (giật thấy được) |
 | Đang học | tự giữ 30 để đỡ nóng máy |
+
+Bản 4, sau khi sửa lỗi mẫu tự khóa 30 khung/giây sau 6 giây học: bàn mình 85 đến 121 ở 1440 và 144 ở 390; cả phòng 78 và 142; lúc chuyển sang nghỉ 128 và 144.
 
 Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 
