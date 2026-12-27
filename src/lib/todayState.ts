@@ -4,7 +4,7 @@ import { isLiveAt, isPastAt } from './nextUp';
 /**
  * Trạng thái của khối việc chính ở Hôm nay (desktop và mobile dùng chung một hàm này để luôn chọn cùng một việc ở cùng một phút).
  * Thứ tự ưu tiên, chỉ trạng thái cao nhất chiếm khối chính:
- *   1 phiên tập trung  2 lần đầu (dữ liệu trống)  3 trùng giờ  4 đang diễn ra  5 khuya (từ 22:00)
+ *   1 phiên tập trung  2 lần đầu (dữ liệu trống)  3 trùng giờ  4 đang diễn ra  5 khuya (từ 22:00, hoặc từ 21:00 khi không còn việc nào sắp tới)
  *   6 trễ  7 quá tải (chỉ trước việc đầu tiên trong ngày)  8 sắp tới  9 trống / xong hết
  * Thêm `viec-dau`: ngay sau màn Chào, việc đầu tiên vừa thả còn nằm trong Hộp việc (chưa xếp giờ).
  * Quá tải ở các trạng thái khác chỉ thành dòng nhắc nhỏ dưới phần tóm tắt (xem `load`).
@@ -20,8 +20,10 @@ export interface DayTask {
   done: boolean;
 }
 
-/** Hết ngày làm việc để tính quá tải và để chuyển sang "Khép lại hôm nay". */
+/** Hết ngày làm việc để tính quá tải và để mời khép ngày dù còn việc sắp tới. */
 export const DAY_END = 22 * 60;
+/** Từ giờ này, hết việc sắp tới thì mời khép ngày. */
+export const KHEP_TU = 21 * 60;
 /** Quá 8 giờ việc chưa xong là quá tải. */
 export const LOAD_LIMIT = 8 * 60;
 /** Hoặc việc chưa xong chiếm quá 85% thời gian còn lại tới DAY_END. */
@@ -141,7 +143,7 @@ export function stateOf(input: TodayInput): TodayResult {
   } else if (live.length) {
     key = 'dang-lam';
     chosen = pinned ?? live[0];
-  } else if (now >= DAY_END && (total || tomorrowCount)) {
+  } else if ((now >= DAY_END || (now >= KHEP_TU && !open.some((t) => (t.start as number) > now))) && (total || tomorrowCount)) {
     key = 'khuya';
   } else if (late.length) {
     key = 'tre';

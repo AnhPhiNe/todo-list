@@ -4,6 +4,7 @@ import { Icon } from '../../components/Icon';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { fmtClock } from '../../lib/time';
 import { fmtHm, isLate, isLive, type DayTask } from '../../lib/todayState';
+import { soChu } from '../../lib/ho';
 import { useStore } from '../../store/store';
 import type { TodayModel } from './useToday';
 import type { DayFilter } from './TodaySheets';
@@ -18,11 +19,10 @@ export interface WorkActions {
   keepPlan: () => void;
   replan: () => void;
   add: () => void;
-  moveTomorrow: (ids: string[]) => void;
   go: (path: string) => void;
   ngam: () => void;
   openScenes: () => void;
-  /** Khép lại hôm nay (từ màn "Xong hết việc") */
+  /** Mở màn Khép ngày */
   close: () => void;
   /** Xem/sang ngày mai trong Lịch */
   tomorrow: () => void;
@@ -122,7 +122,7 @@ function FirstAdd({ today, now }: { today: string; now: number }) {
 export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inboxN = 0 }: { m: TodayModel; a: WorkActions; doneRef: RefObject<HTMLButtonElement | null>; mobile?: boolean; closed?: boolean; inboxN?: number }) {
   const khepBlock = (
     <>
-      <div className="hn-when">Khép lại hôm nay</div>
+      <div className="hn-when">Đã khép ngày</div>
       <h3 className="hn-title hn-title--one">{m.doneCount ? `Hôm nay bạn thả ${m.doneCount}\u00a0việc xuống hồ.` : 'Hôm nay hồ lặng. Mai mình thả bông đầu tiên.'}</h3>
       <div className="hn-actions">
         <Button onClick={a.tomorrow}>
@@ -185,22 +185,18 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       );
     case 'khuya': {
       const rest = m.tasks.filter((t) => t.status === 'scheduled');
-      // tên và giờ đã nằm dưới từng chiếc đèn trên hồ; danh sách đầy đủ mở bằng dòng nhỏ
-      return rest.length ? (
+      return !closed && (rest.length || !m.journaled) ? (
         <>
-          <button type="button" className="hn-when hn-when--link" aria-label={`Xem cả ${rest.length} việc còn lại`} onClick={() => a.openList('open')}>
-            Khép lại hôm nay · xem {rest.length} việc
-            <Icon name="chevR" />
-          </button>
-          <h3 className="hn-title">Dời {rest.length} việc sang mai?</h3>
-          <div className="hn-actions">
-            <Button icon="moon" onClick={() => a.moveTomorrow(rest.map((t) => t.id))}>
-              Dời {rest.length} việc sang mai
+          <h3 className="hn-title hn-title--one">Khép ngày hôm nay?</h3>
+          <div className="hn-actions hn-end">
+            <Button icon="moon" onClick={a.close}>
+              Khép ngày
             </Button>
-            <button type="button" className="hn-text" onClick={() => a.go('/nhat-ky')}>
-              {!mobile && <Icon name="book" />}
-              Viết vài dòng
-            </button>
+            {rest.length > 0 && (
+              <button type="button" className="hn-text" onClick={() => a.openList('open')}>
+                Xem {soChu(rest.length)} việc còn lại
+              </button>
+            )}
           </div>
         </>
       ) : (
@@ -274,7 +270,7 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
           <h3 className="hn-title">Bạn đã thả hết xuống hồ.</h3>
           <div className="hn-actions hn-end">
             <Button icon="moon" onClick={a.close}>
-              Khép lại hôm nay
+              Khép ngày
             </Button>
             <button type="button" className="hn-text" onClick={a.tomorrow}>
               Xem ngày mai

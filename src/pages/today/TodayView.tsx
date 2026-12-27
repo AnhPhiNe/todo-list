@@ -27,6 +27,7 @@ import { useTodayUi } from '../../store/todayUi';
 import { DoneBar, type LoaiBar } from './DoneBar';
 import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
+import { KhepNgay, type KhepBuoc } from './KhepNgay';
 import { HabitSheet } from './HabitSheet';
 import { DayListSheet, LightenSheet, ScenePanel, type DayFilter, type NhomViec } from './TodaySheets';
 import { toDayTask, useToday, type TodayModel } from './useToday';
@@ -68,7 +69,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
   const patchTask = useStore((s) => s.patchTask);
-  const patchTasks = useStore((s) => s.patchTasks);
   const say = useStore((s) => s.say);
   const name = greetingName(data.settings, useAuth((s) => s.profile));
   const canh = canhGhiDe() ?? canhHienTai(data.settings, m.now);
@@ -128,6 +128,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const [workIn, setWorkIn] = useState(false);
   const [bar, setBar] = useState<{ key: number; loai: LoaiBar; name: string; sub: string; hlen: number } | null>(null);
   const [closed, setClosed] = useState(false);
+  /** đang mở màn Khép ngày, ở bước nào */
+  const [khep, setKhep] = useState<KhepBuoc | null>(null);
   const seq = useRef(0);
   const motion = level !== 'off' && !(typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches);
   const closeBar = useCallback(() => setBar(null), []);
@@ -152,6 +154,17 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     setWorkIn(false);
     setClosed(false);
   };
+
+  // Khép ngày trên điện thoại cất đầu trang và thanh dưới (khep-ngay.css)
+  const dangKhep = khep !== null;
+  useEffect(() => {
+    if (!dangKhep) return;
+    const root = document.documentElement;
+    root.dataset.khep = '1';
+    return () => {
+      delete root.dataset.khep;
+    };
+  }, [dangKhep]);
 
   const doneTask = useCallback(
     (id: string, from: Element | null) => {
@@ -229,23 +242,27 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     keepPlan: () => setKeepPlan(true),
     replan: () => setReplan(true),
     add: () => window.dispatchEvent(new Event('nhip:add')),
-    moveTomorrow: (ids) => patchTasks(ids, { date: addDays(m.today, 1) }, `Đã dời ${ids.length} việc sang mai`),
     go: (p) => nav(p),
     ngam: () => setNgam(true),
     openScenes: () => setScenePanel(true),
-    close: () => setClosed(true),
+    close: () => {
+      setPicked(null);
+      setBar(null);
+      setKhep('viec');
+    },
     tomorrow: () => nav(`/lich?v=d&date=${addDays(m.today, 1)}`),
     seed: addSeed,
     planToday,
   };
 
   // Phím tắt (Layout chuyển tiếp): F tập trung, D hoàn thành, V ngắm cảnh, 1 đến 4 tưới thói quen
-  const live = useRef({ m, actions, data });
-  live.current = { m, actions, data };
+  const live = useRef({ m, actions, data, dangKhep });
+  live.current = { m, actions, data, dangKhep };
   useEffect(() => {
     const on = (e: Event) => {
       const key = (e as CustomEvent<string>).detail;
-      const { m: mm, actions: aa, data: dd } = live.current;
+      const { m: mm, actions: aa, data: dd, dangKhep: kk } = live.current;
+      if (kk) return;
       if (key === 'v') return setNgam(!useTodayUi.getState().ngam);
       if (key === 'f') {
         if (mm.chosen) aa.focus(mm.chosen);
@@ -289,6 +306,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     }),
     sel: m.chosen?.id ?? null,
     session: Boolean(m.session),
+    khep: khep ? (khep === 'xong' ? 'bay' : 'xem') : undefined,
   });
   useEffect(() => setFeed(JSON.parse(feedKey)), [feedKey, setFeed]);
   useEffect(() => () => setFeed(null), [setFeed]);
@@ -324,8 +342,8 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   };
 
   return (
-    <div className="hn" data-state={day.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} data-bar={bar ? '1' : undefined} onClick={ngam ? () => setNgam(false) : cham} onPointerMove={ngam ? undefined : luot}>
-      {!mobile && (
+    <div className="hn" data-state={day.key} data-mobile={mobile ? 'c' : undefined} data-ngam={ngam ? '1' : undefined} data-bar={bar ? '1' : undefined} data-khep={khep ? '1' : undefined} onClick={ngam ? () => setNgam(false) : cham} onPointerMove={ngam ? undefined : luot}>
+      {!mobile && !khep && (
         <header className="hn-bar">
           <div className="hn-tools">
             <button type="button" className="hn-glass" onClick={() => setScenePanel(true)} aria-label={`Đổi cảnh, đang là ${sceneLabel}`}>
@@ -341,7 +359,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         </header>
       )}
 
-      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || Boolean(m.session)} goi={meo && !bar} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
+      <HoHits tasks={m.tasks} sel={m.chosen?.id ?? null} now={m.now} off={ngam || dangKhep || Boolean(m.session)} goi={meo && !bar} onPick={(id) => { bietMeo('ho-thuyen'); if (id === m.chosen?.id) setEditId(id); else setPicked(id); }} onMore={(ids) => openNhom({ k: 'nua', ids })} onDone={() => openNhom({ k: 'xong' })} />
       {xemTin && (
         <UpdatesDialog
           open
@@ -351,7 +369,19 @@ export function TodayView({ mobile }: { mobile: boolean }) {
           }}
         />
       )}
-      <div className="hn-main">
+      {khep && (
+        <KhepNgay
+          today={m.today}
+          toi={m.now >= 18 * 60 || m.now < 240}
+          onBuoc={setKhep}
+          onClose={() => setKhep(null)}
+          onXong={() => {
+            setKhep(null);
+            setClosed(true);
+          }}
+        />
+      )}
+      {!khep && <div className="hn-main">
         <section className="hn-hero">
           <div className="hn-chao">
             {mobile ? (
@@ -408,8 +438,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
             {!mobile && theBar}
           </div>
         </section>
-
-      </div>
+      </div>}
 
       <button type="button" className="hn-restore" onClick={() => setNgam(false)} hidden={!ngam}>
         <Icon name="eye" />

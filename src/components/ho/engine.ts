@@ -72,6 +72,9 @@ const DAI_Y_DT = [0.7, 0.708, 0.712, 0.698];
 /* điện thoại đủ cao: xếp so le, chiếc xa nhỏ và sát chân trời, chiếc gần to và thấp hơn */
 const SO_LE: Cho[] = [[0, 0.732, 0.122], [0, 0.684, 0.086], [0, 0.738, 0.126], [0, 0.69, 0.09]];
 const DAI_S_DT = [0.097, 0.105, 0.118, 0.084];
+/* khép ngày: đèn của việc đã xong về phía trước. Điện thoại nép sát chân trời vì thẻ nằm ở nửa dưới; máy tính đứng bên phải thẻ */
+const KHEP: Cho[] = [[0.6, 0.72, 0.125], [0.71, 0.785, 0.145], [0.82, 0.715, 0.125], [0.93, 0.785, 0.145], [0.655, 0.668, 0.06], [0.765, 0.662, 0.056], [0.875, 0.668, 0.06]];
+const KHEP_DT: Cho[] = [[0.38, 0.69, 0.094], [0.64, 0.672, 0.084], [0.14, 0.676, 0.086], [0.87, 0.692, 0.094], [0.26, 0.655, 0.05], [0.52, 0.654, 0.048], [0.75, 0.655, 0.05]];
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 /** mỗi nhóm nhỏ ở xa vẽ nhiều nhất từng này chiếc */
 const XA_TOI_DA = 5;
@@ -174,7 +177,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let VH = innerHeight;
   let map = { x: 0, y: 0, w: 1, h: 1 };
   const nar = () => VW <= 900;
-  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0, troi: 1 };
+  const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0, troi: 1, khep: 0 };
   let troiDich = 1;
   let troiNay: { x: number; y: number; r: number; ro: number } | null = null;
   let doi: { tu: number; m: number } | null = null; // đổi hẳn sang cảnh khác (chọn tay): hòa thẳng, không tua qua cả ngày
@@ -186,6 +189,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let lanDau = true;
   let choMo = false;
   let tt: HoTapTrung | null = null;
+  let khep: HoFeed['khep'];
   /** ba ô cửa sổ của căn nhà sáng tới đâu (hiện tại, đích) */
   let nha: [number, number, number] = [1, 1, 1];
   let nhaDich = nha;
@@ -269,7 +273,62 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       return giua / VW;
     });
   };
+  /** thả một chiếc lên trời, chiếc thứ k chậm hơn chiếc trước nửa giây */
+  const thaTroi = (o: Bong, k: number) => {
+    const n = nar();
+    // điện thoại: bay dưới các dòng chữ đầu trang (máy thấp thì tranh được nâng lên, xem oTranh)
+    const yy = (n ? (VH <= 780 ? 0.46 : 0.39) : 0.14) + ((k * 3) % 7) * (n ? 0.024 : 0.052);
+    if (!o.fly) {
+      if (!tinh()) gon(o.x, o.y);
+      o.fly = true;
+    }
+    const dd = tinh() ? 0 : 9;
+    const tre = k * 0.5;
+    tw(o, 'x', sx((n ? BAY_DT : BAY)[k]!), dd, tre, ra);
+    tw(o, 'y', yy, dd, tre, ra);
+    tw(o, 's', CO_BAY[k]!, dd, tre, ra);
+    tw(o, 'tilt', 0, 1);
+  };
+  /** Khép ngày: việc đã xong là đèn sáng phía trước rồi bay lên; việc chưa làm là vài chiếc nhỏ, tối, ở xa. */
+  const xepKhep = (d: number) => {
+    const xong = bongs.filter((o) => !o.bo && o.data.done);
+    const con = bongs.filter((o) => !o.bo && !o.data.done);
+    const troiDuoc = dem() && S.rain < 0.5;
+    // hết việc từ trước nên đèn đã ở trên trời: để yên, không kéo xuống rồi lại thả
+    const bay = troiDuoc && (khep === 'bay' || (xong.length > 0 && xong.slice(0, 7).every((o) => o.fly)));
+    let chua = 0;
+    xong.forEach((o, k) => {
+      const c = (nar() ? KHEP_DT : KHEP)[k];
+      o.roi = undefined;
+      o.di = 0;
+      if (bay && c) thaTroi(o, k);
+      else if (c) {
+        o.fly = false;
+        tw(o, 'x', sx(c[0]), d);
+        tw(o, 'y', c[1], d);
+        tw(o, 's', c[2], d);
+        tw(o, 'tilt', 0, d);
+      }
+      tw(o, 'al', c ? 1 : 0, d ? 0.8 : 0);
+      tw(o, 'mo', 0, d);
+      tw(o, 'op', 1, d);
+      // sáng lần lượt từng chiếc, chiếc đã sáng thì thôi
+      if (o.lit < 0.95 || o.tw.lit) tw(o, 'lit', 1, 0.7, d ? 0.5 + chua++ * 0.35 : 0);
+    });
+    con.forEach((o, k) => {
+      o.roi = undefined;
+      o.xa = true;
+      o.fly = false;
+      tw(o, 'x', sx((nar() ? 0.36 : 0.7) + (k % 5) * 0.06), d);
+      tw(o, 'y', 0.652 + (k % 2) * 0.005, d);
+      tw(o, 's', 0.03, d);
+      tw(o, 'al', k < 5 ? 0.8 : 0, d ? 0.8 : 0);
+      tw(o, 'op', 0, d);
+      tw(o, 'lit', 0, 1);
+    });
+  };
   const xep = (d: number) => {
+    if (khep) return xepKhep(d);
     const cho = bongs.filter((o) => !o.bo && !o.data.done);
     const thuong = [...cho].sort((a, b) => (a.data.t ?? 99) - (b.data.t ?? 99) || a.i - b.i);
     // đông việc: giữ một chiếc ngay trước việc đang nói tới và các chiếc sau nó, còn lại nhỏ dần ở xa
@@ -321,18 +380,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     xong.forEach((o, k) => {
       if (T < o.di) return;
       if (bay && k < 7) {
-        const n = nar();
-        const yy = (n ? 0.35 : 0.14) + ((k * 3) % 7) * (n ? 0.03 : 0.052);
-        if (!o.fly) {
-          if (!tinh()) gon(o.x, o.y);
-          o.fly = true;
-        }
-        const dd = tinh() ? 0 : 9;
-        const tre = k * 0.5;
-        tw(o, 'x', sx((n ? BAY_DT : BAY)[k]!), dd, tre, ra);
-        tw(o, 'y', yy, dd, tre, ra);
-        tw(o, 's', CO_BAY[k]!, dd, tre, ra);
-        tw(o, 'tilt', 0, 1);
+        thaTroi(o, k);
       } else {
         const [a, y, s] = XA[k % XA.length]!;
         o.fly = false;
@@ -464,6 +512,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     tt = null;
     if (!f) {
+      khep = undefined;
       for (const o of bongs) {
         o.bo = true;
         tw(o, 'al', 0, 0.5);
@@ -478,6 +527,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     const cu = new Map(bongs.filter((o) => !o.bo).map((o) => [o.id, o]));
     sel = f.sel;
+    khep = f.khep;
     phien = f.session;
     const moi: Bong[] = [];
     let vuaXong = false;
@@ -493,7 +543,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const xongTruoc = o.data.done;
       o.data = t;
       o.i = i;
-      if (t.done && !xongTruoc && !lanDau) {
+      if (t.done && !xongTruoc && !lanDau && khep) {
+        gon(o.x, o.y);
+        const [X, Y] = toPx(o.x, o.y);
+        if (S.rain < 0.5) hoaRoi(X, Y - 10, 8);
+      } else if (t.done && !xongTruoc && !lanDau) {
         // vừa xong: sáng bừng, gợn sóng, rồi trôi về phía ánh trăng
         vuaXong = true;
         o.roi = undefined;
@@ -1006,7 +1060,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     
     for (const q of bongs) {
       // chập tối: thuyền lần lượt đổi thành hoa đăng, nến sáng dần khi gần tới giờ
-      const chap = q.fly ? 0 : (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
+      const chap = q.fly ? 0 : (1 - (tinh() ? (khep ? 1 : 0) : S.khep)) * (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
       const lit = max(q.lit * (q.data.done && !q.fly ? lerp(1, 0.55, o.day * k) : 1), chap) * (tinh() ? 1 : 0.91 + 0.09 * sin(T * 7 + q.ph * 3) * sin(T * 3.1 + q.ph));
       const ro = 1 - 0.38 * q.mo;
       const y = q.y + (q.fly ? (tinh() ? 0 : sin(T * 0.35 + q.ph) * 0.008) : nhun(q.ph, q.s));
@@ -1255,7 +1309,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       dt *= max(con, 0.25);
     }
     T += dt;
-    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust' | 'tap' | 'troi', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
+    const e = (k: 'rain' | 'zoom' | 'mist' | 'gust' | 'tap' | 'troi' | 'khep', b: number, toc: number) => (S[k] = abs(b - S[k]) < 0.002 ? b : S[k] + (b - S[k]) * min(1, dt * toc));
     if (doi) {
       doi.m += dt / 1.8;
       if (doi.m >= 1) doi = null;
@@ -1267,6 +1321,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e('gust', 0, 1.1);
     e('troi', troiDich, 7);
     e('tap', tt ? 1 : 0, 2.2);
+    e('khep', khep ? 1 : 0, 2.4);
     nha = nha.map((v, i) => (abs(nhaDich[i]! - v) < 0.004 ? nhaDich[i]! : v + (nhaDich[i]! - v) * min(1, dt * 1.3))) as typeof nha;
     const em = 1 - Math.exp(-dt * 2.6);
     // gần tới nơi thì dừng hẳn, để tấm nét khỏi phải tính lại mãi vì những nhích nhỏ không thấy được

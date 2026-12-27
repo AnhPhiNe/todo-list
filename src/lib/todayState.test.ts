@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { DAY_END, fmtHm, loadOf, stateOf, suggestMove, type DayTask } from './todayState';
+import { DAY_END, KHEP_TU, fmtHm, loadOf, stateOf, suggestMove, type DayTask } from './todayState';
 
 const T = (id: string, start: number | undefined, duration: number, done = false): DayTask => ({ id, title: `Việc ${id}`, start, duration, done });
 const hm = (h: number, m = 0) => h * 60 + m;
@@ -97,10 +97,13 @@ describe('stateOf: phiên tập trung và khuya', () => {
     expect(r.key).toBe('phien');
     expect(r.chosen).toBeNull();
   });
-  it('21:59 chưa khuya, 22:00 khuya khi còn việc', () => {
-    const tasks = [T('a', hm(20), 30), T('b', hm(21), 30, true)];
-    expect(stateOf({ tasks, now: DAY_END - 1 }).key).toBe('tre');
-    expect(stateOf({ tasks, now: DAY_END }).key).toBe('khuya');
+  it('từ 21:00 mời khép ngày khi không còn việc sắp tới; còn việc sắp tới thì đợi tới 22:00', () => {
+    const tasks = [T('a', hm(20), 30), T('b', hm(20), 30, true)];
+    expect(stateOf({ tasks, now: KHEP_TU - 1 }).key).toBe('tre');
+    expect(stateOf({ tasks, now: KHEP_TU }).key).toBe('khuya');
+    const sau = [...tasks, T('c', hm(22, 30), 30)];
+    expect(stateOf({ tasks: sau, now: DAY_END - 1 }).key).toBe('tre');
+    expect(stateOf({ tasks: sau, now: DAY_END }).key).toBe('khuya');
   });
   it('khuya mà không có việc nào: vẫn trống, trừ khi mai đã có việc', () => {
     expect(stateOf({ tasks: [], now: hm(23) }).key).toBe('trong');

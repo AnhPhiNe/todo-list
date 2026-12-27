@@ -111,18 +111,58 @@ describe('Hôm nay · "N việc đã lỡ ›" và nút Xong', () => {
   });
 });
 
-describe('Hôm nay (điện thoại) · Khép lại hôm nay gọn', () => {
-  it('khuya: tiêu đề "Dời N việc sang mai?", không danh sách hàng, một dòng tóm tắt mở danh sách, nút chính dời hết', () => {
-    vi.setSystemTime(new Date(2026, 11, 13, 23, 0));
-    load({ tasks: [1, 2, 3, 4, 5].map((i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 360 + i * 60 })) });
+describe('Hôm nay · Khép ngày', () => {
+  const nam = () => [1, 2, 3].map((i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 360 + i * 60 }));
+  const mo = () => fireEvent.click(screen.getByRole('button', { name: 'Khép ngày' }));
+
+  it('quyết từng việc, Hoàn tác đưa việc trở lại, ghi cảm xúc vào Nhật ký, thấy việc đầu tiên của mai', () => {
+    vi.setSystemTime(new Date(2026, 11, 13, 21, 5));
+    load({ tasks: nam() });
     mount(true);
-    expect(screen.getByRole('heading', { name: 'Dời 5 việc sang mai?' })).toBeInTheDocument();
-    expect(screen.queryAllByRole('button', { name: /^Thật ra đã xong/ })).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Xem cả 5 việc còn lại' }));
-    expect(screen.getByRole('dialog', { name: 'Lịch trình hôm nay' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Đóng' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Dời 5 việc sang mai' }));
-    expect(data().tasks.every((t) => t.date === '2026-12-14')).toBe(true);
+    expect(screen.getByRole('heading', { name: 'Khép ngày hôm nay?' })).toBeInTheDocument();
+    mo();
+    expect(useHoFeed.getState().feed?.khep).toBe('xem');
+    expect(screen.getByRole('heading', { name: /Còn ba việc chưa làm/ })).toBeInTheDocument();
+    const viec = (n: string) => within(screen.getByRole('group', { name: n }));
+    fireEvent.click(viec('Việc 1').getByRole('button', { name: 'Đã làm' }));
+    fireEvent.click(viec('Việc 2').getByRole('button', { name: 'Để sau' }));
+    fireEvent.click(viec('Việc 3').getByRole('button', { name: 'Sang mai' }));
+    expect(data().tasks.map((t) => [t.status, t.date])).toEqual([['done', '2026-12-13'], ['later', undefined], ['scheduled', '2026-12-14']]);
+    expect(screen.getByRole('heading', { name: /Bạn thấy thế nào/ })).toBeInTheDocument();
+    act(() => useStore.getState().undo());
+    expect(screen.getByRole('heading', { name: /Còn một việc chưa làm/ })).toBeInTheDocument();
+    fireEvent.click(viec('Việc 3').getByRole('button', { name: 'Sang mai' }));
+
+    // chưa chọn cảm xúc thì chưa lưu
+    fireEvent.click(screen.getByRole('button', { name: 'Chọn cảm xúc trước' }));
+    expect(data().journal).toHaveLength(0);
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    fireEvent.change(screen.getByLabelText('Một điều vui, nếu muốn ghi'), { target: { value: 'chạy 3 km' } });
+    mo();
+    expect(data().journal).toEqual([{ date: '2026-12-13', mood: 3, answers: ['chạy 3 km', '', ''] }]);
+    expect(useHoFeed.getState().feed?.khep).toBe('bay');
+    expect(screen.getByRole('img', { name: 'Bảy đêm gần nhất, đã khép ngày một đêm' })).toBeInTheDocument();
+    expect(screen.getByText(/Việc 3/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
+    expect(useHoFeed.getState().feed?.khep).toBeUndefined();
+    expect(screen.getByRole('button', { name: 'Sang ngày mai' })).toBeInTheDocument();
+  });
+
+  it('giữ nguyên phần đã viết trong Nhật ký, để nguyên việc thì không việc nào đổi, Escape là để lúc khác', () => {
+    vi.setSystemTime(new Date(2026, 11, 13, 22, 30));
+    load({ tasks: nam(), journal: [{ date: '2026-12-13', mood: 1, answers: ['', 'đau đầu', ''], free: 'ghi dài' }] });
+    mount();
+    mo();
+    fireEvent.click(screen.getByRole('button', { name: 'Để nguyên, tiếp tục' }));
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.getByRole('heading', { name: 'Khép ngày hôm nay?' })).toBeInTheDocument();
+    mo();
+    fireEvent.click(screen.getByRole('button', { name: 'Để nguyên, tiếp tục' }));
+    expect(screen.getByRole('radio', { name: 'Hơi chán' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Tuyệt' }));
+    mo();
+    expect(data().journal).toEqual([{ date: '2026-12-13', mood: 4, answers: ['', 'đau đầu', ''], free: 'ghi dài' }]);
+    expect(data().tasks.every((t) => t.date === '2026-12-13' && t.status === 'scheduled')).toBe(true);
   });
 });
 
@@ -179,12 +219,17 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('xong hết: câu lớn nói phần còn lại là của bạn, rồi Khép lại hôm nay', () => {
+  it('xong hết: câu lớn nói phần còn lại là của bạn, rồi Khép ngày (ban ngày không chúc ngủ ngon)', () => {
     load({ tasks: [1, 2, 3].map((i) => task({ id: 'k' + i, title: 'Việc ' + i, start: 300 + i * 60, status: 'done' })) });
     mount();
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Hết việc rồi. Phần còn lại là của bạn.');
     expect(screen.getByText('3/3 việc đã xong')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Khép lại hôm nay' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Khép ngày' }));
+    expect(screen.getByRole('heading', { name: /Hôm nay bạn xong ba\s+việc\. Bạn thấy thế nào/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Tuyệt' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Khép ngày' }));
+    expect(screen.getByRole('heading', { name: /Khép ngày rồi\. Phần còn lại là của bạn/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(screen.getByRole('heading', { name: /Hôm nay bạn thả 3\s+việc xuống hồ\./ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Sang ngày mai/ })).toBeInTheDocument();
   });

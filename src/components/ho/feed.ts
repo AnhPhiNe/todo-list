@@ -30,6 +30,8 @@ export interface HoFeed {
   /** đang có phiên tập trung */
   session: boolean;
   tt?: HoTapTrung;
+  /** đang khép ngày: 'xem' là đèn của các việc đã xong nằm phía trước, 'bay' là thả lên trời */
+  khep?: 'xem' | 'bay';
 }
 
 /** Vị trí một chiếc trên màn hình (px), để đặt nút bấm trong suốt lên đúng chỗ. */

@@ -32,6 +32,8 @@ export interface TodayModel extends TodayResult {
   /** việc của hôm nay (đã xếp ngày), theo giờ rồi theo thứ tự thêm */
   tasks: Task[];
   byId: Map<string, Task>;
+  /** hôm nay đã có nhật ký (đã khép ngày) */
+  journaled: boolean;
   /** số việc ngày mai */
   tomorrowCount: number;
   /** việc đầu tiên vừa thả, còn ở Hộp việc */
@@ -80,6 +82,7 @@ export function useToday(pinnedId: string | null, keepPlan: boolean): TodayModel
       now,
       tasks,
       byId: new Map(data.tasks.map((t) => [t.id, t])),
+      journaled: data.journal.some((e) => e.date === today),
       tomorrowCount,
       firstTask,
       session,

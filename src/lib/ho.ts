@@ -43,7 +43,7 @@ export function cauHo(o: { key: TodayKey; open: number; done: number; late: numb
     case 'xong':
       return ['Hết việc rồi.', o.hour >= 17 || o.hour < 4 ? 'Đêm nay là của bạn.' : 'Phần còn lại là của bạn.'];
     case 'khuya':
-      return o.open ? ['Khuya rồi.', `Còn ${n}.`] : ['Khuya rồi,', 'ngủ ngon nhé.'];
+      return o.open ? [o.hour < 22 ? 'Tối rồi.' : 'Khuya rồi.', `Còn ${soChu(o.open)} việc.`] : [o.hour < 22 ? 'Hết việc rồi.' : 'Khuya rồi,', o.hour < 22 ? 'Đêm nay là của bạn.' : 'ngủ ngon nhé.'];
     case 'tre':
       // nói thẳng: người vừa mở app cần biết ngay là có việc lỡ, không phải đoán qua hình ảnh
       return [`${hoaDau(soChu(o.late))} việc đã lỡ,`, o.toi ? `${soChu(o.toi)} việc sắp tới.` : o.open > o.late ? `còn ${soChu(o.open - o.late)} việc nữa.` : 'xếp lại nhé.'];
