@@ -20079,10 +20079,10 @@ z9WpZH^>M9iTKasstAnauiqWG_a}_Zo$57fQ(f#Ut%(14viwlz}^Y^(p#s3!V|1<vw
 DI-{Vv
 
 diff --git a/src/components/ho/engine.ts b/src/components/ho/engine.ts
-index 82a84983..0a87053b 100644
+index 82a84983..70987b74 100644
 --- a/src/components/ho/engine.ts
 +++ b/src/components/ho/engine.ts
-@@ -634,11 +634,91 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
+@@ -634,11 +634,96 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
    };
  
    /* ---------- vịt ---------- */
@@ -20101,6 +20101,11 @@ index 82a84983..0a87053b 100644
 +  const choVit = () => (tt || khep || S.rain > 0.3 || S.h < 4.6 || S.h > 17.25 ? null : keTiep());
 +  /** chỗ vịt ngồi trên thuyền */
 +  const cho = (o: Bong) => [o.x + (0.135 * 1.12 * o.s) / 1.6, o.y - 0.063 * 1.12 * o.s] as const;
++  /** chỗ bơi cạnh một chiếc; phía đó khuất mép màn thì sang phía kia */
++  const benCanh = (o: Bong, ben: number, kc: number) => {
++    const x = o.x + ben * (o.s * 0.36 + kc);
++    return x < sx(0.06) || x > sx(0.94) ? o.x - ben * (o.s * 0.36 + kc) : x;
++  };
 +  /** Lên, xuống, chuyển thuyền. Trả về true khi vịt đang ở trên thuyền hoặc đang nhảy. */
 +  const vitThuyen = (dt: number): boolean => {
 +    const k = choVit();
@@ -20117,7 +20122,7 @@ index 82a84983..0a87053b 100644
 +      // tối và mưa: mở ra đã thấy vịt bơi bên việc kế tiếp
 +      const q = tt || khep ? null : keTiep();
 +      if (q) {
-+        vit.x = vit.tx = q.x - q.s * 0.36 - 0.05;
++        vit.x = vit.tx = benCanh(q, -1, 0.05);
 +        vit.t = rnd(9, 16);
 +      }
 +    }
@@ -20172,11 +20177,11 @@ index 82a84983..0a87053b 100644
 -      vit.tx = sx(rnd(0.06, 0.94));
 +      const k = tt || khep ? null : keTiep();
 +      // tối và mưa: quanh quẩn bên việc kế tiếp; hết việc thì bơi thong thả khắp hồ
-+      vit.tx = k ? k.x + (Math.random() < 0.5 ? -1 : 1) * (k.s * 0.36 + rnd(0.036, 0.07)) : sx(rnd(0.06, 0.94));
++      vit.tx = k ? benCanh(k, Math.random() < 0.5 ? -1 : 1, rnd(0.036, 0.07)) : sx(rnd(0.06, 0.94));
        for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.tx) < o.s * 0.36 + 0.03) vit.tx = o.x + (vit.tx < o.x ? -1 : 1) * (o.s * 0.36 + 0.035);
        // có thuyền thì bơi phía sau hàng thuyền, khỏi che giờ và tên việc
        vit.ty = bongs.some((o) => !o.fly && !o.xa) ? rnd(0.676, 0.688) : nar() ? rnd(0.71, 0.738) : rnd(0.74, 0.8);
-@@ -958,6 +1038,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
+@@ -958,6 +1043,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
  
    const ve = (dt: number) => {
      mapping();
@@ -20184,7 +20189,7 @@ index 82a84983..0a87053b 100644
      const hits: HoHit[] = [];
      const xaHon = { n: 0, x: 0, y: VH };
      const daXong = { n: 0, x: 0, y: VH };
-@@ -1065,13 +1146,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
+@@ -1065,13 +1151,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
          {
            const e = hh < 4.5 ? 1 : ss(17.3 + min(q.i, 9) * 0.04, 17.5 + min(q.i, 9) * 0.04, hh);
            // thuyền luôn căng hết buồm; việc đã xong nhận ra bằng đèn sáng trên thuyền
