@@ -1,11 +1,13 @@
 /* Shader của hồ ở trang Hôm nay (mockup reports/ben-ho-chieu/ngay/ho-den-22-12.html, duyệt 22/12).
  * CANH: tranh, nước, trời, bóng và vệt sáng, vẽ vào khung nhỏ. MAN: phóng khung đó lên màn. VAT: thuyền buồm, đèn, vịt, đèn trời, vẽ đúng độ nét màn hình.
  * Tấm vật (thuyen.webp, vat.webp) có 4 hàng: ánh trời, nắng ngược, nến, độ trong; nhờ vậy một vật đổi sáng theo mọi cảnh. */
-const CHUNG = `float base(float c){return c<5.5?.748:c<6.5?.672:c<7.5?.85:c<8.5||c>10.5?.752:.734;}
+/* hd: cột hoa đăng (8 hổ phách, 11 đỏ cam). Đáy hoa cong nên bóng nước cũng gập theo đường cong đó. */
+const CHUNG = `bool hd(float c){return(c>7.5&&c<8.5)||c>10.5;}
+float base(float c){return c<5.5?.748:c<6.5?.672:c<7.5?.85:hd(c)?.722:.734;}
 vec4 cel(float col,vec2 t,float lit,float l){t=clamp(t,.008,.992);bool v=col>5.5;vec2 u=vec2((col-(v?6.:0.)+t.x)/6.,t.y*.25);vec3 a,r,n;float al;
   if(v){a=textureLod(uV,u,l).rgb;r=textureLod(uV,u+vec2(0.,.25),l).rgb;n=textureLod(uV,u+vec2(0.,.5),l).rgb;al=textureLod(uV,u+vec2(0.,.75),l).r;}
   else{a=textureLod(uS,u,l).rgb;r=textureLod(uS,u+vec2(0.,.25),l).rgb;n=textureLod(uS,u+vec2(0.,.5),l).rgb;al=textureLod(uS,u+vec2(0.,.75),l).r;}
-  n*=n;vec3 L=a*a*uAmb+r*r*uSunC+n/(n+.27)*vec3(1.62,.98,.50)*lit;return vec4(sqrt(L/(1.+.18*L)),smoothstep(.18,.82,al));}
+  bool hoa=hd(col);float lua=hoa?smoothstep(.62,1.,n.b)*smoothstep(0.,.3,lit):0.;n*=n;vec3 L=a*a*uAmb+r*r*uSunC+n/(n+.27)*(hoa?vec3(1.42,.76,.34):vec3(1.62,.98,.50))*lit+lua*mix(vec3(.9,.42,.08),vec3(1.55,1.02,.48),lua);return vec4(sqrt(L/(1.+.18*L)),smoothstep(.18,.82,al));}
 vec4 spr(float col,vec2 t,float lit,float l){if(col<4.99){float f=floor(col),w=col-f;if(w>.02){vec4 A=cel(f,t,lit,l),B=cel(f+1.,t,lit,l);w=smoothstep(0.,1.,w);float al=mix(A.a,B.a,w);return vec4(mix(A.rgb*A.a,B.rgb*B.a,w)/max(al,.001),al);}}return cel(col,t,lit,l);}
 `;
 /** lớp dịu sau chữ và tối dần ở mép màn hình */
@@ -83,11 +85,15 @@ void main(){
   if(uMist>.01){float g=fb(vec2(s.x*4.-uT*.03,s.y*16.))*fb(vec2(s.x*7.+uT*.045,s.y*9.+4.));float bd=exp(-pow((s.y-.645)/.055,2.));c=mix(c,mix(vec3(.96,.86,.90),vec3(.62,.62,.80),uNight),.74*(1.-exp(-g*bd*2.9*uMist*(1.-front*.85))));}
   /* dưới mỗi vật: bóng tiếp xúc, bóng phản chiếu, vệt sáng trên nước */
   for(int i=0;i<uN;i++){vec4 L=uL[i],P=uP[i];vec2 q=(b-L.xy)*k/L.z;float far=L.w>.01?3.4:1.1;if(abs(q.x)>far||abs(q.y)>far||P.z<.01)continue;
-    float col=P.x,bs=base(col);bool sk=col>6.5&&col<7.5;vec2 hc=vec2(q.x,q.y+(sk?.42:.17));float rr=dot(hc,hc);
+    float col=P.x,bs=base(col);bool hoa=hd(col),sk=col>6.5&&col<7.5;vec2 hc=vec2(q.x,q.y+(sk?.42:.17));float rr=dot(hc,hc);
     if(!sk){vec2 gq=vec2(q.x*(1.+.5*max(q.y,0.)),(q.y-.05)*.60);c+=vec3(1.,.55,.23)*water*L.w*P.z*exp(-dot(gq,gq)*1.9)*(.20+1.05*max(n.y+n.x,-.2));
-      if(abs(q.x)<.55&&q.y>-.2&&q.y<.8){float vy=q.y+bs,t0=bs;vec2 sh=vec2(q.x*2.6,(vy-t0-.012)*11.);c*=1.-.44*water*P.z*exp(-dot(sh,sh));
+      if(abs(q.x)<.55&&q.y>-.2&&q.y<.8){float vy=q.y+bs,t0=bs-(hoa?.06*min(1.,q.x*q.x*9.):0.);vec2 sh=vec2(q.x*2.6,(vy-t0-.012)*11.);c*=1.-.44*water*P.z*exp(-dot(sh,sh));
         if(vy>t0&&!sk){float dy=vy-t0;vec2 t=vec2(q.x+n.x*.30*(.25+dy*2.),t0-dy*.95+n.y*.10);if(P.w<0.)t.x=-t.x;
-          vec4 e=spr(col,t+vec2(.5,0.),L.w,2.2);c=mix(c,e.rgb,e.a*water*P.z*.50*clamp(1.-dy*1.9,0.,1.));}}}
+          vec4 e=spr(col,t+vec2(.5,0.),L.w,2.2);c=mix(c,e.rgb*(hoa?vec3(.92,.80,.74):vec3(1.)),e.a*water*P.z*(hoa?.74:.50)*clamp(1.-dy*(hoa?1.6:1.9),0.,1.));}}
+      /* ánh nến vỡ thành vệt vàng lung linh dưới hoa đăng, gợn sóng đi qua cũng bắt sáng */
+      if(hoa&&L.w>.01){float y=q.y+.02;if(y>0.&&y<2.&&abs(q.x)<.8){float g=ns(vec2(w.x*22.+uT*.12,w.y*88.-uT*.75))*ns(vec2(w.x*37.+5.,w.y*61.+uT*.55));
+          c+=vec3(1.,.60,.19)*water*L.w*P.z*exp(-pow(q.x/(.13+.15*y),2.))*exp(-y*1.35)*(.10+1.15*smoothstep(.26,.52,g));}
+        c+=vec3(1.,.62,.24)*water*max(ring,0.)*L.w*P.z*exp(-rr*.7)*.55;}}
     c+=vec3(1.,.52,.24)*L.w*P.z*(1.-front*.45)*(.30*exp(-rr*4.2)+.075*exp(-rr*.62));}
   c*=1.-smoothstep(0.,.10,low)*.72; c=post(c,uv);
   c+=(h1(gl_FragCoord.xy+fract(uT))-.5)/180.; o=vec4(c,1.);
@@ -153,7 +159,7 @@ precision highp float;
 uniform vec4 uMap; uniform vec2 uPar,uCss; uniform vec4 uL[30],uP[30];
 out vec2 vT;out vec2 vB;flat out vec4 vL,vP;
 void main(){vec4 L=uL[gl_InstanceID],P=uP[gl_InstanceID];int v=gl_VertexID;vec2 c=vec2(v==1||v==2||v==4?1.:0.,v==2||v==4||v==5?1.:0.);
-  float col=P.x,bs=col<5.5?.748:col<6.5?.672:col<7.5?.85:col<8.5||col>10.5?.752:.734;vec2 t=c-vec2(.5,bs);float cs=cos(P.y),sn=sin(P.y);vec2 q=vec2(t.x*cs+t.y*sn,-t.x*sn+t.y*cs);
+  float col=P.x,bs=col<5.5?.748:col<6.5?.672:col<7.5?.85:col<8.5||col>10.5?.722:.734;vec2 t=c-vec2(.5,bs);float cs=cos(P.y),sn=sin(P.y);vec2 q=vec2(t.x*cs+t.y*sn,-t.x*sn+t.y*cs);
   vec2 b=L.xy+q*L.z/vec2(1.6,1.);float d=.14+.5*pow(clamp((L.y-.641)/.2,0.,1.6),.8);if(col>6.5&&col<7.5)d=.12;vec2 px=uMap.xy+(b-uPar*(d-.12))*uMap.zw;
   vT=c;vB=b;vL=L;vP=P;gl_Position=vec4(px.x/uCss.x*2.-1.,1.-px.y/uCss.y*2.,0.,1.);}`;
 
@@ -165,5 +171,7 @@ ${CHUNG}
 ${POST}
 void main(){vec2 t=vT;if(vP.w<0.)t.x=1.-t.x;float l=clamp(log2(512./(vL.z*uMap.w/1.6*uDpr)),0.,4.);vec4 e=spr(vP.x,t,vL.w,l);
   float bs=base(vP.x);if(vP.x<6.5||vP.x>7.5)e.a*=smoothstep(bs+.022,bs-.004,t.y);
+  /* hoa đăng: chân hoa ướt sẫm lại, chiếc ở xa lẫn dần vào sương trên mặt hồ */
+  if(hd(vP.x)){e.rgb*=mix(.70,1.,smoothstep(bs,bs-.09,t.y));e.rgb=mix(e.rgb,sqrt(uAmb)*.62,(1.-smoothstep(.655,.74,vL.y))*(.34-.16*min(vL.w,1.)));}
   float fr=textureLod(uM,vec2(vB.x,clamp(vB.y,.004,1.)*.5+.5),0.).r;if(vB.y>.55&&vL.y>.668&&!(vP.x>6.5&&vP.x<7.5))fr=0.;vec2 uv=vec2(gl_FragCoord.x/uDpr,gl_FragCoord.y/uDpr);uv=vec2(uv.x/uCss.x,1.-uv.y/uCss.y);
   float al=e.a*vP.z*(1.-fr);o=vec4(post(e.rgb,uv)*al,al);}`;

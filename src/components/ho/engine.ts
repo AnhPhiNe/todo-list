@@ -1062,7 +1062,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       // chập tối: thuyền lần lượt đổi thành hoa đăng, nến sáng dần khi gần tới giờ
       const chap = q.fly ? 0 : (1 - (tinh() ? (khep ? 1 : 0) : S.khep)) * (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
       const lit = max(q.lit * (q.data.done && !q.fly ? lerp(1, 0.55, o.day * k) : 1), chap) * (tinh() ? 1 : 0.91 + 0.09 * sin(T * 7 + q.ph * 3) * sin(T * 3.1 + q.ph));
-      const ro = 1 - 0.38 * q.mo;
+      const ro = 1 - 0.25 * q.mo;
       const y = q.y + (q.fly ? (tinh() ? 0 : sin(T * 0.35 + q.ph) * 0.008) : nhun(q.ph, q.s));
       if (q.fly) put(q.x, y, q.s, lit, 7, q.tilt + lac(q.ph), q.al, 1, 1);
       else {
