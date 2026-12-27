@@ -29,6 +29,13 @@ Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem th
 
 Đã thử hướng tháp hải đăng giữa hồ trước, bỏ vì nhân vật quá nhỏ và không ấm bằng trong phòng.
 
+### Bản 2, theo góp ý của bạn
+
+- Chữ không còn nằm thẳng trên kệ sách. Mọi bảng là giấy kem, chữ nâu; bỏ lớp phủ tối nên cảnh sáng trọn.
+- Chọn phòng: mỗi phòng một ô mang màu tường của phòng đó, có mặt các bạn đang học.
+- Đồng hồ rời khỏi bên trái (đè lên mặt thỏ, gấu), xuống giữa phía dưới, kèm vạch tiến độ.
+- Đo lại: máy tính 1440 từ 80 đến 93 khung/giây; giả lập máy chậm lúc camera bay còn nhịp nghỉ dài nhất 0,09 giây.
+
 ## Cách làm
 
 - Blender dựng phòng và sáu con vật bằng mã (`nguon/dung_canh.py`, `nguon/thu.py`), không dùng mẫu của người khác.
@@ -51,7 +58,7 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 
 - Tải lần đầu khoảng 4 MB sau nén, chỉ khi mở Học cùng bạn. Ảnh phòng học hiện nay là 14 MB (cả thư mục, không phải tải hết một lần).
 - Điểm nặng: mỗi nhân vật đang là 4 đến 5 mảnh vẽ riêng. Khi vào app cần gộp thành một mảnh có khớp, việc này nên làm trước khi thử trên A25.
-- Đã soi ở 320, 390, 1024, 1440; tên không đè nhau ở 390, không lỗi console. Đã bấm hết luồng ở 390, 1024, 1440. Ở 1024, lúc xong phiên khung chạm của hai tên gần nhau, chữ không đè.
+- Đã soi ở 320, 390, 1024, 1440; tên không đè nhau ở 390 (ở 320 chỉ hiện tên, chạm vào mới thấy số phút), không lỗi console. Đã bấm hết luồng ở 390, 1024, 1440. Ở 1024, lúc xong phiên khung chạm của hai tên gần nhau, chữ không đè.
 - Tắt chuyển động trong máy thì cảnh đứng yên hoàn toàn.
 
 

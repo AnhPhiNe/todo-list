@@ -138,7 +138,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const NHIN = {
     xa: () => T.W < 900 ? { c: [0, 3.0, -1.2], r: 7.0, h: 7.6, p: .16, y: .0 } : { c: [0, 2.9, -1.0], r: 9.2, h: 6.9, p: .11, y: .03 },
     thap: () => T.W < 900 ? { c: [0, 1.75, 0], r: 5.0, h: 6.2, p: .34, y: 0 } : { c: [0, 1.55, .1], r: 5.6, h: 5.0, p: .29, y: .06 },
-    goc: () => { const q = A.goc[T.goc].m, sx = T.goc % 2 ? 1 : -1, dau = T.goc < 2; return { c: [q[0][3] - sx * .34, dau ? 1.08 : 1.0, -q[1][3] + (dau ? 0 : -.1)], r: 1.9, h: T.W < 900 ? 1.72 : 1.32, p: dau ? .10 : .40, y: sx * (dau ? (T.W < 900 ? -.30 : -.20) : -.42) }; },
+    goc: () => { const q = A.goc[T.goc].m, sx = T.goc % 2 ? 1 : -1, dau = T.goc < 2; return { c: [q[0][3] - sx * (T.W < 900 ? .34 : dau ? .62 : .1), dau ? 1.08 : 1.0, -q[1][3] + (dau ? 0 : -.1)], r: 1.9, h: T.W < 900 ? 1.72 : dau ? 1.5 : 1.7, p: dau ? .10 : .40, y: sx * (dau ? (T.W < 900 ? -.30 : -.20) : -.42) }; },
   };
   const V = { c: new THREE.Vector3(3, 6, -8), d: 90, p: .1, y: .1, sx: 0, sy: 0 }, dich = { c: new THREE.Vector3(), d: 1, p: 0, y: 0, sx: 0, sy: 0 };
   const ngam = () => { const n = NHIN[T.nhin](), o = T.o, w = Math.max(120, T.W - o.trai - o.phai), h = Math.max(160, T.HH - o.tren - o.duoi), tg = Math.tan(cam.fov * Math.PI / 360); const dv = Math.max(n.h / (h / T.HH), n.r / (w / T.HH)) / (2 * tg); dich.c.set(...n.c); dich.d = dv; dich.p = n.p; dich.y = n.y; dich.sx = ((o.trai - o.phai) / T.W); dich.sy = ((o.duoi - o.tren) / T.HH); };
@@ -175,7 +175,13 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const doi = () => { T.W = cv.clientWidth || 1; T.HH = cv.clientHeight || 1; dpr = Math.min(window.devicePixelRatio || 1, nhe ? 1.5 : 2); ve.setPixelRatio(dpr); ve.setSize(T.W, T.HH, false); cam.aspect = T.W / T.HH; const px = T.HH * dpr / (2 * Math.tan(cam.fov * Math.PI / 360)); for (const h of [hoa, dom]) h.material.uniforms.px.value = px; };
   new ResizeObserver(doi).observe(cv); doi(); ngam(); Object.assign(V, { c: dich.c.clone(), d: dich.d * 1.25, p: dich.p, y: dich.y, sx: dich.sx, sy: dich.sy });
   const chieu = (p) => { const v = p.clone().project(cam); return [(v.x * .5 + .5) * T.W, (-v.y * .5 + .5) * T.HH, v.z < 1]; };
-  return { T, NHOM, thu, buoc, ve: () => ve.render(s, cam), chieu, A, re: re2, thongTin: () => ve.info.render, ketPhien: () => { xong = { t: 0 }; }, son: (h) => { U.son.value = C(h).convertLinearToSRGB(); },
+  // chân dung nhỏ cho ô phòng: vẽ chính cái đầu 3D một lần rồi chép ra ảnh
+  const chanDung = (n, nen) => {
+    const s2 = new THREE.Scene(), g = new THREE.Group(), c = new THREE.PerspectiveCamera(19, 1, .1, 20), d = n.p.dau.clone(); g.rotation.x = -Math.PI / 2; d.position.set(0, 0, 0); d.rotation.set(0, 0, 0); g.add(d); s2.add(g); s2.background = C(nen);
+    c.position.set(2.75, .12, .42); c.lookAt(0, .06, 0); const u = n.m.uniforms, luu = [u.den0.value.clone(), U.anh.value.clone(), U.nang.value.clone(), U.hai.value]; u.den0.value.set(1.2, 1, .9); u.sang.value = .7; U.anh.value.set('#f1ece4'); U.nang.value.set('#fff1d6'); U.hai.value = .45;
+    ve.setPixelRatio(1); ve.setSize(96, 96, false); ve.render(s2, c); const o = document.createElement('canvas'); o.width = o.height = 96; o.getContext('2d').drawImage(cv, 0, 0); u.den0.value.copy(luu[0]); U.anh.value.copy(luu[1]); U.nang.value.copy(luu[2]); U.hai.value = luu[3]; doi(); return o;
+  };
+  return { chanDung, T, NHOM, thu, buoc, ve: () => ve.render(s, cam), chieu, A, re: re2, thongTin: () => ve.info.render, ketPhien: () => { xong = { t: 0 }; }, son: (h) => { U.son.value = C(h).convertLinearToSRGB(); },
     nguoi: (i) => new THREE.Vector3(A.goc[i].m[0][3], .95, -A.goc[i].m[1][3]),
     choTen: (i) => new THREE.Vector3((i % 2 ? 1 : -1) * 1.60, .92, -A.goc[i].m[1][3]) };
 }
