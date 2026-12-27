@@ -97,7 +97,9 @@ def test_de_xuat_chuoi_hang_thang_va_trung_gio_dung_ngay():
     busy = Task(id="b", title="Khám răng", label_id="canhan", duration=60, status="scheduled", date="2027-02-28", start=540)
     ctx = Ctx(snap(tasks=[busy]))
     r = run_tool(
-        ctx, "propose_add_series", {"title": "Đóng tiền nhà", "first_date": "2027-01-31", "monthly": True, "start": "09:00", "duration": 30}
+        ctx,
+        "propose_add_series",
+        {"title": "Đóng tiền nhà", "first_date": "2027-01-31", "monthly": True, "start": "09:00", "duration": 30, "user_specified": True},
     )
     assert r["ok"], r
     args = ctx.ops[0].args
@@ -235,7 +237,7 @@ def test_doi_chuoi_hang_thang_giu_ngay_khi_ngay_khong_doi():
 
 
 def test_loi_nhac_v18():
-    assert PROMPT_VERSION == "v41"
+    assert PROMPT_VERSION == "v42"
     assert "every_weeks" in model_text() and "monthly" in model_text() and "remind_before" in STATIC and "Thông báo" in STATIC
     schema = {s["function"]["name"]: s["function"]["parameters"]["properties"] for s in openai_tool_schemas()}
     assert "month_day" not in schema["propose_add_series"]  # chỉ app và guard_ops dùng

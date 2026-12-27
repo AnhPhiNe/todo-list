@@ -55,7 +55,14 @@ def _clock_value(v: Any) -> Any:
 CLOCK_DESC = "giờ 'HH:MM' 24 giờ"
 Clock = Annotated[int, BeforeValidator(_clock_value, json_schema_input_type=str)]
 USER_SPECIFIED_DESC = (
-    "true khi CHÍNH người dùng nói rõ giờ: trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. Tự chọn giờ thì false, chọn giờ trống."
+    "true khi CHÍNH người dùng nói rõ giờ bắt đầu (không phải chỉ ngày hay buổi): trùng giờ, quá tải thành cờ cảnh báo thay vì chặn. "
+    "Tự chọn giờ thì false, chọn giờ trống."
+)
+
+
+ESTIMATE_DESC = (
+    "số phút BẠN ước lượng khi người dùng không nói độ dài hay giờ kết thúc (thay cho duration). Giờ bắt đầu do người dùng nói mà "
+    "phần ước lượng lấn sang việc kế tiếp thì mã tự rút ngắn"
 )
 
 
@@ -129,6 +136,8 @@ class Ctx:
     earlier: Op | None = None
     # điều đã nhớ sẽ bị quên hay thay ở nơi khác trong cùng thẻ (bước kiểm cuối biết trước cả danh sách đề xuất)
     forgotten: frozenset[str] = frozenset()
+    # id việc và tên việc mới (đã chuẩn hóa) mà cả thẻ này đề xuất lại: mục cùng việc trên thẻ cũ sẽ bị thay, không giữ giờ nữa
+    replanned: frozenset[str] = frozenset()
 
     @cached_property
     def task_index(self) -> dict[str, Task]:

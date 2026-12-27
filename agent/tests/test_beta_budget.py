@@ -592,6 +592,9 @@ def test_provider_error_code_logs_only_short_codes():
 
     assert provider_error_code(Err({"code": "billing_hard_limit_reached", "type": "x"})) == "billing_hard_limit_reached"
     assert provider_out_of_funds(Err({"code": "billing_hard_limit_reached"}))
+    # khóa chạm trần chi tiêu tự đặt trên OpenAI (gặp khi đo 27/12/2026)
+    assert provider_out_of_funds(Err({"code": "api_key_spend_limit_exceeded"}))
+    assert provider_out_of_funds(RuntimeError("Your API key has reached its configured spend limit."))
     assert provider_error_code(Err({"code": None, "type": "server_error"})) == "server_error"
     assert provider_error_code(Err({"code": "có nội dung người dùng"})) == "-"
 

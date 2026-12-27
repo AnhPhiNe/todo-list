@@ -18,6 +18,7 @@ from ..scheduling import (
     DAY_END,
     GRID_END,
     GRID_START,
+    SNAP,
     TIME_STEP,
     Ev,
     events_of,
@@ -323,7 +324,30 @@ def day_load(ctx: Ctx, day: str, ignore_id: str | None = None) -> int:
 def search_busy(ctx: Ctx, day: str, ignore_id: str | None = None, label_id: str | None = None) -> list[Ev]:
     """Như busy_events, cộng các khoảng bị luật đã nhớ chặn. Chỉ dùng để TÌM giờ, không dùng để tính tải ngày."""
     extra = [Ev(f"rule:{m.id}", m.text, day, s, e - s, False) for s, e, m in memory.blocks(ctx.search_memories, day, label_id)]
-    return sorted(busy_events(ctx, day, ignore_id) + extra_busy(ctx, day) + extra, key=lambda e: (e.start, -e.duration))
+    taken = busy_events(ctx, day, ignore_id) + extra_busy(ctx, day) + pending_card_events(ctx, day, ignore_id)
+    return sorted(taken + extra, key=lambda e: (e.start, -e.duration))
+
+
+def replanned_keys(ops: list[Op]) -> frozenset[str]:
+    """Id việc và tên việc mới mà các đề xuất này nhắm tới (khớp entityKeys ở src/lib/agentOps.ts: mục cũ cùng việc bị thay)."""
+    return frozenset(
+        norm(op.args.get("title") or "") if op.type in ("add_task", "add_series") else str(op.args["task_id"])
+        for op in ops
+        if op.type in ("add_task", "add_series") or op.args.get("task_id")
+    )
+
+
+def pending_card_events(ctx: Ctx, day: str, ignore_id: str | None = None, title: str | None = None) -> list[Ev]:
+    """Giờ các mục trên thẻ cũ chưa duyệt đang giữ. Chỉ để Trợ lý không TỰ chọn trùng; giờ người dùng nói thì không xét. Bỏ mục đã
+    rút lại và mục của chính việc đang được đề xuất lại."""
+    if not ctx.snap.pending_busy:
+        return []
+    mine = ctx.replanned | replanned_keys(ctx.ops) | {ignore_id} | ({norm(title)} if title else set())
+    return [
+        Ev(f"card:{b.key}", f"{b.title} (đề xuất chưa duyệt, mã {b.key})", day, b.start, b.duration, False)
+        for b in ctx.snap.pending_busy
+        if b.date == day and b.key not in ctx.withdrawn_ids and (b.task_id or norm(b.title)) not in mine
+    ]
 
 
 def extra_busy(ctx: Ctx, day: str) -> list[Ev]:
@@ -396,28 +420,73 @@ def slot_review(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | 
         return MIDNIGHT_START, [], None
     if start + duration > GRID_END:
         return f"Lịch chỉ hiển thị từ {fmt_clock(GRID_START)} đến 24:00: việc phải kết thúc trước nửa đêm. Nói rõ với người dùng.", [], None
-    conflicts = [
-        {"title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
-        for e in busy_events(ctx, day, ignore_id) + extra_busy(ctx, day)
-        if overlaps(e.start, e.duration, start, duration)
-    ]
+    conflicts = clash_rows(busy_events(ctx, day, ignore_id) + extra_busy(ctx, day), start, duration)
     load = day_load(ctx, day, ignore_id) + duration
     return None, conflicts, (load if load > HARD_DAY_CAP else None)
 
 
-def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None) -> str | None:
+def clash_rows(events: list[Ev], start: int, duration: int) -> list[dict[str, str]]:
+    return [
+        {"title": e.title, "time": f"{fmt_clock(e.start)}–{fmt_clock(e.start + e.duration)}"}
+        for e in events
+        if overlaps(e.start, e.duration, start, duration)
+    ]
+
+
+def check_slot(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None = None, title: str | None = None) -> str | None:
     """Kiểm chặt cho giờ Trợ lý TỰ chọn: lý do sai (kể cả trùng giờ, quá tải), hoặc None nếu đặt được."""
     hard, conflicts, over = slot_review(ctx, day, start, duration, ignore_id)
     if hard:
         return hard
     if over:
         return f"Ngày này sẽ bận quá {HARD_DAY_CAP // 60} giờ. Chọn ngày khác, hoặc nói rõ với người dùng."
+    conflicts = conflicts or clash_rows(pending_card_events(ctx, day, ignore_id, title), start, duration)
     if conflicts:
         return f"Trùng giờ với “{conflicts[0]['title']}” ({conflicts[0]['time']})."
     return None
 
 
-SOFT_HINT = " Nếu chính người dùng nói rõ giờ này thì gọi lại với user_specified=true: đề xuất sẽ mang cờ thay vì bị chặn."
+MAX_FREE_STARTS = 4
+SOFT_HINT = (
+    " Giờ này do bạn tự chọn thì chọn giờ khác, không gọi lại giờ cũ. CHỈ khi chính người dùng đã nói đúng giờ bắt đầu này mới gọi lại "
+    "với user_specified=true: đề xuất sẽ mang cờ thay vì bị chặn."
+)
+
+
+def common_free_starts(busy: list[list[Ev]], duration: int, near: int, lo: int = DEFAULT_EARLIEST, hi: int = DAY_END) -> list[int]:
+    """Các giờ bắt đầu trống ở MỌI ngày trong busy, gần giờ `near` nhất đứng trước. Một ngày là trường hợp danh sách một phần tử."""
+    first = -(-lo // SNAP) * SNAP
+    starts = [
+        s
+        for s in range(first, hi - duration + 1, SNAP)
+        if not any(overlaps(e.start, e.duration, s, duration) for events in busy for e in events)
+    ]
+    out: list[int] = []
+    for s in sorted(starts, key=lambda s: (abs(s - near), s)):
+        if len(out) < MAX_FREE_STARTS and all(abs(s - x) >= 60 for x in out):
+            out.append(s)
+    return out
+
+
+def free_hint(ctx: Ctx, day: str, start: int, duration: int, ignore_id: str | None, task_period: Period | None) -> str:
+    """Giờ còn trống trong ngày, kèm vào lỗi trùng giờ để mô hình chọn được ngay thay vì đè lên."""
+    lo, hi = PERIODS[task_period] if task_period else (DEFAULT_EARLIEST, DAY_END)
+    found = common_free_starts([search_busy(ctx, day, ignore_id)], duration, start, max(lo, earliest_today(ctx, day)), hi)
+    if found:
+        return f" Giờ bắt đầu còn trống: {', '.join(map(fmt_clock, found))}."
+    return " Không còn giờ trống đủ dài trong khung này: nói rõ với người dùng và đưa lựa chọn ngày hay buổi khác."
+
+
+MIN_ESTIMATE = 15  # rút ngắn độ dài ước lượng xuống dưới chừng này thì không còn hợp lý: để cờ trùng giờ cho người dùng quyết
+
+
+def fit_estimate(events: list[Ev], start: int, duration: int) -> int:
+    """Độ dài ƯỚC LƯỢNG rút ngắn để không lấn sang khối bắt đầu sau đó. Giờ bắt đầu nằm trong một khối khác, hay khoảng còn lại quá
+    ngắn, thì giữ nguyên: đó là trùng giờ thật."""
+    if any(e.start <= start < e.start + e.duration for e in events):
+        return duration
+    room = min((e.start - start for e in events if start < e.start < start + duration), default=duration)
+    return room if room >= MIN_ESTIMATE else duration
 
 
 def outside_period(start: int, duration: int, task_period: Period | None) -> str:
@@ -439,6 +508,7 @@ def slot_flags(
     user_specified: bool = False,
     task_period: Period | None = None,
     dense_ok: bool = False,
+    title: str | None = None,
 ) -> tuple[str | None, dict[str, Any]]:
     """Một nguyên tắc cho lựa chọn chủ động của người dùng: giờ họ nói rõ thì đề xuất đúng như nói, kèm cờ
     (conflicts, over_capacity, off_hours, long_duration) để giao diện bỏ tích sẵn hoặc cảnh báo; giờ Trợ lý tự chọn thì
@@ -454,8 +524,11 @@ def slot_flags(
     if hard:
         return hard, {}
     outside = outside_period(start, duration, task_period) if user_specified else ""
-    if not user_specified and (conflicts or (over and not dense_ok)):
-        return Reason((check_slot(ctx, day, start, duration, ignore_id) or "") + SOFT_HINT, "TIME_CONFLICT"), {}
+    held = [] if user_specified else clash_rows(pending_card_events(ctx, day, ignore_id, title), start, duration)
+    if not user_specified and (conflicts or held or (over and not dense_ok)):
+        why = check_slot(ctx, day, start, duration, ignore_id, title) or ""
+        hint = "" if over else free_hint(ctx, day, start, duration, ignore_id, task_period)
+        return Reason(why + hint + SOFT_HINT, "TIME_CONFLICT"), {}
     flags: dict[str, Any] = {"task_period": task_period} if task_period else {}
     if outside:
         flags["outside_window"] = outside
@@ -541,6 +614,25 @@ def duplicate_draft(ctx: Ctx, title: str, day: str | None, start: int | None) ->
     key = norm(title)
     same = (op for op in ctx.ops if op.type == "add_task" and op.args.get("date") == day and op.args.get("start") == start)
     return next((op for op in same if norm(op.args.get("title") or "") == key), None)
+
+
+OWN_DRAFTS_NOTE = (
+    "Các bản nháp này đứng ở giờ BẠN tự chọn, đụng giờ người dùng vừa nói: dời chính chúng sang giờ trống (việc mới hay chuỗi mới thì "
+    "withdraw_pending rồi đề xuất lại), đừng để người dùng phải tự gỡ."
+)
+
+
+def own_drafts_in_the_way(ctx: Ctx, op: Op) -> list[str]:
+    """Bản nháp khác trong lượt, giờ do Trợ lý tự chọn, mà đề xuất ở giờ người dùng nói này đang đè lên."""
+    hit = {(c.get("title"), c.get("time")) for c in op.args.get("conflicts") or []}
+    out = []
+    for o in ctx.ops:
+        a = o.args
+        if o is op or a.get("user_specified") or a.get("start") is None or o.type not in ("add_task", "schedule", "move", "add_series"):
+            continue
+        if (a.get("title"), f"{fmt_clock(a['start'])}–{fmt_clock(a['start'] + placed_minutes(a))}") in hit:
+            out.append(o.id)
+    return out
 
 
 def settled_clashes(ctx: Ctx) -> list[str]:

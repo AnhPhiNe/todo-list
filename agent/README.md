@@ -89,6 +89,7 @@ Hai bộ khóa giữ hành vi khi sửa mã:
 ```bash
 .venv/Scripts/python -m evals.run --effort high --prod                                     # 166 ca lõi, gọi như máy chủ thật
 .venv/Scripts/python -m evals.run --effort high --prod --cases evals/dev_v2_sonnet.jsonl   # một tệp ca riêng
+.venv/Scripts/python -m evals.talks --out evals/results/talks --repeat 3 --shards 3 --cap 0.2       # 31 cuộc chat nhiều lượt qua mã app thật (tests/talks)
 .venv/Scripts/python -m evals.metrics evals/results/<tệp>.json                             # tính chỉ số từ kết quả đã lưu
 ```
 

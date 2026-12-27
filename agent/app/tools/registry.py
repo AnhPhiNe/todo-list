@@ -12,7 +12,7 @@ from pydantic import BaseModel, ValidationError
 
 from ..schemas import Op
 from .base import MAX_OPS, Ctx, tool_error
-from .common import duplicate_draft
+from .common import OWN_DRAFTS_NOTE, duplicate_draft, own_drafts_in_the_way
 from .read import (
     FindFreeSlotsArgs,
     GetCalendarArgs,
@@ -230,8 +230,8 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
     spec = BY_NAME.get(name)
     if not spec:
         return tool_error("INVALID_ARGUMENT", f"Không có công cụ {name}.")
-    # giờ của chuỗi luôn do người dùng chọn nên cờ này thừa ở đây: bỏ qua thay vì báo lỗi
-    if name in ("propose_add_series", "propose_move_series") and raw_args.get("user_specified") is True:
+    # dời chuỗi không có cờ này: bỏ qua thay vì báo lỗi
+    if name == "propose_move_series" and raw_args.get("user_specified") is True:
         raw_args = {k: v for k, v in raw_args.items() if k != "user_specified"}
     unknown = set(raw_args) - spec.args.model_fields.keys()
     if unknown:
@@ -269,6 +269,9 @@ def run_tool(ctx: Ctx, name: str, raw_args: dict[str, Any]) -> dict[str, Any]:
                 ctx.ops.insert(index, op)
         else:
             result["replaced"] = [op.id for _, op in earlier]
+    placed = next((op for op in ctx.ops if op.id == result.get("op_id")), None)
+    if placed and placed.args.get("user_specified") and (mine := own_drafts_in_the_way(ctx, placed)):
+        result |= {"own_drafts_in_the_way": mine, "own_drafts_note": OWN_DRAFTS_NOTE}
     if "error" in result and "error_code" not in result:
         result |= {"error_code": "TOOL_REJECTED", "retryable": True}
     if ctx.snap.omitted.get("tasks") and name in ("get_tasks", "get_calendar", "get_missed", "get_day_brief"):

@@ -148,9 +148,9 @@ def _is_blank(message: AnyMessage) -> bool:
     return isinstance(message, AIMessage) and not _calls_tools(message) and not text_of(message.content).strip()
 
 
-def _drafts_now_invalid(snap: Snapshot, ops: list[Op]) -> list[dict[str, str]]:
+def _drafts_now_invalid(snap: Snapshot, ops: list[Op], withdrawn: list[str]) -> list[dict[str, str]]:
     """Bản nháp mà bước kiểm cuối sẽ bỏ (chỗ nó cần đã bị một bản nháp khác lấy lại, hay bản nháp nó dựa vào đã bị rút)."""
-    kept = {op.id for op in guard_ops(snap, ops)[0]}
+    kept = {op.id for op in guard_ops(snap, ops, withdrawn)[0]}
     return [{"op_id": op.id, "preview": op.preview} for op in ops if op.id not in kept]
 
 
@@ -197,7 +197,7 @@ def _run_safely(ctx: Ctx, name: str, args: dict[str, Any], failures: dict[str, i
         result = tool_error("TOOL_REJECTED", "Công cụ không xử lý được lời gọi này. Kiểm lại tham số (ngày, giờ) rồi gọi lại.")
     if ctx.ops != before:
         failures.clear()  # lịch giả định đã khác: lời gọi từng lỗi (như trùng giờ) giờ có thể đúng
-        if stale := _drafts_now_invalid(ctx.snap, ctx.ops):
+        if stale := _drafts_now_invalid(ctx.snap, ctx.ops, ctx.withdrawn_ids):
             result["drafts_now_invalid"] = stale
             result["drafts_note"] = STALE_DRAFTS_NOTE
         if freed := settled_clashes(ctx):
@@ -268,7 +268,7 @@ def _check_drafts(state: State, snap: Snapshot) -> dict[str, Any]:
     started = time.perf_counter()
     ops = [Op.model_validate(o) for o in state.get("ops", [])]
     last = state["messages"][-1]
-    kept, notes = guard_ops(snap, ops)
+    kept, notes = guard_ops(snap, ops, state.get("withdrawn_ids", []))
     kept_ids = {o.id for o in kept}
     dropped = [o.preview for o in ops if o.id not in kept_ids]
     dropped_text = f"\n\n{_dropped_text(dropped, len(kept))}" if dropped else ""
