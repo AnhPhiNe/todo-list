@@ -253,3 +253,5 @@ Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 2
 ## Dáng lồng đèn mới, chờ chọn
 
 Ba dáng dựng bằng cùng quy trình với đèn cũ và lắp vào hồ thật: hoa đào năm cánh, đèn giấy tròn, lồng đèn lụa. Ảnh và nguồn ở `reports/ben-ho-chieu/ngay/den-moi-27-12/`. Chọn xong thì thay `public/ho/vat.webp`, hai ảnh `khep-*.webp`, đèn ở form và cảnh báo khác có vẽ đèn cũ.
+
+Người dùng thấy hoa đào khó nhìn và vô lý trên mặt nước. Thử tiếp thuyền gỗ chở lồng đèn, ảnh `thuyen-*.jpg`: A đèn ở giữa thuyền (đề xuất: đèn to, rõ nhất trên điện thoại), B đèn treo cần tre. Chờ chọn. Khi đưa vào app nên giảm độ mờ của việc đã lỡ, vì chiếc nằm trên vệt trăng còn nhạt.

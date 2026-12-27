@@ -1,4 +1,4 @@
-"""Ba dáng đèn thả hồ thay cho hộp giấy vuông: h hoa đào năm cánh, t đèn giấy tròn, l lồng đèn lụa. Số 0 màu kem, số 1 màu hồng.
+"""Ba dáng đèn thả hồ thay cho hộp giấy vuông: h hoa đào năm cánh, t đèn giấy tròn, l lồng đèn lụa, n thuyền gỗ chở đèn ở giữa, c thuyền gỗ treo đèn trên cần tre. Số 0 màu kem, số 1 màu hồng.
 blender -b -P den_bl.py -- <thư mục ra> <h0,h1,...> <cỡ>   (cần thư mục thuyen-den-nguon qua biến GOC)"""
 import os, sys
 GOC = os.environ['GOC']
@@ -94,7 +94,52 @@ def h_(v):
     return (0, 0, .62)
 
 
+def than(Y):
+    """thân thuyền như thuyền buồm ban ngày, bỏ buồm, hai đầu cong lên hơn"""
+    hu = mat('hull', lambda nt: thin(nt, vcol(nt), 0)); rim = mat('rim', lambda nt: thin(nt, rgb(nt, (.93, .80, .58)), 0))
+    L = 1.02; wid = lambda u: .40 * max(0, 1 - abs(u) ** 2.2) ** .80; top = lambda u: .24 + .30 * abs(u) ** 2.6; kl = lambda u: -.16 + .58 * abs(u) ** 3.2
+    nu, nv = 70, 28; vs, fs, cs = [], [], []
+    for i in range(nu + 1):
+        u = i / nu * 2 - 1
+        for j in range(nv + 1):
+            a = math.pi * j / nv; y = wid(u) * math.copysign(abs(math.cos(a)) ** .62, math.cos(a)); z = lerp(top(u), min(kl(u), top(u) - .02), math.sin(a) ** .8)
+            vs.append(Y((u * L, y, z))); e = top(u) - z; c = (.96, .84, .62) if e < .07 else mix((.72, .25, .12), (.50, .13, .07), min(1, e / .4))
+            pl = abs(((e - .07) / .095) % 1 - .5) if e > .09 else 0; cs.append(tuple(x * (1 - .22 * max(0, pl * 2 - .74) / .26) for x in c))
+    for i in range(nu):
+        for j in range(nv): a = i * (nv + 1) + j; fs.append((a, a + 1, a + nv + 2, a + nv + 1))
+    mesh('hull', vs, fs, cs, hu); vs, fs, cs = [], [], []
+    for i in range(nu + 1):
+        u = i / nu * 2 - 1
+        for q in (-1, 1): vs.append(Y((u * L * .97, q * wid(u) * .93, top(u) - .08))); cs.append((.74, .48, .27))
+    for i in range(nu): fs.append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
+    mesh('deck', vs, fs, cs, hu, False)
+    for q in (-1, 1): tube([Y((i / 40 * 2 * L - L, q * wid(i / 20 - 1), top(i / 20 - 1))) for i in range(41)], .026, rim)
+
+
+def lua(v, o, co):
+    """lồng đèn lụa đặt đáy ở o, cao co"""
+    gi, tr, go = chat(); ban = lambda t: co * (.19 + .37 * math.sin(math.pi * t ** .9) ** .80); truoc = set(bpy.data.objects)
+    a1, a2 = [((1., .88, .62), (1., .68, .36)), ((1., .54, .48), (.90, .20, .26))][v]; z1 = co * .92
+    tron(ban, gi, (a1, a2, (0, 0, 0)), canh=8, n=160, nv=70, z0=.03, z1=z1)
+    for i in range(8):
+        a = 2 * math.pi * (i + .5) / 8; tube([(ban(j / 40) * math.cos(a), ban(j / 40) * math.sin(a), lerp(.03, z1, j / 40)) for j in range(41)], .012, tr)
+    for z, r in ((.01, .20), (z1 + .02, .20), (z1 + .07, .13)):
+        bpy.ops.mesh.primitive_cylinder_add(radius=r * co, depth=.06, location=(0, 0, z), vertices=40); bpy.context.object.data.materials.append(tr)
+    for ob in set(bpy.data.objects) - truoc: ob.location = Vector(ob.location) + Vector(o)
+    return (o[0], o[1], o[2] + co * .36)
+
+
+def n_(v):
+    Y = lambda p: tuple(Matrix.Rotation(R(-22), 4, 'Z') @ Vector(p)); than(Y); return lua(v, Y((0, 0, .20)), .98)
+
+
+def c_(v):
+    Y = lambda p: tuple(Matrix.Rotation(R(-22), 4, 'Z') @ Vector(p)); than(Y); tr = chat()[1]
+    pt = [Y((-.62 + .74 * math.sin(math.pi / 2 * t) ** 1.6 * .84, 0, .20 + 1.14 * math.sin(math.pi / 2 * min(1, t * 1.12)) - .05 * max(0, t - .8) * 5)) for t in [i / 40 for i in range(41)]]
+    tube(pt, .026, tr); q = pt[-1]; tube([q, (q[0], q[1], q[2] - .09)], .010, tr); return lua(v, (q[0], q[1], q[2] - .09 - .80), .78)
+
+
 for k in W:
     s = clear(); s.cycles.samples = 16 if Q < 500 else 36
-    cp = {'h': h_, 't': t_, 'l': l_}[k[0]](int(k[1])); cam(s, 2.35, 34 if k[0] == 'h' else 16, .44); render(s, k, cp, {'h': 80, 't': 14, 'l': 18}[k[0]])
+    cp = {'h': h_, 't': t_, 'l': l_, 'n': n_, 'c': c_}[k[0]](int(k[1])); cam(s, 2.35, 34 if k[0] == 'h' else 16, .44); render(s, k, cp, {'h': 80, 't': 14, 'l': 18, 'n': 16, 'c': 12}[k[0]])
 print('XONG')
