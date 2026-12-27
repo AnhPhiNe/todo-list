@@ -131,3 +131,10 @@ Cáo: mõm và hai má trắng từng là ba khối dán lên mặt, nay mõm li
 ### Chọn phòng gọn (đã vào app, cả điện thoại và máy tính)
 
 Chỉ phòng đầu có tranh; các phòng khác là hàng gồm tên, gương mặt, số người, chỗ còn, nút Vào học. Số người đếm cả người đang nghỉ để cộng với chỗ còn đủ 8. Phòng mình mở ghi "Bạn mở".
+
+### Bàn mình: dáng ngồi và tạm dừng
+
+- Nhân vật ngồi bệt duỗi chân, hai tay đỡ quyển sách trên lòng (trước: chân là hai cục rời, cầm bút viết vào không khí). Chân liền bàn chân, quần yếm phủ cả chân.
+- Đang học có "Tạm dừng", bấm rồi mới hiện "Tiếp tục" và "Kết thúc". Trước đây "Dừng" là hết phiên luôn. Bạn trong phòng thấy mình đang nghỉ.
+
+![Bàn mình](ben-ho-chieu/ngay/thu-vien-27-12/ngoi-ban-minh.jpg)

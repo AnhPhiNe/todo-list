@@ -36,7 +36,7 @@ def trong_so(o):
     E = np.empty(len(me.edges) * 2, 'i'); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); bac = np.bincount(E.ravel(), minlength=len(w)).clip(1)
     for s in (-1, 1):
         S0 = np.array((.05, s * .175, .50)); b = np.array(Vector((.30, s * .80, -.42)).normalized()); q = P - S0; u = q @ b; r = np.linalg.norm(q - u[:, None] * b, axis=1)
-        v = (em(-.05, .11, u) * (1 - em(.12, .18, r))).astype('f')
+        v = (em(-.05, .11, u) * (1 - em(.12, .18, r)) * em(.29, .38, P[:, 2] + 3 * np.maximum(0, np.abs(P[:, 1]) - .27))).astype('f')
         for _ in range(8): t = np.zeros_like(v); np.add.at(t, E[:, 0], v[E[:, 1]]); np.add.at(t, E[:, 1], v[E[:, 0]]); v = .5 * v + .5 * t / bac
         w += s * v
     me.attributes.new('w', 'FLOAT', 'POINT').data.foreach_set('value', w.clip(-1, 1))
@@ -64,7 +64,7 @@ def khuat(ds, vat, xa=.26, n=40):
         o.data.attributes.new('ao', 'FLOAT', 'POINT').data.foreach_set('value', a)
 
 
-AO, LO, SA, DAM, VAI, TAYAO, THAN, VAID, AOD = [f'ff00{i:02x}' for i in range(1, 10)]   # áo, lông, lông nhạt, lông đậm, mũ khăn, tay áo, thân, mũ khăn đậm, áo đậm
+AO, LO, SA, DAM, VAI, TAYAO, THAN, VAID, AOD, QUAN = [f'ff00{i:02x}' for i in range(1, 11)]   # áo, lông, lông nhạt, lông đậm, mũ khăn, tay áo, thân, mũ khăn đậm, áo đậm
 DEN, HONG, SAM, MO = '2a1c1c', 'e79a94', '4a2c22', 'ee8a3a'
 
 
@@ -79,9 +79,17 @@ def ban_hoc(L):
             ds.append(ong([(-.09, 0, .05, .085), (0, 0, 0, .088), (.10, s * .012, -.095, .079), (.20, -s * .004, -.160, .064), (.245, -s * .012, -.182, .058)], .08, TAYAO, M=M, res=8, bev=5))
             q = SAM if L == 'cao' else lo; ds += [cau((.292, -s * .020, -.200), (.076, .064, .056), q, (0, R(35), 0), M=M), cau((.262, -s * .072, -.176), (.036, .027, .026), q, (0, R(30), s * R(-35)), 2, M=M)]
         trong_so(nan(ds, .0125, .30, 14))
-        for s in (-1, 1): cau((.20, s * .13, .03), (.20, .095, .09), lo); cau((.40, s * .13, -.04), (.075, .085, .10), MO if L == 'vit' else SAM if L == 'cao' else lo)
         if L == 'tho': cau((-.27, 0, .12), (.10, .10, .10), sa)
         elif L in ('gau', 'raica'): cau((-.26, 0, .10), (.07, .07, .07), lo)
+    # chân: buông khi ngồi ghế, duỗi ra khi ngồi bệt trên chồng sách ở bàn mình; bàn chân cùng màu thì liền khối
+    def chan(duoi):
+        def f():
+            for s in (-1, 1):
+                d = [ong([(.02, s * .10, .07, .10), (.14, s * .13, .065, .102), (.28, s * .155, .055, .086), (.42, s * .170, .055, .070)], .09, QUAN, res=6, bev=4)] if duoi else [cau((.20, s * .13, .03), (.20, .095, .09), QUAN)]
+                b = ((.452, s * .176, .088), (.058, .078, .104), (0, R(-14), 0)) if duoi else ((.40, s * .13, -.04), (.075, .085, .10), (0, 0, 0)); q = MO if L == 'vit' else SAM if L == 'cao' else None
+                if q: nan(d, .0125, .16, 6); cau(b[0], b[1], q, b[2])
+                else: nan(d + [cau(b[0], b[1], QUAN, b[2])], .0125, .16, 8)
+        return f
     def duoi():
         if L == 'cao': ong([(0, 0, 0, .06), (-.16, .02, .02, .11), (-.30, .05, .16, .13), (-.34, .06, .32, .10)], .1, lo); cau((-.345, .062, .37), (.092, .092, .125), sa)
         elif L == 'meo': ong([(.02, 0, -.02), (-.18, .03, -.04), (-.30, .06, .12), (-.26, .06, .32), (-.32, .05, .42)], .042, lo)
@@ -118,12 +126,13 @@ def ban_hoc(L):
             else:
                 a = 14 if s > 0 else 30; xoay([(.052, -.02), (.068, .05), (.086, .15), (.082, .24), (.055, .315), (.024, .35), (.001, .357)], lo, sc=(.46, 1, .92), M=Q(a)); xoay([(.030, 0), (.044, .06), (.055, .15), (.050, .23), (.028, .29), (.001, .31)], HONG, (.026, 0, .02), sc=(.3, 1, .92), M=Q(a))
         return f
-    r = [khoi(L + '.than', (0, 0, 0), than), khoi(L + '.dau', (.045, 0, .845), dau)]
+    r = [khoi(L + '.than', (0, 0, 0), than), khoi(L + '.chan', (0, 0, 0), chan(False)), khoi(L + '.dau', (.045, 0, .845), dau)]
     r += [khoi(L + '.mat', (0, 0, .005), mat), khoi(L + '.cuoi', (0, 0, .005), cuoi)]
     if L in ('vit', 'meo', 'cao'): r.append(khoi(L + '.duoi', {'cao': (-.20, 0, .10), 'meo': (-.22, 0, .08), 'vit': (-.24, 0, .14)}[L], duoi))
     if L != 'vit': r += [khoi(L + ('.taip' if s < 0 else '.tait'), (GT[L][0], s * GT[L][1], GT[L][2]), tai(s)) for s in (-1, 1)]
     # chỗ đặt lúc ngồi, để tính bóng khuất
-    cho = {o.name.split('.')[1]: o for o in r}; D = Vector(cho['dau']['at']); nga = [(o, Vector(o['at']) + (D if k in ('taip', 'tait') else Vector())) for k, o in cho.items() if k not in ('mat', 'cuoi')]; khuat(nga, nga); return r
+    cho = {o.name.split('.')[1]: o for o in r}; D = Vector(cho['dau']['at']); nga = [(o, Vector(o['at']) + (D if k in ('taip', 'tait') else Vector())) for k, o in cho.items() if k not in ('mat', 'cuoi')]; khuat(nga, nga)
+    dd = khoi(L + '.chanduoi', (0, 0, 0), chan(True)); khuat([(dd, Vector())], [(dd, Vector()), (cho['than'], Vector())]); return r + [dd]
 
 
 def but(): ong([(.300, .030, -.215), (.255, .012, -.090), (.215, -.004, .020)], .0115, 'e8b04a', res=1, bev=2); cau((.303, .031, -.222), (.010, .010, .016), DEN, sub=1)
@@ -165,9 +174,9 @@ def matT(y, z):
     r = [c + a * math.sqrt(k) for c, a, b, h, z0 in ((0, .255, .275, .22, .20), (.015, .195, .220, .22, .42), (.02, .135, .150, .10, .58)) for k in [1 - (y / b) ** 2 - ((z - z0) / h) ** 2] if k > 0]; return max(r) if r else .1
 def no_co(): no_hoa(dat((.205, 0, .590), (0, R(-14), 0)), .95)
 def day_trang(): ong([(.205, 0, .520), (.17, .10, .600), (.03, .155, .655), (-.10, .08, .665), (-.10, -.08, .665), (.03, -.155, .655), (.17, -.10, .600)], .008, '6b4a2a', True, res=3); x = matT(0, .48) + .020; ong([(x, .040 * math.cos(g), .485 + .040 * math.sin(g), .017 * math.sin((g - R(110)) / R(250) * math.pi) + .003) for g in [R(110 + 250 * i / 10) for i in range(11)]], .012, 'f4cd62', res=3)
-def ao_len(): vien(.625, .125, .138, .040, AO, .035, 14); vien(.10, .262, .283, .030, AO, n=18)
+def ao_len(): vien(.625, .125, .138, .040, AO, .035, 14); vien(.105, .250, .270, .024, AO, n=22)
 def ao_mua():
-    vien(.612, .140, .155, .062, AO, .030, 16); vien(.085, .268, .290, .034, AO, n=18); ong([(matT(0, z) + .004, 0, z) for z in [.12 + .05 * i for i in range(9)]], .009, AOD, res=3)
+    vien(.612, .140, .155, .062, AO, .030, 16); vien(.095, .252, .272, .024, AO, n=22); ong([(matT(0, z) + .004, 0, z) for z in [.12 + .05 * i for i in range(9)]], .009, AOD, res=3)
     for z in (.20, .32, .44): cau((matT(.035, z) + .010, .035, z), (.012, .022, .022), 'fff3dc', sub=2)
 def ao_yem():
     b = bmesh.new(); n = 10; ds = []
@@ -188,6 +197,14 @@ def co_tay(s, day, r):
     return f
 
 
-BO = dict(but=but, tayplen=co_tay(-1, .021, .056), taytlen=co_tay(1, .021, .056), taypmua=co_tay(-1, .015, .064), taytmua=co_tay(1, .015, .064), tai=tai_nghe, tron=kinh, vuong=kinh_vuong, ram=kinh_ram, noi=mu_noi, len=mu_len, ngu=mu_ngu, la=non_la, no=no_cai, hoa=vong_hoa, quyt=qua_quyt, khan=khan, nocol=no_co, trang=day_trang, aolen=ao_len, aomua=ao_mua, aoyem=ao_yem)
+def sach_nho():
+    """sách mở đặt trên lòng, mặt giấy ngửa lên phía mặt"""
+    M = dat((.405, 0, .235), (0, R(-50), 0))
+    for t in (-1, 1):
+        N = M @ dat((0, 0, 0), (R(t * 13), 0, 0)); hop((0, t * .092, 0), (.215, .184, .012), 'b9563f', M=N, bo=.004); hop((0, t * .088, .015), (.196, .168, .018), 'fff6e2', M=N, bo=.005)
+        for j in range(5): hop((.062 - j * .031, t * .090, .0248), (.006, .115 if j < 4 else .07, .001), 'b9ab8f', bo=0, M=N)
+
+
+BO = dict(but=but, sachnho=sach_nho, tayplen=co_tay(-1, .021, .056), taytlen=co_tay(1, .021, .056), taypmua=co_tay(-1, .015, .064), taytmua=co_tay(1, .015, .064), tai=tai_nghe, tron=kinh, vuong=kinh_vuong, ram=kinh_ram, noi=mu_noi, len=mu_len, ngu=mu_ngu, la=non_la, no=no_cai, hoa=vong_hoa, quyt=qua_quyt, khan=khan, nocol=no_co, trang=day_trang, aolen=ao_len, aomua=ao_mua, aoyem=ao_yem)
 TH = [o for L in ('vit', 'meo', 'gau', 'raica', 'tho', 'cao') for o in ban_hoc(L)] + [khoi('do.' + n, (0, 0, 0), f) for n, f in BO.items()]
 ghi(TH, 'thu.bin')

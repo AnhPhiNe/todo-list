@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState, useSyncExternalSt
 import { useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import type { Canh } from '../../lib/canh';
-import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, resumeRun, startRun, suggestBreak } from '../../lib/focus';
+import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, isPaused, isTryRun, leftSeconds, overtimeSeconds, pauseRun, resumeRun, startRun, suggestBreak } from '../../lib/focus';
 import { hangBat, hangCua } from '../../lib/hang';
 import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
 import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuPin, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
@@ -436,9 +436,14 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
                       Học thêm
                     </Button>
                   )}
-                  {!cho && (
+                  {hoc && !them && (
+                    <Button variant="quiet" onClick={() => commit(pauseRun(run!, Date.now()))}>
+                      Tạm dừng
+                    </Button>
+                  )}
+                  {(dung || them) && (
                     <Button variant="quiet" onClick={thoi}>
-                      Dừng
+                      Kết thúc
                     </Button>
                   )}
                   {hoc && !them && (

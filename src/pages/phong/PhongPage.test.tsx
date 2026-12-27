@@ -48,7 +48,14 @@ describe('trang phòng học', () => {
     expect(screen.getByText('Còn 7 chỗ trống')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Bắt đầu' }));
     expect(loadRun()?.work).toBe(25);
-    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));
+    // tạm dừng thì giữ nguyên giờ, học tiếp được; muốn thôi hẳn thì Kết thúc
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
+    expect(screen.getByText('Đang tạm dừng')).toBeInTheDocument();
+    expect(loadRun()?.left).toBeGreaterThan(24 * 60);
+    fireEvent.click(screen.getByRole('button', { name: 'Tiếp tục' }));
+    expect(loadRun()?.left).toBeUndefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Tạm dừng' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Kết thúc' }));
     expect(loadRun()).toBeNull();
   });
 

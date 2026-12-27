@@ -702,6 +702,12 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       tayt.scale.setScalar(1);
       tayp.rotation.set(0, Math.sin(c * 9) * 0.02 * viet * l, 0.22 + (Math.sin(c * 11.3) * 0.03 + (((c * 0.22) % 1) - 0.5) * 0.16) * viet * l);
       tayt.rotation.set(0, 0, -0.22);
+      // ở bàn mình: hai tay đỡ hai mép sách, lâu lâu lật trang
+      if (n.nguoi.bet) {
+        const lat = viet * Math.max(0, Math.sin(c * 0.4) - 0.93) * 14;
+        tayp.rotation.set(0, 0.05 + tho * 0.008 - lat * 0.12, 0.02 + lat * 0.3);
+        tayt.rotation.set(0, 0.05 + tho * 0.008, -0.02);
+      }
       const tay = n.goc % 2 ? tayt : tayp;
       n.nguoi.an(but, (tay === tayp && x.vay > 0.12) || vuon > 0.05 || n.dang === 'cho'); /* vẫy hay vươn vai thì đặt bút xuống */
       if (x.vay > 0.01) {
@@ -954,6 +960,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       gocBan.visible = vao;
       for (const h of [HD, ...HT, ...HG]) h.visible = !vao;
       if (!vao) datCho(n, n.goc);
+      n.nguoi.bet = vao;
+      n.nguoi.mac(n.nguoi.nv);
     }
     if (vao) {
       datMinh(n);

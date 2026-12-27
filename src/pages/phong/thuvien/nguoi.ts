@@ -53,8 +53,8 @@ function cho(kho: Kho, loai: string, k: Khop): THREE.Matrix4 {
   return m;
 }
 
-// các khối của bộ đồ; chiDau: chỉ lấy đầu, để vẽ mặt tròn
-function ghep(kho: Kho, nv: NhanVat, chiDau: boolean) {
+// các khối của bộ đồ; chiDau: chỉ lấy đầu, để vẽ mặt tròn; bet: ngồi bệt duỗi chân, ôm sách trên lòng
+function ghep(kho: Kho, nv: NhanVat, chiDau: boolean, bet: boolean) {
   const L = nv.loai;
   const ds: [Khop, string][] = [
     ['dau', `${L}.dau`],
@@ -65,7 +65,7 @@ function ghep(kho: Kho, nv: NhanVat, chiDau: boolean) {
   if (nv.doi !== 'khong') ds.push(['dau', 'do.' + nv.doi]);
   if (nv.kinh !== 'khong') ds.push(['dau', 'do.' + nv.kinh]);
   if (chiDau) return noi(kho, nv, ds);
-  ds.push(['than', `${L}.than`], ['but', 'do.but']);
+  ds.push(['than', `${L}.than`], ['than', `${L}.${bet ? 'chanduoi' : 'chan'}`], bet ? ['than', 'do.sachnho'] : ['but', 'do.but']);
   if (nv.ao === 'len' || nv.ao === 'mua') ds.push(['tayp', 'do.tayp' + nv.ao], ['tayt', 'do.tayt' + nv.ao]);
   if (coDuoi(L)) ds.push(['duoi', `${L}.duoi`]);
   if (nv.co !== 'khong') ds.push(['than', 'do.' + nv.co]);
@@ -154,6 +154,9 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
           case 9:
             q = toi(ao, 0.74);
             break;
+          case 10:
+            q = nv.ao === 'yem' ? ao : lo;
+            break;
           case 6:
             if (len === 255) q = lo;
             else {
@@ -222,11 +225,13 @@ export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau
     p,
     luoi,
     nv: dau,
+    /** ngồi bệt trên chồng sách ở bàn mình */
+    bet: false,
     an,
     mac(x: NhanVat) {
       r.nv = x;
       luoi.geometry.dispose();
-      luoi.geometry = ghep(kho, x, chiDau);
+      luoi.geometry = ghep(kho, x, chiDau, r.bet);
       for (const k of CON) {
         const q = kho[`${x.loai}.${k}`];
         if (q) p[k].position.set(...q.at);
