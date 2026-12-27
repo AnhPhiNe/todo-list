@@ -55,6 +55,15 @@ Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem th
 - Đã sửa: trên điện thoại khung cảnh tự phình khi về cả phòng, nút tràn ở khổ 320, tên "đang nghỉ" bị cắt ở mép.
 - Nhạc trong mẫu là nhạc tạm tạo tại chỗ. App hiện cho nhạc lặng hẳn khi hết phiên (`src/lib/nhac/index.ts`), khi vào app cần đổi thành nhỏ lại.
 
+### Bản 5: tủ đồ đủ món và động tác
+
+- **Tủ đồ** đủ như app: 6 con vật, 6 màu lông, 8 món đội đầu, 3 kính, 3 món trên cổ, 3 áo, 6 màu. Dùng đúng khóa của `src/lib/nhanVat.ts`, nên bộ đồ người dùng đang mặc chuyển sang được. Mở bằng nút Đổi đồ hoặc chạm vào mình; chạm món nào mặc ngay món đó.
+- **Động tác:** vào phòng thì vẫy tay; bắt đầu học thì ngẩng lên, đèn bật rồi mới cúi xuống viết; được cổ vũ thì gật đầu cười; học xong thì vươn vai, các bạn gật đầu, một bạn vẫy.
+- **Nét riêng**, khoảng một đến hai phút một lần: vịt, mèo, cáo động đuôi; thỏ, gấu, rái cá giật tai. Mắt chớp nhẹ.
+- **Mỗi nhân vật chỉ còn một mảnh vẽ** (trước là 4 đến 9), cử động bằng ma trận khớp. Đổi đồ hết 14 đến 32 mili giây.
+- Đã đếm tay lọt vào đầu hoặc nón: 6 con, 7 động tác, hai phía bàn, có và không đội nón lá, không lần nào. Thử ngược (phóng to đầu) thì bộ đếm báo lỗi đúng.
+- Mặc nón lá thì tai mèo, cáo, gấu, rái cá giấu trong nón, tai thỏ cụp ra sau. Áo mưa luôn màu vàng như app.
+
 ## Cách làm
 
 - Blender dựng phòng và sáu con vật bằng mã (`nguon/dung_canh.py`, `nguon/thu.py`), không dùng mẫu của người khác.
@@ -75,17 +84,18 @@ Chrome trên laptop, chip Intel UHD tích hợp.
 
 Bản 4, sau khi sửa lỗi mẫu tự khóa 30 khung/giây sau 6 giây học: bàn mình 85 đến 121 ở 1440 và 144 ở 390; cả phòng 78 và 142; lúc chuyển sang nghỉ 128 và 144.
 
+Bản 5: cả phòng 87 ở 1440 và 144 ở 390; giả lập CPU chậm 4 lần, camera đang bay giữ 143 (bản đầu 17). Tải lần đầu khoảng 4,8 MB.
+
 Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 
 - Tải lần đầu khoảng 4 MB sau nén, chỉ khi mở Học cùng bạn. Ảnh phòng học hiện nay là 14 MB (cả thư mục, không phải tải hết một lần).
-- Điểm nặng: mỗi nhân vật đang là 4 đến 5 mảnh vẽ riêng. Khi vào app cần gộp thành một mảnh có khớp, việc này nên làm trước khi thử trên A25.
 - Đã soi ở 320, 390, 1024, 1440; tên không đè nhau ở 390 (ở 320 chỉ hiện tên, chạm vào mới thấy số phút), không lỗi console. Đã bấm hết luồng ở 390, 1024, 1440. Ở 1024, lúc xong phiên khung chạm của hai tên gần nhau, chữ không đè.
 - Tắt chuyển động trong máy thì cảnh đứng yên hoàn toàn.
 
 
 ## Chưa có trong mẫu
 
-- Dữ liệu là giả; mới có 5 món trong tủ đồ (mũ len, mũ nồi, tai nghe, kính, khăn), chưa đổi được màu lông.
+- Dữ liệu là giả. Đồ nhỏ trên bàn (cốc, chậu cây, đồng hồ cát riêng từng người) để đợt sau.
 - "Nhập mã" chưa làm gì. "Mời bạn" chỉ hiện mã giả.
 - Máy yếu hoặc tắt chuyển động: mẫu mới có cảnh đứng yên khi tắt chuyển động. Bản tranh tĩnh cho máy không vẽ được 3D thì chưa làm, app sẽ quay về phòng hiện nay.
 - Chưa thử trên điện thoại thật.
