@@ -7,7 +7,7 @@ def khoi(ten, at, f):
     o = bpy.context.object; o.name = ten; o['at'] = at; return o
 
 
-def nan(ds, vx=.018):
+def nan(ds, vx=.018, giu=.34, muot=10):
     """dính thành một khối đất nặn, giữ màu gần nhất"""
     from mathutils.bvhtree import BVHTree
     bpy.ops.object.select_all(action='DESELECT')
@@ -15,12 +15,53 @@ def nan(ds, vx=.018):
     bpy.context.view_layer.objects.active = ds[0]
     if len(ds) > 1: bpy.ops.object.join()
     o = bpy.context.object; me = o.data; cu = [tuple(me.color_attributes['Col'].data[p.loop_indices[0]].color) for p in me.polygons]; t = BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons])
-    a = o.modifiers.new('r', 'REMESH'); a.mode = 'VOXEL'; a.voxel_size = vx; b = o.modifiers.new('s', 'SMOOTH'); b.factor = .6; b.iterations = 10; d = o.modifiers.new('d', 'DECIMATE'); d.ratio = .34
+    a = o.modifiers.new('r', 'REMESH'); a.mode = 'VOXEL'; a.voxel_size = vx; b = o.modifiers.new('s', 'SMOOTH'); b.factor = .6; b.iterations = muot; d = o.modifiers.new('d', 'DECIMATE'); d.ratio = giu
     m2 = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); bpy.data.objects.remove(o); r = them(m2, 'ffffff', smooth=True) if 'Col' not in m2.color_attributes else None
     if r is None: m2.color_attributes.remove(m2.color_attributes['Col']); r = them(m2, 'ffffff', smooth=True)
     c = m2.color_attributes['Col'].data; mv = [cu[t.find_nearest(v.co)[2]] for v in m2.vertices]
     for l in m2.loops: c[l.index].color = mv[l.vertex_index]
     return r
+
+
+# tay dựng ở thế dang ngang rồi hòa vào thân; lúc chạy, khớp vai xoay về thế buông (NGHI) hay giơ lên nên da chỉ co giãn vừa phải
+NGHI = Vector((.275, 0, -.195)).normalized()
+def the_dang(s):
+    """từ toạ độ riêng của tay sang chỗ trên thân"""
+    return Matrix.Translation((.05, s * .175, .50)) @ NGHI.rotation_difference(Vector((.30, s * .80, -.42)).normalized()).to_matrix().to_4x4()
+
+
+def trong_so(o):
+    """mỗi điểm theo khớp vai bao nhiêu; làm mượt trên lưới để chỗ nối không gãy"""
+    me = o.data; w = np.zeros(len(me.vertices), 'f'); P = np.empty(len(w) * 3, 'f'); me.vertices.foreach_get('co', P); P = P.reshape(-1, 3); em = lambda a, b, x: (lambda t: t * t * (3 - 2 * t))(np.clip((x - a) / (b - a), 0, 1))
+    E = np.empty(len(me.edges) * 2, 'i'); me.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); bac = np.bincount(E.ravel(), minlength=len(w)).clip(1)
+    for s in (-1, 1):
+        S0 = np.array((.05, s * .175, .50)); b = np.array(Vector((.30, s * .80, -.42)).normalized()); q = P - S0; u = q @ b; r = np.linalg.norm(q - u[:, None] * b, axis=1)
+        v = (em(-.05, .11, u) * (1 - em(.12, .18, r))).astype('f')
+        for _ in range(8): t = np.zeros_like(v); np.add.at(t, E[:, 0], v[E[:, 1]]); np.add.at(t, E[:, 1], v[E[:, 0]]); v = .5 * v + .5 * t / bac
+        w += s * v
+    me.attributes.new('w', 'FLOAT', 'POINT').data.foreach_set('value', w.clip(-1, 1))
+
+
+def khuat(ds, vat, xa=.26, n=40):
+    """độ khuất sáng ở từng điểm, bắn tia vào những khối trong `vat` (kèm chỗ đặt)"""
+    from mathutils.bvhtree import BVHTree
+    V, F = [], []
+    for o, at in vat: k = len(V); V += [v.co + Vector(at) for v in o.data.vertices]; F += [tuple(k + i for i in p.vertices) for p in o.data.polygons]
+    t = BVHTree.FromPolygons(V, F); tia = [Vector((math.sqrt(q) * math.cos(i * 2.39996), math.sqrt(q) * math.sin(i * 2.39996), math.sqrt(1 - q))) for i in range(n) for q in [(i + .5) / n]]
+    for o, at in ds:
+        a = np.ones(len(o.data.vertices), 'f'); tot = np.ones(len(a), 'f')
+        for i, v in enumerate(o.data.vertices):
+            m = v.normal.to_track_quat('Z', 'Y').to_matrix(); p = v.co + Vector(at) + v.normal * .008; c = 0
+            for x in tia:
+                h = t.ray_cast(p, m @ x, xa)
+                if h[0] is not None:
+                    c += (1 - h[3] / xa) ** .7
+                    if h[1].dot(m @ x) > 0: tot[i] -= 1 / n
+            a[i] = 1 - c / n
+        E = np.empty(len(o.data.edges) * 2, 'i'); o.data.edges.foreach_get('vertices', E); E = E.reshape(-1, 2); w = (tot > .6).astype('f') + 1e-4
+        for _ in range(6):
+            t2 = a * w; w2 = w.copy(); np.add.at(t2, E[:, 0], (a * w)[E[:, 1]]); np.add.at(t2, E[:, 1], (a * w)[E[:, 0]]); np.add.at(w2, E[:, 0], w[E[:, 1]]); np.add.at(w2, E[:, 1], w[E[:, 0]]); a = t2 / w2; w = np.maximum(w, np.minimum(1, w2 * .5) * (w2 > .5))
+        o.data.attributes.new('ao', 'FLOAT', 'POINT').data.foreach_set('value', a)
 
 
 AO, LO, SA, DAM, VAI, TAYAO, THAN, VAID, AOD = [f'ff00{i:02x}' for i in range(1, 10)]   # áo, lông, lông nhạt, lông đậm, mũ khăn, tay áo, thân, mũ khăn đậm, áo đậm
@@ -32,7 +73,12 @@ def ban_hoc(L):
     def tren(y, z, day=0.): return (rx * math.sqrt(max(0, 1 - (y / ry) ** 2 - (z / rz) ** 2)) - day, y, z)
     # thân dài hơn bản cũ, vai xuôi, mặc áo len (nhuộm được: a = 0)
     def than():
-        nan([cau((0, 0, .20), (.255, .275, .22), THAN), cau((.015, 0, .42), (.195, .220, .22), THAN), cau((.02, 0, .58), (.135, .150, .10), THAN)])
+        ds = [cau((0, 0, .20), (.255, .275, .22), THAN), cau((.015, 0, .42), (.195, .220, .22), THAN), cau((.02, 0, .58), (.140, .155, .12), THAN)]
+        for s in (-1, 1):
+            M = the_dang(s); ds.append(cau((.025, s * .125, .515), (.110, .095, .100), THAN))
+            ds.append(ong([(-.09, 0, .05, .085), (0, 0, 0, .088), (.10, s * .012, -.095, .079), (.20, -s * .004, -.160, .064), (.245, -s * .012, -.182, .058)], .08, TAYAO, M=M, res=8, bev=5))
+            q = SAM if L == 'cao' else lo; ds += [cau((.292, -s * .020, -.200), (.076, .064, .056), q, (0, R(35), 0), M=M), cau((.262, -s * .072, -.176), (.036, .027, .026), q, (0, R(30), s * R(-35)), 2, M=M)]
+        trong_so(nan(ds, .0125, .30, 14))
         for s in (-1, 1): cau((.20, s * .13, .03), (.20, .095, .09), lo); cau((.40, s * .13, -.04), (.075, .085, .10), MO if L == 'vit' else SAM if L == 'cao' else lo)
         if L == 'tho': cau((-.27, 0, .12), (.10, .10, .10), sa)
         elif L in ('gau', 'raica'): cau((-.26, 0, .10), (.07, .07, .07), lo)
@@ -41,7 +87,7 @@ def ban_hoc(L):
         elif L == 'meo': ong([(.02, 0, -.02), (-.18, .03, -.04), (-.30, .06, .12), (-.26, .06, .32), (-.32, .05, .42)], .042, lo)
         else: ong([(.02, 0, 0, .10), (-.10, 0, .10, .06), (-.14, 0, .18, .01)], .1, lo)
     def dau():
-        cau((0, 0, 0), (rx, ry, rz), lo, sub=4)
+        dau0 = [cau((0, 0, 0), (rx, ry, rz), lo, sub=4)]; mom = []
         for s in (-1, 1):
             x, y, z = tren(s * .185, -.075, .008); cau((x, y, z), (.018, .042, .028), HONG, (0, 0, s * R(28)), 2)
             ong([tren(s * (.118 + q), .090 + .012 * math.cos(q * 38) - .17 * q, -.004) for q in (-.04, 0, .04)], .0075, DAM, res=3, bev=2)
@@ -49,10 +95,10 @@ def ban_hoc(L):
             cau((.285, 0, -.055), (.115, .105, .036), MO, (0, R(8), 0)); cau((.262, 0, -.092), (.085, .078, .024), 'd9702c', (0, R(-8), 0))
             for y, q in ((-.05, .30), (0, .34), (.05, .30)): ong([(0, y * .3, .24, .030), (-.02, y, q, .022), (-.09, y * 1.6, q + .02, .003)], .02, lo)
         else:
-            if L == 'cao': xoay([(.15, 0), (.12, .06), (.07, .135), (.03, .165), (.001, .172)], sa, (.20, 0, -.085), (0, R(94), 0), (1, .9, 1)); cau((.372, 0, -.066), (.026, .032, .024), DEN, sub=2); [cau(tren(s * .15, -.115, .028), (.035, .105, .085), sa, (0, 0, s * R(28))) for s in (-1, 1)]
-            elif L == 'gau': cau((.255, 0, -.075), (.105, .125, .088), sa); cau((.350, 0, -.036), (.028, .046, .031), DEN, sub=2)
-            elif L == 'raica': [cau((.232, s * .070, -.075), (.092, .100, .078), sa) for s in (-1, 1)]; cau((.312, 0, -.028), (.028, .052, .031), DEN, sub=2)
-            else: [cau((.262, s * .043, -.080), (.052, .058, .044), sa) for s in (-1, 1)]; cau((.312, 0, -.048), (.017, .025, .018), HONG, sub=2)
+            if L == 'cao': mom = [xoay([(.15, 0), (.12, .06), (.07, .135), (.03, .165), (.001, .172)], sa, (.20, 0, -.085), (0, R(94), 0), (1, .9, 1))] + [cau(tren(s * .15, -.115, .028), (.035, .105, .085), sa, (0, 0, s * R(28))) for s in (-1, 1)]; cau((.372, 0, -.066), (.026, .032, .024), DEN, sub=3)
+            elif L == 'gau': mom = [cau((.255, 0, -.075), (.105, .125, .088), sa, sub=4)]; cau((.350, 0, -.036), (.028, .046, .031), DEN, sub=3)
+            elif L == 'raica': mom = [cau((.232, s * .062, -.075), (.092, .098, .078), sa, sub=4) for s in (-1, 1)]; cau((.312, 0, -.028), (.028, .052, .031), DEN, sub=3)
+            else: mom = [cau((.262, s * .040, -.080), (.052, .058, .044), sa, sub=4) for s in (-1, 1)]; cau((.312, 0, -.048), (.017, .025, .018), HONG, sub=3)
             if L in ('meo', 'raica'):
                 for s in (-1, 1): [ong([(.28, s * .09, -.07 - k * .03), (.27, s * .20, -.055 - k * .045), (.22, s * .29, -.06 - k * .06)], .0045, 'f3eee6', res=2, bev=1) for k in (0, 1)]
         if L == 'meo': [ong([tren(y * (.8 + .4 * t), .255 - .10 * t, -.004)[:3] + (q,) for t, q in ((0, .007), (.5, .014), (1, .004))], .01, DAM, res=3) for y in (-.065, 0, .065)]
@@ -72,17 +118,12 @@ def ban_hoc(L):
             else:
                 a = 14 if s > 0 else 30; xoay([(.052, -.02), (.068, .05), (.086, .15), (.082, .24), (.055, .315), (.024, .35), (.001, .357)], lo, sc=(.46, 1, .92), M=Q(a)); xoay([(.030, 0), (.044, .06), (.055, .15), (.050, .23), (.028, .29), (.001, .31)], HONG, (.026, 0, .02), sc=(.3, 1, .92), M=Q(a))
         return f
-    # tay: gốc ở vai, buông theo +X xuống mặt bàn
-    def tay(s):
-        def f():
-            nan([ong([(0, 0, 0, .085), (.10, s * .03, -.12, .080), (.22, -s * .01, -.185, .070)], .08, TAYAO)], .014)
-            cau((.275, -s * .025, -.195), (.072, .062, .056), SAM if L == 'cao' else lo)
-        return f
-    r = [khoi(L + '.than', (0, 0, 0), than), khoi(L + '.dau', (.045, 0, .845), dau), khoi(L + '.tayp', (.05, -.175, .50), tay(-1)), khoi(L + '.tayt', (.05, .175, .50), tay(1))]
+    r = [khoi(L + '.than', (0, 0, 0), than), khoi(L + '.dau', (.045, 0, .845), dau)]
     r += [khoi(L + '.mat', (0, 0, .005), mat), khoi(L + '.cuoi', (0, 0, .005), cuoi)]
     if L in ('vit', 'meo', 'cao'): r.append(khoi(L + '.duoi', {'cao': (-.20, 0, .10), 'meo': (-.22, 0, .08), 'vit': (-.24, 0, .14)}[L], duoi))
     if L != 'vit': r += [khoi(L + ('.taip' if s < 0 else '.tait'), (GT[L][0], s * GT[L][1], GT[L][2]), tai(s)) for s in (-1, 1)]
-    return r
+    # chỗ đặt lúc ngồi, để tính bóng khuất
+    cho = {o.name.split('.')[1]: o for o in r}; D = Vector(cho['dau']['at']); nga = [(o, Vector(o['at']) + (D if k in ('taip', 'tait') else Vector())) for k, o in cho.items() if k not in ('mat', 'cuoi')]; khuat(nga, nga); return r
 
 
 def but(): ong([(.300, .030, -.215), (.255, .012, -.090), (.215, -.004, .020)], .0115, 'e8b04a', res=1, bev=2); cau((.303, .031, -.222), (.010, .010, .016), DEN, sub=1)
@@ -141,6 +182,12 @@ def ao_yem():
     for s in (-1, 1): ong([(matT(s * .095, .455) + .018, s * .095, .455), (.165, s * .108, .580), (.05, s * .112, .668), (-.10, s * .105, .600), (-.20, s * .09, .44), (-.245, s * .08, .27)], .021, AO, res=5); cau((matT(s * .093, .445) + .030, s * .093, .445), (.012, .022, .022), 'f2c14e', sub=2)
 
 
-BO = dict(but=but, tai=tai_nghe, tron=kinh, vuong=kinh_vuong, ram=kinh_ram, noi=mu_noi, len=mu_len, ngu=mu_ngu, la=non_la, no=no_cai, hoa=vong_hoa, quyt=qua_quyt, khan=khan, nocol=no_co, trang=day_trang, aolen=ao_len, aomua=ao_mua, aoyem=ao_yem)
+def co_tay(s, day, r):
+    """cổ tay áo, theo toạ độ riêng của tay"""
+    def f(): c, h = Vector((.232, -s * .010, -.176)), Vector((.80, -s * .10, -.45)).normalized(); a = h.orthogonal().normalized(); b = h.cross(a); ong([tuple(c + r * (a * math.cos(q) + b * math.sin(q))) for q in [2 * math.pi * i / 14 for i in range(14)]], day, AO, True, res=3)
+    return f
+
+
+BO = dict(but=but, tayplen=co_tay(-1, .021, .056), taytlen=co_tay(1, .021, .056), taypmua=co_tay(-1, .015, .064), taytmua=co_tay(1, .015, .064), tai=tai_nghe, tron=kinh, vuong=kinh_vuong, ram=kinh_ram, noi=mu_noi, len=mu_len, ngu=mu_ngu, la=non_la, no=no_cai, hoa=vong_hoa, quyt=qua_quyt, khan=khan, nocol=no_co, trang=day_trang, aolen=ao_len, aomua=ao_mua, aoyem=ao_yem)
 TH = [o for L in ('vit', 'meo', 'gau', 'raica', 'tho', 'cao') for o in ban_hoc(L)] + [khoi('do.' + n, (0, 0, 0), f) for n, f in BO.items()]
 ghi(TH, 'thu.bin')

@@ -313,14 +313,14 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     new THREE.ShaderMaterial({
       vertexColors: true,
       uniforms: { ...U, den0: { value: new THREE.Vector3() }, sang: { value: 1 }, bo: { value: 0 } },
-      vertexShader: `${KHOP_VS}varying vec3 vP,vN;varying vec4 vC;void main(){mat4 M=J[int(khop.x+.5)];vec4 w=M*vec4(position,1.);vP=w.xyz;vN=mat3(M)*normal;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`,
-      fragmentShader: `varying vec3 vP,vN;varying vec4 vC;uniform vec3 den0,anh,nang,giua;uniform float sang,den,bo,hai;${NHIEU}
+      vertexShader: `${KHOP_VS}varying vec3 vP,vN;varying vec4 vC;varying float vK;void main(){float k=khop.z/255.;mat4 M=J[int(khop.x+.5)]*(1.-k)+J[int(khop.y+.5)]*k;vK=khop.w/254.;vec4 w=M*vec4(position,1.);vP=w.xyz;vN=mat3(M)*normal;vC=color;gl_Position=projectionMatrix*viewMatrix*w;}`,
+      fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying float vK;uniform vec3 den0,anh,nang,giua;uniform float sang,den,bo,hai;${NHIEU}
     void main(){vec3 n=normalize(vN);vec3 c=pow(vC.rgb,vec3(2.2));
     if(vC.a<.25){float s=sin(vP.y*190.)*.5+.5;c*=.86+.14*s;}
     vec3 l=den0-vP;float r=length(l);l/=r;float w=clamp((dot(n,l)+.45)/1.45,0.,1.);float d=w*w*1.5/(.35+r*r*1.6);
     vec3 v=normalize(cameraPosition-vP);float rim=pow(1.-max(dot(n,v),0.),3.);
     vec3 L=anh*(.40+.22*n.y+.22*max(dot(n,normalize(vec3(-.2,.5,.8))),0.))+vec3(1.,.74,.46)*hai*(.42+.40*max(n.y,0.))+vec3(1.,.70,.40)*(d*1.45+.10)*sang+nang*rim*(.55+.6*max(-n.z,0.))+vec3(1.,.86,.62)*step(.25,vC.a)*step(vC.a,.75)*pow(w,14.)*sang*.9;
-    gl_FragColor=vec4(c*L+vec3(1.,.72,.4)*bo*rim,1.);${CUOI}}`,
+    vec3 kh=mix(vec3(.50,.36,.34),vec3(1.),smoothstep(.15,.95,vK));gl_FragColor=vec4(c*L*kh+vec3(1.,.72,.4)*bo*rim,1.);${CUOI}}`,
     });
   const NHOM: Ngoi[] = [];
   let trongGoc = false;

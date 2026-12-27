@@ -292,9 +292,14 @@ def ghi(ds, tep, uv=False):
         U = np.zeros(n * 2, 'f')
         if uv: me.uv_layers.active.data.foreach_get('uv', U)
         U = U.reshape(-1, 2); lo, hi = P.min(0), P.max(0); k = float(max(hi - lo)) or 1
-        q = np.concatenate([np.round((P - lo) / k * 32767).astype('i4'), np.round(N * 127).astype('i4'), np.round(C.clip(0, 1) * 255).astype('i4'), np.round(U.clip(0, 1) * 65535).astype('i4')], 1)
+        them4 = []  # kênh thứ tư: trọng số theo tay (dấu là bên nào) và độ khuất sáng
+        for t, d in (('w', 0.), ('ao', 1.)):
+            a = np.full(len(me.vertices), d, 'f')
+            if t in me.attributes: me.attributes[t].data.foreach_get('value', a)
+            them4.append(np.round(a[vi] * (32767 if t == 'w' else 127)).astype('i4')[:, None])
+        q = np.concatenate([np.round((P - lo) / k * 32767).astype('i4'), np.round(N * 127).astype('i4'), np.round(C.clip(0, 1) * 255).astype('i4'), np.round(U.clip(0, 1) * 65535).astype('i4'), *them4], 1)
         u, inv = np.unique(q, axis=0, return_inverse=True); inv = inv.ravel(); t = np.empty(len(me.loop_triangles) * 3, 'i'); me.loop_triangles.foreach_get('loops', t); ix = inv[t].astype('<u4')
-        p4 = np.zeros((len(u), 4), '<i2'); p4[:, :3] = u[:, :3]; n4 = np.zeros((len(u), 4), 'i1'); n4[:, :3] = u[:, 3:6]
+        p4 = np.zeros((len(u), 4), '<i2'); p4[:, :3] = u[:, :3]; p4[:, 3] = u[:, 12]; n4 = np.zeros((len(u), 4), 'i1'); n4[:, :3] = u[:, 3:6]; n4[:, 3] = u[:, 13]
         cuc = p4.tobytes() + n4.tobytes() + u[:, 6:10].astype('u1').tobytes() + (u[:, 10:12].astype('<u2').tobytes() if uv else b'') + ix.tobytes()
         dau.append(dict(ten=o.name, v=len(u), i=len(ix), o=len(than), lo=lo.tolist(), k=k, uv=uv, at=list(o.get('at', (0, 0, 0))))); than += cuc
     j = json.dumps(dict(khoi=dau, goc=GOC)).encode(); j += b' ' * (-len(j) % 4)

@@ -113,3 +113,11 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 - Một bộ vẽ dùng chung (`thuvien/kho.ts`): ô phòng, lúc bước vào, tủ đồ, hộp từng người, mặt tròn đều chụp từ cùng cảnh. Màu tường theo chủ đề phòng.
 - Bỏ chữ hứa "sáng bóng đèn" ở thư viện 3D vì phòng này không có dây bóng đèn đó.
 - Khựng lúc mở màn Chọn phòng: máy tính 527 xuống 62 ms; giả lập 390 với CPU chậm 4 lần 1507 xuống 306 ms.
+
+## Nhân vật liền khối (27/12)
+
+- Trước: tay là khối riêng cắm vào thân nên lộ đường nối ở vai, bàn tay cũng rời. Nay thân, vai, tay, bàn tay là một khối; khớp vai kéo da theo khi giơ tay.
+- Thêm bóng mềm ở cổ, nách, chỗ tay chạm thân. Áo len và áo mưa có cổ tay. Găng nâu của cáo chuyển màu mềm.
+- Dựng lại riêng nhân vật: `nguon/dung_nguoi.py`. Tệp `thu.tv` từ 0,85 lên 1,1 MB.
+
+![Trước và sau](ben-ho-chieu/ngay/thu-vien-27-12/nhan-vat-truoc-sau.jpg)

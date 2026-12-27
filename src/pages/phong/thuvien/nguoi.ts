@@ -27,6 +27,28 @@ export const coDuoi = (l: NhanVat['loai']) => l === 'vit' || l === 'meo' || l ==
 const hex = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)),
   toi = (c: number[], k: number) => c.map((x) => Math.round(x * k));
 
+/* Thân và tay là một khối liền, dựng ở thế tay dang nhẹ; khớp vai kéo da theo. Mọi khối đưa về cùng một hệ với thân rồi mới ghép. */
+const NGHI = new THREE.Vector3(0.275, 0, -0.195).normalize();
+const vai = (s: number) => {
+  const cho = new THREE.Vector3(0.05, s * 0.175, 0.5);
+  const xoay = new THREE.Quaternion().setFromUnitVectors(NGHI, new THREE.Vector3(0.3, s * 0.8, -0.42).normalize());
+  return { cho, dat: new THREE.Matrix4().compose(cho, xoay, new THREE.Vector3(1, 1, 1)) };
+};
+const NAU = [74, 44, 34];
+const VAI_P = vai(-1),
+  VAI_T = vai(1);
+/** Khối của khớp `k` nằm ở đâu trong hệ của thân. */
+function cho(kho: Kho, loai: string, k: Khop): THREE.Matrix4 {
+  if (k === 'tayp' || k === 'but') return VAI_P.dat;
+  if (k === 'tayt') return VAI_T.dat;
+  const m = new THREE.Matrix4();
+  for (let x: Khop = k; x !== 'than'; x = CHA[x]) {
+    const q = kho[`${loai}.${x}`];
+    if (q) q.at.forEach((v, i) => (m.elements[12 + i]! += v));
+  }
+  return m;
+}
+
 // các khối của bộ đồ; chiDau: chỉ lấy đầu, để vẽ mặt tròn
 function ghep(kho: Kho, nv: NhanVat, chiDau: boolean) {
   const L = nv.loai;
@@ -39,7 +61,8 @@ function ghep(kho: Kho, nv: NhanVat, chiDau: boolean) {
   if (nv.doi !== 'khong') ds.push(['dau', 'do.' + nv.doi]);
   if (nv.kinh !== 'khong') ds.push(['dau', 'do.' + nv.kinh]);
   if (chiDau) return noi(kho, nv, ds);
-  ds.push(['than', `${L}.than`], ['tayp', `${L}.tayp`], ['tayt', `${L}.tayt`], ['but', 'do.but']);
+  ds.push(['than', `${L}.than`], ['but', 'do.but']);
+  if (nv.ao === 'len' || nv.ao === 'mua') ds.push(['tayp', 'do.tayp' + nv.ao], ['tayt', 'do.tayt' + nv.ao]);
   if (coDuoi(L)) ds.push(['duoi', `${L}.duoi`]);
   if (nv.co !== 'khong') ds.push(['than', 'do.' + nv.co]);
   if (nv.ao !== 'khong') ds.push(['than', 'do.ao' + nv.ao]);
@@ -74,24 +97,34 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
       n = g.attributes.normal!.array,
       c = g.attributes.color!.array,
       m = g.attributes.position!.count,
-      j = KHOP.indexOf(k);
+      j = KHOP.indexOf(k),
+      e = cho(kho, nv.loai, k).elements,
+      da = t.endsWith('.than');
     for (let i = 0; i < m; i++) {
       const x = p[i * 4] * tl + o.x,
         y = p[i * 4 + 1] * tl + o.y,
         z = p[i * 4 + 2] * tl + o.z,
         v = (a + i) * 4;
-      P.set([x, y, z], (a + i) * 3);
-      N[v] = n[i * 4];
-      N[v + 1] = n[i * 4 + 1];
-      N[v + 2] = n[i * 4 + 2];
+      const nx = n[i * 4]!,
+        ny = n[i * 4 + 1]!,
+        nz = n[i * 4 + 2]!;
+      for (let r = 0; r < 3; r++) {
+        P[(a + i) * 3 + r] = e[r]! * x + e[4 + r]! * y + e[8 + r]! * z + e[12 + r]!;
+        N[v + r] = e[r]! * nx + e[4 + r]! * ny + e[8 + r]! * nz;
+      }
+      // khớp chính, khớp vai kéo theo, kéo bao nhiêu, độ khuất sáng
+      const w = da ? p[i * 4 + 3]! / 32767 : 0;
       J[v] = j;
+      J[v + 1] = KHOP.indexOf(w < 0 ? 'tayp' : 'tayt');
+      J[v + 2] = Math.abs(w) * 255;
+      J[v + 3] = Math.max(0, n[i * 4 + 3]!) * 2;
       let q = [c[i * 4], c[i * 4 + 1], c[i * 4 + 2]],
-        w = 255;
+        vat = 255;
       if (q[0] === 255 && q[1] === 0)
         switch (q[2]) {
           case 1:
             q = ao;
-            w = len;
+            vat = len;
             break;
           case 2:
             q = lo;
@@ -104,7 +137,7 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
             break;
           case 5:
             q = vai;
-            w = (nv.doi === 'len' && t === 'do.len') || t === 'do.khan' ? 0 : 255;
+            vat = (nv.doi === 'len' && t === 'do.len') || t === 'do.khan' ? 0 : 255;
             break;
           case 8:
             q = toi(vai, 0.78);
@@ -116,21 +149,28 @@ function noi(kho: Kho, nv: NhanVat, ds: [Khop, string][]) {
             if (len === 255) q = lo;
             else {
               q = ao;
-              w = len;
+              vat = len;
             }
             break;
           case 7:
             if (len !== 255) {
               q = ao;
-              w = len;
+              vat = len;
             } else if (nv.ao === 'yem' && z < 0.262) q = ao;
             else {
-              const e = Math.max(0, Math.min(1, (1.25 - Math.hypot(y / 0.15, (z - 0.25) / 0.19)) / 0.5)) * Math.min(1, Math.max(0, (x - 0.02) / 0.1));
+              const e = Math.max(0, Math.min(1, (1.25 - Math.hypot(y / 0.16, (z - 0.27) / 0.21)) / 0.3)) * Math.min(1, Math.max(0, (x - 0.02) / 0.1));
               q = lo.map((v, h) => v + (sa[h] - v) * e * e * (3 - 2 * e));
             }
         }
+      // găng nâu của cáo: chuyển màu mềm dọc cánh tay
+      if (da && nv.loai === 'cao' && len === 255 && Math.abs(w) > 0.9) {
+        const u = (x - 0.05) * 0.315 + (Math.abs(y) - 0.175) * 0.84 - (z - 0.5) * 0.441,
+          e = Math.min(1, Math.max(0, (u - 0.265) / 0.045)),
+          f = e * e * (3 - 2 * e);
+        q = lo.map((c0, h) => c0 + (NAU[h]! - c0) * f);
+      }
       M.set(q, v);
-      M[v + 3] = w;
+      M[v + 3] = vat;
     }
     const ix = g.index!.array;
     for (let i = 0; i < ix.length; i++) I[b + i] = ix[i] + a;
@@ -152,16 +192,19 @@ const TAI = (nv: NhanVat) => (nv.doi !== 'la' ? 0 : nv.loai === 'tho' ? -1.95 : 
 export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau = false) {
   const p = Object.fromEntries(KHOP.map((k) => [k, new THREE.Group()])) as Record<Khop, THREE.Group>,
     than = p.than,
-    J = KHOP.map(() => new THREE.Matrix4());
+    J = KHOP.map(() => new THREE.Matrix4()),
+    ve = KHOP.map(() => new THREE.Matrix4());
   than.position.set(0.1, 0, 0.455);
   than.scale.setScalar(0.93);
   m.uniforms.J = { value: J };
+  p.tayp.position.copy(VAI_P.cho);
+  p.tayt.position.copy(VAI_T.cho);
   for (const k of CON) p[CHA[k]].add(p[k]);
   const luoi = new THREE.Mesh(new THREE.BufferGeometry(), m);
   luoi.frustumCulled = false;
   than.add(luoi);
   luoi.onBeforeRender = () => {
-    KHOP.forEach((k, i) => J[i]!.copy(p[k].matrixWorld));
+    KHOP.forEach((k, i) => J[i]!.multiplyMatrices(p[k].matrixWorld, ve[i]!));
     m.uniformsNeedUpdate = true;
   };
   const an = (g: THREE.Object3D, b: boolean) => g.scale.setScalar(b ? 1e-4 : 1);
@@ -179,6 +222,7 @@ export function taoNguoi(kho: Kho, m: THREE.ShaderMaterial, dau: NhanVat, chiDau
         const q = kho[`${x.loai}.${k}`];
         if (q) p[k].position.set(...q.at);
       }
+      KHOP.forEach((k, i) => ve[i]!.copy(cho(kho, x.loai, k)).invert());
       p.dau.scale.setScalar(x.loai === 'tho' || x.loai === 'cao' ? 0.95 : 1);
       const t = TAI(x);
       for (const k of ['taip', 'tait'] as const) {
