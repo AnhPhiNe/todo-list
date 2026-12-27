@@ -305,7 +305,8 @@ describe('TaskForm: sửa việc', () => {
     expect(screen.getByRole('alert')).toHaveTextContent('Hãy đặt tên');
     fireEvent.change(screen.getByLabelText('Thời lượng (phút)'), { target: { value: '3' } });
     expect(screen.getAllByRole('alert').length).toBeGreaterThanOrEqual(2);
-    await user.click(save());
+    await user.click(screen.getByRole('button', { name: 'Đặt tên trước' }));
+    await waitFor(() => expect(screen.getByLabelText('Tên việc')).toHaveFocus());
     expect(onClose).not.toHaveBeenCalled();
     expect(useStore.getState().history).toHaveLength(0);
   });
@@ -722,9 +723,10 @@ describe('TaskForm: việc mới', () => {
     const user = userEvent.setup();
     render(<TaskForm onClose={() => undefined} />);
     expect(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' })).toHaveAttribute('aria-pressed', 'true');
-    expect(addBtn()).toHaveTextContent('Thêm vào Hộp việc');
+    expect(screen.getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByLabelText('Giờ bắt đầu')).toBeNull();
     await user.type(screen.getByLabelText('Tên việc'), 'Đọc chương 4');
+    expect(addBtn()).toHaveTextContent('Thêm vào Hộp việc');
     await user.click(addBtn());
     const t = useStore.getState().data.tasks[0];
     expect(t).toMatchObject({ title: 'Đọc chương 4', status: 'inbox' });
@@ -804,7 +806,7 @@ describe('TaskForm: việc mới', () => {
     const dlg = screen.getByRole('dialog', { name: 'Nhãn mới' });
     await user.type(within(dlg).getByLabelText('Tên nhãn'), 'học tập{Enter}');
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Đã có nhãn này.');
-    expect(within(dlg).getByRole('button', { name: 'Tạo nhãn' })).toBeDisabled();
+    expect(within(dlg).getByRole('button', { name: 'Đặt tên khác' })).toHaveAttribute('aria-disabled', 'true');
     expect(useStore.getState().data.labels).toHaveLength(count);
     await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
     expect(screen.queryByRole('dialog', { name: 'Nhãn mới' })).toBeNull();

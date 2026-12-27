@@ -22,7 +22,7 @@ function ReviewChoices({ review, buttonClass, exportData, exportRemote }: {
     if (result === 'ok') say('Đã đồng bộ các thay đổi.');
     else if (result === 'conflict') say('Dữ liệu vừa đổi. Hãy xem lại các mục cần chọn.');
     else if (result === 'busy') say('Nhịp đang đồng bộ. Hãy thử lại sau giây lát.');
-    else say('Chưa đồng bộ được. Hãy thử lại sau.');
+    else say('Chưa đồng bộ được. Bạn kiểm tra mạng nhé.', { label: 'Thử lại', run: () => void apply() });
   };
   return (
     <div className="sync-actions sync-review">

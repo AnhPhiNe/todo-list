@@ -12,7 +12,7 @@
 
 ## Vấn đề, xếp theo mức ảnh hưởng
 
-### 1. Hôm nay trên điện thoại: thuyền không có tên (mẫu chờ duyệt)
+### 1. Hôm nay trên điện thoại: thuyền không có tên (đã sửa trong app)
 ![Hôm nay hiện tại](ben-ho-chieu/ngay/anh-27-12/truoc-nay-dt.webp)
 
 - Bốn chiếc thuyền giống hệt nhau. Muốn biết là việc gì phải mở danh sách (1 chạm) hoặc chạm từng chiếc (3 chạm). Phải có thẻ "Mỗi chiếc thuyền là một việc" để giải thích, tức là hình chưa tự nói được.
@@ -175,13 +175,13 @@ Báo giờ đã qua (mới), và chữ rời dấu (trước khi sửa):
 
 ## Chưa sửa, cần quyết hoặc để sau
 
-- **Phông chữ tải từ Google mỗi lần mở lần đầu.** Khi thử, phông có lúc không về được sau 2,5 giây. Để phông nằm sẵn trong app thì chữ đúng ngay cả khi mất mạng, nhưng phải tải tệp phông về dự án nên cần bạn đồng ý.
+- **Phông chữ tải từ Google mỗi lần mở lần đầu (đã sửa, xem phần cuối).** Khi thử, phông có lúc không về được sau 2,5 giây. Để phông nằm sẵn trong app thì chữ đúng ngay cả khi mất mạng, nhưng phải tải tệp phông về dự án nên cần bạn đồng ý.
 - **Tải lại trang khi đang gõ dở form thì mất chữ.** Esc, Back, chạm ra ngoài và xoay máy thì vẫn giữ. Nút ✕ bỏ bản nháp là đúng thiết kế.
 - **Ngày không có thật** ("31/2 9h") bị coi là một phần tên việc và xếp vào hôm nay, không nhắc gì.
 - **Rê chuột chưa thấy đổi gì** ở vài hàng bấm được: tên chặng và tên việc trong Mục tiêu, "Chi tiết tuần" ở Nhìn lại, "Cách tính" ở Xếp hạng, dòng "việc bị lỡ" trên Lịch.
 - **Chữ 11 đến 12 điểm** ở thứ trong tuần, giờ trên Lịch, biểu đồ thói quen.
 
-## Mẫu chờ duyệt: nút, form, hộp theo một luật
+## Nút, form, hộp theo một luật (đã duyệt, đã vào app)
 
 - Bốn loại nút, bảy trạng thái. Mới: nút khóa nói còn thiếu gì ("Đặt tên trước"), nút đang chạy có gợn sóng ở đáy, xong thì vẽ dấu tích.
 - Đáy hộp một luật: nút chính bên trái rộng hết phần còn lại, nút chữ bên phải. Hộp chỉ để xem hoặc chọn thì bỏ nút Đóng, Hủy, Xong.
@@ -220,3 +220,22 @@ Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 2
 - Thuyền đã lỡ giữ buồm, chỉ mờ hơn. Thuyền không buồm trông như hỏng.
 - Mục tiêu: giữ thanh tiến độ, bỏ thuyền vì thuyền đã có ở nhiều trang.
 - Bỏ hiệu ứng số lăn: xong việc đã có hoa rơi và thông báo, thêm nữa là thừa.
+
+## Đã vào app sau khi duyệt
+
+**Hôm nay**
+- Điện thoại: dưới thuyền chỉ có giờ. Việc lỡ ghi "Lỡ 14:00", việc còn dưới 1 tiếng ghi "10 phút nữa" kèm tên một dòng. Máy tính giữ tên dưới cả bốn thuyền.
+- Thuyền lỡ giữ buồm, mờ hơn; chọn vào thì rõ lại. Câu lớn nói thẳng "Hai việc đã lỡ, hai việc sắp tới."
+- Bỏ thẻ "Mỗi chiếc thuyền là một việc" và nút "Cài app" ở đầu trang. Người mới vẫn thấy gợn nước chỉ chỗ chạm.
+
+**Nút, form, hộp**
+- Nút khóa nói còn thiếu gì; bấm vào thì con trỏ tới ô cần điền và ô lắc nhẹ một lần.
+- Nút đang chạy giữ bề rộng và gợn sóng ở đáy. Không làm dấu tích tự vẽ khi xong: các hộp này đóng hoặc đổi sang lời cảm ơn ngay, dấu tích không kịp thấy.
+- Hộp chỉ để xem hoặc chọn bỏ nút Đóng, Hủy, Xong thừa. Nút nguy hiểm là chữ san hô nằm bên phải. Hộp Trùng giờ giữ "Hủy, để như cũ" vì câu đó nói rõ kết quả.
+- Báo lỗi gấp: ô nhập có tên, câu lỗi nằm ngay dưới ô.
+- Lời báo hỏng có dấu san hô, cả trong Cài đặt. Lưu ảnh và đồng bộ hỏng có nút Thử lại.
+- Thanh tiến độ mục tiêu chạy êm tới mức mới.
+
+**Phông chữ** nằm ở `public/chu/`, không còn gọi Google. Tắt mạng rồi mở lại, Newsreader và DM Sans vẫn lên đủ.
+
+**Số đo** trên laptop: Hôm nay giữ 144 khung/giây ở 1440 và 390, kể cả khi CPU chậm 4 lần. Chưa đo điện thoại thật.

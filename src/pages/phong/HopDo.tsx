@@ -121,10 +121,10 @@ export function HopDo({ nv, onDoi, hang, onHang, phu, onDong }: { nv: NhanVat; o
         {NHOM.map((_, i) => (i === the || i <= san) && <TheDo key={i} i={i} nv={nv} hien={i === the} hinh={i === the || i < san} onDoi={doi} />)}
       </div>
       <div className="nut doi chan">
+        <Button onClick={onDong}>Xong</Button>
         <Button variant="quiet" onClick={() => doi(ngauNhien(nv))}>
           Ngẫu nhiên
         </Button>
-        <Button onClick={onDong}>Xong</Button>
       </div>
     </Hop>
   );

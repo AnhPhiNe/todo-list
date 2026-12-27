@@ -84,11 +84,11 @@ export function TaoPhong({ onVe, coChuDe = false, phongBan }: { onVe: () => void
         )}
         {loi && <p role="alert" className="loi">{loi}</p>}
         <div className="nut doi chan">
+          <Button type="submit" dang={dang} chuDang="Đang tạo…">
+            Tạo phòng
+          </Button>
           <Button variant="quiet" onClick={onVe}>
             Để sau
-          </Button>
-          <Button type="submit" disabled={dang}>
-            {dang ? 'Đang tạo…' : 'Tạo phòng'}
           </Button>
         </div>
       </form>

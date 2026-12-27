@@ -53,7 +53,7 @@
 .nmod-fb .nmod-h h3{font:400 26px/1.2 var(--serif);letter-spacing:-.01em}
 .nmod-fb .nmod-h .nsub{font:400 13.5px var(--sans);color:#cdc3da;margin-top:4px}
 .nmod-fb .fb-foot .b.w{background:var(--nut);color:var(--nutInk);border-color:transparent;box-shadow:none;border-radius:10px}
-.nmod-fb .fb-foot .b.w:disabled{background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent);opacity:1}
+.nmod-fb .fb-foot .b.w:is(:disabled,[aria-disabled=true]){background:color-mix(in srgb,var(--nut) 18%,transparent);color:color-mix(in srgb,var(--nut) 72%,transparent);opacity:1}
 /* loại góp ý: hàng nút liền (segmented) như chuẩn, mục chọn nền nhạt, không viền tím */
 .nmod-fb .fb-kinds{gap:0!important;padding:3px;border-radius:12px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1f}
 .nmod-fb .fb-kind{border:0!important;background:none!important;box-shadow:none!important;border-radius:9px;min-height:38px;color:#e6dcee;font-weight:500}
@@ -65,3 +65,14 @@
 .nmod-fb .fb-foot .b{min-height:44px;padding:0 18px;font-size:15px}
 .nmod-fb details.fb-meta{font-size:13.5px}
 .nmod-fb details.fb-meta summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+/* ô nhập cùng kiểu trang Góp ý, có tên ô và câu lỗi nằm ngay dưới */
+.nmod-fb .fb-field{display:grid;gap:7px}
+.nmod-fb .fb-ten{font:600 15px/1.35 var(--sans);color:#fff}
+.nmod-fb .fb-ten i{font-style:normal;font-weight:400;color:var(--dim)}
+.nmod-fb .fb-field :is(textarea,input){border:0;border-radius:14px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1f;padding:12px 16px;font:16px/1.5 var(--sans)}
+.nmod-fb .fb-field input{min-height:48px}
+.nmod-fb .fb-field :is(textarea,input):focus{background:#ffffff14;box-shadow:inset 0 0 0 1.5px var(--acc)}
+.nmod-fb .fb-field textarea[aria-invalid]{box-shadow:inset 0 0 0 2px #ff9e88}
+.nmod-fb .fb-loi{font:500 14px/1.4 var(--sans);color:#ffb3a0}
+/* điện thoại: nút gửi rộng hết đáy hộp như mọi form */
+@media (max-width:900px){.nmod-fb .fb-foot .b{flex:1 0 100%;min-height:50px;border-radius:12px;font-size:16px;justify-content:center}}

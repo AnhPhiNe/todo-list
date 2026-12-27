@@ -51,8 +51,8 @@ export function NhapMa({ focus }: { focus?: boolean }) {
           aria-invalid={!!loi}
           aria-describedby={loi ? 'phg-ma-loi' : undefined}
         />
-        <Button type="submit" variant="quiet" disabled={dang}>
-          {dang ? 'Đang tìm…' : 'Vào phòng'}
+        <Button type="submit" variant="quiet" dang={dang} chuDang="Đang tìm…">
+          Vào phòng
         </Button>
       </div>
       {loi && <p role="alert" id="phg-ma-loi" className="loi">{loi}</p>}

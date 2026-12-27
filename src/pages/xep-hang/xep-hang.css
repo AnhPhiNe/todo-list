@@ -99,6 +99,9 @@ button.xh-minh:hover{filter:brightness(1.08)}
 .xh-th .ten em{margin-right:8px;font:500 32px/1 var(--serif);font-variant-numeric:lining-nums;color:var(--acc)}
 .xh-th:hover .ten b{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
 /* các hộp */
+.xh-hop:not(.the) .u-sheet-h{padding-inline:58px}
+.xh-hop:not(.the) .u-sheet-h h2{line-height:1.25}
+.xh-hop .xh-luat:last-child{margin-bottom:14px}
 .xh-hop .u-sheet-h h2{text-wrap:balance;overflow-wrap:anywhere}
 .xh-hop :is(.u-btn--text,.chu .u-btn){color:#fff}
 .xh-hop .loi{color:#ffb9a8;font-weight:600}

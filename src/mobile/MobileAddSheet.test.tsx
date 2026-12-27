@@ -129,7 +129,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     const names = within(group).getAllByRole('button').map((b) => b.textContent);
     expect(names).toEqual(['30 phút', 'Chưa xếp', 'Gấp']);
     expect(within(sheet().getByRole('group', { name: 'Nhãn' })).getByRole('button', { name: 'Học tập' })).toBeInTheDocument();
-    expect(sheet().getByRole('button', { name: 'Thêm' })).toBeDisabled();
+    expect(sheet().getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
   });
 
   it('mở từ dòng "+ Thêm việc…" của Hộp việc; không còn ô ghi nhanh và nút ?', async () => {
@@ -252,7 +252,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
 
   it('Lịch: thêm xong bảng còn mở, giờ nối đuôi việc trước, chip nhãn và thời lượng được nhớ', async () => {
     await openFromLich();
-    const before = (sheet().getByRole('button', { name: /^Thêm lúc/ }).textContent ?? '').replace('Thêm lúc ', '');
+    const before = (sheet().getByLabelText('Giờ bắt đầu') as HTMLInputElement).value;
     const [h, m] = before.split(':').map(Number);
     const end = h * 60 + m + 45;
     fireEvent.change(sheet().getByLabelText('Giờ kết thúc'), { target: { value: `${String(Math.floor(end / 60)).padStart(2, '0')}:${String(end % 60).padStart(2, '0')}` } });
@@ -264,7 +264,7 @@ describe('Bảng Thêm việc dùng chung trên điện thoại', () => {
     expect(box()).toHaveValue('');
     expect(sheet().getByText('45p')).toBeInTheDocument();
     expect(pickedLab()).toEqual([expect.stringContaining('Học tập')]);
-    const next = (sheet().getByRole('button', { name: /^Thêm lúc/ }).textContent ?? '').replace('Thêm lúc ', '');
+    const next = (sheet().getByLabelText('Giờ bắt đầu') as HTMLInputElement).value;
     expect(next).not.toBe(before);
     expect(box()).toHaveFocus();
   });

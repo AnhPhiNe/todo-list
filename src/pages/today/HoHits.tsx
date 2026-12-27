@@ -5,7 +5,8 @@ import { fmtClock } from '../../lib/time';
 import type { Task } from '../../store/types';
 
 /**
- * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ và tên việc.
+ * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ (việc lỡ ghi "Lỡ 14:00", việc trong một tiếng tới ghi "10 phút nữa").
+ * Máy tính có thêm tên việc. Điện thoại chật nên chỉ việc sắp tới có tên, và chỉ khi nó chưa nằm ở khối chính.
  * Nút trong suốt đặt đúng lên từng chiếc thuyền, chiếc đèn (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
  * Cụm chiếc nhỏ phía sau có thẻ ghi rõ còn mấy việc, đã xong mấy việc; chạm để xem danh sách.
  * Chạm một chiếc là đưa việc đó lên khối chính; chạm chiếc đang ở khối chính thì mở việc đó ra.
@@ -34,7 +35,18 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
         const day = Math.max(0, ...hien.map((h) => h.y + h.h));
         // xoay ngang thì khối việc nằm hẳn trên trời, không đụng chữ trên mặt nước
         const tren = !w || !o || o.bottom <= Math.min(...hien.map((h) => h.y)) ? 1e4 : o.top + parseFloat(getComputedStyle(w).paddingTop || '0');
-        box.classList.toggle('che-ten', day + 44 > tren);
+        // điện thoại chỉ việc sắp tới có tên nên chỉ đo chiếc đó
+        const ten = hep ? hien.filter((h) => els.current.get(h.id)?.classList.contains('sap')) : hien;
+        // dòng "Đã lỡ lúc 14:00" ngắn, nằm sát trái: tên ở bên phải nó thì được đứng ngang hàng
+        const dong = hep ? w?.querySelector('.hn-when') : null;
+        let them = 0;
+        if (dong && ten[0]) {
+          const r = document.createRange();
+          r.selectNodeContents(dong);
+          const d = r.getBoundingClientRect?.();
+          if (d && ten[0].x + ten[0].w / 2 - 58 > d.right) them = d.height;
+        }
+        box.classList.toggle('che-ten', Math.max(0, ...ten.map((h) => h.y + h.h)) + 42 > tren + them);
         box.classList.toggle('che', day + 24 > tren);
       }
     };
@@ -100,6 +112,8 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
     };
   }, [off]);
   if (off) return null;
+  const sap = tasks.filter((t) => t.status !== 'done' && t.start !== undefined && t.start > now && t.start - now <= 60).sort((a, b) => a.start! - b.start!)[0]?.id;
+  const daLo = (t: Task) => t.start !== undefined && t.start + (t.duration || 0) <= now;
   // gợn nước quanh một chiếc chưa chọn, chỉ cho người mới thấy chỗ chạm
   const chiGoi = goi ? tasks.find((t) => t.status !== 'done' && t.id !== sel)?.id : undefined;
   return (
@@ -115,15 +129,15 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
               else els.current.delete(t.id);
             }}
             style={{ visibility: 'hidden' }}
-            aria-label={`${sel === t.id ? 'Mở' : 'Chọn'} việc ${t.title}`}
+            aria-label={`${sel === t.id ? 'Mở' : 'Chọn'} việc ${t.title}${daLo(t) ? ', đã lỡ' : t.id === sap ? `, ${t.start! - now} phút nữa` : ''}`}
             title={sel === t.id ? 'Bấm để mở việc này' : undefined}
             aria-pressed={sel === t.id}
-            className={t.start !== undefined && t.start + (t.duration || 0) <= now ? 'lo' : undefined}
+            className={daLo(t) ? 'lo' : t.id === sap ? 'sap' : undefined}
             data-goi={chiGoi === t.id || undefined}
             onClick={() => onPick(t.id)}
           >
             <span aria-hidden="true">
-              {t.start !== undefined && <b>{fmtClock(t.start)}</b>}
+              {t.start !== undefined && <b>{daLo(t) ? `Lỡ ${fmtClock(t.start)}` : t.id === sap ? `${t.start - now} phút nữa` : fmtClock(t.start)}</b>}
               <i>{t.title}</i>
             </span>
           </button>

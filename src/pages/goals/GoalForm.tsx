@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { chiO } from '../../ui/chiO';
 import { useNhap } from '../../lib/giuNhap';
 import { DateInput } from '../../components/DateTimeFields';
 import { Icon } from '../../components/Icon';
@@ -104,6 +105,7 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
   const datGio = (n: number) => setHours(Math.min(MAX_HOURS_PER_WEEK, Math.max(1, Math.round(n))));
 
   const submit = () => {
+    if (!title) return chiO(nameRef.current);
     if (!hints.valid) return;
     const input = { title, doneWhen, hours, labelId, why, due, ...(!editing && stages.length ? { stages: stages.map((s) => ({ title: s })) } : {}) };
     nhap.bo();
@@ -140,8 +142,8 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
       tren={<VatForm qua={title ? 0.6 + (cau.doan.length + chang.length) * 0.2 : 0} vatRef={vatRef} />}
       footer={
         <div className="tf-foot">
-          <Button disabled={!hints.valid} onClick={submit}>
-            {editing ? 'Lưu' : 'Tạo mục tiêu'}
+          <Button disabled={!!title && !hints.valid} aria-disabled={!title || undefined} onClick={submit}>
+            {!title ? 'Đặt tên trước' : !hints.valid ? 'Chọn lại hạn chót' : editing ? 'Lưu' : 'Tạo mục tiêu'}
           </Button>
           {editing && !confirmDelete && (
             <button type="button" className="tf-tx danger tf-del" onClick={() => setConfirmDelete(true)}>

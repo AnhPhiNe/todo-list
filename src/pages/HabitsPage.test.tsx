@@ -143,7 +143,7 @@ describe('Trang Thói quen (mockup v2)', () => {
     fireEvent.click(screen.getByRole('button', { name: `Sửa thói quen ${h.name}` }));
     const dlg = screen.getByRole('dialog', { name: 'Sửa thói quen' });
     fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: '' } });
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Đặt tên trước' }));
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Cần có tên');
     fireEvent.change(within(dlg).getByLabelText('Tên thói quen'), { target: { value: 'Tên mới' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Lưu' }));

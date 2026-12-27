@@ -25,7 +25,7 @@ export function MemoryDialog() {
   const close = () => setOpen(false);
   const list = memories.filter((m) => m.source !== PREFERENCE_SOURCE);
   return (
-    <Sheet open={open} onClose={close} title="Điều Nhịp đã nhớ" mid={480} footer={<Button onClick={close}>Xong</Button>}>
+    <Sheet open={open} onClose={close} title="Điều Nhịp đã nhớ" mid={480}>
       <div className="tro-memory">
         <p>Trợ lý dùng những điều này khi xếp lịch.</p>
         {list.length ? (

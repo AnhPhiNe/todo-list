@@ -34,6 +34,14 @@ describe('Button', () => {
     expect(screen.getByRole('button', { name: 'C' })).toHaveClass('u-btn--quiet');
   });
 
+  it('đang chạy: khóa nút, đổi chữ mà không bỏ chữ cũ để giữ bề rộng', () => {
+    const { rerender } = render(<Button chuDang="Đang lưu…">Lưu</Button>);
+    expect(screen.getByRole('button', { name: 'Lưu' })).toBeEnabled();
+    rerender(<Button dang chuDang="Đang lưu…">Lưu</Button>);
+    expect(screen.getByRole('button', { name: 'Đang lưu…' })).toBeDisabled();
+    expect(screen.getByRole('button')).toHaveAttribute('aria-busy', 'true');
+  });
+
   it('disabled thì không kích hoạt', async () => {
     const onClick = vi.fn();
     render(<Button disabled onClick={onClick}>Lưu</Button>);

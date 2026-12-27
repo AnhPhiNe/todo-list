@@ -877,16 +877,11 @@ export function FocusView() {
         mid={560}
         className="fcv-am"
         footer={
-          <>
-            {am.prefs.key && (
-              <Button variant="text" onClick={stopAm}>
-                Tắt
-              </Button>
-            )}
-            <button type="button" className="u-btn u-btn--primary" onClick={() => setAmOpen(false)}>
-              Xong
-            </button>
-          </>
+          am.prefs.key ? (
+            <Button variant="text" onClick={stopAm}>
+              Tắt âm thanh
+            </Button>
+          ) : undefined
         }
       >
         <p className="fcv-am-lead">Bấm một ô để nghe. Âm nhỏ, đều, không lời, để bạn tập trung.</p>

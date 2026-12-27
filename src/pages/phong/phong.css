@@ -150,7 +150,7 @@ body.nhip-phong .m-sheet-surface:has(.fcv-pick) .m-sheet-grip::before{background
 .phg-hop .phu:first-child{margin-top:0}
 .phg-hop .nut{display:grid;gap:8px}
 .phg-hop .nut .u-btn{width:100%}
-.phg-hop .nut.doi{grid-template-columns:1fr 1.4fr}
+.phg-hop .nut.doi{grid-template-columns:1.4fr 1fr}
 .phg-hop :is(.nut.chan,.u-sheet-b>.nut:last-child:has(>.u-btn--primary:only-child),.phg-form .nut:has(>:only-child)){position:sticky;bottom:0;z-index:1;background:var(--go);box-shadow:0 12px 0 12px var(--go)}
 .phg-san{position:relative;flex:none;height:216px;overflow:hidden}
 .phg-san .canh{position:absolute;left:0;top:0;width:1600px;height:1000px;transform-origin:0 0;pointer-events:none}

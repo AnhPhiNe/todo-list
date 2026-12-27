@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
+import { chiO } from '../../ui/chiO';
 import { HANG } from '../../lib/hang';
 import { BANG, TEN_MAX, cauLoiTen, diem, gonTen, loiTen, tenNgau, type HangBang, type LoaiBang, type TenToi } from '../../lib/xepHang';
 import { baoTen, dsDuyet, duyetTen, roiBang, thamGia, type TenChoDuyet } from '../../store/xepHang';
@@ -41,7 +42,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
     e.preventDefault();
     if (ma) {
       setEp(true);
-      document.getElementById('xh-ten')?.focus();
+      chiO(document.getElementById('xh-ten'));
       return;
     }
     const t = gonTen(ten);
@@ -55,10 +56,10 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
         <p>Tên và giờ học của bạn sẽ được xóa khỏi bảng. Lịch sử tập trung và hạng của bạn trong app vẫn còn. Tham gia lại lúc nào cũng được, nhưng bảng chỉ tính giờ học từ 3 ngày trước đó.</p>
         {mayChu && <p role="alert" className="loi">{mayChu}</p>}
         <div className="nut hoi">
-          <Button variant="quiet" disabled={dang} onClick={() => void chay(roiBang, 'Bạn đã rời bảng. Giờ học và hạng của bạn vẫn còn.')}>
-            {dang ? 'Đang rời…' : 'Rời bảng'}
-          </Button>
           <Button autoFocus onClick={() => { setRoi(false); setMayChu(''); }}>Ở lại</Button>
+          <Button variant="text" className="nguy" dang={dang} chuDang="Đang rời…" onClick={() => void chay(roiBang, 'Bạn đã rời bảng. Giờ học và hạng của bạn vẫn còn.')}>
+            Rời bảng
+          </Button>
         </div>
       </Hop>
     );
@@ -92,8 +93,8 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
           </div>
         </dl>
         <div className="nut">
-          <Button type="submit" disabled={dang}>
-            {moi ? (dang ? 'Đang tham gia…' : 'Tham gia') : dang ? 'Đang lưu…' : 'Lưu tên'}
+          <Button type="submit" dang={dang} chuDang={moi ? 'Đang tham gia…' : 'Đang lưu…'}>
+            {moi ? 'Tham gia' : 'Lưu tên'}
           </Button>
           {moi && (
             <Button variant="quiet" onClick={onDong}>
@@ -120,9 +121,6 @@ export const HopCachTinh = ({ loai, onDong }: { loai: LoaiBang; onDong: () => vo
         <li key={l}>{l}</li>
       ))}
     </ul>
-    <div className="nut">
-      <Button onClick={onDong}>Đã hiểu</Button>
-    </div>
   </Hop>
 );
 
@@ -151,16 +149,13 @@ export function HopNguoi({ r, loai, onDong, onBao }: { r: HangBang; loai: LoaiBa
         Thứ {r.n} bảng {BANG[loai].ten}, {diem(loai, r)}
       </p>
       {loi && <p role="alert" className="loi">{loi}</p>}
-      <div className="nut">
-        <Button onClick={onDong}>Đóng</Button>
-      </div>
       {bao === 'roi' ? (
         <p className="roi" role="status">
           Đã báo. Tên này sẽ được xem lại.
         </p>
       ) : (
         <div className="chu">
-          <Button variant="text" disabled={bao === 'dang'} onClick={() => void gui()}>
+          <Button variant="text" className="nguy" dang={bao === 'dang'} chuDang="Đang báo…" onClick={() => void gui()}>
             Báo tên không phù hợp
           </Button>
         </div>

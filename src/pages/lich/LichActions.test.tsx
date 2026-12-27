@@ -123,7 +123,7 @@ describe('Lịch · việc lặp và thói quen không đưa ra ngoài lưới',
 });
 
 describe('Lịch · việc lặp hỏi phạm vi', () => {
-  it('đổi nhãn nhanh trong chi tiết: hỏi Chỉ buổi này / Từ buổi này trở đi; Hủy giữ nguyên', async () => {
+  it('đổi nhãn nhanh trong chi tiết: hỏi Chỉ buổi này / Từ buổi này trở đi; đóng thì giữ nguyên', async () => {
     load([repeatTask()], [series()]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
@@ -132,7 +132,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     await user.click(screen.getByRole('button', { name: /Thể thao/ }));
     let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     expect(tk('r1').labelId).toBe('hoc');
-    await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Đóng' }));
     expect(tk('r1').labelId).toBe('hoc');
     // mở lại, chọn chỉ buổi này
     await user.click(evOf('r1'));
@@ -168,7 +168,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     expect(screen.queryByRole('dialog', { name: 'Việc lặp lại' })).toBeNull();
   });
 
-  it('xóa việc lặp (phím Delete): hỏi phạm vi; Hủy giữ nguyên, Chỉ buổi này xóa đúng buổi', async () => {
+  it('xóa việc lặp (phím Delete): hỏi phạm vi; đóng thì giữ nguyên, Chỉ buổi này xóa đúng buổi', async () => {
     load([repeatTask()], [series()]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
@@ -176,7 +176,7 @@ describe('Lịch · việc lặp hỏi phạm vi', () => {
     await user.keyboard('{Delete}');
     let dlg = screen.getByRole('dialog', { name: 'Việc lặp lại' });
     expect(dlg).toHaveTextContent('Xóa');
-    await user.click(within(dlg).getByRole('button', { name: 'Hủy' }));
+    await user.click(within(dlg).getByRole('button', { name: 'Đóng' }));
     expect(tk('r1')).toBeDefined();
     evOf('r1').focus();
     await user.keyboard('{Delete}');
@@ -284,7 +284,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
     const box = within(dlg).getByRole('textbox', { name: 'Tên việc' });
     expect(box).toHaveFocus();
-    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 09:15' })).toBeDisabled();
+    expect(within(dlg).getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
     await user.type(box, 'Ôn từ vựng 45 phút #hoc');
     // xem trước: nhãn, thời lượng; khung 09:15 đè lên “Việc B”
     expect(within(dlg).getByLabelText('Giờ kết thúc')).toHaveValue('10:00');
@@ -355,7 +355,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     renderLich('/lich?v=d');
     await user.keyboard('n');
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
-    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 15:15' })).toBeInTheDocument();
+    expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('15:15');
     expect(within(dlg).getByRole('textbox', { name: 'Tên việc' })).toHaveFocus();
   });
 
@@ -388,7 +388,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     tapAt(420);
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
     expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('07:00');
-    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 07:00' })).toBeDisabled();
+    expect(within(dlg).getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
     expect(dlg).toHaveTextContent('Hoặc xếp việc đang chờ');
     expect(within(dlg).getAllByRole('button', { name: /^Xếp / })).toHaveLength(2);
     expect(dlg).not.toHaveTextContent('Quá dài');
@@ -491,7 +491,7 @@ describe('Lịch · bảng Thêm việc (đã gộp bảng Có …)', () => {
     pointer('pointermove', window, 50, yOf(690));
     pointer('pointerup', window, 50, yOf(690));
     const dlg = screen.getByRole('dialog', { name: 'Thêm việc' });
-    expect(within(dlg).getByRole('button', { name: 'Thêm lúc 10:00' })).toBeInTheDocument();
+    expect(within(dlg).getByLabelText('Giờ bắt đầu')).toHaveValue('10:00');
     await user.type(within(dlg).getByRole('textbox', { name: 'Tên việc' }), 'Làm bài tập{Enter}');
     expect(added()[0]).toMatchObject({ title: 'Làm bài tập', start: 600, duration: 90 });
   });

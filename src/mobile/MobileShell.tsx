@@ -19,7 +19,7 @@ import { NutTat, useVuotTat } from '../ui/tatNhanh';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
 import { BatDauHost, useGuideStatus } from '../components/BatDauStrip';
 import { openGuide } from '../lib/onboarding';
-import { BangCai, MoiCai, NutCaiDau, useCaiApp } from '../components/MoiCai';
+import { BangCai, MoiCai, useCaiApp } from '../components/MoiCai';
 import { NhipChu, NhipMark } from '../components/NhipMark';
 import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
@@ -47,7 +47,7 @@ import { MemoryDialog } from '../components/MemoryDialog';
 import { useAddSheetOpen } from './MobileAddSheet';
 import { TaskForm } from '../components/task-form/TaskForm';
 import { useGiuLai } from '../ui/truot';
-import { isBarToast, isWinToast, ToastDem } from '../components/Toast';
+import { isBarToast, DauLoi, isLoiToast, isWinToast, ToastDem } from '../components/Toast';
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import { TrangTroi } from '../components/TrangTroi';
@@ -284,7 +284,6 @@ export function MobileShell() {
             <div className="m-head-logo">
               <NhipChu />
             </div>
-            {isToday && <NutCaiDau />}
             <div className="m-head-acts">
               {sceneBtns ? <NutCanh onClick={() => setScenePanel(true)} /> : <NutLoa className="m-head-btn" size={23} chiKhiCo />}
               <button type="button" className={'m-head-btn' + (quenAi ? '' : ' m-head-ai')} aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
@@ -432,6 +431,7 @@ export function MobileShell() {
           {...vuot}
         >
           {isWinToast(toast.message) && <Duck key={toast.message} state="done" size={40} className="toast-duck" />}
+          {isLoiToast(toast.message) && <DauLoi />}
           <span>{toast.message}</span>
           {toast.undoable && (
             <button type="button" onClick={undo}>

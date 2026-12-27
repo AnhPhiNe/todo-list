@@ -144,10 +144,9 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     expect(screen.queryByRole('status')).toBeNull();
   });
 
-  it('điện thoại: mẹo thuyền chỉ một chiếc, nhường chỗ cho thẻ vừa xong, chạm thuyền thì mẹo thôi hẳn', () => {
+  it('điện thoại: gợn nước chỉ một chiếc, nhường chỗ cho thẻ vừa xong, chạm thuyền thì thôi hẳn', () => {
     load({ tasks: [task({ id: 'a', title: 'Việc một', start: 880, duration: 60 }), task({ id: 'b', title: 'Việc hai', start: 1000 }), task({ id: 'c', title: 'Việc ba', start: 1100 })] });
     const { container } = mount(true);
-    expect(screen.getByRole('note')).toHaveTextContent(/Mỗi chiếc (thuyền|đèn) là một việc/);
     expect(container.querySelectorAll('[data-goi]')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: /^Xong$/ }));
     expect(container.querySelector('.hn-moi')).toHaveClass('nhuong');
@@ -155,8 +154,18 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     fireEvent.click(within(screen.getByRole('status')).getByRole('button', { name: /Hoàn tác/ }));
     expect(container.querySelector('.hn-moi')).not.toHaveClass('nhuong');
     fireEvent.click(container.querySelector('[data-goi]')!);
-    expect(screen.queryByRole('note')).toBeNull();
     expect(container.querySelector('[data-goi]')).toBeNull();
+  });
+
+  it('chữ dưới thuyền: việc lỡ ghi Lỡ, việc trong một tiếng tới ghi còn mấy phút, còn lại chỉ ghi giờ', () => {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 11, 13, 16, 50));
+    load({ tasks: [task({ id: 'a', title: 'Gọi điện', start: 840, duration: 45 }), task({ id: 'b', title: 'Đi chợ', start: 1020, duration: 45 }), task({ id: 'c', title: 'Tổng kết', start: 1230 })] });
+    const { container } = mount(true);
+    const chu = [...container.querySelectorAll('.hn-hits button:not(.hn-hon)')].map((b) => `${b.className} ${b.querySelector('b')?.textContent}`.trim());
+    expect(chu).toEqual(['lo Lỡ 14:00', 'sap 10 phút nữa', '20:30']);
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Một việc đã lỡ, hai việc sắp tới.');
+    vi.useRealTimers();
   });
 
   it('thanh Hoàn tác tự tắt sau 6 giây', () => {

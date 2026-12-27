@@ -25,7 +25,6 @@ import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
 import { useTodayUi } from '../../store/todayUi';
 import { DoneBar, type LoaiBar } from './DoneBar';
-import { MeoThuyen } from './MeoThuyen';
 import { HoHits } from './HoHits';
 import { planIntoToday, slotToday } from './xepHomNay';
 import { HabitSheet } from './HabitSheet';
@@ -216,7 +215,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   };
 
   const theBar = bar && <DoneBar loai={bar.loai} name={bar.name} sub={bar.sub} barKey={bar.key} onUndo={undoBar} onClose={closeBar} />;
-  // mẹo một lần cho người mới dùng điện thoại: mỗi chiếc trên hồ là một việc
+  // người mới dùng điện thoại: gợn nước quanh một chiếc để chỉ chỗ chạm, chạm một lần là thôi
   const bietThuyen = useDaBiet('ho-thuyen');
   const meo = !bietThuyen && mobile && !guide.visible && !m.session && m.tasks.filter((t) => t.status !== 'done').length > 1;
 
@@ -278,7 +277,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
   const { h: gio, rain } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
   const openN = day.total - day.doneCount;
-  const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, h: gio, rain, name, hour: Math.floor(m.now / 60) });
+  const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, toi: day.open.filter((t) => (t.start as number) > m.now).length, h: gio, rain, name, hour: Math.floor(m.now / 60) });
 
   // hồ: mỗi việc hôm nay một chiếc; việc đầu tiên còn ở Hộp việc cũng thả sẵn một chiếc
   const setFeed = useHoFeed((s) => s.setFeed);
@@ -396,7 +395,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
           {mobile && theBar && <div className="hn-bao">{theBar}</div>}
           <div className={'hn-moi' + (mobile && bar ? ' nhuong' : '')}>
           <BatDauStrip />
-          {meo && <MeoThuyen vat={vatCua(gio, rain)} />}
           {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
           {moiNhac && (
             <div className="hn-inst">

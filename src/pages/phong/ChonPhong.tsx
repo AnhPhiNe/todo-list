@@ -150,7 +150,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
                 <h3>Chưa tải được danh sách phòng</h3>
                 <p>Bạn kiểm tra mạng rồi thử lại nhé.</p>
               </div>
-              <Button variant="quiet" disabled={dang} onClick={() => { setDang(true); void hoi().finally(() => setDang(false)); }}>
+              <Button variant="quiet" dang={dang} onClick={() => { setDang(true); void hoi().finally(() => setDang(false)); }}>
                 Thử lại
               </Button>
             </div>

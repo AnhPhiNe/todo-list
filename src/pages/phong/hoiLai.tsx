@@ -22,10 +22,10 @@ export function HoiLai({ c, onThoi }: { c: CauHoi; onThoi: () => void }) {
   return (
     <Hop title={`${c.ten}?`} onClose={onThoi} phu={c.hoi}>
       <div className="nut doi">
-        <Button variant="quiet" className="nguy" disabled={dang} onClick={() => { setDang(true); void c.lam().finally(xong); }}>
+        <Button onClick={onThoi}>Thôi</Button>
+        <Button variant="quiet" className="nguy" dang={dang} onClick={() => { setDang(true); void c.lam().finally(xong); }}>
           {c.dongY}
         </Button>
-        <Button onClick={onThoi}>Thôi</Button>
       </div>
     </Hop>
   );

@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react';
+import { chiO } from '../../ui/chiO';
 import { useNhap } from '../../lib/giuNhap';
 import { CauViec, OBuoc, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from '../../components/task-form/moi';
 import { LabelSwatches } from '../../components/task-form/parts';
@@ -117,7 +118,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
   const buocGio = (n: 1 | -1) => datGio(fmtClock(((parseClockLoose(at) ?? 420) + n * 15 + 1440) % 1440));
 
   const save = () => {
-    if (!habit && !cau.ten) return;
+    if (!habit && !cau.ten) return chiO(nameRef.current);
     const r = onSubmit({ name: cau.ten, labelId, perWeek, at: chuanGio(at), ...(goalChoices.length ? { goalId: goalId || null } : {}) });
     if (r.ok) {
       nhap.bo();
@@ -125,8 +126,8 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
       return;
     }
     setError({ msg: r.error, field: r.field });
-    if (r.field === 'at') atRef.current?.focus();
-    else nameRef.current?.focus();
+    if (r.field === 'at') chiO(atRef.current);
+    else chiO(nameRef.current);
   };
 
   const rest = restPerWeek(perWeek);
@@ -151,8 +152,8 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
       tren={<VatForm qua={cau.ten ? 0.6 + cau.doan.length * 0.2 : 0} vatRef={vatRef} />}
       footer={
         <div className="tf-foot">
-          <Button disabled={!habit && !cau.ten} onClick={save}>
-            {habit ? 'Lưu' : cau.ten && gioHop ? `Bắt đầu, nhắc lúc ${chuanGio(at)}` : 'Bắt đầu thói quen'}
+          <Button aria-disabled={!cau.ten || undefined} onClick={save}>
+            {!cau.ten ? 'Đặt tên trước' : habit ? 'Lưu' : cau.ten && gioHop ? `Bắt đầu, nhắc lúc ${chuanGio(at)}` : 'Bắt đầu thói quen'}
           </Button>
           {habit && onDelete && !confirmDel && (
             <button type="button" className="tf-tx danger tf-del" onClick={() => setConfirmDel(true)}>

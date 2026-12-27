@@ -46,7 +46,6 @@ const MANH: ReadonlyArray<[string, number, number, number?]> = [
   ['.m-nav', 820, 26],
   ['.hn-work', 960, 16],
   ['.hn-hits', 1500, 0],
-  ['.hn-meo', 1400, 14],
   ['.chaoCard, .chaoVit', 700, 22],
   ['.chaoNoi', 1100, 10],
 ];

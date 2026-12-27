@@ -35,8 +35,8 @@ describe('Hộp góp ý theo mục đích', () => {
     useAuth.setState({ feedbackModalOpen: true, feedbackPurpose: 'urgent-bug' });
     render(<MemoryRouter initialEntries={['/lich']}><FeedbackModal /></MemoryRouter>);
     expect(screen.getByRole('dialog', { name: 'Báo lỗi gấp' })).toBeInTheDocument();
-    const submit = screen.getByRole('button', { name: 'Gửi báo lỗi' });
-    expect(submit).toBeDisabled();
+    const submit = screen.getByRole('button', { name: 'Viết vài chữ để gửi' });
+    expect(submit).toHaveAttribute('aria-disabled', 'true');
     fireEvent.change(screen.getByLabelText('Mô tả lỗi gấp'), { target: { value: 'Không kéo được việc sang ngày khác.' } });
     fireEvent.click(submit);
     await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());

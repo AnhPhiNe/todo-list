@@ -91,7 +91,7 @@ export function SchedSheet({ goalId, target, td, onClose }: { goalId: string; ta
       footer={
         <>
           <button type="button" className="ts-go" disabled={!duoc} onClick={xep}>
-            Xếp lúc {duoc ? fmtClock(luc.start as number) : '--:--'}
+            {duoc ? `Xếp lúc ${fmtClock(luc.start as number)}` : 'Chọn giờ trước'}
           </button>
           {target.isLinked ? (
             <button

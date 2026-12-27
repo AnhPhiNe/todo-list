@@ -10,6 +10,17 @@ export function isWinToast(message: string | undefined) {
   return Boolean(message && /^Đã (thêm|tạo|xếp|lưu|gắn|xong|hoàn thành|đặt|chuyển|ghi)/.test(message));
 }
 
+/** Lời báo việc chưa làm được: kèm dấu san hô, để không lẫn với lời báo xong. */
+export function isLoiToast(message: string | undefined) {
+  return Boolean(message && /^(Chưa (?!có gì)|Không (?!có )|Máy này chưa|Tệp này không|Hôm nay không còn|Một tuần tới không|\d+ ngày tới đã kín)|đã kín lịch, chưa|chưa ghi đè/.test(message));
+}
+export const DauLoi = () => (
+  <svg className="toast-loi" viewBox="0 0 24 24" aria-hidden="true">
+    <circle cx="12" cy="12" r="10" />
+    <path d="M12 7v6M12 16.6v.1" />
+  </svg>
+);
+
 /** Thông báo ngắn ở đáy màn hình, có nút Hoàn tác khi thao tác đảo ngược được. */
 /** `quiet`: trang có thanh Hoàn tác riêng (Lịch) thì ẩn các thông báo hoàn tác được, vẫn hiện lời nhắn thường. */
 export function isBarToast(t: { message: string; undoable?: boolean } | null | undefined) {
@@ -44,6 +55,7 @@ export function Toast({ hidden = false, quiet = false }: { hidden?: boolean; qui
   return (
     <div className={'toast' + (toast && !ra ? ' show' : '') + (over && toast && !ra ? ' toast--over' : '')} role="status" aria-live="polite" {...vuot}>
       {isWinToast(toast?.message) && <Duck key={toast?.message} state="done" size={40} className="toast-duck" />}
+      {isLoiToast(toast?.message) && <DauLoi />}
       <span>{toast?.message}</span>
       {toast?.undoable && (
         <button type="button" onClick={undo}>

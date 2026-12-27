@@ -18,7 +18,9 @@ describe('câu chữ của hồ', () => {
     expect(cau({ h: 18.2, open: 4 })).toBe('Chiều buông rồi. Còn bốn chiếc đèn.');
     expect(cau({ h: 21 })).toBe('Đêm xuống rồi. Còn ba chiếc đèn.');
     expect(cau({ rain: true })).toBe('Mưa trên hồ. Còn ba chiếc thuyền.');
-    expect(cau({ key: 'tre', late: 2 })).toBe('Hai chiếc thuyền trôi lạc vào bờ.');
+    expect(cau({ key: 'tre', late: 2, open: 4, toi: 2 })).toBe('Hai việc đã lỡ, hai việc sắp tới.');
+    expect(cau({ key: 'tre', late: 2, open: 3 })).toBe('Hai việc đã lỡ, còn một việc nữa.');
+    expect(cau({ key: 'tre', late: 1, open: 1, h: 21 })).toBe('Một việc đã lỡ, xếp lại nhé.');
     expect(cau({ key: 'xong', open: 0, hour: 20 })).toBe('Hết việc rồi. Đêm nay là của bạn.');
   });
 });

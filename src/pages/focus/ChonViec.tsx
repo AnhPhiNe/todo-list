@@ -3,7 +3,6 @@ import { Icon } from '../../components/Icon';
 import { focusChoices } from '../../lib/focus';
 import { fmtClock, type IsoDate } from '../../lib/time';
 import type { AppData, Task } from '../../store/types';
-import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
 
 export interface Pick {
@@ -32,11 +31,6 @@ export function ChonViec({ open, onClose, data, td, chon, onChon, ghiChu }: { op
       title="Việc hiện tại"
       mid={520}
       className="fcv-pick"
-      footer={
-        <Button variant="text" onClick={onClose}>
-          Hủy
-        </Button>
-      }
     >
       {ghiChu && <p className="none">{ghiChu}</p>}
       <div className="fcv-grp">Hôm nay</div>

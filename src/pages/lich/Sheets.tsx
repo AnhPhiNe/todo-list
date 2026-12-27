@@ -1,4 +1,5 @@
 import { UuTien } from '../../components/UuTien';
+import { chiO } from '../../ui/chiO';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
@@ -212,7 +213,7 @@ function DoiGio({ L, t, onGo, onClose }: { L: Lich; t: Task & { date: IsoDate; s
       className="ts-m hop"
       footer={
         <button type="button" className="ts-go" disabled={!duoc} onClick={xong}>
-          Dời tới {duoc ? fmtClock(luc.start as number) : '--:--'}
+          {duoc ? `Dời tới ${fmtClock(luc.start as number)}` : 'Chọn giờ trước'}
         </button>
       }
     >
@@ -260,7 +261,7 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
 
   const close = () => api.setSheet(null);
   const submit = () => {
-    if (!parsed || !ok) return;
+    if (!parsed || !ok) return chiO(input.current);
     const { newLabel: _n, ...rest } = parsed;
     const done = { ...rest, ...(labId ? { labelId: labId } : labNew ? { newLabel: labNew } : {}) };
     if (api.addQuick(done, at, from, dur)) close();
@@ -294,8 +295,8 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
         className="lc-add hop"
         footer={
           <>
-            <Button disabled={!ok} onClick={submit}>
-              {at !== date ? `Thêm vào ${wk(at)} ${dm(at)} ${fmtClock(from)}` : `Thêm lúc ${fmtClock(from)}`}
+            <Button aria-disabled={!ok || undefined} onClick={submit}>
+              {!ok && !issue ? 'Đặt tên trước' : at !== date ? `Thêm vào ${wk(at)} ${dm(at)} ${fmtClock(from)}` : `Thêm lúc ${fmtClock(from)}`}
             </Button>
             <Button variant="text" className="lc-add-more" aria-label="Chi tiết, mở form đầy đủ" onClick={details}>
               Chi tiết ›
@@ -545,7 +546,7 @@ function ScopeSheet({ L, s }: { L: Lich; s: Extract<NonNullable<Lich['sheet']>, 
     s.run(scope);
   };
   return (
-    <Sheet open onClose={close} title="Việc lặp lại" footer={<Button variant="text" onClick={close}>Hủy</Button>}>
+    <Sheet open onClose={close} title="Việc lặp lại">
       <p className="lc-lead">
         <b>{t.title}</b>
         {series ? ` (${repeatSummary(series, t.repeatOn)})` : ''}. {s.what} cho:
@@ -588,7 +589,7 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
               L.api.lighten(picked.map((t) => t.id), plan.to);
             }}
           >
-            Dời sang {dayWord(plan.to, td, wk(plan.to))}
+            {picked.length ? `Dời sang ${dayWord(plan.to, td, wk(plan.to))}` : 'Chọn việc để dời'}
           </Button>
           <Button variant="text" onClick={close}>
             Giữ nguyên

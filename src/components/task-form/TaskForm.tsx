@@ -37,6 +37,7 @@ import { DateInput } from '../DateTimeFields';
 import { NutGio, useCham } from '../../ui/GioXoay';
 import { ChoiceRow, DetailRow, DetailsFold, FormGroup, LabelSwatches, LinkList, StepList } from './parts';
 import { CauViec, cuonToiPhan, dong as chuyen, HangNgay, LichThang, ngayGan, phanDaHieu, rungVat, thaXuongHo, useCaoEm, useKhiDoi, VatForm } from './moi';
+import { chiO } from '../../ui/chiO';
 import { RepeatSection } from './RepeatSection';
 import { dmy, looseClock, parseDmy } from './text';
 import './task-form.css';
@@ -610,7 +611,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       const el = bodyRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]');
       if (el) {
         if (el.closest('[hidden]')) setOpen(true);
-        el.focus();
+        chiO(el);
       }
     });
 
@@ -1222,6 +1223,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     </form>
   );
 
+  const thieuTen = !nhieu && Boolean(result.errors.title);
   const footer = showScope ? (
     <div className="tf-foot tf-foot-q">
       <div>
@@ -1253,8 +1255,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     </div>
   ) : (
     <div className="tf-foot">
-      <Button onClick={submit}>
-        {primary}
+      <Button onClick={submit} aria-disabled={thieuTen || undefined}>
+        {thieuTen ? 'Đặt tên trước' : primary}
       </Button>
       {edit && (
         <button type="button" className="tf-tx soft" onClick={cancel}>

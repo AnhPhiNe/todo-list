@@ -14,6 +14,7 @@ import { goi } from '../store/phong';
 import { useStore } from '../store/store';
 import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
+import { DauLoi, isLoiToast } from './Toast';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
 import { NutTat } from '../ui/tatNhanh';
@@ -80,8 +81,10 @@ export function SettingsStatus() {
   if (!toast) return null;
   return (
     <footer className="settings-status">
+      {isLoiToast(toast.message) && <DauLoi />}
       <span role="status">{toast.message}</span>
       {toast.undoable && <button type="button" onClick={undo}>Hoàn tác</button>}
+      {toast.action && !toast.undoable && <button type="button" onClick={() => { tat(); toast.action?.run(); }}>{toast.action.label}</button>}
       <NutTat tat={tat} />
     </footer>
   );
@@ -565,7 +568,7 @@ function AnhVoiMoiNguoi() {
     setBat(!bat);
     if ((await goi('set_photo_shown', { p_shown: !bat })).data === 'ok') return;
     setBat(bat);
-    say('Chưa lưu được. Bạn kiểm tra mạng rồi thử lại nhé.');
+    say('Chưa lưu được. Bạn kiểm tra mạng rồi thử lại nhé.', { label: 'Thử lại', run: () => void doi() });
   };
   return (
     <div className="st-row">

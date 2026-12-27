@@ -40,9 +40,9 @@
       document.head.appendChild(t);
     }
   } catch (e) {}
-  // phông chữ: thẻ link do mã thêm vào thì không chặn lần vẽ đầu tiên (trước đây trang trắng tới khi Google trả lời)
+  // phông chữ: thẻ link do mã thêm vào thì không chặn lần vẽ đầu tiên và nằm sẵn trong app nên không phải chờ Google
   var l = document.createElement('link');
   l.rel = 'stylesheet';
-  l.href = 'https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=DM+Sans:wght@400;500;600;700&family=Newsreader:ital,opsz,wght@0,6..72,400..600;1,6..72,400..500&display=swap';
+  l.href = '/chu/chu.css?v=1';
   document.head.appendChild(l);
 })();

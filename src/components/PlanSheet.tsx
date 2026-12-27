@@ -76,7 +76,7 @@ function PlanBody({ task, onClose }: { task: Task | null; onClose: () => void })
       footer={
         <>
           <button type="button" className="ts-go" disabled={!duoc} onClick={submit}>
-            Xếp lúc {duoc ? fmtClock(luc.start as number) : '--:--'}
+            {duoc ? `Xếp lúc ${fmtClock(luc.start as number)}` : 'Chọn giờ trước'}
           </button>
           <button type="button" className="ts-cancel" onClick={() => finish({ date: luc.date, start: undefined }, `Đã đặt làm vào ${dayWord(luc.date, today)}`)}>
             Chưa cần giờ

@@ -23,8 +23,9 @@ describe('Trang Góp ý', () => {
   it('khách: gửi được góp ý (lưu trên máy khi chưa gắn Supabase), xóa ô viết và cảm ơn', async () => {
     renderPage();
     expect(screen.getByRole('heading', { level: 1, name: 'Góp ý' })).toBeInTheDocument();
-    const send = screen.getByRole('button', { name: 'Gửi góp ý' });
-    expect(send).toBeDisabled();
+    const send = screen.getByRole('button', { name: 'Viết vài chữ để gửi' });
+    fireEvent.click(send);
+    expect(document.getElementById('gy-msg')).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: /Báo lỗi/ }));
     expect(screen.getByLabelText('Lỗi bạn gặp')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Lỗi bạn gặp'), { target: { value: 'Nút Xếp lịch không bấm được' } });
@@ -42,13 +43,13 @@ describe('Trang Góp ý', () => {
     expect(screen.getByLabelText('Liên hệ (không bắt buộc)')).toBeInTheDocument();
   });
 
-  it('dòng "Mới" mở hộp thoại cập nhật; Đã xem thì tắt chấm báo', () => {
+  it('dòng "Mới" mở hộp thoại cập nhật; đóng thì tắt chấm báo', () => {
     renderPage();
     expect(hasUnseenUpdate()).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: /Nhịp vừa cập nhật: / }));
     const dlg = screen.getByRole('dialog', { name: 'Nhịp vừa cập nhật' });
     expect(within(dlg).getAllByRole('listitem')).toHaveLength(UPDATES.length);
-    fireEvent.click(within(dlg).getByRole('button', { name: 'Đã xem' }));
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Đóng' }));
     expect(hasUnseenUpdate()).toBe(false);
     expect(screen.queryByRole('dialog', { name: 'Nhịp vừa cập nhật' })).toBeNull();
   });

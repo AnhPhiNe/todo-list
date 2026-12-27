@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react';
+import { Button } from '../ui/Button';
+import { chiO } from '../ui/chiO';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/icons';
@@ -35,8 +37,7 @@ export function UpdatesDialog({ open, onClose }: { open: boolean; onClose: () =>
     onClose();
   };
   return (
-    <Sheet open={open} onClose={done} title="Nhịp vừa cập nhật" className="gy-upd" mid={480}
-      footer={<button type="button" className="u-btn u-btn--primary" onClick={done}>Đã xem</button>}>
+    <Sheet open={open} onClose={done} title="Nhịp vừa cập nhật" className="gy-upd" mid={480}>
       <ol className="gy-tl">
         {UPDATES.map((u, i) => (
           <li key={u.id} className={i === 0 ? 'new' : undefined}>
@@ -128,6 +129,7 @@ export function GopYPage() {
 
   const send = async () => {
     if (busy) return;
+    if (message.trim().length < 3) return chiO(textRef.current);
     setBusy(true);
     setErr(null);
     const r = await sendFeedback({ kind, mood, message, contact, page: pathname, viewport: mobile ? 'mobile' : 'desktop', userId, image });
@@ -219,9 +221,9 @@ export function GopYPage() {
                 Gửi kèm những gì?
               </button>
               <span id="gy-kem" className={'meta' + (kem ? '' : ' d-only')}>Kèm trang đang dùng và loại máy để Nhịp tìm lỗi nhanh hơn.</span>
-              <button type="button" className="u-btn u-btn--primary" disabled={busy || message.trim().length < 3} aria-busy={busy} onClick={() => void send()}>
-                {busy ? 'Đang gửi…' : 'Gửi góp ý'}
-              </button>
+              <Button dang={busy} chuDang="Đang gửi…" aria-disabled={message.trim().length < 3 || undefined} onClick={() => void send()}>
+                {message.trim().length < 3 ? 'Viết vài chữ để gửi' : 'Gửi góp ý'}
+              </Button>
             </div>
           </section>
 

@@ -1,5 +1,6 @@
 import { TanDi } from '../ui/tanDi';
-import { useEffect, useState, type CSSProperties } from 'react';
+import { chiO } from '../ui/chiO';
+import { useRef, useEffect, useState, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { MOODS } from '../lib/journal';
 import { accountCode } from '../lib/plans';
@@ -39,6 +40,7 @@ export function FeedbackModal() {
   const [contact, setContact] = useState('');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const oRef = useRef<HTMLTextAreaElement>(null);
   const [done, setDone] = useState(false);
   const [bonus, setBonus] = useState(0);
   const dialog = useDialogFocus(open, close);
@@ -73,6 +75,7 @@ export function FeedbackModal() {
     if (busy) return;
     if (!canSend) {
       setErr('Bạn viết thêm vài chữ giúp Nhịp hiểu rõ hơn nhé.');
+      chiO(oRef.current);
       return;
     }
     setBusy(true);
@@ -142,8 +145,11 @@ export function FeedbackModal() {
             <div className="nmod-b fb-body">
               {urgentMode ? (
                 <>
-                  <div className="fb-field">
+                  <label className="fb-field">
+                    <span className="fb-ten">Chuyện gì xảy ra?</span>
                     <textarea
+                      ref={oRef}
+                      aria-invalid={!!err || undefined}
                       rows={4}
                       value={message}
                       maxLength={guest ? GUEST_FEEDBACK_MAX_CHARS - 200 : 1700}
@@ -154,17 +160,19 @@ export function FeedbackModal() {
                         if (err) setErr(null);
                       }}
                     />
-                  </div>
-                  <div className="fb-field">
+                    {err && <span className="fb-loi" role="alert">{err}</span>}
+                  </label>
+                  <label className="fb-field">
+                    <span className="fb-ten">Nhịp trả lời bạn ở đâu? <i>Không bắt buộc</i></span>
                     <input
                       type="text"
                       value={contact}
                       maxLength={160}
                       aria-label="Liên hệ (không bắt buộc)"
-                      placeholder="Email hoặc @Threads (tùy chọn)"
+                      placeholder="Email hoặc @Threads"
                       onChange={(e) => setContact(e.target.value)}
                     />
-                  </div>
+                  </label>
                   <details className="fb-meta">
                     <summary>Thông tin kèm báo lỗi</summary>
                     <p>Trang {pathname} · {isMobile ? 'Điện thoại' : 'Máy tính'}</p>
@@ -209,6 +217,8 @@ export function FeedbackModal() {
 
                   <div className="fb-field">
                     <textarea
+                      ref={oRef}
+                      aria-invalid={!!err || undefined}
                       rows={3}
                       value={message}
                       maxLength={guest ? GUEST_FEEDBACK_MAX_CHARS : 2000}
@@ -219,6 +229,7 @@ export function FeedbackModal() {
                         if (err) setErr(null);
                       }}
                     />
+                    {err && <span className="fb-loi" role="alert">{err}</span>}
                   </div>
                   <div className="fb-field">
                     <input
@@ -234,15 +245,14 @@ export function FeedbackModal() {
                 </>
               )}
 
-              {err && <div className="auth-err">{err}</div>}
             </div>
 
             <div className="nmod-f fb-foot">
               {!urgentMode && <span className="fb-meta">
                 Kèm trang {pathname} và loại thiết bị ({isMobile ? 'mobile' : 'desktop'}).{user ? ' Gắn với tài khoản đang đăng nhập.' : guest ? ' Không cần đăng nhập.' : ''}
               </span>}
-              <button type="submit" className="b w sm" disabled={busy || !canSend} aria-busy={busy}>
-                {busy ? 'Đang gửi…' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}
+              <button type="submit" className="b w sm" disabled={busy} aria-disabled={!canSend || undefined} aria-busy={busy}>
+                {busy ? 'Đang gửi…' : !canSend ? 'Viết vài chữ để gửi' : urgentMode ? 'Gửi báo lỗi' : 'Gửi góp ý'}
               </button>
             </div>
           </form>

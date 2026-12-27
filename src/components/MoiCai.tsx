@@ -52,17 +52,6 @@ export function BangCai() {
   );
 }
 
-/** Đầu trang Hôm nay trên điện thoại. Đã bấm Để sau thì thu về chữ, tới lần mời sau mới nổi lại. */
-export function NutCaiDau() {
-  const { kieu, daCai, nho, cai } = useCaiApp();
-  if (!kieu || kieu === 'inapp' || daCai) return null;
-  return (
-    <button type="button" className={'m-cai' + (nho ? ' nho' : '')} onClick={cai}>
-      <span><Icon name="install" size={17} />Cài app</span>
-    </button>
-  );
-}
-
 /** Cuối thanh bên trên máy tính, luôn có tới khi đã cài. */
 export function NutCaiRail({ gon }: { gon: boolean }) {
   const { kieu, daCai, cai } = useCaiApp();
@@ -87,7 +76,7 @@ const daDongNhung = () => {
 /** Hộp khác đang mở thì lời mời cài nhường. Lời mời nhạc chỉ chặn lúc đầu, vì chính nó tự lui khi thấy hộp này. */
 const HOP_TRUOC = '.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
 /** Mẹo cho người mới: đi trước lời mời thường, nhưng vừa lưu việc xong thì mẹo tạm ẩn (moi-cai.css) nhường lời mời. */
-const MEO = '.meo-nho,.hn-meo';
+const MEO = '.meo-nho';
 /** Vừa lưu việc thì mời gần như ngay; mở trang thì đợi hồ yên và các hộp khác hiện trước */
 export const CHO_HEN_MS = 700;
 export const CHO_MO_MS = 4500;

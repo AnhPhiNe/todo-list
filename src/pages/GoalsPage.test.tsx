@@ -212,7 +212,8 @@ describe('Form Mục tiêu', () => {
     expect(within(due).getByRole('button', { name: '3 tháng' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(dlg).getByRole('radiogroup', { name: 'Nhãn' })).toBeInTheDocument();
     expect(within(dlg).queryByLabelText('Đạt được khi')).toBeNull();
-    expect(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' })).toBeDisabled();
+    fireEvent.click(within(dlg).getByRole('button', { name: 'Đặt tên trước' }));
+    expect(within(dlg).getByLabelText('Tên mục tiêu')).toHaveFocus();
     fireEvent.change(within(dlg).getByLabelText('Tên mục tiêu'), { target: { value: 'Học đàn' } });
     fireEvent.click(within(dlg).getByRole('button', { name: 'Tạo mục tiêu' }));
     const g = data().goals.find((x) => x.title === 'Học đàn')!;

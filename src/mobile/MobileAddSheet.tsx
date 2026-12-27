@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
+import { chiO } from '../ui/chiO';
 import { create } from 'zustand';
 import { NewLabelSheet } from '../components/NewLabelSheet';
 import { ClockPair } from '../components/ClockPair';
@@ -166,7 +167,7 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
 
   const add = () => {
     if (!canAdd) {
-      ta.current?.focus();
+      chiO(ta.current);
       return;
     }
     let ok = false;
@@ -507,8 +508,8 @@ export function MobileAddSheet({ today, destination = 'inbox', slot, initialText
               </div>
             )}
             <footer className="tmFt">
-              <button type="button" className="tmGo" disabled={!canAdd} onClick={add}>
-                {goLabel}
+              <button type="button" className="tmGo" aria-disabled={!canAdd || undefined} onClick={add}>
+                {canAdd || issue ? goLabel : 'Đặt tên trước'}
               </button>
               <button type="button" className="tmMore" aria-label="Chi tiết: mở form đầy đủ" onClick={details}>
                 Chi tiết

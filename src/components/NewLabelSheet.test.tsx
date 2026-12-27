@@ -24,7 +24,7 @@ describe('bảng Nhãn mới', () => {
     expect(within(dlg).getAllByRole('radio')).toHaveLength(8);
     expect(LABEL_CHOICES).toHaveLength(8);
     expect(within(dlg).getAllByRole('radio').filter((r) => r.getAttribute('aria-checked') === 'true')).toHaveLength(1);
-    expect(within(dlg).getByRole('button', { name: 'Tạo nhãn' })).toBeDisabled();
+    expect(within(dlg).getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
     expect(within(dlg).getByRole('button', { name: 'Hủy' })).toBeEnabled();
     expect(within(dlg).queryByRole('alert')).toBeNull();
   });
@@ -65,7 +65,7 @@ describe('bảng Nhãn mới', () => {
     const count = useStore.getState().data.labels.length;
     await user.type(within(dlg).getByLabelText('Tên nhãn'), 'hoc tap{Enter}');
     expect(within(dlg).getByRole('alert')).toHaveTextContent('Đã có nhãn này.');
-    expect(within(dlg).getByRole('button', { name: 'Tạo nhãn' })).toBeDisabled();
+    expect(within(dlg).getByRole('button', { name: 'Đặt tên khác' })).toHaveAttribute('aria-disabled', 'true');
     expect(onCreated).not.toHaveBeenCalled();
     expect(useStore.getState().data.labels).toHaveLength(count);
   });

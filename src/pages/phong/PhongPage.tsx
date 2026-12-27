@@ -76,7 +76,7 @@ export function PhongPage() {
         <Hop title="Chưa mở được phòng" onClose={ve}>
           <p>{LOI_MANG}</p>
           <div className="nut">
-            <Button disabled={lai} onClick={() => { setLai(true); void taiPhong().finally(() => setLai(false)); }}>
+            <Button dang={lai} onClick={() => { setLai(true); void taiPhong().finally(() => setLai(false)); }}>
               Thử lại
             </Button>
             <Button variant="quiet" onClick={ve}>
@@ -186,8 +186,8 @@ function LinkMoi({ code, onVe, onTao }: { code: string; onVe: () => void; onTao:
         {xem.myRoom && <p className="chuy">Mỗi người ở một phòng. Vào phòng này thì bạn rời phòng “{xem.myRoom}”.</p>}
         {loi && <p role="alert" className="loi">{loi}</p>}
         <div className="nut">
-          <Button type="submit" disabled={dang}>
-            {dang ? 'Đang vào…' : xem.myRoom ? 'Chuyển sang phòng này' : 'Vào phòng'}
+          <Button type="submit" dang={dang} chuDang="Đang vào…">
+            {xem.myRoom ? 'Chuyển sang phòng này' : 'Vào phòng'}
           </Button>
           {xem.myRoom && (
             <Button variant="quiet" onClick={vaoTrong}>

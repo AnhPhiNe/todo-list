@@ -23,8 +23,10 @@ describe('FeedbackModal', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Báo lỗi' }));
     fireEvent.click(screen.getByRole('button', { name: 'Tuyệt' }));
 
-    const submit = screen.getByRole('button', { name: 'Gửi góp ý' });
-    expect(submit).toBeDisabled();
+    const submit = screen.getByRole('button', { name: 'Viết vài chữ để gửi' });
+    fireEvent.click(submit);
+    expect(screen.getByLabelText('Nội dung góp ý')).toHaveFocus();
+    expect(screen.getByRole('alert')).toHaveTextContent('viết thêm vài chữ');
 
     fireEvent.change(screen.getByLabelText('Nội dung góp ý'), {
       target: { value: 'Giao diện rất mượt, mong sớm có thông báo nhắc lịch.' },
@@ -33,7 +35,8 @@ describe('FeedbackModal', () => {
       target: { value: '@tester' },
     });
 
-    expect(submit).toBeEnabled();
+    expect(submit).toHaveAccessibleName('Gửi góp ý');
+    expect(submit).not.toHaveAttribute('aria-disabled');
     fireEvent.click(submit);
 
     await waitFor(() => expect(screen.getByText('Cảm ơn bạn nhiều!')).toBeInTheDocument());

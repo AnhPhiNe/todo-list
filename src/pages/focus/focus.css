@@ -110,6 +110,7 @@
 .fcv-pk .val{flex:none;font-size:14px;color:var(--dim);font-variant-numeric:tabular-nums}
 .fcv-pk .i{flex:none;width:17px;height:17px;stroke:var(--acc);stroke-width:2.4;opacity:0}
 .fcv-pk[aria-pressed=true]{color:#fff}
+:root body:not(.nhip-phong) .fcv-pk[aria-pressed=true] .nm{color:var(--acc)}
 .fcv-pk[aria-pressed=true] .i{opacity:1}
 .fcv-pk .cd{width:10px;height:10px;border-radius:50%;flex:none}
 @media (min-width:901px){
@@ -154,7 +155,6 @@
   .u-sheet--mid.fcv-am{border-radius:20px;box-shadow:inset 0 0 0 1px var(--panelEdge),0 30px 80px #0009}
 }
 @media (max-width:640px){.fcv-am-grid{grid-template-columns:repeat(3,1fr)}}
-.fcv-am .u-sheet-f{justify-content:flex-end}
 
 /* Không gian yên tĩnh (tùy chọn): ẩn hẳn khung. Đang chạy: khung lặn đi, rê vào mép trái hoặc chạm hồ thì hiện */
 body.nhip-focus-pg .rail{transition:opacity .6s,visibility 0s}
@@ -344,12 +344,14 @@ body.nhip-zen :is(.m-nav,.m-head){display:none}
 .fcv-ket .nut>.u-btn--quiet{flex:0 0 100%;order:1}
 .fcv-ket .nut>.u-btn--text{flex:1 1 40%}
 .fcv-ket .chu,.fcv-ket .chu>.u-btn{width:100%}
-.fcv-ket .chu.nguy>.u-btn{color:#ffb9a8}
+.fcv-ket .chu.nguy>.u-btn,.fcv-ket .u-btn.u-btn.nguy{color:#ffb9a8}
 .fcv-ket :is(.nut>.u-btn--quiet,.nut>.u-btn--text,.chu>.u-btn):active:not(:disabled){background:#ffffff2e}
 @media (hover:hover){.fcv-ket :is(.nut>.u-btn--quiet,.nut>.u-btn--text,.chu>.u-btn):hover:not(:disabled){background:#ffffff2e;text-decoration:none}}
 /* hỏi lại: "Thôi" nằm đúng chỗ vừa chạm, chạm nhầm hai lần không mất gì */
 .fcv-ket .nut.hoi{margin-top:8px}
-.fcv-ket .nut.hoi>.u-btn--quiet{order:-1;color:#ffb9a8}
+.fcv-ket .nut.hoi{flex-wrap:nowrap}
+.fcv-ket .nut.hoi>.u-btn--primary{flex:1}
+.fcv-ket .nut.hoi>.u-btn--text{flex:none;padding-inline:18px}
 /* có phiên hoặc toàn màn hình: đồng hồ đứng giữa cả màn */
 @media (min-width:1100px){body.nhip-tt-giua .page{left:0!important}}
 @media (min-width:901px) and (max-width:1099px){body:is(.nhip-tt-chay,.nhip-zen) .page{left:0!important}}

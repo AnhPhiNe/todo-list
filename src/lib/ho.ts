@@ -29,7 +29,7 @@ export const hoaDau = (s: string): string => s.charAt(0).toUpperCase() + s.slice
 /** Câu lớn ở đầu trang: [phần thường, phần nhấn (nghiêng, màu mơ)]. */
 export type Cau = readonly [string, string];
 
-export function cauHo(o: { key: TodayKey; open: number; done: number; late: number; h: number; rain: boolean; name: string; hour: number }): Cau {
+export function cauHo(o: { key: TodayKey; open: number; done: number; late: number; /** việc còn chưa tới giờ hôm nay */ toi?: number; h: number; rain: boolean; name: string; hour: number }): Cau {
   const v = vatCua(o.h, o.rain);
   const n = `${soChu(o.open)} ${v}`;
   const N = hoaDau(n);
@@ -45,7 +45,8 @@ export function cauHo(o: { key: TodayKey; open: number; done: number; late: numb
     case 'khuya':
       return o.open ? ['Khuya rồi.', `Còn ${n}.`] : ['Khuya rồi,', 'ngủ ngon nhé.'];
     case 'tre':
-      return [`${hoaDau(soChu(o.late))} ${v}`, 'trôi lạc vào bờ.'];
+      // nói thẳng: người vừa mở app cần biết ngay là có việc lỡ, không phải đoán qua hình ảnh
+      return [`${hoaDau(soChu(o.late))} việc đã lỡ,`, o.toi ? `${soChu(o.toi)} việc sắp tới.` : o.open > o.late ? `còn ${soChu(o.open - o.late)} việc nữa.` : 'xếp lại nhé.'];
     case 'trung-gio':
       return ['Hai việc', 'cùng một lúc.'];
     case 'qua-tai':

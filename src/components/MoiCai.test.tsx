@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { readInstallPref, useInstall, useInstallPref, type BeforeInstallPromptEvent } from '../lib/install';
 import { today } from '../lib/time';
 import { useStore } from '../store/store';
-import { BangCai, CHO_HEN_MS, CHO_MO_MS, MoiCai, NutCaiDau, NutCaiRail } from './MoiCai';
+import { BangCai, CHO_HEN_MS, CHO_MO_MS, MoiCai, NutCaiRail } from './MoiCai';
 
 const IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1';
 const ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Mobile Safari/537.36';
@@ -56,22 +56,20 @@ describe('MoiCai', () => {
     expect(screen.getByRole('dialog', { name: 'Cài Nhịp lên điện thoại' })).toHaveTextContent('Chạm nút Chia sẻ');
   });
 
-  it('Android: cho xem widget; Để sau thì ẩn và nút đầu trang thu về chữ', async () => {
+  it('Android: cho xem widget; Để sau thì ẩn', async () => {
     may(ANDROID, true);
-    render(<><NutCaiDau /><MoiCai noi="nay" /></>);
-    expect(screen.getByRole('button', { name: 'Cài app' })).not.toHaveClass('nho');
+    render(<MoiCai noi="nay" />);
     await cho(CHO_MO_MS + 100);
     expect(screen.getByRole('img', { name: /Widget/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Để sau' }));
     expect(hop()).toBeNull();
     expect(readInstallPref().snoozedUntil).toBeGreaterThan(Date.now());
-    expect(screen.getByRole('button', { name: 'Cài app' })).toHaveClass('nho');
   });
 
   it('trong Threads: nhắc mở bằng Safari ngay lần đầu, không có nút Cài app', async () => {
     may(`${IPHONE} Barcelona 330.0.0`, true);
     localStorage.setItem('nhip.install.firstSeen', today());
-    render(<><NutCaiDau /><MoiCai noi="nay" /></>);
+    render(<MoiCai noi="nay" />);
     await cho(CHO_MO_MS + 100);
     expect(hop()).toHaveTextContent('Mở Nhịp bằng Safari nhé');
     expect(screen.queryByRole('button', { name: 'Cài app' })).toBeNull();

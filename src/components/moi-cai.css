@@ -1,7 +1,7 @@
 /* Lời mời cài app và nút Cài app (mockup moi-cai-app-25-12.html, hang-tren-25-12.html, duyệt 25/12) */
 .mc{position:fixed;z-index:44;left:14px;right:14px;bottom:calc(14px + env(safe-area-inset-bottom,0px));max-width:420px;margin:0 auto;padding-top:66px;color:var(--ink);pointer-events:none}
 /* mỗi lúc một hộp: mẹo nhỏ tạm ẩn, đóng lời mời thì hiện lại */
-:root:has(.mc) :is(.meo-nho,.hn-meo){visibility:hidden}
+:root:has(.mc) .meo-nho{visibility:hidden}
 .mc-vit{position:absolute;left:14px;top:0;width:88px;height:88px}
 .mc-vit :is(.refl,.rp){display:none}
 .mc-the{position:relative;padding:12px 18px 14px;border-radius:0 0 18px 18px;background:var(--the);box-shadow:0 22px 50px -16px #000b;pointer-events:auto}
@@ -33,12 +33,3 @@
 @keyframes mcHien{from{opacity:0;transform:translateY(16px)}}
 
 /* nút Cài app cạnh logo ở đầu trang Hôm nay: vùng chạm 44px, mặt nút 36px */
-.m-cai{flex:none;display:flex;align-items:center;height:44px;margin:0 auto 0 12px;padding:0;border:0;background:none;color:var(--nutInk);font:600 15px var(--sans);white-space:nowrap;cursor:pointer}
-.m-cai span{display:flex;align-items:center;gap:6px;height:36px;padding:0 11px 0 9px;border-radius:10px;background:var(--nut)}
-.m-cai:active span{background:color-mix(in srgb,var(--nut) 88%,#fff)}
-.m-cai:focus-visible{outline:2px solid var(--acc);outline-offset:-2px;border-radius:12px}
-.m-cai.nho{color:var(--ink);text-shadow:0 1px 6px #0a1a3c99}
-.m-cai.nho span{padding:0 4px;background:none}
-.m-cai.nho:active span{background:#ffffff14}
-@media (max-width:379px){.m-cai{margin-left:8px}.m-cai svg.i{display:none}.m-cai span{padding:0 10px}.m-head:has(.m-cai) .m-head-ai svg{display:none}}
-@media (max-width:339px){.m-cai{margin-left:6px;font-size:14px}.m-cai span{padding:0 8px}.m-head:has(.m-cai) .m-head-logo svg{width:62px;height:28px}.m-head:has(.m-cai) .m-head-acts{gap:0}}

@@ -1,4 +1,5 @@
 import { useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { chiO } from '../ui/chiO';
 import { createPortal } from 'react-dom';
 import { isRealEnter } from '../lib/keys';
 import { fold } from '../lib/quickadd';
@@ -27,7 +28,7 @@ export function NewLabelSheet({ onClose, onCreated, initialName = '' }: { onClos
 
   const create = () => {
     if (!ok) {
-      input.current?.focus();
+      chiO(input.current);
       return;
     }
     const id = addLabel(clean.charAt(0).toUpperCase() + clean.slice(1), chosen);
@@ -56,8 +57,8 @@ export function NewLabelSheet({ onClose, onCreated, initialName = '' }: { onClos
       className="nm"
       footer={
         <>
-          <Button className="nm-go" disabled={!ok} onClick={create}>
-            Tạo nhãn
+          <Button className="nm-go" aria-disabled={!ok || undefined} onClick={create}>
+            {dup ? 'Đặt tên khác' : ok ? 'Tạo nhãn' : 'Đặt tên trước'}
           </Button>
           <Button variant="text" className="nm-cancel" onClick={onClose}>
             Hủy
