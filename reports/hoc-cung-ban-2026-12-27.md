@@ -99,3 +99,11 @@ Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 - "Nhập mã" chưa làm gì. "Mời bạn" chỉ hiện mã giả.
 - Máy yếu hoặc tắt chuyển động: mẫu mới có cảnh đứng yên khi tắt chuyển động. Bản tranh tĩnh cho máy không vẽ được 3D thì chưa làm, app sẽ quay về phòng hiện nay.
 - Chưa thử trên điện thoại thật.
+
+## Đưa vào app, bước 1 (27/12)
+
+- `src/pages/phong/thuvien/`: cảnh (`canh.ts`), nhân vật (`nguoi.ts`), xếp ghế (`ghe.ts`), phần ghép (`CanhThuVien.tsx`). Tài nguyên ở `public/phong/tv/` (4,5 MB), thư viện three 150 KB nén, chỉ tải khi vào phòng.
+- `CanhHoc.tsx` chọn thư viện 3D hay phòng gỗ cũ: về phòng cũ khi trình duyệt thiếu WebGL2, tắt hiệu ứng, tải hỏng, mất ngữ cảnh vẽ, hoặc quá chậm sau khi đã tự giảm hai bậc.
+- Đã nối: người trong phòng, bộ đồ, giờ từng người, học và nghỉ, vẫy chào, cổ vũ, học xong, mời bạn, năm buổi, bàn mình.
+- Kiểm: 1760 test đạt, 2 bỏ qua. Đo giả lập: 390 với CPU chậm 4 lần 141 khung/giây; 1440 cả phòng 107, bàn mình 144.
+- Chưa làm: màn Chọn phòng, tủ đồ và hộp từng người vẫn dùng hình cũ; màu tường theo chủ đề; chưa thử điện thoại thật và hai tài khoản.

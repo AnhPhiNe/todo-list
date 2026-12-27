@@ -19,7 +19,8 @@ import { doorbell } from '../focus/audio';
 import { ChonViec, type Pick } from '../focus/ChonViec';
 import { HopKet, type BuocKe } from '../focus/HopKet';
 import { boCuc, choNgoi } from './boCuc';
-import { CanhPhong, type Bay } from './CanhPhong';
+import { CanhHoc } from './CanhHoc';
+import type { Bay } from './CanhPhong';
 import { useCuDong } from './cuDong';
 import { HoiLai, type CauHoi } from './hoiLai';
 import { Hop } from './Hop';
@@ -283,7 +284,7 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
 
   return (
     <>
-      <CanhPhong
+      <CanhHoc
         canh={canh}
         members={members}
         now={luc}
