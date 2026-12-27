@@ -35,7 +35,7 @@ interface Props {
 const THU = ['Đọc sách 21h', 'Chạy bộ 3 buổi 6h', 'Uống nước mỗi ngày'];
 const GIO_HAY = ['06:00', '12:00', '18:00', '21:00'];
 
-/** Một nhóm của form: tên trái, điều cần biết bên phải. */
+/** Một nhóm của form: tên, rồi điều đang chọn ngay sau. */
 export function Nhom({ ten, phu, children }: { ten: string; phu?: string; children: ReactNode }) {
   return (
     <div className="fm-g">

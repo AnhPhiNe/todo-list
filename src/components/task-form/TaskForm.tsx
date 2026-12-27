@@ -994,7 +994,16 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
               </div>
             </div>
             {errP('time', timeError)}
-            {mobile && !gioTrong.length && <div className="trong" aria-hidden="true" />}
+            {mobile && !gioTrong.length && (
+              <div className="trong">
+                {!eff.done && eff.date >= td && <span>{eff.date === td ? 'Hôm nay hết giờ trống' : 'Ngày này kín giờ'}</span>}
+                {!eff.done && eff.date === td && (
+                  <button type="button" onClick={() => pickNgay(addDays(td, 1))}>
+                    Để sang mai
+                  </button>
+                )}
+              </div>
+            )}
             {gioTrong.length > 0 && (
               <div className="trong" role="group" aria-label="Giờ trống">
                 <span aria-hidden="true">Giờ trống</span>

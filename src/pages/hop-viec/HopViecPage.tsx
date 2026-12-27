@@ -247,7 +247,7 @@ export function HopViecPage() {
         {!selectingM && <Capture ref={cap} h={h} />}
         <div ref={chinh} className="hv-doi">
         {xem === 'cho' && view === 'list' && (
-          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => batKeo(e, { t, kieu: 'xep', nam: 0 })} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.t.id ?? null} />
+          <Pending h={h} cap={cap} cur={cur} onPlan={(t) => setPlanId(t.id)} onFocus={focusTask} onMenu={(t) => setMenuId(t.id)} onSua={(t) => setEditId(t.id)} onXoa={(t) => removeTask(t.id)} onLongPress={(t) => h.toggleSel(t.id)} onKeo={(e, t) => batKeo(e, { t, kieu: 'xep', nam: 0 })} vuaKeo={() => { const v = daKeo.current; daKeo.current = false; return v; }} nhac={keo.drag?.item.t.id ?? null} />
         )}
         {xem === 'cho' && view === 'board' && <Board h={h} onMenu={(t) => setMenuId(t.id)} />}
         {xem !== 'cho' && <Archive h={h} onPlan={(t) => setPlanId(t.id)} />}

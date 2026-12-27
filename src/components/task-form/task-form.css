@@ -381,7 +381,7 @@
 /* ===== điện thoại (23/12): bảng có vật đậu trên mép giữ MỘT chiều cao. Đổi ngày, mở lịch, thêm dòng thì chỉ phần trong đổi,
    mép bảng và chiếc đèn đứng yên; chỗ cho giờ và giờ trống luôn được chừa sẵn ===== */
 @media (max-width:900px){
-  .m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(720px,calc(100dvh - var(--kb,0px) - 104px))!important;max-height:none}
+  .m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(650px,calc(100dvh - var(--kb,0px) - 104px))!important;max-height:none}
   .m-sheet-surface:has(.tf-vat)>.u-sheet--m{flex:1 1 auto!important}
   .m-sheet-surface:has(.tf-vat) .u-sheet-b{flex:1 1 auto;min-height:0}
   .tf-gio .trong{min-height:44px}
@@ -391,4 +391,4 @@
   .tf-khac,.tf-gio{animation:tfHien .18s ease-out}
 }
 @keyframes tfHien{from{opacity:0}}
-@media (max-width:360px){.m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(720px,calc(100dvh - var(--kb,0px) - 84px))!important}.tf .tf-gio--cho{min-height:98px}}
+@media (max-width:360px){.m-sheet-surface.m-sheet-surface--tall:has(.tf-vat){height:min(650px,calc(100dvh - var(--kb,0px) - 84px))!important}.tf .tf-gio--cho{min-height:98px}}

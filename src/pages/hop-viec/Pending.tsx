@@ -24,6 +24,8 @@ interface Props {
   onPlan: (t: Task) => void;
   onFocus: (t: Task) => void;
   onMenu: (t: Task) => void;
+  onSua: (t: Task) => void;
+  onXoa: (t: Task) => void;
   onLongPress: (t: Task) => void;
   onKeo: (e: React.PointerEvent, t: Task) => void;
   vuaKeo: () => boolean;
@@ -31,7 +33,7 @@ interface Props {
 }
 
 /** Danh sách nhóm của "Đang chờ" kèm trạng thái trống. */
-export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onKeo, vuaKeo, nhac }: Props) {
+export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onSua, onXoa, onLongPress, onKeo, vuaKeo, nhac }: Props) {
   const { groups, filtered, pending, filter, today, now, data } = h;
   const fresh = useFreshKeys(pending.map((t) => t.id));
   const [leaving, setLeaving] = useState<string | null>(null);
@@ -52,7 +54,7 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
   };
 
   // các hàm giữ nguyên qua mọi lần vẽ, để hàng nào không đổi thì khỏi dựng lại (TaskRow là memo)
-  const moi = { onDone: done, onPlan, onFocus, onMenu, onLongPress, onKeo, vuaKeo, onToggleSel: (t: Task) => h.toggleSel(t.id) };
+  const moi = { onDone: done, onPlan, onFocus, onMenu, onSua, onXoa, onLongPress, onKeo, vuaKeo, onToggleSel: (t: Task) => h.toggleSel(t.id) };
   const song = useRef(moi);
   song.current = moi;
   const [tay] = useState(() => ({
@@ -61,6 +63,8 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
     onSwipePlan: (t: Task) => song.current.onPlan(t),
     onFocus: (t: Task) => song.current.onFocus(t),
     onMenu: (t: Task) => song.current.onMenu(t),
+    onSua: (t: Task) => song.current.onSua(t),
+    onXoa: (t: Task) => song.current.onXoa(t),
     onLongPress: (t: Task) => song.current.onLongPress(t),
     onToggleSel: (t: Task) => song.current.onToggleSel(t),
     onKeo: (e: React.PointerEvent, t: Task) => song.current.onKeo(e, t),

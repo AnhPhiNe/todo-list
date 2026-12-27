@@ -2,7 +2,7 @@ import { memo, useRef } from 'react';
 import { bietMeo } from '../../ui/MeoNho';
 import { haptic } from '../../lib/useDragMove';
 import { ageDays, dayWord, isOverdue, STALE_DAYS } from '../../lib/hopViec';
-import { ACT_FOCUS, ACT_PLAN } from '../../lib/labels';
+import { ACT_DELETE, ACT_FOCUS, ACT_PLAN } from '../../lib/labels';
 import { fmtClock, fmtDuration } from '../../lib/time';
 import type { Label, Task } from '../../store/types';
 import { HI } from './icons';
@@ -12,6 +12,8 @@ export interface RowHandlers {
   onPlan: (t: Task) => void;
   onFocus: (t: Task) => void;
   onMenu: (t: Task) => void;
+  onSua: (t: Task) => void;
+  onXoa: (t: Task) => void;
   onToggleSel: (t: Task) => void;
   onSwipePlan: (t: Task) => void;
 }
@@ -38,7 +40,7 @@ interface Props extends RowHandlers {
 const LONG_MS = 450;
 const SWIPE_AT = 70;
 
-/** Hàng việc: tick, tên (bấm mở menu), hạn, thời lượng; rê chuột hay tới bằng phím mới hiện Xếp và Tập trung. Máy tính: kéo sang Giờ trống hôm nay. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều.
+/** Hàng việc: tick, tên (bấm mở menu), hạn, thời lượng; rê chuột hay tới bằng phím mới hiện Xếp, Tập trung, Sửa, Xóa. Máy tính: kéo sang Giờ trống hôm nay. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều.
  * Chỉ dựng lại khi chính việc đó đổi: danh sách dài mà dựng lại hết thì máy yếu khựng sau mỗi lần tích. */
 export const TaskRow = memo(function TaskRow(p: Props) {
   const { t, label, today, now } = p;
@@ -166,6 +168,12 @@ export const TaskRow = memo(function TaskRow(p: Props) {
         </button>
         <button type="button" className="hv-act ic" onClick={() => p.onFocus(t)} title={ACT_FOCUS} aria-label={`${ACT_FOCUS} với ${t.title}`}>
           <HI name="play" />
+        </button>
+        <button type="button" className="hv-act ic" onClick={() => p.onSua(t)} title="Sửa" aria-label={`Sửa ${t.title}`}>
+          <HI name="edit" />
+        </button>
+        <button type="button" className="hv-act ic" onClick={() => p.onXoa(t)} title={ACT_DELETE} aria-label={`${ACT_DELETE} ${t.title}`}>
+          <HI name="trash" />
         </button>
       </div>
     </li>
