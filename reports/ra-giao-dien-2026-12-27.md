@@ -186,7 +186,7 @@ Báo giờ đã qua (mới), và chữ rời dấu (trước khi sửa):
 - Bốn loại nút, bảy trạng thái. Mới: nút khóa nói còn thiếu gì ("Đặt tên trước"), nút đang chạy có gợn sóng ở đáy, xong thì vẽ dấu tích.
 - Đáy hộp một luật: nút chính bên trái rộng hết phần còn lại, nút chữ bên phải. Hộp chỉ để xem hoặc chọn thì bỏ nút Đóng, Hủy, Xong.
 - Báo hỏng có dấu san hô và nút làm tiếp. Báo xong giữ vịt con như hiện nay.
-- Ba hiệu ứng, mỗi cái có lý do: số lăn khi tiến độ đổi, thuyền đi theo tiến độ mục tiêu, ô nhập sai lắc nhẹ và nhận con trỏ. Tắt khi máy đặt giảm chuyển động.
+- Ba hiệu ứng, mỗi cái có lý do: số lăn khi tiến độ đổi, thanh tiến độ mục tiêu chạy êm tới mức mới, ô nhập sai lắc nhẹ và nhận con trỏ. Tắt khi máy đặt giảm chuyển động.
 
 Số đo trên mẫu: 40 lượt, gồm máy tính 1440 và giả lập điện thoại chậm 4 lần. 39 lượt giữ 143 tới 144 khung/giây, một lượt sóng nút xuống 102 lúc máy đang bận 57%. Đây là số trên laptop, chưa phải điện thoại thật.
 
@@ -213,3 +213,9 @@ Trạng thái đã xem: thường và mở hộp (tất cả); rê chuột (13 t
 Kịch bản đã đạt: nhập trống, tên 560 chữ, emoji, giờ vượt 24:00, bấm đúp nút tạo và nút hoàn tác, đóng form gõ dở bằng bốn cách, Back lồng nhau, mất mạng vẫn thêm được việc, tải lại giữa phiên tập trung, qua nửa đêm, dữ liệu hỏng, hai tab cùng lúc, bàn phím ảo, xoay máy, 112 việc cùng 25 thói quen và 20 mục tiêu.
 
 **Chưa xem được:** đăng nhập Google thật, gửi góp ý và Trợ lý trả lời thật (không dùng tài khoản thật), thông báo của điện thoại, nút đang tải khi mạng chậm (chỉ có trong mẫu), trình đọc màn hình, Safari, và máy thật vì A25 không cắm.
+
+## Sửa mẫu theo góp ý, bản 2
+
+- Hôm nay trên điện thoại: dưới thuyền chỉ còn giờ, riêng việc sắp tới có tên. Tên cả bốn việc thì rối và lặp với dòng chữ lớn.
+- Thuyền đã lỡ giữ buồm, chỉ mờ hơn. Thuyền không buồm trông như hỏng.
+- Mục tiêu: giữ thanh tiến độ, bỏ thuyền vì thuyền đã có ở nhiều trang.
