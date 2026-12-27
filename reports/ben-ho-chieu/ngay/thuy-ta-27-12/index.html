@@ -1,0 +1,19 @@
+<!doctype html><html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Nhà thủy tạ sáng dần theo việc đã xong</title>
+<style>*{box-sizing:border-box}body{margin:0;background:#0b1230;color:#fff6e6;font:16px/1.5 "Segoe UI",sans-serif}main{max-width:1100px;margin:auto;padding:20px 16px 40px}h1{font:500 28px/1.25 Georgia,serif;margin:0 0 4px}p{margin:0 0 14px;color:#cdd3ea}
+.canh{position:relative;overflow:hidden;border-radius:12px;aspect-ratio:16/8}.canh>img{position:absolute;width:160%;right:-1%;top:-74%;opacity:0;transition:opacity 1.1s}.canh>img.co{opacity:1}
+.hoa{position:absolute;width:11%;aspect-ratio:1;background:url(../../../../public/ho/form-den.webp) 100% 0/600% 100%;transition:transform 2.6s ease-in-out,opacity 1.2s 1.6s}.hoa.xong{transform:translate(-20%,calc(var(--l)*-1%)) scale(.32)}
+.dom{position:absolute;width:12px;height:12px;border-radius:50%;background:#ffe2a0;pointer-events:none}
+.nut{display:flex;gap:10px;flex-wrap:wrap;margin-top:14px;align-items:center}button{font:600 16px "Segoe UI";min-height:46px;padding:0 18px;border-radius:12px;border:1px solid #ffffff40;background:#ffffff14;color:#fff6e6;cursor:pointer}button.c{background:#fff3de;color:#1c2352;border:0}button:disabled{opacity:.45;cursor:default}</style>
+<main><h1>Mỗi việc xong, thủy tạ sáng thêm</h1><p id="noi" aria-live="polite">Chưa xong việc nào. Nhà còn tối.</p>
+<div class="canh" id="canh"><img src="anh/dem-0.webp" class="co" alt=""><img src="anh/dem-1.webp" alt=""><img src="anh/dem-2.webp" alt=""><img src="anh/dem-3.webp" alt=""><img src="anh/ngay.webp" alt="" id="ng">
+<i class="hoa" style="left:6%;top:68%;--l:142"></i><i class="hoa" style="left:27%;top:72%;--l:160"></i><i class="hoa" style="left:48%;top:69%;--l:146"></i></div>
+<div class="nut"><button class="c" id="xong">Xong một việc</button><button id="lai">Làm lại</button><button id="bn">Xem ban ngày</button></div></main>
+<script>
+const $=i=>document.getElementById(i),A=[...document.querySelectorAll('.canh>img')].slice(0,4),H=[...document.querySelectorAll('.hoa')];let n=0,ngay=false;
+const CHU=['Chưa xong việc nào. Nhà còn tối.','Xong một việc. Đèn góc trái sáng.','Xong hai việc. Đèn góc phải sáng.','Xong hết rồi. Cả nhà sáng đèn.'],DICH=[[.735,.43],[.89,.43],[.81,.50]];
+function ve(){A.forEach((a,i)=>a.classList.toggle('co',i<=n));$('ng').classList.toggle('co',ngay);H.forEach((h,i)=>{h.classList.toggle('xong',i<n);h.style.visibility=ngay?'hidden':''});$('noi').textContent=ngay?'Ban ngày: đèn tắt, thủy tạ nổi trên nền rừng.':CHU[n];$('xong').disabled=ngay||n>2;$('bn').textContent=ngay?'Xem buổi tối':'Xem ban ngày'}
+$('xong').onclick=()=>{const c=$('canh').getBoundingClientRect(),h=H[n].getBoundingClientRect(),d=document.createElement('i'),k=n,t=DICH[k],x0=h.left-c.left+h.width/2,y0=h.top-c.top+h.height*.5,x1=t[0]*c.width,y1=t[1]*c.height;d.className='dom';$('canh').append(d);$('xong').disabled=true;
+ const P=[...Array(21)].map((_,i)=>{const u=i/20;return{transform:`translate(${x0+(x1-x0)*u-6}px,${y0+(y1-y0)*u-Math.sin(Math.PI*u)*c.height*.22-6}px) scale(${1-.4*u})`,opacity:u>.95?0:1}});
+ d.animate(P,{duration:matchMedia('(prefers-reduced-motion:reduce)').matches?1:1300,easing:'ease-in-out'}).onfinish=()=>{d.remove();n=k+1;ve()}};
+$('lai').onclick=()=>{n=0;ve()};$('bn').onclick=()=>{ngay=!ngay;ve()};
+</script></html>

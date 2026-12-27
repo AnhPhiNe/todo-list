@@ -257,3 +257,6 @@ Ba dáng dựng bằng cùng quy trình với đèn cũ và lắp vào hồ th�
 Người dùng thấy hoa đào khó nhìn và vô lý trên mặt nước. Thử tiếp thuyền gỗ chở lồng đèn, ảnh `thuyen-*.jpg`: A đèn ở giữa thuyền (đề xuất: đèn to, rõ nhất trên điện thoại), B đèn treo cần tre. Chờ chọn. Khi đưa vào app nên giảm độ mờ của việc đã lỡ, vì chiếc nằm trên vệt trăng còn nhạt.
 
 Người dùng gửi ảnh mẫu hoa đăng hổ phách vẽ hoa và chọn hướng này, yêu cầu hòa vào dòng sông. Đã vào mã ở nhánh (chưa gộp main): hình dựng bằng `den_bl.py` (dáng `s`), `ghep.py`, `hinh_app.py`; `shaders.ts` thêm ánh nến lung linh trên nước, bóng gập theo đáy hoa, chân hoa ướt, gợn sóng bắt sáng, chiếc xa lẫn vào sương; việc lỡ mờ ít hơn (0,38 xuống 0,25). Test 1758 đạt; 144 khung/giây ở 1440 và ở 390 với CPU chậm 4 lần, bằng bản cũ. Chưa thử điện thoại thật; hình trong widget Android chưa dựng lại.
+
+## Căn nhà bên hồ (mẫu, chưa vào app)
+Người dùng thấy căn nhà không có ý nghĩa, muốn thử vật mới. Mẫu nhà thủy tạ ở `ben-ho-chieu/ngay/thuy-ta-27-12/` (`index.html` bấm thử; `nguon/thuy_ta.py` dựng, `nguon/lap.py` ghép vào tranh): đèn góc trái, góc phải, trong nhà sáng dần theo việc đã xong. Mới có cảnh đêm và ngày; nếu duyệt còn bình minh, hoàng hôn, mưa, bản 900, tranh ở các chỗ khác dùng căn nhà, và nối mức sáng vào `uCua`. Ý khác đã nêu: cây cổ thụ treo đèn, cầu ngói, xóm nhỏ.
