@@ -26,12 +26,8 @@ precision highp float;
 uniform vec2 uRes; uniform float uDpr,uT,uLod,uMix,uNight,uMist,uDim,uDimX,uNar,uDay,uPhase;
 uniform vec4 uMap,uSun,uMoon; uniform vec2 uPar; uniform vec3 uAmb,uSunC; uniform float uRain;
 uniform sampler2D uA,uB,uM,uS,uV;
-uniform vec4 uL[30],uP[30]; uniform int uN; uniform vec3 uR[8]; uniform vec3 uCua;
+uniform vec4 uL[30],uP[30]; uniform int uN; uniform vec3 uR[8];
 out vec4 o;
-/* cửa sổ chưa sáng: kính thành màu trời tối, quầng ấm quanh cửa dịu xuống. r = tâm và nửa cạnh, đơn vị điểm ảnh của tranh 1600x1001 */
-vec3 cua(vec3 c,vec2 p,vec4 r,float t){vec2 q=abs(p-r.xy)-r.zw;float g=length(max(q,0.));float am=smoothstep(.02,.30,c.r-c.b);
-  float kinh=smoothstep(.9,-.4,max(q.x,q.y));vec3 l=vec3(dot(c,vec3(.3,.59,.11)));c=mix(c,l*vec3(.20,.25,.42)+vec3(.015,.02,.05),t*kinh*am);
-  return mix(c,mix(l,c,.55)*vec3(.62,.62,.78),t*(1.-kinh)*exp(-g*g/70.)*.8);}
 ${NHIEU}
 vec3 M1(vec2 a){return textureLod(uM,vec2(a.x,clamp(a.y,0.,.996)*.5),0.).rgb;}
 vec3 M2(vec2 a,float l){return textureLod(uM,vec2(a.x,clamp(a.y,.004,1.)*.5+.5),l).rgb;}
@@ -72,15 +68,6 @@ void main(){
     if(uMoon.w>.001){float r=length(q-uMoon.xy*k)/uMoon.z;
       float full=.5-.5*cos(uPhase);c+=sky*uMoon.w*vec3(.62,.70,1.)*(.30*exp(-r*.75)+.13*exp(-r*.22))*(.35+.65*full);}
   }
-  /* cửa sổ căn nhà sáng dần theo việc đã xong */
-  if(uCua.x+uCua.y+uCua.z>.004){vec2 q=s*vec2(1600.,1001.);if(q.x>1300.&&q.x<1470.&&q.y>585.&&q.y<655.){
-    if(uCua.x>.002)c=cua(c,q,vec4(1345.2,621.8,15.4,14.6),uCua.x);if(uCua.y>.002)c=cua(c,q,vec4(1405.,621.8,8.8,14.),uCua.y);if(uCua.z>.002)c=cua(c,q,vec4(1433.,621.8,9.2,14.),uCua.z);}
-    if(uNight>.01&&water>.01&&q.x>1300.&&q.x<1475.&&q.y>655.&&q.y<830.){ /* vệt cửa sổ in dưới nước cũng tắt theo */
-      float e=min(1.,uCua.x*smoothstep(34.,18.,abs(q.x-1345.))+uCua.y*smoothstep(24.,10.,abs(q.x-1403.))+uCua.z*smoothstep(26.,12.,abs(q.x-1435.)));
-      float am=smoothstep(-.02,.16,c.r-c.b);vec3 l=vec3(dot(c,vec3(.3,.59,.11)));c=mix(c,l*vec3(.42,.48,.80),e*am*water*uNight*smoothstep(830.,780.,q.y));}}
-  /* khói bếp */
-  {float y=(.512-b.y)/.17;if(y>0.&&y<1.){float cx=.8735+.012*y*sin(uT*.3+y*3.)+.022*y*y;float wd=.0035+.016*y;float x=(b.x-cx)/wd;
-    float t=exp(-x*x)*fb(vec2(x*.8+3.,y*5.-uT*.5))*smoothstep(0.,.08,y)*pow(1.-y,1.6);c=mix(c,mix(vec3(.93,.90,.93),vec3(.55,.56,.72),uNight),t*.55*(1.-m2.b));}}
   /* sương sớm */
   if(uMist>.01){float g=fb(vec2(s.x*4.-uT*.03,s.y*16.))*fb(vec2(s.x*7.+uT*.045,s.y*9.+4.));float bd=exp(-pow((s.y-.645)/.055,2.));c=mix(c,mix(vec3(.96,.86,.90),vec3(.62,.62,.80),uNight),.74*(1.-exp(-g*bd*2.9*uMist*(1.-front*.85))));}
   /* dưới mỗi vật: bóng tiếp xúc, bóng phản chiếu, vệt sáng trên nước */

@@ -260,3 +260,5 @@ Người dùng gửi ảnh mẫu hoa đăng hổ phách vẽ hoa và chọn hư�
 
 ## Căn nhà bên hồ (mẫu, chưa vào app)
 Người dùng thấy căn nhà không có ý nghĩa, muốn thử vật mới. Mẫu nhà thủy tạ ở `ben-ho-chieu/ngay/thuy-ta-27-12/` (`index.html` bấm thử; `nguon/thuy_ta.py` dựng, `nguon/lap.py` ghép vào tranh): đèn góc trái, góc phải, trong nhà sáng dần theo việc đã xong. Mới có cảnh đêm và ngày; nếu duyệt còn bình minh, hoàng hôn, mưa, bản 900, tranh ở các chỗ khác dùng căn nhà, và nối mức sáng vào `uCua`. Ý khác đã nêu: cây cổ thụ treo đèn, cầu ngói, xóm nhỏ.
+
+**Đã duyệt và vào mã ở nhánh** (chưa gộp main): người dùng chọn thủy tạ, đèn sáng đủ mọi lúc thay vì sáng dần. Thay ở `public/ho` (năm cảnh, `mat-na-3.webp`) và `public/canh` (nền trang khác, phòng học); gỡ `sangNha`, `uCua` và khói bếp. `lap.py`, `lap_canh.py` cần tranh còn căn nhà cũ làm đầu vào, lấy từ commit `b2f9fd2`. Test 1757 đạt, 144 khung/giây. Còn căn nhà cũ: hình widget Android, ảnh giới thiệu cài app (`public/cai`), ảnh chia sẻ liên kết.

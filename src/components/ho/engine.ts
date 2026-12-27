@@ -1,6 +1,6 @@
 import type { HieuUng } from '../../lib/canh';
 import { hoBus, type HoFeed, type HoHit, type HoTapTrung, type HoTask } from './feed';
-import { oTranh, sangNha } from '../../lib/ho';
+import { oTranh } from '../../lib/ho';
 import { CANH, FULL, HOA_F, HOA_V, MAN, NET, VAT_F, VAT_V } from './shaders';
 
 /**
@@ -191,8 +191,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let tt: HoTapTrung | null = null;
   let khep: HoFeed['khep'];
   /** ba ô cửa sổ của căn nhà sáng tới đâu (hiện tại, đích) */
-  let nha: [number, number, number] = [1, 1, 1];
-  let nhaDich = nha;
   /** trang làm việc: hồ lặng dần rồi đứng yên cho đỡ tốn máy (mốc bắt đầu, ms) */
   let yen = 0;
   const tro = [0, 0];
@@ -497,8 +495,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
 
   const nhan = (f: HoFeed | null) => {
-    nhaDich = f && !f.tt ? sangNha(f.tasks.filter((t) => t.done).length, f.tasks.length) : [1, 1, 1];
-    if (!ready) nha = nhaDich;
     if (f?.tt) {
       for (const o of bongs)
         if (o.id !== 'tt' && !o.id.startsWith('bay') && !o.bo) {
@@ -1041,7 +1037,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const B = rn > 0 ? 'rain' : b;
     const tA = co(A, B);
     const tB = co(B, A);
-    bind(2, TX['mat-na-2'] ?? null);
+    bind(2, TX['mat-na-3'] ?? null);
     bind(3, TX.thuyen ?? null);
     bind(4, TX.vat ?? null);
     const mau = (j: 0 | 1): RGB => [0, 1, 2].map((i) => lerp(o.dawn * AMB.dawn[j][i]! + o.day * AMB.day[j][i]! + o.sunset * AMB.sunset[j][i]! + o.night * AMB.night[j][i]!, AMB.rain[j][i]!, rn)) as RGB;
@@ -1135,10 +1131,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       f('uRain', rn);
       f('uNight', o.night * k);
       f('uMist', (o.dawn * 0.75 + o.sunset * 0.06) * k + S.mist);
-      // chỉ chiều tối: ban ngày kính cửa không sáng, sáng sớm nhà để đèn như tranh
-      const toi = cl(o.sunset + o.night);
-      const [c0, c1, c2] = (tinh() ? nhaDich : nha).map((v) => (1 - v) * toi) as typeof nha;
-      gl.uniform3f(u.uCua!, c0, c1, c2);
       gl.uniform1i(u.uN!, vis.length);
       gl.uniform3fv(u.uR!, rip.flat());
     };
@@ -1322,7 +1314,6 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     e('troi', troiDich, 7);
     e('tap', tt ? 1 : 0, 2.2);
     e('khep', khep ? 1 : 0, 2.4);
-    nha = nha.map((v, i) => (abs(nhaDich[i]! - v) < 0.004 ? nhaDich[i]! : v + (nhaDich[i]! - v) * min(1, dt * 1.3))) as typeof nha;
     const em = 1 - Math.exp(-dt * 2.6);
     // gần tới nơi thì dừng hẳn, để tấm nét khỏi phải tính lại mãi vì những nhích nhỏ không thấy được
     S.px = abs(tro[0]! - S.px) < 0.0002 ? tro[0]! : S.px + (tro[0]! - S.px) * em;
@@ -1408,7 +1399,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const batDau = async () => {
     const ma = { canh: giaoMa(FULL, CANH), net: giaoMa(FULL, NET), man: giaoMa(FULL, MAN), vat: giaoMa(VAT_V, VAT_F), hoa: giaoMa(HOA_V, HOA_F) };
     const [a, b] = capTranh(dich.h);
-    const choTranh = Promise.all(['mat-na-2', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    const choTranh = Promise.all(['mat-na-3', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
     choTranh.catch(() => undefined); // lỗi được báo ở chỗ chờ bên dưới
     const song = gl.getExtension('KHR_parallel_shader_compile');
     for (const k of Object.keys(ma) as Array<keyof typeof ma>) {
