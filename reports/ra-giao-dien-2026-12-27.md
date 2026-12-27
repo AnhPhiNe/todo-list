@@ -1,0 +1,130 @@
+# Rà giao diện và độ mượt, 27/12/2026
+
+## Trả lời thẳng
+
+**Đẹp và chuyên nghiệp chưa?** Máy tính: rồi. Điện thoại: đẹp, nhưng màn quan trọng nhất là Hôm nay vẫn bắt người dùng đoán. Tranh hồ, chữ, màu và nút đồng nhất ở gần hết các màn, và nhìn ra ngay là Nhịp chứ không phải app khác.
+
+**Có khiến người ta muốn quay lại chưa?** Chưa đủ. App mở đầu ngày rất tốt nhưng không có cái kết cho ngày. Buổi tối người còn việc dở thấy "Bốn chiếc đèn trôi lạc vào bờ", và phần khép ngày chỉ hiện sau 22:00 hoặc khi đã xong hết.
+
+**Còn giật ở đâu?** Máy tính gần như không. Trên điện thoại yếu (giả lập), nặng nhất là lần đầu mở form Thêm và Hộp việc có trên trăm việc. Cả hai chưa hết giật.
+
+**Chưa đo máy thật.** Galaxy A25 không cắm vào máy tính lúc rà. Mọi số điện thoại dưới đây là Chrome giả lập khổ 390x844 với CPU chậm 4 lần, trên laptop i5-13450HX. Số này dùng để so trước với sau, không phải số của A25.
+
+## Vấn đề, xếp theo mức ảnh hưởng
+
+### 1. Hôm nay trên điện thoại: thuyền không có tên (mẫu chờ duyệt)
+![Hôm nay hiện tại](ben-ho-chieu/ngay/anh-27-12/truoc-nay-dt.webp)
+
+- Bốn chiếc thuyền giống hệt nhau. Muốn biết là việc gì phải mở danh sách (1 chạm) hoặc chạm từng chiếc (3 chạm). Phải có thẻ "Mỗi chiếc thuyền là một việc" để giải thích, tức là hình chưa tự nói được.
+- 16:50, việc "Đi chợ" lúc 17:00 còn 10 phút nhưng màn chỉ nói việc đã lỡ.
+- "Hai chiếc thuyền trôi lạc vào bờ" không nói thẳng là hai việc đã lỡ giờ.
+- Nút "Cài app" sáng nhất màn, hơn cả việc cần làm.
+- Tệp: `src/pages/today/HoHits.tsx`, `src/pages/today/today.css`, `src/lib/ho.ts:48`, `src/components/MoiCai.tsx`.
+- Cách sửa: mẫu 1.
+
+### 2. Không có cái kết cho ngày (mẫu chờ duyệt)
+![Buổi tối hiện tại](ben-ho-chieu/ngay/anh-27-12/truoc-toi-dt.webp)
+
+- Phần khép ngày chỉ hiện sau 22:00 (`src/lib/todayState.ts:24`) và chỉ có một nút dời hết. Muốn dời việc này, bỏ việc kia thì phải mở từng việc. Ghi cảm xúc phải sang Nhật ký.
+- Cách sửa: mẫu 2.
+
+### 3. Hộp việc trên trăm việc bị khựng khi tích xong (mới sửa một phần)
+Danh sách 158 việc, điện thoại giả lập: tích xong một việc, hình đứng khoảng 200 tới 250 ms. Có hai nguyên nhân: app dựng lại cả 158 hàng, và trình duyệt dàn trang cả những hàng ngoài màn.
+
+- Đã sửa nguyên nhân đầu: chỉ hàng thay đổi mới dựng lại (`src/pages/hop-viec/TaskRow.tsx`, `Pending.tsx`), có test giữ lại (`TaskRow.nhe.test.tsx`). Một mình phần này chỉ lợi ít, xem phần đo.
+- Đã thử để trình duyệt bỏ qua hàng ngoài màn (`content-visibility`): tích và đổi tab nhanh hơn, nhưng sang trang khác chậm hơn nhiều, nên **đã bỏ**.
+- Đề xuất: hiện khoảng 60 việc đầu, cuộn tới đâu nạp thêm tới đó. Hộp việc vài chục việc thì không gặp chuyện này.
+
+### 4. Lần đầu mở form Thêm trên máy yếu (chưa sửa)
+- Khung dài nhất 632 ms, phản hồi 704 ms; các lần sau 243 ms. Khoảng 309 ms là trình duyệt phải dàn lại trang ngay khi đặt con trỏ vào ô tên (`src/components/task-form/TaskForm.tsx`).
+- Đã thử hoãn phần nạp trước khi người dùng đang chạm (`src/lib/hamChu.ts`): chậm hơn, từ 167 lên 306 ms, nên đã hoàn lại.
+- Đề xuất: hiện khung form và ô tên trước, phần ngày, giờ, nhãn dựng ở khung kế tiếp. Nên đo trên A25 trước và sau khi làm.
+
+### 5. Chữ khó đọc trên tranh (đã sửa phần lớn)
+Đo 11 màn ở 4 thời điểm trong ngày: chỗ dưới ngưỡng dễ đọc (4,5) từ **56 xuống 14**, chỗ thấp nhất từ **1,53 lên 2,99**. Nặng nhất là số phút đang chọn ở Tập trung và tên bạn học trong phòng ban ngày.
+
+![Tập trung lúc hoàng hôn, trước và sau](ra-giao-dien-2026-12-27/tap-trung.jpg)
+![Tên trong phòng học ban ngày, trước và sau](ra-giao-dien-2026-12-27/phong-hoc.jpg)
+
+Còn 14 chỗ từ 2,99 tới 4,36, chủ yếu: "2/4 thói quen" ở Hôm nay buổi sáng, việc đã xong trên Lịch (cố ý mờ), "Âm thanh nền" ở Tập trung, tên trên thuyền ở Xếp hạng.
+
+### 6. Mục tiêu và Thói quen trên điện thoại thiếu thông tin mà máy tính có (chưa sửa)
+![Mục tiêu và Thói quen](ra-giao-dien-2026-12-27/muc-tieu-thoi-quen.jpg)
+
+Danh sách Mục tiêu chỉ có phần trăm, không có "Kế tiếp", dù màn còn trống một nửa. Danh sách Thói quen không hiện số ngày liền. Đây là hai lý do quay lại sẵn có mà đang bị giấu. Tệp: `src/mobile/MobileGoals.tsx`, `src/mobile/MobileHabits.tsx`. Đề xuất: thêm một dòng "Kế tiếp: Đề 4, T4 19:00" và "5 ngày liền".
+
+### 7. Nhìn lại nói sai vào đầu tuần (chưa sửa)
+Thứ Hai đã ghi "Một tuần nhẹ nhàng" và "0/4 thói quen đạt", dù tuần mới có một ngày. Tệp: `src/lib/recap.ts:467`. Đề xuất: trước thứ Tư thì ghi "Tuần mới bắt đầu" và không kết luận đạt hay chưa.
+
+### 8. Chỗ lệch tông, nhỏ
+- Huy hiệu hạng (bướm, phượng, đại bàng sáng loáng) là hình kiểu game, lạc với tranh hồ vẽ tay. Đáng vẽ lại, nhưng tốn công nên để sau.
+- Nút cam trong phòng học khác nút trắng kem ở mọi nơi khác (`src/pages/phong/phong.css`).
+- Chấm xám trước "Tập trung tự do" không có nghĩa gì (`src/pages/focus/`).
+- Thẻ mẹo che một dòng danh sách lúc mới mở.
+- Màn trống của Mục tiêu và Thói quen dùng cùng một hình.
+- Lịch 7 ngày trên điện thoại: cột hẹp nên tên bị cụt gần hết. 3 ngày thì đọc tốt.
+
+### Trợ lý (chỉ nhận xét, phiên khác đang sửa)
+Màn trống có việc để bấm ngay và thẻ đề xuất rõ ràng. Không thấy lỗi bố cục ở 360, 390 và 1440. Chưa thử hội thoại thật vì không dùng máy chủ thật.
+
+### Phần đã tốt, nên giữ
+Cảnh mở app và màn chào có vịt; form Thêm hiểu câu gõ "thứ hai 14h 45 phút"; chi tiết thói quen và mục tiêu; mọi màn trống đều có việc để làm tiếp; phòng học chạy 145 khung/giây ở điện thoại giả lập.
+
+## Đo độ mượt
+
+"Khung dài nhất" là lúc hình đứng lâu nhất, dưới 50 ms gần như không thấy. Số là trung vị 3 lần, trong ngoặc là lần đầu tiên.
+
+### Bản hiện tại
+| Thao tác | Máy tính 1440 | Điện thoại 390 giả lập, CPU chậm 4 lần |
+|---|---|---|
+| Chuyển trang | 8 ms, riêng Lịch 90 | 69 tới 104 ms (Hộp việc 320, Nhìn lại 271, Lịch 237) |
+| Cuộn Hộp việc 158 việc | 8 ms | 153 ms |
+| Mở form Thêm | (62 ms) | 243 ms (632) |
+| Bấm Thêm | chưa tách riêng | 292 ms (333) |
+| Kéo việc trên Lịch | 8 ms (35) | 8 ms (111) |
+| Cuộn lưới giờ Lịch | 8 ms | 14 ms |
+| Hôm nay đứng yên | 145 khung/giây | 64 khung/giây, khựng nhất 132 ms (đo 1 lần) |
+| Vào phòng học | 90 ms (111) | 112 ms (278) |
+| Trong phòng 5 người | 120 khung/giây, khựng nhất 70 ms | 145 khung/giây |
+
+Lần đầu vào Mục tiêu (208 ms) và Xếp hạng (271 ms) trên máy tính có một khung dài dù mã app không chạy gì lúc đó. Tôi nghi khâu nạp và vẽ ảnh nhưng chưa chứng minh được.
+
+### Hộp việc 158 việc: ba bản đo xen kẽ
+390x844, CPU chậm 4 lần, trung vị khung dài nhất (ms). Lấy vòng đo mà máy không bị phiên khác chiếm, 4 lần mỗi ô, nên chênh lệch nhỏ chưa chắc là thật.
+
+| Thao tác | Bản cũ | Bản đã commit (chỉ dựng lại hàng đổi) | Thử thêm `content-visibility` (đã bỏ) |
+|---|---|---|---|
+| Tích xong một việc | 254 | 233 | 146 |
+| Đổi sang tab Đang chờ | 164 | 170 | 63 |
+| Đổi sang tab Đã xong | 132 | 157 | 105 |
+| Sang Hôm nay | 8 | 8 | 35 (lần đầu 174) |
+| Về Hộp việc | 11 | 18 | 73 |
+
+Bản đã commit chỉ nhanh hơn chừng 8% khi tích xong và không nhanh hơn khi đổi tab, tức là gần mức nhiễu. Chưa nên coi Hộp việc dài là đã hết giật.
+
+## Đã sửa trong đợt này
+- Hộp việc: tích một việc thì các hàng khác không dựng lại (lợi ít, xem phần đo).
+- Chữ rõ hơn trên tranh: Tập trung (`focus.css`), phòng học (`phong.css`), Hôm nay (`today.css`).
+- Xếp hạng: tab dùng gạch sóng như trang khác; ở máy 360, dòng của mình không còn vỡ thành 4 dòng (`xep-hang.css`).
+- Nhìn lại: ví dụ "6g30" thành "6h30", đúng cách ghi giờ của app (`StatsPage.tsx`).
+
+![Xếp hạng 360, trước và sau](ra-giao-dien-2026-12-27/xep-hang-360.jpg)
+
+Kiểm tra: `tsc` và build đạt; toàn bộ test đạt (1751 đạt, 2 bỏ qua), chạy trước khi bỏ `content-visibility`; sau đó chạy lại các test của Hộp việc, Hôm nay, Tập trung, Phòng học, Xếp hạng, Nhìn lại và điện thoại, đều đạt. Chưa gộp vào `main`, chưa đẩy, chưa phát hành.
+
+## Mẫu chờ duyệt
+Mở [hom-nay-khep-ngay-27-12.html](ben-ho-chieu/ngay/hom-nay-khep-ngay-27-12.html): bấm thử được, có điện thoại và máy tính, trước và sau. Mẫu chạy 126 tới 144 khung/giây ở điện thoại giả lập (CPU chậm 4 lần), khung dài nhất 118 ms lúc mở Khép ngày; máy tính 143 tới 144 khung/giây.
+
+1. **Hôm nay có tên từng việc.** Dưới mỗi thuyền có giờ và tên; việc lỡ thì hạ buồm; việc sắp tới ghi "10 phút nữa"; câu lớn nói "Hai việc đã lỡ, hai việc sắp tới".
+2. **Khép ngày.** Từ 20:00, bốn chạm: đèn thắp theo việc đã xong, chọn Sang mai, Để sau hoặc Đã làm cho từng việc, chọn cảm xúc, đèn bay lên, thấy mai bắt đầu bằng gì. App không tự dời việc nào.
+
+**Khác điều đã chốt trước đây**, nên cần bạn quyết:
+- Nút "Cài app" rời đầu trang Hôm nay, chỉ còn ở Tất cả (đã duyệt để ở Hôm nay ngày 25/12).
+- Mời khép ngày từ 20:00 thay vì 22:00.
+- Câu nói thẳng thay cho "trôi lạc vào bờ" khi có việc lỡ.
+- Có hiện "Ba đêm liền" hay chỉ hiện bảy chiếc đèn. Đề xuất: chỉ hiện đèn, vì đếm chuỗi dễ thành áp lực khi lỡ một đêm.
+
+## Nên làm tiếp
+1. Duyệt mẫu 1 trước: ảnh hưởng mọi lần mở app và ít việc hơn mẫu 2.
+2. Cắm A25, đo form Thêm và Hộp việc dài, rồi sửa cả hai theo mục 3 và 4.
+3. Mục 6 và 7: nhỏ, có thể làm cùng đợt với mẫu 1.

@@ -51,6 +51,22 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
     }, 520);
   };
 
+  // các hàm giữ nguyên qua mọi lần vẽ, để hàng nào không đổi thì khỏi dựng lại (TaskRow là memo)
+  const moi = { onDone: done, onPlan, onFocus, onMenu, onLongPress, onKeo, vuaKeo, onToggleSel: (t: Task) => h.toggleSel(t.id) };
+  const song = useRef(moi);
+  song.current = moi;
+  const [tay] = useState(() => ({
+    onDone: (t: Task, from: Element | null) => song.current.onDone(t, from),
+    onPlan: (t: Task) => song.current.onPlan(t),
+    onSwipePlan: (t: Task) => song.current.onPlan(t),
+    onFocus: (t: Task) => song.current.onFocus(t),
+    onMenu: (t: Task) => song.current.onMenu(t),
+    onLongPress: (t: Task) => song.current.onLongPress(t),
+    onToggleSel: (t: Task) => song.current.onToggleSel(t),
+    onKeo: (e: React.PointerEvent, t: Task) => song.current.onKeo(e, t),
+    vuaKeo: () => song.current.vuaKeo(),
+  }));
+
   // vừa thêm việc đầu tiên vào hộp trống: thuyền chạy ra với vịt một lát rồi nhường chỗ cho danh sách
   const troi = useRef(false);
   const [dau, setDau] = useState(false);
@@ -141,15 +157,7 @@ export function Pending({ h, cap, cur, onPlan, onFocus, onMenu, onLongPress, onK
                 fresh={fresh.has(t.id)}
                 leaving={leaving === t.id}
                 mobile={h.mobile}
-                onDone={done}
-                onPlan={onPlan}
-                onFocus={onFocus}
-                onMenu={onMenu}
-                onToggleSel={(x) => h.toggleSel(x.id)}
-                onSwipePlan={onPlan}
-                onLongPress={onLongPress}
-                onKeo={onKeo}
-                vuaKeo={vuaKeo}
+                {...tay}
                 nhac={nhac === t.id}
               />
             ))}

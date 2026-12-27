@@ -24,7 +24,8 @@
 
 .fcv-bot{flex:1;display:flex;flex-direction:column;align-items:center;width:100%;margin-top:10px}
 .fcv-dur{display:flex;flex-direction:column;align-items:center;gap:8px;margin-bottom:10px}
-.fcv-seg{display:flex;gap:4px}
+/* nền tối theo cảnh: hoàng hôn cam làm số đang chọn (màu mơ) chìm hẳn */
+.fcv-seg{display:flex;gap:4px;padding:0 4px;border-radius:12px;background:color-mix(in srgb,var(--scrim) 62%,transparent)}
 .fcv-seg button{position:relative;min-width:56px;min-height:44px;padding:0 12px;border:0;background:none;color:#fff;font:500 18px var(--sans);text-shadow:inherit;font-variant-numeric:tabular-nums;white-space:nowrap;cursor:pointer}
 .fcv-seg button:hover{color:var(--acc)}
 .fcv-seg button[aria-pressed=true]{color:var(--acc);font-weight:600}
@@ -60,7 +61,7 @@
 .fcv-day{display:flex;flex-flow:row-reverse wrap;align-items:center;justify-content:center;gap:0 26px;width:100%;margin-top:auto}
 .fcv-mini{display:flex;flex-wrap:wrap;justify-content:center;gap:0 8px}
 /* việc sắp tới: một chạm là chọn việc đó cho phiên */
-.fcv-ke{display:flex;align-items:center;gap:8px;max-width:min(100%,520px);min-height:44px;margin-top:4px;padding:0 8px;border:0;background:none;color:#fff;font:16px var(--sans);text-shadow:inherit;cursor:pointer}
+.fcv-ke{display:flex;align-items:center;gap:8px;max-width:min(100%,520px);min-height:44px;margin:4px 0;padding:0 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--scrim) 62%,transparent);color:#fff;font:16px var(--sans);text-shadow:inherit;cursor:pointer}
 .fcv-ke b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
 .fcv-ke span{flex:none;font-variant-numeric:tabular-nums}
 .fcv-ke .i{flex:none;width:16px;height:16px}

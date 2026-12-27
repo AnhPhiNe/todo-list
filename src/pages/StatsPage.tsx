@@ -168,7 +168,7 @@ function Empty() {
         <dl>
           <div>
             <dt>Tập trung</dt>
-            <dd>6g30</dd>
+            <dd>6h30</dd>
           </div>
           <div>
             <dt>Việc xong</dt>

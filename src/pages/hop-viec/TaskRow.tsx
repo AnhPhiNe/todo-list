@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { memo, useRef } from 'react';
 import { bietMeo } from '../../ui/MeoNho';
 import { haptic } from '../../lib/useDragMove';
 import { ageDays, dayWord, isOverdue, STALE_DAYS } from '../../lib/hopViec';
@@ -38,8 +38,9 @@ interface Props extends RowHandlers {
 const LONG_MS = 450;
 const SWIPE_AT = 70;
 
-/** Hàng việc: tick, tên (bấm mở menu), hạn, thời lượng; rê chuột hay tới bằng phím mới hiện Xếp và Tập trung. Máy tính: kéo sang Giờ trống hôm nay. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều. */
-export function TaskRow(p: Props) {
+/** Hàng việc: tick, tên (bấm mở menu), hạn, thời lượng; rê chuột hay tới bằng phím mới hiện Xếp và Tập trung. Máy tính: kéo sang Giờ trống hôm nay. Mobile: vuốt phải xong, vuốt trái Xếp lịch, giữ 450ms để chọn nhiều.
+ * Chỉ dựng lại khi chính việc đó đổi: danh sách dài mà dựng lại hết thì máy yếu khựng sau mỗi lần tích. */
+export const TaskRow = memo(function TaskRow(p: Props) {
   const { t, label, today, now } = p;
   const li = useRef<HTMLLIElement>(null);
   const st = useRef<{ x: number; y: number; swiping: boolean; timer?: ReturnType<typeof setTimeout>; dx: number } | null>(null);
@@ -169,4 +170,4 @@ export function TaskRow(p: Props) {
       </div>
     </li>
   );
-}
+});

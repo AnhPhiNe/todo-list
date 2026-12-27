@@ -349,9 +349,9 @@ html[data-ngam] .agent-fab-wrap{display:none}
 @media (max-width:900px),(pointer:coarse) and (max-height:520px){
   .hn-hero{padding:6px 0 4px}
   .hn-hero h1{font-size:clamp(30px,9.4vw,42px);line-height:1.1}
-  .hn-sub{margin-top:2px;font-size:14.5px}
+  .hn-sub{margin-top:2px;font-size:14.5px;text-shadow:0 1px 2px #0a1030,0 0 5px #0a1030,0 0 12px #0a1030}
   .hn-sub>*+*{margin-left:8px;padding-left:10px}
-  .hn-sub button{padding-left:10px}
+  .hn-sub button{padding-left:10px;text-shadow:inherit}
   .hn-work{width:100%;padding-top:14px;isolation:isolate}
   .hn-title{margin-bottom:10px}
   .hn-actions{gap:6px 10px}

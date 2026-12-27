@@ -16,10 +16,11 @@
 .xh-chu:hover{background:#ffffff1f}
 .xh-chu .i{width:19px;height:19px}
 .xh-khung{flex:1;min-height:0;display:flex;flex-direction:column;margin-top:14px;padding:6px 8px 8px;border-radius:18px;background:var(--tam);box-shadow:inset 0 0 0 1px #ffffff24,0 30px 60px -36px #000c}
-.xh-loai{display:flex;gap:26px;padding:0 12px;border-bottom:1px solid #ffffff2b}
+.xh-loai{display:flex;gap:26px;padding:0 12px}
 .xh-loai button{height:48px;padding:0 4px;position:relative;transition:color .22s;font-size:16px;font-weight:600;white-space:nowrap}
 .xh-loai [aria-selected=true]{color:var(--acc)}
-.xh-loai [aria-selected=true]::after{content:'';position:absolute;inset:auto 0 -1px;height:2px;background:var(--acc)}
+/* gạch sóng như thẻ chọn ở mọi trang khác */
+.xh-loai [aria-selected=true]::after{content:'';position:absolute;inset:auto 0 3px;height:6px;background:var(--acc);-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x}
 .xh-nghia{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:46px;padding:2px 14px;font-size:15px;line-height:1.35;color:#e6e6f6}
 .xh-nghia button{flex:none;min-height:44px;padding:0 4px;font-size:15px;font-weight:600;color:#fff;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff80}
 .xh-ds{position:relative;isolation:isolate;flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:0 4px;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent}
@@ -161,6 +162,11 @@ button.xh-minh:hover{filter:brightness(1.08)}
   .xh .xh-minh{order:3;position:sticky;z-index:3;bottom:calc(max(8px,env(safe-area-inset-bottom)) + 74px);width:auto;margin:0 10px calc(84px + env(safe-area-inset-bottom));box-shadow:0 -14px 26px var(--tam)}
   .xh:has(.xh-minh) .xh-ds{padding-bottom:20px}
   .xh .xh-minh::after{pointer-events:none}
+}
+/* 360 tới 389: dòng của mình bẻ thành bốn dòng chữ, cất huy hiệu cho đủ chỗ */
+@media (max-width:389px){
+  .xh-dg.toi{grid-template-columns:50px 1fr auto}
+  .xh-dg.toi .xh-kh{display:none}
 }
 @media (max-width:359px){
   .xh-chu .i{display:none}

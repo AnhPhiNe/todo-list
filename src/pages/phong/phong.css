@@ -24,7 +24,7 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){visibility:hid
 .phg-canh.ngoi .phg-ten{visibility:hidden;opacity:0;transition:opacity .3s,visibility 0s .3s}
 /* tên từng người; vùng chạm phủ cả nhân vật */
 .phg-ng{pointer-events:auto;position:absolute;translate:-50% 0;display:grid;align-content:end;justify-items:center;padding:0;border:0;background:none;color:var(--chu);font:14px/1.28 var(--sans);white-space:nowrap;text-shadow:0 1px 3px #000,0 0 9px #000;cursor:pointer;-webkit-tap-highlight-color:transparent}
-.phg-ng b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600}
+.phg-ng b{max-width:100%;overflow:hidden;text-overflow:ellipsis;font-size:15px;font-weight:600;padding:0 6px;border-radius:6px;background:#0a10309e}
 .phg-ng>span:not(.hg-ten){color:var(--phu)}
 .phg-ng.on>span:not(.hg-ten),.phg-ng.toi b{color:var(--acc)}
 .phg-ng i{font-style:normal}
