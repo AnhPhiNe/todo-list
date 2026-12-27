@@ -192,6 +192,11 @@ it('xóa mục tiêu ngay ở trang chi tiết: hỏi lại, xóa, hoàn tác đ
   const d = screen.getByRole('region', { name: 'Chi tiết mục tiêu' });
   fireEvent.click(within(d).getByRole('button', { name: `Xóa mục tiêu ${g.title}` }));
   expect(data().goals).toHaveLength(n);
+  // hỏi lại nhận focus ở nút an toàn, Esc là giữ lại
+  expect(within(within(d).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' })).toHaveFocus();
+  fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
+  expect(within(d).queryByRole('alertdialog')).toBeNull();
+  fireEvent.click(within(d).getByRole('button', { name: `Xóa mục tiêu ${g.title}` }));
   fireEvent.click(within(within(d).getByRole('alertdialog')).getByRole('button', { name: 'Xóa mục tiêu' }));
   expect(data().goals.some((x) => x.id === g.id)).toBe(false);
   act(() => useStore.getState().undo());

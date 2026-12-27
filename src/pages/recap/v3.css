@@ -68,7 +68,7 @@
 .r3Note .tx{flex:1;min-width:0}
 .r3Note .tx b{display:block;font-size:15px;font-weight:600;color:#fff8ee}
 .r3Note .tx span{display:block;margin-top:2px;font-size:13.5px;color:var(--dim);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.v2pg .r3Note .go{flex:none;display:inline-flex;align-items:center;min-height:40px;padding:0 4px;font-size:14.5px;font-weight:600;color:var(--acc);white-space:nowrap;text-decoration:none}
+.v2pg .r3Note .go{flex:none;display:inline-flex;align-items:center;min-height:44px;padding:0 4px;font-size:14.5px;font-weight:600;color:var(--acc);white-space:nowrap;text-decoration:none}
 .v2pg .r3Note .go:hover{text-decoration:underline;text-underline-offset:4px}
 
 /* --- thói quen, đã xong --- */

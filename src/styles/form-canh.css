@@ -227,3 +227,7 @@
   .keys-sec dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 44px}
   .keys-sec dl>div{min-height:40px;border-bottom:1px solid #ffffff12}
 }
+
+/* form Thêm việc của Lịch: nhãn đang chọn chỉ có một chấm <i> và dấu ✓ vẽ bằng ::after, nên phải chồng hai thứ lên nhau như các form khác */
+:root .lc-labs>button[role=radio][aria-checked=true]>i{grid-area:1/1;width:24px!important;height:24px!important;box-shadow:0 0 0 2px #2b1f41,0 0 0 4px #fff!important}
+:root .lc-labs>button[role=radio][aria-checked=true]::after{grid-area:1/1;color:#1d1636!important;font:700 14px/1 var(--sans)}

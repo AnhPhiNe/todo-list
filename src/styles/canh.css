@@ -15,7 +15,7 @@
 :root[data-canh=night]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2250f2;--panelEdge:#dfe6ff2b;--scrim:#070a1f}
 
 /* chữ và đường kẻ (đo trên hop-viec-moi.html và muc-tieu-moi.html) */
-:root{--ink:#fff9ef;--soft:#e6deee;--dim:#cbc3dc;--hair:#ffe7c826;--serif:'Newsreader',Georgia,serif;--sans:'DM Sans','Segoe UI',sans-serif;
+:root{--ink:#fff9ef;--soft:#e6deee;--dim:#cbc3dc;--hair:#ffe7c826;--serif:'Newsreader',Cambria,'Noto Serif','Times New Roman',serif;--sans:'DM Sans','Segoe UI',sans-serif;
   /* bí danh: token cũ trong khung.css trỏ sang token mới để trang cũ không vỡ */
   --tx2:var(--soft);--tx3:var(--dim);--line:var(--hair);--line2:#ffe7c833}
 

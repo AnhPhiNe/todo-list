@@ -58,7 +58,7 @@ export function HopTen({ toi, onDong, onXong }: { toi: TenToi; onDong: () => voi
           <Button variant="quiet" disabled={dang} onClick={() => void chay(roiBang, 'Bạn đã rời bảng. Giờ học và hạng của bạn vẫn còn.')}>
             {dang ? 'Đang rời…' : 'Rời bảng'}
           </Button>
-          <Button onClick={() => { setRoi(false); setMayChu(''); }}>Ở lại</Button>
+          <Button autoFocus onClick={() => { setRoi(false); setMayChu(''); }}>Ở lại</Button>
         </div>
       </Hop>
     );

@@ -2,6 +2,23 @@ import { useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'r
 import { useStore } from '../store/store';
 
 const openDialogs: HTMLElement[] = [];
+
+let cham = { x: 0, y: 0, t: -1e4 };
+if (typeof document !== 'undefined') document.addEventListener('pointerdown', (e) => { cham = { x: e.clientX, y: e.clientY, t: e.timeStamp }; }, { capture: true, passive: true });
+/** Hộp vừa đóng vì một cú chạm: cú chạm thứ hai của người bấm đúp rơi xuống nút nằm ngay bên dưới (vd bấm đúp "Thêm" thì form tự mở lại). Bỏ qua đúng cú đó. */
+export function chanChamDup() {
+  const luc = cham;
+  const nay = performance.now();
+  if (!(luc.x || luc.y) || nay - luc.t > 600) return;
+  const chan = (e: MouseEvent) => {
+    if (!e.clientX && !e.clientY) return; // bấm bằng Enter, phím cách: không phải cú chạm thứ hai
+    if (!(Math.hypot(e.clientX - luc.x, e.clientY - luc.y) <= 24)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  };
+  document.addEventListener('click', chan, true);
+  setTimeout(() => document.removeEventListener('click', chan, true), 350);
+}
 const dialogListeners = new Set<() => void>();
 const emitDialogs = () => dialogListeners.forEach((fn) => fn());
 /** Có hộp thoại/bảng nào đang mở không (Toast dời lên đầu màn hình để không che nội dung bảng). */
@@ -79,6 +96,7 @@ export function useDialogFocus(open: boolean, onClose?: () => void, initial?: Re
       document.removeEventListener('keydown', onKey, true);
       document.removeEventListener('focusin', onFocus);
       const wasTop = isTop();
+      chanChamDup();
       openDialogs.splice(openDialogs.indexOf(dialog), 1);
       emitDialogs();
       if (wasTop && previous instanceof HTMLElement && previous.isConnected && !dialog.contains(previous)) {

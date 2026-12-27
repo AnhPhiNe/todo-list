@@ -4,6 +4,8 @@ import { HANG, docGio, hangBat, hangCua } from '../../lib/hang';
 import { batHang } from '../../store/focus';
 import { useStore } from '../../store/store';
 import { IconButton } from '../../ui/IconButton';
+import { MOBILE_Q, useMedia } from '../../lib/useMedia';
+import { useBackDong } from '../../mobile/BottomSheet';
 import { useDialogFocus } from '../useDialogFocus';
 import { HuyHieu, HuyHieuDong, Sao } from './HuyHieu';
 import LenHang from './LenHang';
@@ -21,6 +23,7 @@ export default function TrangHang({ onDong }: { onDong: () => void }) {
   const [canh, setCanh] = useState<number | null>(bat && toi.moi ? toi.b : null);
   const [khoe, setKhoe] = useState(false);
   const ref = useDialogFocus(canh === null, onDong);
+  useBackDong(useMedia(MOBILE_Q), onDong);
 
   if (canh !== null) return <LenHang b={canh} onXong={() => setCanh(null)} />;
   const i = xem ?? toi.b;

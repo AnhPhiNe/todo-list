@@ -582,3 +582,6 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
   .pg-lich .nowText .nt.miss{gap:10px}
   .pg-lich .nowText .nt.miss u{color:var(--acc);font-weight:600;text-decoration-color:color-mix(in srgb,var(--acc) 55%,transparent);text-underline-offset:4px}
 }
+
+/* dùng bàn phím: việc nào cũng có viền sáng, kể cả việc bị lỡ */
+:root .ev:focus-visible{box-shadow:0 0 0 2px #fff4e0,0 0 0 5px #ffe2bd2e}

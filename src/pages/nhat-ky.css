@@ -234,3 +234,6 @@
   .v2pg .nkWh{text-align:center}
 }
 @media (max-width:360px){.nkMn{font-size:11.5px}}
+
+/* điện thoại: chữ ngắn vẫn đủ rộng cho ngón tay */
+@media (max-width:900px){.nkFilt{min-width:44px;min-height:44px}}

@@ -11,7 +11,7 @@ import { useStore } from '../store/store';
 import { AccountCode } from './AccountCode';
 import { Icon } from './Icon';
 import { useDialogFocus } from './useDialogFocus';
-import { useKeyboardInset } from '../mobile/BottomSheet';
+import { useBackDong, useKeyboardInset } from '../mobile/BottomSheet';
 import './FeedbackModal.css';
 
 const KINDS: Array<{ id: FeedbackKind; label: string; tone: string; ph: string }> = [
@@ -43,6 +43,7 @@ export function FeedbackModal() {
   const [bonus, setBonus] = useState(0);
   const dialog = useDialogFocus(open, close);
   useKeyboardInset(open && isMobile);
+  useBackDong(open && isMobile, close);
 
   useEffect(() => {
     if (!open) {

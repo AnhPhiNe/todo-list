@@ -4,7 +4,7 @@ import { whenIdle } from './lazyRoute';
  * Lần đầu mở form, trình duyệt phải dựng chữ cho gần hai chục cỡ phông cùng lúc, nên khựng đúng lúc vừa chạm.
  * Dựng trước lúc rảnh, mỗi nhịp một cỡ, để không cú chạm nào phải đợi. Cỡ lấy theo form Thêm việc, Cài đặt, Sửa việc và Đổi cảnh.
  */
-const SERIF = 'Newsreader, Georgia, serif';
+const SERIF = 'Newsreader, Cambria, "Noto Serif", "Times New Roman", serif';
 const SANS = '"DM Sans", "Segoe UI", sans-serif';
 export const CO_CHU: string[] = [
   ...[22, 24, 26].map((c) => `400 ${c}px ${SERIF}`),

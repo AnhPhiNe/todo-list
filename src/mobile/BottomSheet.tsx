@@ -38,6 +38,40 @@ function backFromSheet() {
   else window.history.back();
 }
 
+/** Phím Back của Android đóng hộp thay vì rời trang: mở thì đẩy một mục lịch sử, popstate thì đóng. Hộp không dùng BottomSheet thì tự gọi. */
+export function useBackDong(open: boolean, onClose: () => void) {
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  useEffect(() => {
+    if (!open) return;
+    const current = window.history.state as { sheetKey?: number } | null;
+    const reuse = pendingClose && current?.sheetKey === pendingClose.key ? pendingClose : null;
+    if (reuse) pendingClose = null;
+    const key = reuse?.key ?? ++sheetKey;
+    if (!reuse) window.history.pushState({ ...(window.history.state as object | null), sheet: 1, sheetKey: key }, '');
+    let popped = false;
+    const onPop = (event: PopStateEvent) => {
+      if (selfBackEvents.has(event)) return;
+      if ((event.state as { sheetKey?: number } | null)?.sheetKey === key) return;
+      popped = true;
+      closeRef.current();
+    };
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener('popstate', onPop);
+      if (popped || (window.history.state as { sheetKey?: number } | null)?.sheetKey !== key) return;
+      // Khi đổi bảng trong cùng lượt render, nhường mục lịch sử cho bảng mới trước khi gọi Back.
+      const closing = { key };
+      pendingClose = closing;
+      queueMicrotask(() => {
+        if (pendingClose !== closing) return;
+        pendingClose = null;
+        if ((window.history.state as { sheetKey?: number } | null)?.sheetKey === key) backFromSheet();
+      });
+    };
+  }, [open]);
+}
+
 /** Trang con trong bảng: phím Back của Android về trang chính của bảng thay vì đóng cả bảng. Trả về hàm cho nút "Quay lại". */
 export function useTrangCon(dangMo: boolean, ve: () => void): () => void {
   const veRef = useRef(ve);
@@ -290,35 +324,7 @@ export function BottomSheet({ open, onClose, label, tall = false, surfaceClassNa
     };
   }, []);
 
-  // Phím Back của Android đóng bảng thay vì rời trang: mở thì đẩy một mục lịch sử, popstate thì đóng.
-  useEffect(() => {
-    if (!open) return;
-    const current = window.history.state as { sheetKey?: number } | null;
-    const reuse = pendingClose && current?.sheetKey === pendingClose.key ? pendingClose : null;
-    if (reuse) pendingClose = null;
-    const key = reuse?.key ?? ++sheetKey;
-    if (!reuse) window.history.pushState({ ...(window.history.state as object | null), sheet: 1, sheetKey: key }, '');
-    let popped = false;
-    const onPop = (event: PopStateEvent) => {
-      if (selfBackEvents.has(event)) return;
-      if ((event.state as { sheetKey?: number } | null)?.sheetKey === key) return;
-      popped = true;
-      closeRef.current();
-    };
-    window.addEventListener('popstate', onPop);
-    return () => {
-      window.removeEventListener('popstate', onPop);
-      if (popped || (window.history.state as { sheetKey?: number } | null)?.sheetKey !== key) return;
-      // Khi đổi bảng trong cùng lượt render, nhường mục lịch sử cho bảng mới trước khi gọi Back.
-      const closing = { key };
-      pendingClose = closing;
-      queueMicrotask(() => {
-        if (pendingClose !== closing) return;
-        pendingClose = null;
-        if ((window.history.state as { sheetKey?: number } | null)?.sheetKey === key) backFromSheet();
-      });
-    };
-  }, [open]);
+  useBackDong(open, onClose);
 
   if (!open && !shown) return null;
   const closing = !open;

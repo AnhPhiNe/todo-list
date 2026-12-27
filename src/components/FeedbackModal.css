@@ -58,3 +58,10 @@
 .nmod-fb .fb-kinds{gap:0!important;padding:3px;border-radius:12px;background:#ffffff0d;box-shadow:inset 0 0 0 1px #ffffff1f}
 .nmod-fb .fb-kind{border:0!important;background:none!important;box-shadow:none!important;border-radius:9px;min-height:38px;color:#e6dcee;font-weight:500}
 .nmod-fb .fb-kind[aria-pressed=true],.nmod-fb .fb-kind.on,.nmod-fb .fb-kind[aria-checked=true]{background:#ffffff1f!important;color:#fff;font-weight:600}
+
+/* vùng chạm đủ ngón tay */
+.nmod-fb .nmod-h .nx{width:44px;height:44px;margin:-6px -6px -6px auto;flex:none}
+.nmod-fb .nmod-h .nx .i{width:20px;height:20px}
+.nmod-fb .fb-foot .b{min-height:44px;padding:0 18px;font-size:15px}
+.nmod-fb details.fb-meta{font-size:13.5px}
+.nmod-fb details.fb-meta summary{display:flex;align-items:center;min-height:44px;cursor:pointer}

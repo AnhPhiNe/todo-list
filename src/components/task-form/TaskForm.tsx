@@ -5,7 +5,7 @@ import { splitLines } from '../../lib/hopViec';
 import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
-import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, parseClock, today, weekday, type IsoDate, toIso } from '../../lib/time';
+import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, nowMinutes, parseClock, today, weekday, type IsoDate, toIso } from '../../lib/time';
 import { notifyOf, remindChip, fmtRemind } from '../../lib/reminders';
 import { ghiHenNhac } from '../../lib/install';
 import {
@@ -402,6 +402,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     () => (placed && !eff.done ? clashesFor(task.id, placed, tasks, taskSeries) : []),
     [placed, eff.done, task.id, tasks, taskSeries],
   );
+  // việc mới mà giờ đã trôi qua thì lưu xong là lỡ ngay: nói trước cho biết, vẫn cho lưu
+  const quaGio = Boolean(!edit && placed && !eff.done && !newRepeat && placed.date === td && placed.start + placed.duration <= nowMinutes());
   const scheduleMissing = Boolean(schedule && !eff.time);
   const hasErrors = Object.keys(result.errors).length > 0 || !repeatOk || dateInvalid || !dueTextOk || untilInvalid || scheduleMissing;
   const timeError = result.errors.time ?? (scheduleMissing && submitted ? 'Chọn giờ bắt đầu để lên lịch.' : undefined);
@@ -976,6 +978,11 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
                       }}
                     />
                   </label>
+                )}
+                {quaGio && !clashes.length && (
+                  <span className="tr" role="status">
+                    Giờ này đã qua
+                  </span>
                 )}
                 {clashes.length > 0 && (
                   <span className="tr" role="status">

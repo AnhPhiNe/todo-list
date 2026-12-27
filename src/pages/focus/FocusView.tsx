@@ -2,6 +2,7 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRe
 import { Link, useSearchParams, useNavigate } from 'react-router-dom';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
+import { chanChamDup } from '../../components/useDialogFocus';
 import { BangNho } from '../../ui/BangNho';
 import { Button } from '../../ui/Button';
 import { Sheet } from '../../ui/Sheet';
@@ -276,6 +277,12 @@ export function FocusView() {
 
   /* ---------- hiển thị ---------- */
   const active = run !== null;
+  // hết phiên thì thanh dưới hiện lại đúng chỗ nút Kết thúc: bấm đúp không được rơi trúng "Thêm"
+  const truocDo = useRef(active);
+  useLayoutEffect(() => {
+    if (truocDo.current && !active) chanChamDup();
+    truocDo.current = active;
+  }, [active]);
   const ended = !!run?.ended;
   const inGrace = !!run && isInGrace(run);
   const overtime = !!run && isOvertime(run);

@@ -109,7 +109,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
         <button type="button" className="tbtn lte" onClick={onConfirmDelete}>
           Xóa thói quen
         </button>
-        <button type="button" className="tbtn" onClick={onCancelDelete}>
+        <button type="button" className="tbtn" autoFocus onClick={onCancelDelete}>
           Giữ lại
         </button>
       </div>

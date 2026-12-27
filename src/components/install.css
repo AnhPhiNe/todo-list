@@ -76,3 +76,7 @@
 .inst-sheet-act a.m-btn{display:grid;place-items:center;text-decoration:none}
 /* máy thấp: hai widget trên là đủ, để thấy trọn ba bước và nút Tải app */
 @media (max-height:819px){.inst-nha{height:178px}.inst-nha img:nth-child(n+3){display:none}}
+
+/* theo chuẩn hộp: tên hộp Newsreader đứng, nút đóng không nền */
+.inst-sheet .m-sheet-head h3{font:400 28px/1.15 var(--serif);letter-spacing:-.01em}
+.inst-sheet .m-sheet-head .m-icon-btn{border:0;background:none;box-shadow:none}

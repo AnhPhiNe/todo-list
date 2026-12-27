@@ -401,7 +401,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
         {!mobile && nutSua}
       </div>
       {hoiXoa && (
-        <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu">
+        <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setHoiXoa(false))}>
           Xóa mục tiêu <b>“{g.title}”</b>? Các chặng sẽ mất, việc đã đưa lên Lịch hoặc Hộp việc vẫn còn. Bạn có thể Hoàn tác ngay sau đó.
           <div className="row">
             <button
@@ -415,7 +415,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
             >
               Xóa mục tiêu
             </button>
-            <button type="button" className="tbtn" onClick={() => setHoiXoa(false)}>
+            <button type="button" className="tbtn" autoFocus onClick={() => setHoiXoa(false)}>
               Giữ lại
             </button>
           </div>
