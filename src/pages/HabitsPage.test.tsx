@@ -116,10 +116,10 @@ describe('Trang Thói quen (mockup v2)', () => {
     expect(within(detail).getByText('Hay làm vào thứ mấy')).toBeInTheDocument();
     expect(within(detail).getByRole('list', { name: 'Các mốc chuỗi ngày' })).toBeInTheDocument();
 
-    fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
+    fireEvent.click(within(detail).getByRole('button', { name: /^Xóa thói quen Thiền|^Xóa thói quen ./ }));
     expect(habits()).toHaveLength(n);
     fireEvent.click(within(within(detail).getByRole('alertdialog')).getByRole('button', { name: 'Giữ lại' }));
-    fireEvent.click(within(detail).getByRole('button', { name: 'Xóa thói quen' }));
+    fireEvent.click(within(detail).getByRole('button', { name: /^Xóa thói quen Thiền|^Xóa thói quen ./ }));
     fireEvent.click(within(within(detail).getByRole('alertdialog')).getByRole('button', { name: 'Xóa thói quen' }));
     expect(habits()).toHaveLength(n - 1);
     act(() => useStore.getState().undo());

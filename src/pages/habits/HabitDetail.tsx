@@ -6,8 +6,8 @@ import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { longestStreak, matrix12, mondayOf, MATRIX_WEEKS, restLeft, streak, weekCount, weekStates, worstDay } from '../../lib/habits';
 import { MILESTONES, nextMilestoneFor } from '../../lib/habitTrends';
 import type { Goal, Habit, Label } from '../../store/types';
-import { Bar } from './s3';
 import { dm, WL, WN } from './parts';
+import './chi-tiet.css';
 
 interface Props {
   habit: Habit;
@@ -56,13 +56,25 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
     });
     return out;
   }, [rows]);
+  /** độ đậm từng ô (1 tới 5): làm càng đều thì màu càng đậm, lỡ thì nhạt lại dần */
+  const dam = useMemo(() => {
+    const out: Record<string, number> = {};
+    let k = 0;
+    for (let c = 0; c < MATRIX_WEEKS; c++)
+      for (let r = 0; r < 7; r++) {
+        const o = rows[r][c];
+        if (o.state === 'done') out[o.date] = k = Math.min(5, k + 1);
+        else if (o.state !== 'future' && !o.isToday) k = Math.max(0, k - 2);
+      }
+    return out;
+  }, [rows]);
   const doneToday = !!h.log[today];
   const byDay = useMemo(
     () =>
       rows.map((row, r) => {
         const n = row.filter((c) => c.state !== 'future').length;
         const k = row.filter((c) => c.state === 'done').length;
-        return { name: WN[r], k, n, pc: n ? Math.round((k / n) * 100) : 0 };
+        return { name: WN[r]!, k, n, pc: n ? Math.round((k / n) * 100) : 0 };
       }),
     [rows],
   );
@@ -101,7 +113,6 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
   useEffect(() => {
     if (mobile && confirmDelete) khung.current?.scrollTo?.({ top: 0, behavior: 'smooth' });
   }, [mobile, confirmDelete]);
-  /* máy tính: nằm dưới bảng 12 tuần, cột này thấp hơn cột bên phải; điện thoại: nút ở thanh trên cùng, cạnh Sửa */
   const xoa = confirmDelete ? (
     <div className="conf" role="alertdialog" aria-label="Xác nhận xóa thói quen" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), onCancelDelete())}>
       Xóa thói quen <b>“{h.name}”</b>? Chuỗi {now} ngày và toàn bộ lịch sử sẽ mất. Bạn vẫn có thể Hoàn tác ngay sau đó.
@@ -114,15 +125,11 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
         </button>
       </div>
     </div>
-  ) : (
-    <button type="button" className="hdDel" onClick={onRequestDelete}>
-      Xóa thói quen
-    </button>
-  );
+  ) : null;
   return (
     <aside
       ref={khung}
-      className={'det' + (open ? ' open' : '')}
+      className={'det tq' + (open ? ' open' : '')}
       style={{ ['--lc' as string]: label.color }}
       aria-label={`Chi tiết thói quen ${h.name}, ${label.name}, ${h.perWeek} lần mỗi tuần${h.at ? `, ${h.at}` : ''}, chuỗi hiện tại ${now} ngày`}
     >
@@ -139,14 +146,12 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
           <Icon name="pen" />
           Sửa
         </button>
-        {mobile && (
-          <button type="button" className="tbtn" onClick={confirmDelete ? onCancelDelete : onRequestDelete} aria-expanded={confirmDelete} aria-label={`Xóa thói quen ${h.name}`}>
-            <Icon name="trash" />
-            Xóa
-          </button>
-        )}
+        <button type="button" className="tbtn" onClick={confirmDelete ? onCancelDelete : onRequestDelete} aria-expanded={confirmDelete} aria-label={`Xóa thói quen ${h.name}`}>
+          <Icon name="trash" />
+          Xóa
+        </button>
       </div>
-      {mobile && confirmDelete && xoa}
+      {xoa}
       <h2>{h.name}</h2>
       <p className="dueLn">
         <span className="hdNhan">
@@ -173,7 +178,7 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
         <div className={'ring' + (now >= 7 ? ' hotn' : '')} title="Chuỗi hiện tại">
           <svg viewBox="0 0 120 120" aria-hidden="true">
             <circle cx="60" cy="60" r="52" className="rt" />
-            <circle cx="60" cy="60" r="52" className="rv" style={{ strokeDashoffset: 326.7 * (1 - (ms.reached ? 1 : ms.progress)) }} />
+            <circle cx="60" cy="60" r="52" className={'rv' + (now ? '' : ' rong')} style={{ strokeDashoffset: 326.7 * (1 - (ms.reached ? 1 : ms.progress)) }} />
           </svg>
           <span className="n">
             <b className="num">{now}</b>
@@ -228,7 +233,10 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
                 aria-label={`${WL[i]} ${dm(c.date)}: ${off ? 'chưa tới' : done ? 'đã làm (chạm để bỏ)' : c.state === 'rest' ? 'nghỉ hợp lệ (chạm để tích)' : 'chưa làm (chạm để tích bù)'}`}
                 onClick={() => onToggleDay(c.date)}
               >
-                {WN[i]}
+                <span>{WN[i]}</span>
+                <i aria-hidden="true">
+                  {done ? <Icon name="check" /> : +c.date.slice(8)}
+                </i>
               </button>
             );
           })}
@@ -252,7 +260,15 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
             </div>
             <div className="hm" ref={gridRef} role="group" aria-label="12 tuần gần nhất, chạm một ô để tích bù" onKeyDown={onGridKey}>
               {rows.map((row, r) => (
-                <HmRow key={r} r={r} row={row} name={h.name} tabStop={row.some((c) => c.date === tabStop) ? tabStop : ''} onToggleDay={mobile ? setXemO : onToggleDay} onFocusCell={setTabDate} dang={mobile && row.some((c) => c.date === xemO) ? xemO : null} />
+                <HmRow key={r} r={r} row={row} name={h.name} dam={dam} tabStop={row.some((c) => c.date === tabStop) ? tabStop : ''} onToggleDay={mobile ? setXemO : onToggleDay} onFocusCell={setTabDate} dang={mobile && row.some((c) => c.date === xemO) ? xemO : null} />
+              ))}
+            </div>
+            <div className="hmTong" aria-hidden="true">
+              <span />
+              {colCounts.map((n, c) => (
+                <span key={c} className={(n >= h.perWeek ? 'du' : '') + (c === MATRIX_WEEKS - 1 ? ' nay' : '')}>
+                  {n}
+                </span>
               ))}
             </div>
           </div>
@@ -267,57 +283,54 @@ export const HabitDetail = memo(function HabitDetail({ habit: h, label, goal, to
             </button>
           </div>
         ) : (
-          <p className="hmChi">{mobile ? 'Ô màu là đã làm. Chạm một ô để xem ngày đó.' : 'Ô màu là đã làm. Quên tích thì bấm để bù.'}</p>
+          <p className="hmChi">{mobile ? 'Làm càng đều, màu càng đậm. Chạm một ô để xem ngày đó.' : 'Làm càng đều, màu càng đậm. Số dưới là số buổi mỗi tuần. Quên tích thì bấm vào ô để bù.'}</p>
         )}
       </div>
-      {!mobile && xoa}
       </div>
       <div className="hdSide">
-      {worst && (
-        <div className="hdTip">
-          <span className="ic" aria-hidden="true">
-            <Icon name="bell" />
-          </span>
-          <span className="tx">
-            <b>Hay lỡ {WL[worst.weekday]}</b>
-            <small>
-              {worst.misses}/{worst.weeks} tuần gần đây
-            </small>
-          </span>
-          <button type="button" className="tbtn acc" onClick={() => onReminder(worst.weekday)} aria-label={`Đặt nhắc ${WL[worst.weekday]} trên Lịch`} title="Đặt nhắc trên Lịch">
-            Nhắc {WN[worst.weekday]}
-          </button>
-        </div>
-      )}
-        {!mobile && (
-          <div className="sec">
-            <div className="eyebrow">Hay làm vào thứ mấy</div>
-            <div className="wd">
-            {byDay.map((d, i) => (
-                <div key={d.name} className={'wdR' + (d.pc < 40 || worst?.weekday === i ? ' lo' : '')}>
-                <span>{d.name}</span>
-                <Bar pct={d.pc} />
-                <b className="num">
-                  {d.k}/{d.n}
-                </b>
-              </div>
-              ))}
-            </div>
+        <div className="sec">
+          <div className="eyebrow">
+            Mốc chuỗi ngày
+            <em className="num">dài nhất {best} ngày</em>
           </div>
-        )}
-        {!mobile && (
-          <div className="sec">
-            <div className="eyebrow">Mốc chuỗi ngày</div>
-            <ol className="hdMoc" aria-label="Các mốc chuỗi ngày">
-              {MILESTONES.slice(0, 5).map((m) => (
-                <li key={m} className={best >= m ? 'dat' : m === ms.target ? 'toi' : undefined} aria-label={`${m} ngày, ${best >= m ? 'đã đạt' : 'chưa đạt'}`}>
-                  <i aria-hidden="true">{best >= m && <Icon name="check" />}</i>
-                  <span className="num">{m}</span>
+          <ol className="tqMoc" aria-label="Các mốc chuỗi ngày">
+            {MILESTONES.slice(0, 5).map((m) => {
+              const dat = best >= m;
+              const toi = !dat && !ms.reached && m === ms.target;
+              return (
+                <li key={m} className={(dat ? 'dat' : '') + (toi ? ' toi' : '')} aria-label={`${m} ngày, ${dat ? 'đã đạt' : 'chưa đạt'}${toi ? `, còn ${ms.left} ngày` : ''}`}>
+                  <i aria-hidden="true">{m}</i>
+                  <span className="num">{toi ? `còn ${ms.left} ngày` : ''}</span>
                 </li>
-              ))}
-            </ol>
+              );
+            })}
+          </ol>
+        </div>
+        <div className="sec">
+          <div className="eyebrow">Hay làm vào thứ mấy</div>
+          <div className="tqThu">
+            {byDay.map((d, i) => (
+              <div key={d.name} className={worst?.weekday === i ? 'lo' : undefined} title={`${WL[i]}: làm ${d.k} trên ${d.n} tuần`}>
+                <b className="num">{d.k}</b>
+                <span>
+                  <i style={{ height: `${Math.max(4, d.pc)}%` }} />
+                </span>
+                {d.name}
+              </div>
+            ))}
           </div>
-        )}
+          {worst && (
+            <div className="tqLo">
+              <span>
+                Hay lỡ <b>{WL[worst.weekday]}</b>, {worst.misses} trong {worst.weeks} tuần
+              </span>
+              <button type="button" className="tbtn acc" onClick={() => onReminder(worst.weekday)} aria-label={`Đặt nhắc ${WL[worst.weekday]} trên Lịch`} title="Đặt nhắc trên Lịch">
+                <Icon name="bell" />
+                Nhắc {WN[worst.weekday]}
+              </button>
+            </div>
+          )}
+        </div>
       </div>
       </div>
 
@@ -329,6 +342,7 @@ const HmRow = memo(function HmRow({
   r,
   row,
   name,
+  dam,
   tabStop,
   onToggleDay,
   onFocusCell,
@@ -337,6 +351,7 @@ const HmRow = memo(function HmRow({
   r: number;
   row: ReturnType<typeof matrix12>[number];
   name: string;
+  dam: Record<string, number>;
   tabStop: string;
   onToggleDay: (date: string) => void;
   onFocusCell: (date: string) => void;
@@ -357,6 +372,7 @@ const HmRow = memo(function HmRow({
             data-r={r}
             data-c={c}
             className={'hc' + (done ? ' on' : '') + (cell.isToday ? ' now' : '') + (cell.date === dang ? ' dang' : '')}
+            style={done ? { ['--d' as string]: dam[cell.date] } : undefined}
             title={title}
             aria-label={`${name}, ${title}`}
             aria-pressed={done}

@@ -397,7 +397,7 @@ export function FocusView() {
   }, [data.focus, td]);
 
   /* trọn phiên: [phần thường, phần nhấn] */
-  const cauXong = run && ended && !isBrk && !tryRun ? ([vat === 'chiếc đèn' ? 'Đèn đã sáng.' : 'Thuyền ra khơi.', `${hoaDau(fmtDuration(doneTotalMin))} trọn vẹn.`] as const) : null;
+  const cauXong = run && ended && !isBrk && !tryRun ? ([vat === 'cánh hạc' ? 'Nến đã sáng.' : 'Thuyền ra khơi.', `${hoaDau(fmtDuration(doneTotalMin))} trọn vẹn.`] as const) : null;
   const phaseTxt = !run
     ? ''
     : ended

@@ -86,7 +86,7 @@ export function cuonToiPhan(tim: () => Element | null | undefined, block: Scroll
   window.setTimeout(() => tim()?.scrollIntoView?.({ block, behavior: 'smooth' }), window.innerWidth > 900 ? 300 : 16);
 }
 
-/** Chiếc thuyền (tối là hoa đăng) đậu trên mép form. Thuyền luôn căng buồm, đèn luôn sáng; `qua` 0..1 là đèn sáng thêm tới đâu. */
+/** Chiếc thuyền (tối là hạc giấy) đậu trên mép form. Thuyền luôn căng buồm, đèn luôn sáng; `qua` 0..1 là đèn sáng thêm tới đâu. */
 export function VatForm({ qua, vatRef, yen }: {
   qua: number;
   vatRef?: RefObject<HTMLDivElement | null>;
@@ -97,7 +97,7 @@ export function VatForm({ qua, vatRef, yen }: {
   const daChon = useStore((s) => isCanh(s.data.settings.canh));
   const { now } = useClock();
   const g = gioCanh(canh, !canhGhiDe() && !daChon, now);
-  const den = vatCua(g.h, g.rain) === 'chiếc đèn';
+  const den = vatCua(g.h, g.rain) === 'cánh hạc';
   const nac = den ? Math.min(5, Math.max(2, Math.round(qua * 5))) : 5;
   return (
     <div ref={vatRef} className={'tf-vat' + (den ? ' den' : '') + (yen ? ' yen' : '')} aria-hidden="true">

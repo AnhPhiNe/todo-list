@@ -1,0 +1,84 @@
+/* Chi tiết thói quen, chăm lại từng phần (28/12): giữ bố cục cũ; màu nhãn có nhiều sắc độ thay vì một mảng phẳng */
+.s3 .tq{--lc1:color-mix(in oklab,var(--lc) 34%,#1d2250);--lc3:color-mix(in oklab,var(--lc) 80%,#2a2458);--sang:color-mix(in oklab,var(--lc) 72%,#fff);--day:#ffffff12}
+.s3 .tq .eyebrow{color:#ffe2bd}
+.s3 .tq .eyebrow em{color:var(--soft);font-size:14.5px}
+/* vòng chuỗi */
+.s3 .tq .ring svg{stroke-width:7;overflow:visible}
+.s3 .tq .ring .rt{stroke:#ffffff1c}
+.s3 .tq .ring .rv{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--lc) 45%,transparent))}
+.s3 .tq .ring .rv.rong{stroke:none}
+.s3 .tq .ring::before{content:'';position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--lc) 26%,transparent),color-mix(in srgb,var(--lc) 5%,transparent) 72%)}
+.s3 .tq .ring .n b{font-size:50px;line-height:.92;color:#fff}
+.s3 .tq .ring .n small{font-size:13.5px;color:var(--soft)}
+.s3 .tq .facts{font-size:15.5px;color:var(--soft)}
+/* tuần này: bảy vòng tròn có ngày */
+.s3 .det.tq .week{gap:0}
+.s3 .det.tq .week button{position:relative;display:grid;justify-items:center;gap:7px;min-height:78px;padding:6px 0;border-radius:14px;background:none!important;box-shadow:none!important;color:var(--soft);font-size:14.5px;font-weight:500}
+.s3 .det.tq .week i{position:relative;display:grid;place-items:center;width:42px;height:42px;border-radius:50%;background:var(--day);color:#fff;font:500 15.5px var(--sans);transition:background .2s,scale .15s}
+.s3 .det.tq .week .on i{background:linear-gradient(160deg,var(--sang),var(--lc) 62%);color:#1f1626}
+.s3 .det.tq .week i svg{width:19px;height:19px;stroke-width:2.8}
+.s3 .det.tq .week button.on{color:#fff}
+.s3 .det.tq .week button.today{color:var(--acc);font-weight:650}
+.s3 .det.tq .week .today i{outline:2px solid var(--acc);outline-offset:3px}
+.s3 .det.tq .week .fut{color:#aaa2c0}
+.s3 .det.tq .week .fut i{background:none;box-shadow:inset 0 0 0 1.5px #ffffff2b;color:#b9b1cc}
+.s3 .det.tq .week button:active i{scale:.92}
+@media (hover:hover){.s3 .det.tq .week button:not(:disabled):not(.on):hover i{background:color-mix(in srgb,var(--lc) 34%,transparent)}}
+/* 12 tuần: đậm dần khi đều, tuần này có nền, dưới là số buổi */
+.s3 .tq .hmL2{position:relative}
+.s3 .det.tq :is(.hm,.hmMo,.hmTong){grid-template-columns:28px repeat(12,minmax(0,1fr));column-gap:6px}
+.s3 .det.tq .hm{row-gap:6px}
+.s3 .det.tq .hmMo,.s3 .det.tq .hmL{font-size:13px;color:var(--soft)}
+.s3 .det.tq .hm .hc,.s3 .det.tq .hm i{border-radius:7px;background:var(--day)}
+.s3 .det.tq .hm i.fut{background:none;box-shadow:inset 0 0 0 1px #ffffff17}
+.s3 .det.tq .hm .hc.on{background:color-mix(in oklab,var(--lc) calc(28% + var(--d,5)*14.4%),#232659);box-shadow:inset 0 1px 0 #ffffff2e}
+.s3 .det.tq .hm .hc.now{outline:2px solid var(--acc);outline-offset:1px}
+@media (hover:hover){.s3 .det.tq .hm .hc:hover{outline:2px solid #ffffffb8;outline-offset:1px}}
+.s3 .tq .hmTong{display:grid;margin-top:8px;font-size:13.5px;color:#aaa2c0;text-align:center;font-variant-numeric:tabular-nums}
+.s3 .tq .hmTong .du{color:var(--sang);font-weight:700}
+.s3 .tq .hmTong .nay{color:var(--acc)}
+.s3 .det.tq .hmChi{font-size:14px;color:var(--soft);max-width:44ch}
+/* mốc: mỗi mốc một huy hiệu, mốc đang tới có vòng màu và số ngày còn lại */
+.s3 .tqMoc{position:relative;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));margin:0;padding:0;list-style:none}
+.s3 .tqMoc li{position:relative;display:flex;flex-direction:column;align-items:center;min-width:0;font-size:13px;line-height:1.35;color:var(--soft);text-align:center}
+.s3 .tqMoc li+li::before{content:'';position:absolute;right:calc(50% + 24px);left:calc(-50% + 24px);top:19px;height:2px;border-radius:1px;background:#ffffff21}
+.s3 .tqMoc li.dat+li.dat::before{background:var(--lc3)}
+.s3 .tqMoc i{display:grid;place-items:center;width:40px;height:40px;margin-bottom:8px;border-radius:50%;background:var(--day);box-shadow:inset 0 0 0 1.5px #ffffff24;font:400 18px var(--serif);color:#cfc7de}
+.s3 .tqMoc span{color:var(--sang);white-space:nowrap}
+.s3 .tqMoc .dat i{background:linear-gradient(160deg,var(--sang),var(--lc) 62%);box-shadow:0 0 0 4px color-mix(in srgb,var(--lc) 20%,transparent);color:#1f1626}
+.s3 .tqMoc .toi i{box-shadow:inset 0 0 0 2px var(--lc);color:#fff}
+/* theo thứ: bảy cột đứng */
+.s3 .tqThu{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.s3 .tqThu>div{display:grid;justify-items:center;gap:6px;font-size:13.5px;color:var(--soft)}
+.s3 .tqThu b{font-weight:600;color:#fff}
+.s3 .tqThu span{display:flex;align-items:flex-end;width:100%;max-width:26px;height:84px;border-radius:8px;background:#ffffff0d;overflow:hidden}
+.s3 .tqThu i{display:block;width:100%;border-radius:8px;background:linear-gradient(var(--lc),var(--lc1))}
+.s3 .tqThu .lo,.s3 .tqThu .lo b{color:var(--acc)}
+.s3 .tqThu .lo i{background:linear-gradient(var(--acc),#6d5063)}
+.s3 .tqLo{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;min-height:44px;font-size:14.5px;line-height:1.4;color:var(--soft)}
+.s3 .tqLo b{color:#fff;font-weight:600;white-space:nowrap}
+.s3 .tqLo .tbtn{flex:none;padding:0 0 0 8px;white-space:nowrap}
+@media (min-width:901px){
+  .s3 .det.tq .hdSide>.sec+.sec{margin-top:34px}
+  .s3 .det.tq .hdCols{grid-template-columns:minmax(0,1.22fr) minmax(0,1fr)}
+}
+@media (min-width:1241px){
+  .pg-habits .det.tq{padding:30px 34px 30px}
+  .pg-habits .det.tq .ring{width:138px;height:138px}
+  .pg-habits .det.tq .detTop .grow{grid-column:2;grid-row:1}
+  .pg-habits .det.tq .detTop .tbtn{grid-column:3;grid-row:1;justify-self:start}
+  .pg-habits .det.tq .detTop .tbtn:last-child{justify-self:end}
+  .pg-habits .det.tq>h2{grid-column:2/-1}
+  .pg-habits .det.tq>:is(.conf,.hdCols){grid-column:1/-1}
+}
+@media (max-width:900px){
+  .s3 .det.tq .hdSide .sec{margin-top:14px;padding:16px;border-radius:18px;background:#ffffff0d!important;box-shadow:inset 0 0 0 1px #ffffff17}
+  .s3 .det.tq .week i{width:38px;height:38px}
+  .s3 .det.tq :is(.hm,.hmMo,.hmTong){grid-template-columns:24px repeat(12,minmax(0,1fr));column-gap:4px}.s3 .det.tq .hm{row-gap:4px}
+  .s3 .det.tq .hm :is(.hc,i){border-radius:5px}
+  .s3 .det.tq .hmTong{font-size:12.5px}
+}
+@media (max-width:360px){.s3 .det.tq .sec>.eyebrow{flex-wrap:wrap;gap:0 10px}.s3 .det.tq .ring .n b{font-size:40px}.s3 .det.tq .ring .n small{font-size:12px}.s3 .det.tq .week i{width:32px;height:32px;font-size:14px}.s3 .tqMoc i{width:38px;height:38px;font-size:17px}.s3 .tqMoc li{font-size:12px}.s3 .tqMoc li+li::before{top:18px;right:calc(50% + 21px);left:calc(-50% + 21px)}}
+@media (prefers-reduced-motion:no-preference){.s3 .det.tq .week .on i svg{animation:tqTick .3s cubic-bezier(.2,1.4,.4,1)}.s3 .tqThu i{animation:tqMoc .5s cubic-bezier(.2,.8,.2,1);transform-origin:bottom}}
+@keyframes tqTick{from{scale:0}}
+@keyframes tqMoc{from{scale:1 0}}

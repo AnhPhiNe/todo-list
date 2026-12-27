@@ -1,0 +1,61 @@
+/* Chi tiết mục tiêu, chăm lại từng phần (28/12): cùng bộ với Chi tiết thói quen. Vòng tiến độ, việc kế tiếp có khung, chặng là đường mốc */
+.pg-goals .det{--lc1:color-mix(in oklab,var(--lc) 34%,#1d2250);--sang:color-mix(in oklab,var(--lc) 72%,#fff)}
+.pg-goals .gNut{float:right;display:flex;margin:-6px -12px 0 12px}
+.pg-goals .gDau2{display:flex;align-items:center;gap:26px}
+.pg-goals .gChu{flex:1;min-width:0}
+.pg-goals .det .gChu h2{margin:0;font-size:36px;line-height:1.15;color:#fff;overflow-wrap:anywhere}
+.pg-goals .det .ring{width:124px;height:124px;margin:0}
+.pg-goals .det .ring svg{stroke-width:7;overflow:visible}
+.pg-goals .det .ring .rv{filter:drop-shadow(0 0 5px color-mix(in srgb,var(--lc) 45%,transparent))}
+.pg-goals .det .ring .rv.rong{stroke:none}
+.pg-goals .det .ring::before{content:'';position:absolute;inset:14%;border-radius:50%;background:radial-gradient(circle at 50% 30%,color-mix(in srgb,var(--lc) 26%,transparent),color-mix(in srgb,var(--lc) 5%,transparent) 72%)}
+.pg-goals .det .ring .n b{font-size:42px;line-height:1;color:#fff}
+.pg-goals .det .ring .n i{margin-left:1px;font:400 20px var(--serif);color:var(--soft)}
+.pg-goals .gChu .gDong{margin:6px 0 0!important}
+.pg-goals .gTuan{display:flex;flex-wrap:wrap;gap:2px 20px;margin-top:4px;font-size:15px;line-height:1.45;color:var(--soft)}
+.pg-goals .gTuan b{color:#fff;font-weight:600;white-space:nowrap}
+.pg-goals .gTuan .du b{color:var(--sang)}
+/* việc kế tiếp */
+.pg-goals .det .gKeO{margin-top:24px;padding:14px 16px;border-radius:18px;background:linear-gradient(100deg,color-mix(in srgb,var(--lc) 17%,#ffffff0a),#ffffff0d 62%);box-shadow:inset 0 0 0 1px #ffffff1f}
+.pg-goals .det .gKe{margin:0}
+.pg-goals .det .gKe.cu{inset:14px 16px auto}
+/* các chặng: đường mốc nối nhau */
+.pg-goals .det .gCols{margin-top:14px;border-top:0}
+.pg-goals .det .gMain .stg{position:relative}
+.pg-goals .det .gMain .stg+.stg{border-top:0}
+.pg-goals .det .gMain .stg:not(:last-child)::before{content:'';position:absolute;left:16px;top:49px;bottom:-9px;width:2px;border-radius:1px;background:#ffffff21}
+.pg-goals .det .gMain .sDone:not(:last-child)::before{background:color-mix(in oklab,var(--lc) 62%,#2a2458)}
+.pg-goals .det .stgHd{gap:14px;min-height:58px}
+.pg-goals .gMoc{position:relative;display:grid;place-items:center;flex:none;width:34px;height:34px;border-radius:50%;background:#ffffff12;box-shadow:inset 0 0 0 1.5px #ffffff29;font:400 17px var(--serif);color:#cfc7de}
+.pg-goals .gMoc svg{width:17px;height:17px;stroke-width:2.8}
+.pg-goals .sDone .gMoc{background:linear-gradient(160deg,var(--sang),var(--lc) 62%);box-shadow:none;color:#1f1626}
+.pg-goals .sCur .gMoc{background:radial-gradient(closest-side,#1f2454 calc(100% - 3.5px),#0000 calc(100% - 3px)),conic-gradient(var(--lc) calc(var(--p)*1turn),#ffffff30 0);box-shadow:none;color:#fff}
+.pg-goals .det .stg .tasks{padding:0 0 14px 48px}
+.pg-goals .det .sDone .stgHd .tx{color:#e8e0f0;font-weight:550}
+.pg-goals .det .sDone .stgHd .val{color:var(--sang)}
+.pg-goals .det .sCur .stgHd .tx,.pg-goals .det .sCur .stgHd[aria-expanded=true] .tx{color:#fff;font-size:18px}
+.pg-goals .gVach{display:flex;gap:5px;margin:0 0 8px}
+.pg-goals .gVach i{flex:1;height:6px;border-radius:3px;background:#ffffff1f}
+.pg-goals .gVach .x{background:linear-gradient(90deg,var(--lc),var(--sang))}
+.pg-goals .det .gAddS{border-top:0!important;gap:22px;padding-left:9px!important}
+/* danh sách bên trái */
+.pg-goals .lst .rowBtn .pb{height:6px;border-radius:3px;background:#ffffff1c}
+.pg-goals .lst .rowBtn .pb i{border-radius:3px;background:linear-gradient(90deg,color-mix(in oklab,var(--lc) 70%,#2a2458),var(--lc))}
+@media (min-width:901px){.pg-goals .cols>.det{padding:28px 32px 18px!important}}
+@media (min-width:901px) and (max-width:1240px){
+  .pg-goals .gDau2{align-items:flex-start;gap:18px;clear:both}
+  .pg-goals .det .ring{width:88px;height:88px}.pg-goals .det .ring .n b{font-size:30px}.pg-goals .det .ring .n i{font-size:15px}
+  .pg-goals .det .gChu h2{font-size:29px}
+  .pg-goals .cols{grid-template-columns:270px minmax(0,1fr)!important;gap:18px!important}
+}
+@media (max-width:900px){
+  .pg-goals .gDau2{gap:16px;align-items:flex-start}
+  .pg-goals .det .gChu h2{font-size:28px}
+  .pg-goals .det .ring{width:92px;height:92px}.pg-goals .det .ring .n b{font-size:31px}.pg-goals .det .ring .n i{font-size:15px}
+  .pg-goals .gChu .gDong{display:block;font-size:15px}.pg-goals .gChu .gDong i{display:inline}.pg-goals .gChu .gDong b{font-size:15px}
+  .pg-goals .det .gKeO{margin-top:18px;padding:14px 16px 16px}
+  .pg-goals .det .gMain{padding:4px 16px}
+  .pg-goals .det .stg .tasks{padding-left:0}
+  .pg-goals .det .gMain .stg.open::before{display:none}
+}
+@media (max-width:360px){.pg-goals .det .ring{width:76px;height:76px}.pg-goals .det .ring .n b{font-size:26px}.pg-goals .det .gChu h2{font-size:25px}}

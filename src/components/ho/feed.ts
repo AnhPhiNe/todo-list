@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 
-/** Một việc của hôm nay, đủ để vẽ một chiếc thuyền hay chiếc đèn. */
+/** Một việc của hôm nay, đủ để vẽ một chiếc thuyền hay cánh hạc. */
 export interface HoTask {
   id: string;
   /** giờ bắt đầu (7.5 = 7 giờ 30); thiếu = chưa có giờ */

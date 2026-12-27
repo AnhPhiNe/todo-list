@@ -275,7 +275,7 @@ html[data-ngam] .agent-fab-wrap{display:none}
 @media (max-width:900px){.hn-hits span{margin-top:2px}.hn-hits span b{font-size:18px;font-weight:500}.hn-hits span i{display:none}.hn-hits .sap[aria-pressed=false] span i{display:block}.hn-hits [aria-pressed=true] span b{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:5px}.hn-hits.che-ten .sap span i{display:none}}
 /* thẻ của cụm chiếc nhỏ: vùng bấm 44px, thẻ nhìn thấy thấp hơn để không che cảnh */
 .hn-hits .hn-hon{display:flex;align-items:flex-end;min-height:44px;padding:0 0 8px;translate:-50% -100%;white-space:nowrap}
-/* chữ nằm thẳng trên nước như giờ của từng chiếc đèn, không khung */
+/* chữ nằm thẳng trên nước như giờ của từng cánh hạc, không khung */
 .hn-hon i{position:relative;display:flex;align-items:center;gap:6px;height:32px;color:#fff;font:500 15.5px var(--sans);text-shadow:0 0 14px #0a1030,0 0 6px #0a1030e6,0 1px 2px #0a1030}
 .hn-hon i::before{content:'';position:absolute;z-index:-1;inset:-6px -22px;background:radial-gradient(closest-side,#0a1030bf,#0a103080 55%,#0a103000)}
 .hn-hon b{font-weight:600}

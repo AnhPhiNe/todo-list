@@ -34,6 +34,7 @@ import { SchedSheet, TaskSheet, type TaskTarget } from './goals/TaskSheets';
 import { Bar, Chev, TickBtn, cuonToi } from './habits/s3';
 import { EM, itChuyenDong, Xo } from '../ui/Xo';
 import './goals.css';
+import './muc-tieu-chi-tiet.css';
 
 /** "T6 15/01/2027" */
 const fullDate = (iso: IsoDate) => `${WEEKDAY_SHORT[weekday(iso)]} ${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}`;
@@ -396,10 +397,7 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           {nutSua}
         </div>
       )}
-      <div className="gT">
-        <h2>{g.title}</h2>
-        {!mobile && nutSua}
-      </div>
+      {!mobile && <div className="gNut">{nutSua}</div>}
       {hoiXoa && (
         <div ref={cuonToi} className="conf" role="alertdialog" aria-label="Xác nhận xóa mục tiêu" onKeyDown={(e) => e.key === 'Escape' && (e.stopPropagation(), setHoiXoa(false))}>
           Xóa mục tiêu <b>“{g.title}”</b>? Các chặng sẽ mất, việc đã đưa lên Lịch hoặc Hộp việc vẫn còn. Bạn có thể Hoàn tác ngay sau đó.
@@ -421,6 +419,23 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           </div>
         </div>
       )}
+      <div className="gDau2">
+      {(counts.taskTotal > 0 || g.done) && (
+        <div className="ring" role="progressbar" aria-label="Tiến độ mục tiêu" aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct}>
+          <svg viewBox="0 0 120 120" aria-hidden="true">
+            <circle cx="60" cy="60" r="52" className="rt" />
+            <circle cx="60" cy="60" r="52" className={'rv' + (pct ? '' : ' rong')} style={{ strokeDashoffset: 326.7 * (1 - pct / 100) }} />
+          </svg>
+          <span className="n" aria-hidden="true">
+            <b className="num">
+              {pct}
+              <i>%</i>
+            </b>
+          </span>
+        </div>
+      )}
+      <div className="gChu">
+      <h2>{g.title}</h2>
       {g.doneWhen && <p className="gDich">Đích: {g.doneWhen}</p>}
       <p className="gDong num">
         {(counts.taskTotal > 0 || g.done) && <span>{counts.taskTotal > 0 ? `${counts.taskDone}/${counts.taskTotal} việc` : 'Đã xong'}</span>}
@@ -437,7 +452,23 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
           </>
         )}
       </p>
-      {(counts.taskTotal > 0 || g.done) && <Bar pct={pct} label="Tiến độ mục tiêu" />}
+      {!g.done && (
+        <p className="gTuan num">
+          <span className={tuan >= gio ? 'du' : undefined}>
+            Tuần này đã tập trung <b>{tuan ? fmtDuration(tuan) : '0'}/{fmtDuration(gio)}</b>
+          </span>
+          {kem.map((h) => {
+            const n = weekCount(h, td);
+            return (
+              <span key={h.id} className={n >= h.perWeek ? 'du' : undefined}>
+                {h.name} <b>{n}/{h.perWeek} buổi</b>
+              </span>
+            );
+          })}
+        </p>
+      )}
+      </div>
+      </div>
 
       {g.done ? (
         <div className="sec">
@@ -571,6 +602,9 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
             return (
               <li key={m.id} className={'stg' + (isOpen ? ' open' : '') + (isDone ? ' sDone' : isActive ? ' sCur' : '')}>
                 <button type="button" className="stgHd" aria-expanded={isOpen} onClick={() => setOvr((o) => ({ ...o, [m.id]: !isOpen }))}>
+                  <span className="gMoc" aria-hidden="true" style={{ ['--p' as string]: realTasks.length ? nDone / realTasks.length : 0 }}>
+                    {isDone ? <Icon name="check" /> : i + 1}
+                  </span>
                   <span className="tx">{heading}</span>
                   <span className={'val num' + (lateS ? ' lte' : '')} aria-label={isDone ? 'Đã xong' : `${nDone} trên ${realTasks.length} việc${lateS ? ', quá hạn' : ''}`}>
                     {isDone ? 'Xong' : realTasks.length ? `${nDone}/${realTasks.length}` : isOpen ? '' : 'chưa có việc'}
@@ -579,6 +613,13 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
                 </button>
                 <Xo open={isOpen}>
                   <div className="tasks">
+                    {isActive && realTasks.length > 1 && realTasks.length <= 16 && (
+                      <div className="gVach" aria-hidden="true">
+                        {realTasks.map((t, k) => (
+                          <i key={t.id} className={k < nDone ? 'x' : undefined} />
+                        ))}
+                      </div>
+                    )}
                     {conLai.length > 0 && <ul data-ngan={conLai.length > 2 && conLai.every((t) => !t.suggested && targetOf(m.id, t).title.length <= 22) ? '' : undefined}>{conLai.map(hang)}</ul>}
                     {daXong.length > 0 && (
                       <Xo open={moXong}>
@@ -646,24 +687,6 @@ function Detail({ g, td, open, label, tasksIdx, onBack, onPin, onEdit, onFocus }
             </button>
           ))}
       </div>
-
-      {!g.done && (
-        <div className="gSide">
-          <div>
-            <p><span>Tập trung tuần này</span><b className="num">{tuan ? fmtDuration(tuan) : '0'} / {fmtDuration(gio)}</b></p>
-            <Bar pct={(tuan / gio) * 100} label="Giờ đã làm tuần này" />
-          </div>
-          {kem.map((h) => {
-            const n = weekCount(h, td);
-            return (
-              <div key={h.id}>
-                <p><span>{h.name}</span><b className="num">{n}/{h.perWeek}</b></p>
-                <Bar pct={(n / h.perWeek) * 100} label={`${h.name}, số buổi tuần này`} />
-              </div>
-            );
-          })}
-        </div>
-      )}
       </div>
 
       {taskT && (

@@ -430,7 +430,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     tw(o, 'lit', t.xong ? 1 : t.chay ? 0.2 + 0.6 * t.qua : 0, 1.4);
     if (!cu) return;
     if (t.xong && !cu.xong) {
-      // trọn phiên: gió nổi, cánh hoa bay qua, thuyền ra khơi; buổi tối thả thêm vài chiếc đèn trời
+      // trọn phiên: gió nổi, cánh hoa bay qua, thuyền ra khơi; buổi tối thả thêm vài cánh hạc trời
       tw(o, 'lit', 1.3, 0.8, 0, ra);
       tw(o, 'lit', 1, 2, 3);
       const [a, y, s] = choTT(true);
@@ -503,7 +503,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         }
       lanDau = true;
       nhanTT(f.tt);
-      veNgay(); // hồ đang đứng yên (mức Đứng yên, đang mở bảng) cũng phải thấy chiếc đèn mới
+      veNgay(); // hồ đang đứng yên (mức Đứng yên, đang mở bảng) cũng phải thấy chiếc hạc mới
       return;
     }
     tt = null;
@@ -634,11 +634,96 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   };
 
   /* ---------- vịt ---------- */
-  const vit = { x: 0.6, y: 0.682, s: 0.06, dir: -1, tx: 0.6, ty: 0.682, t: 0 };
+  const vit = { x: 0.6, y: 0.682, s: 0.06, dir: -1, tx: 0.6, ty: 0.682, t: 0, thuyen: null as string | null, nhay: 0, hien: 0, wx: 0.6, wy: 0.682, moi: true };
+  /** việc kế tiếp: đang trong giờ, không thì việc sớm nhất chưa tới giờ */
+  const keTiep = () => {
+    let k: Bong | null = null;
+    for (const o of bongs) {
+      if (o.bo || o.fly || o.xa || o.data.done || o.data.late || o.data.t === undefined) continue;
+      if (!k || Number(o.data.live !== undefined) - Number(k.data.live !== undefined) > 0 || (Number(o.data.live !== undefined) === Number(k.data.live !== undefined) && o.data.t < k.data.t!)) k = o;
+    }
+    return k;
+  };
+  /** ban ngày vịt ngồi thuyền của việc kế tiếp; tối và mưa là hạc, thuyền giấy, không chở được vịt */
+  const choVit = () => (tt || khep || S.rain > 0.3 || S.h < 4.6 || S.h > 17.25 ? null : keTiep());
+  /** chỗ vịt ngồi trên thuyền */
+  const cho = (o: Bong) => [o.x + (0.135 * 1.12 * o.s) / 1.6, o.y - 0.063 * 1.12 * o.s] as const;
+  /** chỗ bơi cạnh một chiếc; phía đó khuất mép màn thì sang phía kia */
+  const benCanh = (o: Bong, ben: number, kc: number) => {
+    const x = o.x + ben * (o.s * 0.36 + kc);
+    return x < sx(0.06) || x > sx(0.94) ? o.x - ben * (o.s * 0.36 + kc) : x;
+  };
+  /** Lên, xuống, chuyển thuyền. Trả về true khi vịt đang ở trên thuyền hoặc đang nhảy. */
+  const vitThuyen = (dt: number): boolean => {
+    const k = choVit();
+    if ((vit.moi || tinh()) && (k || tinh())) {
+      // vừa mở app (hoặc đã tắt hiệu ứng): ngồi sẵn, không diễn cảnh nhảy
+      vit.moi = false;
+      vit.thuyen = k?.id ?? null;
+      vit.nhay = vit.hien = k ? 1 : 0;
+      if (k) vit.wx = k.x - k.s * 0.42;
+      if (k) vit.wy = k.y;
+    }
+    if (vit.moi && bongs.length) {
+      vit.moi = false;
+      // tối và mưa: mở ra đã thấy vịt bơi bên việc kế tiếp
+      const q = tt || khep ? null : keTiep();
+      if (q) {
+        vit.x = vit.tx = benCanh(q, -1, 0.05);
+        vit.t = rnd(9, 16);
+      }
+    }
+    if (vit.thuyen === null) {
+      if (!k) return false;
+      // bơi tới cạnh thuyền: đi phía sau hàng thuyền, gần tới mới ra mạn
+      const ben = vit.x < k.x ? -1 : 1;
+      const wx = k.x + ben * (k.s * 0.42 + 0.012);
+      const dx = wx - vit.x;
+      if (abs(dx) > 0.002) vit.dir = dx > 0 ? 1 : -1;
+      vit.x += cl(dx, -dt * (0.05 + 0.3 * abs(dx)), dt * (0.05 + 0.3 * abs(dx)));
+      vit.y += ((abs(dx) > 0.05 ? 0.682 : k.y) - vit.y) * min(1, dt * 2.2);
+      vit.s += (0.056 + 0.05 * cl((vit.y - 0.7) / 0.11) - vit.s) * min(1, dt * 4);
+      vit.t = 0;
+      if (Math.random() < dt * 1.2) gon(vit.x, vit.y);
+      if (abs(dx) < 0.004 && abs(k.y - vit.y) < 0.006) Object.assign(vit, { thuyen: k.id, nhay: 0, hien: 0, wx: vit.x, wy: vit.y });
+      return true;
+    }
+    const o = bongs.find((q) => q.id === vit.thuyen);
+    if (!o) {
+      Object.assign(vit, { thuyen: null, nhay: 0, hien: 0 });
+      return false;
+    }
+    if (o === k) {
+      if (vit.nhay < 1) vit.nhay = min(1, vit.nhay + dt / 0.62);
+      else vit.hien = min(1, vit.hien + dt / 0.16);
+    } else if (vit.hien > 0) {
+      vit.hien = max(0, vit.hien - dt / 0.12);
+      if (vit.hien === 0) {
+        // nhảy xuống phía có thuyền kế tiếp
+        const ben = k ? (k.x > o.x ? 1 : -1) : 1;
+        vit.wx = o.x + ben * (o.s * 0.42 + 0.012);
+        vit.wy = o.y;
+        vit.dir = ben;
+      }
+    } else if ((vit.nhay -= dt / 0.55) <= 0) {
+      gon(vit.wx, vit.wy);
+      Object.assign(vit, { x: vit.wx, y: vit.wy, thuyen: null, nhay: 0, t: 0 });
+      return false;
+    }
+    const [cx, cy] = cho(o);
+    const h = vit.nhay;
+    vit.x = lerp(vit.wx, cx, h);
+    vit.y = lerp(vit.wy, cy, h) - sin(h * PI) * 0.035;
+    vit.s = lerp(0.056 + 0.05 * cl((vit.wy - 0.7) / 0.11), o.s * 0.34, h);
+    return true;
+  };
   const boi = (dt: number) => {
+    if (vitThuyen(dt)) return;
     if ((vit.t -= dt) < 0 || hypot(vit.tx - vit.x, vit.ty - vit.y) < 0.004) {
       vit.t = rnd(9, 16);
-      vit.tx = sx(rnd(0.06, 0.94));
+      const k = tt || khep ? null : keTiep();
+      // tối và mưa: quanh quẩn bên việc kế tiếp; hết việc thì bơi thong thả khắp hồ
+      vit.tx = k ? benCanh(k, Math.random() < 0.5 ? -1 : 1, rnd(0.036, 0.07)) : sx(rnd(0.06, 0.94));
       for (const o of bongs) if (!o.fly && o.s > 0.1 && abs(o.x - vit.tx) < o.s * 0.36 + 0.03) vit.tx = o.x + (vit.tx < o.x ? -1 : 1) * (o.s * 0.36 + 0.035);
       // có thuyền thì bơi phía sau hàng thuyền, khỏi che giờ và tên việc
       vit.ty = bongs.some((o) => !o.fly && !o.xa) ? rnd(0.676, 0.688) : nar() ? rnd(0.71, 0.738) : rnd(0.74, 0.8);
@@ -958,6 +1043,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
 
   const ve = (dt: number) => {
     mapping();
+    if (tinh()) vitThuyen(0);
     const hits: HoHit[] = [];
     const xaHon = { n: 0, x: 0, y: VH };
     const daXong = { n: 0, x: 0, y: VH };
@@ -1055,7 +1141,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + rn * 1.6));
     
     for (const q of bongs) {
-      // chập tối: thuyền lần lượt đổi thành hoa đăng, nến sáng dần khi gần tới giờ
+      // chập tối: thuyền lần lượt đổi thành hạc giấy, nến sáng dần khi gần tới giờ
       const chap = q.fly ? 0 : (1 - (tinh() ? (khep ? 1 : 0) : S.khep)) * (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
       const lit = max(q.lit * (q.data.done && !q.fly ? lerp(1, 0.55, o.day * k) : 1), chap) * (tinh() ? 1 : 0.91 + 0.09 * sin(T * 7 + q.ph * 3) * sin(T * 3.1 + q.ph));
       const ro = 1 - 0.25 * q.mo;
@@ -1065,13 +1151,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         {
           const e = hh < 4.5 ? 1 : ss(17.3 + min(q.i, 9) * 0.04, 17.5 + min(q.i, 9) * 0.04, hh);
           // thuyền luôn căng hết buồm; việc đã xong nhận ra bằng đèn sáng trên thuyền
-          if (e < 1) put(q.x + troi(q.ph), y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), 4.98, q.tilt + lac(q.ph), q.al * k * ro * (1 - e), 1, 0);
+          if (e < 1) put(q.x + troi(q.ph), y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), q.id === vit.thuyen ? 4.98 - 0.98 * vit.hien : 4.98, q.tilt + lac(q.ph), q.al * k * ro * (1 - e), 1, 0);
           if (e > 0) put(q.x + troi(q.ph), y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), q.al * k * ro * e, 1, 0);
         }
         put(q.x + troi(q.ph), y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * ro * rn, 1, 0);
       }
     }
-    put(vit.x, vit.y + nhun(0, vit.s), vit.s, 0, o.night > 0.5 && k > 0.5 ? 10 : 9, lac(0), 1, vit.dir, 0);
+    put(vit.x, vit.y + nhun(0, vit.s), vit.s, 0, o.night > 0.5 && k > 0.5 ? 10 : 9, lac(0), 1 - vit.hien, vit.dir, vit.thuyen === null ? 0 : 1);
     vis.sort((p, q) => p[8]! - q[8]! || p[1]! - q[1]!);
     if (vis.length > 30) vis.splice(0, vis.length - 30);
     vis.forEach((v, i) => {

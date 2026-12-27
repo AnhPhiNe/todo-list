@@ -7,7 +7,7 @@ import type { Task } from '../../store/types';
 /**
  * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ (việc lỡ ghi "Lỡ 14:00", việc trong một tiếng tới ghi "10 phút nữa").
  * Máy tính có thêm tên việc. Điện thoại chật nên chỉ việc sắp tới có tên, và chỉ khi nó chưa nằm ở khối chính.
- * Nút trong suốt đặt đúng lên từng chiếc thuyền, chiếc đèn (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
+ * Nút trong suốt đặt đúng lên từng chiếc thuyền, cánh hạc (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
  * Cụm chiếc nhỏ phía sau có thẻ ghi rõ còn mấy việc, đã xong mấy việc; chạm để xem danh sách.
  * Chạm một chiếc là đưa việc đó lên khối chính; chạm chiếc đang ở khối chính thì mở việc đó ra.
  * Chưa có hồ động (máy không vẽ được) thì các nút nằm ẩn, danh sách "x/y việc" vẫn đủ dùng.

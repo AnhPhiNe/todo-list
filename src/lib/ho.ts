@@ -2,7 +2,7 @@ import type { Canh } from './canh';
 import type { TodayKey } from './todayState';
 
 /**
- * Hồ ở trang Hôm nay: mỗi việc là một chiếc thuyền buồm; chập tối thuyền đổi thành hoa đăng; cảnh mưa là thuyền giấy.
+ * Hồ ở trang Hôm nay: mỗi việc là một chiếc thuyền buồm; chập tối thuyền đổi thành hạc giấy; cảnh mưa là thuyền giấy.
  * Ở đây chỉ có phần tính toán (giờ của cảnh, câu chữ, tuổi trăng), không vẽ gì, để dùng chung và kiểm thử được.
  */
 
@@ -13,12 +13,12 @@ export function gioCanh(canh: Canh, tuDong: boolean, phut: number): { h: number;
   return { h: h[canh], rain: canh === 'rain' };
 }
 
-/** Từ giờ này thuyền đổi thành hoa đăng, gọi là "chiếc đèn". */
+/** Từ giờ này thuyền đổi thành hạc giấy, gọi là "cánh hạc". */
 export const GIO_THAP = 17.6;
-export type Vat = 'chiếc đèn' | 'chiếc thuyền';
+export type Vat = 'cánh hạc' | 'chiếc thuyền';
 export function vatCua(h: number, rain: boolean): Vat {
   if (rain) return 'chiếc thuyền';
-  return h >= GIO_THAP || h < 4.3 ? 'chiếc đèn' : 'chiếc thuyền';
+  return h >= GIO_THAP || h < 4.3 ? 'cánh hạc' : 'chiếc thuyền';
 }
 
 const SO = ['không', 'một', 'hai', 'ba', 'bốn', 'năm', 'sáu', 'bảy', 'tám', 'chín', 'mười', 'mười một', 'mười hai'];
@@ -54,10 +54,10 @@ export function cauHo(o: { key: TodayKey; open: number; done: number; late: numb
     case 'phien':
       return ['Hồ yên rồi.', 'Bạn cứ tập trung.'];
     case 'dang-lam':
-      return ['Tới giờ rồi.', v === 'chiếc đèn' ? 'Đèn đang sáng.' : o.rain ? 'Thuyền ra khơi.' : 'Buồm đã căng.'];
+      return ['Tới giờ rồi.', v === 'cánh hạc' ? 'Nến đang sáng.' : o.rain ? 'Thuyền ra khơi.' : 'Buồm đã căng.'];
     default:
       if (o.rain) return ['Mưa trên hồ.', `Còn ${n}.`];
-      if (v === 'chiếc đèn') return [o.h >= 19.4 || o.h < 4.3 ? 'Đêm xuống rồi.' : 'Chiều buông rồi.', `Còn ${n}.`];
+      if (v === 'cánh hạc') return [o.h >= 19.4 || o.h < 4.3 ? 'Đêm xuống rồi.' : 'Chiều buông rồi.', `Còn ${n}.`];
       if (o.h < 8 && !o.done) return ['Chào buổi sớm.', `${hoaDau(soChu(o.open))} chiếc thuyền đang chờ ra khơi.`];
       return o.open > 7 ? [`${N}.`, 'Cứ từng chiếc một.'] : [`Còn ${n}.`, 'Cứ thong thả.'];
   }

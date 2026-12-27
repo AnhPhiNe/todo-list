@@ -98,7 +98,7 @@ export function StatsPage() {
   const noData = earliest === null;
   const vung = useRef<HTMLDivElement>(null);
   useTruot(vung, `${kind}:${off}`, useHuong(KINDS.findIndex(([key]) => key === kind) * 1e4 + off));
-  // mở tổng kết tuần này: mỗi ngày có việc đã xong là một chiếc đèn (ban ngày là chim)
+  // mở tổng kết tuần này: mỗi ngày có việc đã xong là một cánh hạc (ban ngày là chim)
   const ngayCoViec = useMemo(() => (kind === 'tuan' && off === 0 ? new Set(tasksDoneIn(data.tasks, p).map((t) => doneKey(t))).size : 0), [data.tasks, kind, off, p]);
   useEffect(() => {
     if (!ngayCoViec) return;
