@@ -103,7 +103,7 @@ describe('Thẻ đề xuất mobile', () => {
     expect(screen.getByRole('button', { name: 'Xem Lịch' })).toBeInTheDocument();
   });
 
-  it('thẻ cũ chưa duyệt ghi chú có đề xuất mới, vẫn duyệt được; mục trùng thẻ đã áp không áp lần hai', () => {
+  it('mục đã áp ở thẻ cũ thì không áp lần hai ở thẻ mới', () => {
     const add = (id: string, title: string, start: number): AgentOp => ({
       id, type: 'add_task', args: { title, date: addDays(today(), 1), start, duration: 30 }, preview: `Thêm ${title}`, risk: 'low',
     });
@@ -111,9 +111,6 @@ describe('Thẻ đề xuất mobile', () => {
     const newCard = proposalMsg([add('n1', 'Soạn bài', 420), add('n2', 'Đá banh', 1260)], { id: 12 });
     useAssistant.setState({ msgs: [oldCard, newCard] });
     render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
-    expect(screen.getAllByText('Có đề xuất mới hơn ở bên dưới.')).toHaveLength(1);
-    // mỗi thẻ còn chờ có đúng một cặp nút duyệt
-    expect(screen.getAllByRole('button', { name: /^Bỏ qua/ })).toHaveLength(2);
     // duyệt thẻ cũ trước, rồi thẻ mới: "Soạn bài" chỉ được tạo một lần
     decideProposal(useAssistant.getState().msgs[0], new Set(['o1']));
     decideProposal(useAssistant.getState().msgs[1], new Set(['n1', 'n2']));
@@ -135,9 +132,9 @@ describe('Thẻ đề xuất mobile', () => {
     m.proposal!.contexts = Object.fromEntries(m.proposal!.ops.map((o) => [o.id, reviewContext(d, o)]));
     useAssistant.setState({ msgs: [m] });
     render(<MemoryRouter><AgentChat variant="sheet" /></MemoryRouter>);
-    expect(screen.getByRole('heading', { name: 'Xóa 2 việc' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Xóa 2 việc' })).toBeInTheDocument();
     act(() => removeTasks(['a']));
-    expect(screen.getByRole('heading', { name: 'Xóa 1 việc' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Xóa 1 việc' })).toBeInTheDocument();
     expect(screen.getAllByText('Đã xong rồi, không cần duyệt.')).toHaveLength(1);
     act(() => removeTasks(['b']));
     expect(screen.getByRole('heading', { name: 'Đã xong hết rồi' })).toBeInTheDocument();
@@ -276,7 +273,7 @@ describe('Thẻ trùng giờ', () => {
 
   it('một việc trùng: hỏi một câu, chạm một nút là thêm đúng giờ đó, không có nút duyệt', () => {
     show([clash('a', 'Gọi mẹ', 615)]);
-    expect(screen.getByRole('heading', { name: 'Gọi mẹ trùng giờ với Họp nhóm' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Gọi mẹ trùng giờ với Họp nhóm' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Duyệt|Tích mục|Bỏ qua/ })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /^Thêm lúc / }));
     const at = saved('Gọi mẹ')!.start!;
@@ -296,9 +293,9 @@ describe('Thẻ trùng giờ', () => {
 
   it('nhiều việc: chọn ngay dưới việc trùng rồi duyệt; việc kia không bị chặn', () => {
     show([plain, clash('a', 'Gọi mẹ', 615)]);
-    expect(screen.getByRole('heading', { name: 'Thêm 2 việc' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Thêm 2 việc' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Duyệt 1 việc' })).toBeEnabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Vẫn để 10:15' }));
+    fireEvent.click(screen.getByRole('button', { name: /^10:15 – 10:45/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt 2 việc' }));
     expect(saved('Gọi mẹ')!.start).toBe(615);
     expect(saved('Nộp học phí')!.start).toBe(540);
@@ -333,12 +330,13 @@ describe('Thẻ trùng giờ', () => {
   it('thẻ dài: việc trùng lên đầu, phần còn lại thu gọn nhưng vẫn được duyệt đủ', () => {
     const many = Array.from({ length: 11 }, (_, i): AgentOp => ({ ...plain, id: `v${i}`, args: { title: `Việc ${i}`, date: addDays(day, 1 + Math.floor(i / 3)), start: 540 + (i % 3) * 60, duration: 30 } }));
     show([...many, clash('a', 'Gọi mẹ', 615)], 'page');
-    expect(screen.getAllByRole('checkbox').map((x) => x.getAttribute('aria-label'))).toEqual(['Gọi mẹ', 'Việc 0', 'Việc 1', 'Việc 2']);
+    expect(screen.getAllByRole('checkbox').map((x) => x.getAttribute('aria-label'))).toEqual(['Việc 0', 'Việc 1', 'Việc 2', 'Việc 3']);
+    expect(screen.getAllByRole('heading')[1]).toHaveTextContent(/^Chọn giờ cho/); // việc trùng đứng đầu thẻ
     expect(screen.getByRole('button', { name: 'Duyệt 11 việc' }).closest('.tro-card')).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Vẫn để 10:15' }));
-    expect(screen.getAllByRole('checkbox')[0]).toHaveAccessibleName('Gọi mẹ'); // đã chọn xong vẫn đứng yên chỗ cũ
-    fireEvent.click(screen.getByRole('button', { name: /^Xem 8 việc còn lại, tới / }));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(12);
+    fireEvent.click(screen.getByRole('button', { name: /^10:15 – 10:45/ }));
+    expect(screen.getByRole('button', { name: /^10:15 – 10:45/ })).toHaveAttribute('aria-pressed', 'true'); // đã chọn xong vẫn đứng yên chỗ cũ
+    fireEvent.click(screen.getByRole('button', { name: /^Xem 7 việc còn lại, tới / }));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(11);
     fireEvent.click(screen.getByRole('button', { name: 'Thu gọn' }));
     fireEvent.click(screen.getByRole('button', { name: 'Duyệt 12 việc' }));
     expect(useStore.getState().data.tasks).toHaveLength(13);

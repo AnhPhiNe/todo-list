@@ -7,6 +7,7 @@ import { consentAndSendPending, hasConsent, sendToAgent, stopAgent } from '../..
 import { warmAgent } from '../../lib/agentClient';
 import { unscheduledTasks } from '../../lib/agentViews';
 import { liveMsg } from '../../lib/proposalLive';
+import { isMergeOnly, isOpen, waitingOf } from '../../lib/proposalMerge';
 import { isRealEnter } from '../../lib/keys';
 import { markAskedAssistant } from '../../lib/onboarding';
 import { fmtClock, toIso, today } from '../../lib/time';
@@ -22,8 +23,8 @@ import { parseChoices } from './choices';
 import { MeoNhan } from './MeoNhan';
 import { DoanThuyen, LoiChao } from './MoDau';
 import { OverLimitNote, isOverLimit } from './OverLimitNote';
-import { DecideButtons, ProposalCard, isOpen } from './ProposalCard';
-import { dayLabel, soloClash } from './proposalParts';
+import { DecidedCard, WaitingCard, movedText } from './ProposalCard';
+import { dayLabel } from './proposalParts';
 import { RichText } from './RichText';
 import './tro-ly.css';
 
@@ -65,7 +66,9 @@ function useFollow(listRef: RefObject<HTMLElement | null>, msgs: readonly Msg[])
       cancel.current = null;
       const el = listRef.current;
       if (!el) return;
-      const target = el.querySelector<HTMLElement>(theoNhap ? `[data-dau="${last?.id}"]` : newCard ? `[data-msg="${card}"]` : '[data-khong]');
+      // câu trả lời không có thẻ mà bên dưới còn thẻ đang chờ: dừng ở đầu câu trả lời, đừng cuộn quá nó
+      const tren = !newCard && !last?.streaming && !last?.proposal && last?.role === 'assistant' && Boolean(el.querySelector('.tro-decide'));
+      const target = el.querySelector<HTMLElement>(theoNhap || tren ? `[data-dau="${last?.id}"]` : newCard ? `[data-msg="${card}"]` : '[data-khong]');
       const top = target ? target.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop - 10 : el.scrollHeight;
       el.scrollTo?.({ top, behavior: was.first || (last?.streaming && nhap === was.nhap) ? 'auto' : 'smooth' });
     });
@@ -138,11 +141,16 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const ready = !signedOut && consent;
   const out = configured && Boolean(user) && remainingCredits(profile) <= 0;
   const last = msgs.at(-1);
-  const newest = msgs.filter((m) => m.proposal).at(-1);
-  // máy tính: nút duyệt nằm trong thẻ; điện thoại và khung bên: cạnh ô nhập để luôn thấy
-  const deciding = variant !== 'page' && ready && !busy && isOpen(newest) ? newest : undefined;
-  const choices = !busy && !out && last?.role === 'assistant' && !last.error && !last.proposal ? parseChoices(last.text) : null;
+  // mọi mục còn chờ nằm chung một thẻ sau câu trả lời cuối; đang trả lời câu mới thì thẻ đứng yên trên câu vừa hỏi
+  const settled = busy && msgs.some((m) => m.role === 'user') ? msgs.slice(0, msgs.map((m) => m.role).lastIndexOf('user')) : msgs;
+  const { fresh, older } = waitingOf(settled);
+  const end = settled.at(-1);
+  const waitingCard = Boolean(fresh || older.length);
+  const done = !fresh && older.length && end?.proposal && end.proposal.state !== 'pending' ? end : undefined;
+  const said = msgs.filter((m) => !isMergeOnly(m)).at(-1); // câu Trợ lý nói sau cùng, bỏ qua thẻ kết quả tự sinh khi duyệt mục cũ
+  const choices = !busy && !out && said?.role === 'assistant' && !said.error && !said.proposal ? parseChoices(said.text) : null;
   const happy = useJustDone(last);
+  const vit = busy || out ? undefined : happy ? 'done' : 'idle';
   const trang = variant === 'page' || variant === 'mobile';
   const opening = ready && !out && !busy && msgs.length === 0;
   const canh = trang && (opening || !ready);
@@ -201,6 +209,30 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
     });
   };
 
+  const answer = (m: Msg) => {
+    if (m.role === 'user') {
+      return (
+        <div key={m.id} className="tro-me">
+          {m.text}
+        </div>
+      );
+    }
+    const below = older.includes(m);
+    const moved = m.proposal?.state === 'pending' && m !== fresh && (below || !isOpen(m)) ? movedText(msgs, m, below) : '';
+    return (
+      <Answer
+        key={m.id}
+        m={m}
+        text={m === said && choices ? choices.body : m.text}
+        canRetry={m === last && !busy}
+        out={out}
+        moved={moved}
+        card={m === fresh || m === done || moved ? 'an' : m === last ? 'cuoi' : 'cu'}
+        vit={m === last && !waitingCard ? vit : undefined}
+      />
+    );
+  };
+
   useCoGoc('co-tro', variant === 'mobile');
   return (
     <div className={`tro pg-ai tro--${variant}${keyboard ? ' is-typing' : ''}${canh ? ' tro--mo' : ''}`}>
@@ -235,15 +267,9 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
               ) : (
                 <>
                   {restoredAt !== null && <p className="tro-mark">Cuộc trò chuyện {whenText(restoredAt)}</p>}
-                  {msgs.map((m) =>
-                    m.role === 'user' ? (
-                      <div key={m.id} className="tro-me">
-                        {m.text}
-                      </div>
-                    ) : (
-                      <Answer key={m.id} m={m} text={m === last && choices ? choices.body : m.text} canRetry={m === last && !busy} out={out} inline={isOpen(m) && m !== deciding} />
-                    ),
-                  )}
+                  {settled.map(answer)}
+                  {waitingCard && <WaitingCard key={fresh?.id ?? 'truoc'} fresh={fresh} older={older} done={done} vit={vit} locked={busy && !fresh} />}
+                  {msgs.slice(settled.length).map(answer)}
                   {choices && (
                     <div className="tro-choices" role="group" aria-label="Chọn câu trả lời">
                       {choices.options.map((o) => (
@@ -259,10 +285,9 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
             </div>
           </div>
           <div className="tro-dock">
-            {!busy && !(canh && opening) && (
-              <div className={'tro-shore' + (msgs.length || deciding ? '' : ' swim') + (deciding && !soloClash(deciding.proposal!) ? ' co-duyet' : '')}>
+            {!busy && !(canh && opening) && !(vit && (waitingCard || last?.proposal)) && (
+              <div className={'tro-shore' + (msgs.length ? '' : ' swim')}>
                 <Duck state={happy ? 'done' : 'idle'} size={60} className={out ? 'sleepy' : undefined} />
-                {deciding && <DecideButtons m={deciding} />}
               </div>
             )}
             {!out && (
@@ -407,23 +432,35 @@ function OutOfTurns({ small = false }: { small?: boolean }) {
   );
 }
 
-/** Một câu trả lời. memo: khi chữ đang chảy về chỉ câu đang trả lời vẽ lại. */
-const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg; text: string; canRetry: boolean; out: boolean; inline: boolean }) {
+const NONE: readonly Msg[] = [];
+
+/**
+ * Một câu trả lời. memo: khi chữ đang chảy về chỉ câu đang trả lời vẽ lại. `card`: thẻ của câu này đã hiện ở chỗ khác, là thẻ cuối, hay
+ * thẻ cũ. `moved`: câu thay cho thẻ khi các mục đã nằm ở thẻ bên dưới.
+ */
+const Answer = memo(function Answer({ m, text, canRetry, out, moved, card, vit }: {
+  m: Msg; text: string; canRetry: boolean; out: boolean; moved: string; card: 'an' | 'cuoi' | 'cu'; vit?: 'idle' | 'done';
+}) {
+  const p = m.proposal;
+  const drafting = Boolean(m.streaming && m.draft?.length);
+  // lời của thẻ đang chờ nằm ngay trong thẻ
+  const inCard = p?.state === 'pending' && !moved && isOpen(m);
   return (
     <>
       {m.note && <p className="tro-mark">{m.note}</p>}
-      {text && (
+      {(text || moved) && !drafting && !inCard && (
         <div className="tro-say" data-dau={m.id}>
-          <RichText text={text} />
+          {text && <RichText text={text} />}
+          {moved && <p className="tro-chuyen">{moved}</p>}
         </div>
       )}
       {/* có bản nháp thì chữ trả lời thế chỗ dòng trạng thái, để danh sách bên dưới không nhảy hai lần */}
       {m.streaming && !(m.draft?.length && dangViet(m)) && (
-        <div className="tro-cho" data-dau={text ? undefined : m.id}>
+        <div className="tro-cho" data-dau={text && !drafting ? undefined : m.id}>
           <DangNghi m={m} />
         </div>
       )}
-      {m.streaming && Boolean(m.draft?.length) && <BanNhap ops={m.draft!} />}
+      {drafting && <BanNhap ops={m.draft!} loi={dangViet(m) ? text : ''} id={dangViet(m) ? m.id : undefined} />}
       {m.error && (
         <div className="tro-card small" role="alert">
           <p>{errorText(m.error, m.refunded)}</p>
@@ -436,11 +473,7 @@ const Answer = memo(function Answer({ m, text, canRetry, out, inline }: { m: Msg
           )}
         </div>
       )}
-      {m.proposal && (
-        <div data-msg={m.id} className={'tro-slot' + (m.tuNhap ? ' tu-nhap' : '')}>
-          <ProposalCard m={m} inline={inline} />
-        </div>
-      )}
+      {p && card !== 'an' && (p.state === 'pending' ? <WaitingCard fresh={m} older={NONE} vit={vit} /> : <DecidedCard m={m} last={card === 'cuoi'} vit={vit} />)}
     </>
   );
 });

@@ -115,7 +115,7 @@ describe('thẻ có mục trùng giờ, duyệt sau khi lịch đã đổi', () 
     ['thêm', ['propose_add_task', { title: 'Chạy bộ', duration: 90, date: D, start: '19:00', user_specified: true }]],
     ['xếp', placeX],
     ['dời', ['propose_schedule', { task_id: 'y', date: D, start: '19:00', user_specified: true }]],
-    ['lịch lặp mới', ['propose_add_series', { title: 'Yoga', weekdays: [1], start: '19:00', duration: 60 }]],
+    ['lịch lặp mới', ['propose_add_series', { title: 'Yoga', weekdays: [1], start: '19:00', duration: 60, user_specified: true }]],
   ];
 
   it.each(cases)('%s: việc gây trùng đã xóa, hay có việc mới ở giờ khác thì vẫn duyệt được', (_name, call) => {
@@ -362,7 +362,7 @@ function randomCases(count: number, seed: number) {
       () => ['propose_update_task', { task_id: id(), clear_time: true }],
       () => ['propose_update_task', { task_id: id(), duration: pick([15, 90]), due: pick(['', addDays(DAY, 9)]), remind_before: pick([-1, 0, 30]) }],
       () => ['propose_update_task', { task_id: id(), title: 'Tên mới', status: pick(['later', 'inbox']) }],
-      () => ['propose_add_series', { title: pick([...NAMES, 'Chuỗi mới']), weekdays: [R(7)], start: clock(), duration: 45, ...(R(2) ? { every_weeks: 2 } : {}), ...(R(2) ? { skip_conflicts: true } : {}) }],
+      () => ['propose_add_series', { title: pick([...NAMES, 'Chuỗi mới']), weekdays: [R(7)], start: clock(), duration: 45, user_specified: true, ...(R(2) ? { every_weeks: 2 } : {}), ...(R(2) ? { skip_conflicts: true } : {}) }],
       () => ['propose_move_series', { task_id: one, date: date(), start: clock() }],
       () => ['propose_reschedule_series', { series_id: s.id, weekdays: [R(7)], start: clock() }],
       () => ['propose_update_series', { series_id: s.id, ...pick([{ stop: true }, { until: addDays(DAY, 20) }, { duration: 90 }, { title: 'Tên chuỗi', remind_before: 5 }]) }],

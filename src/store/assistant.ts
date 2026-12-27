@@ -28,6 +28,8 @@ export interface Proposal {
   picked?: string[];
   /** mục trùng giờ người dùng đã quyết (dời, giữ hoặc bỏ) */
   settled?: string[];
+  /** mục gộp từ thẻ cũ lúc duyệt chung (mã trên thẻ này -> tin và mã gốc), xem proposalMerge */
+  nguon?: Record<string, { msg: number; op: string }>;
 }
 
 export interface Msg {
