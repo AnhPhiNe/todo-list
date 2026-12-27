@@ -124,7 +124,7 @@ export function quaToi(sang: () => void): void {
 export function raNgoai(sang: () => void): void {
   quaToi(() => {
     sang();
-    window.setTimeout(vaoXong, 280);
+    window.setTimeout(vaoXong, 90); // đủ cho trang mới dựng xong; lâu hơn thì thấy một nhịp tối trơn
   });
 }
 

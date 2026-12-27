@@ -45,6 +45,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
   const level = useHieuUng();
   const feed = useHoFeed((s) => s.feed);
   const dialog = useAnyDialogOpen() || an;
+  const truocAn = useRef(an);
   const [can, setCan] = useState(!an);
   if (!an && !can) setCan(true);
   const [san, setSan] = useState(false);
@@ -138,10 +139,14 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
   useEffect(() => ho.current?.feed(feed), [feed]);
   // mở bảng thì dừng ngay; đóng thì đợi bảng trượt xong mới chạy lại, để hai việc nặng không trùng nhịp
   useEffect(() => {
+    const tuAn = truocAn.current;
+    truocAn.current = an;
     if (dialog) return ho.current?.pause(true);
+    // vừa ở trang có nền riêng ra (phòng học, Trợ lý): chạy lại ngay, thuyền của trang trước nữa thì bỏ luôn
+    if (tuAn) return ho.current?.pause(false, true);
     const hen = window.setTimeout(() => ho.current?.pause(false), 280);
     return () => window.clearTimeout(hen);
-  }, [dialog]);
+  }, [dialog, an]);
 
   return (
     <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .36s' } : { transform: dat }} aria-hidden="true">

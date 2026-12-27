@@ -28,7 +28,9 @@ export function CanhHoc(p: CanhPhongProps) {
   );
 }
 
+export const anhNen = (canh: Canh) => `/phong/tv/nen-${GIO[canh]}.webp`;
+
 /** Căn phòng phía sau khi chưa vào phòng nào: chỉ là tranh tĩnh. */
 export function NenPhong({ canh }: { canh: Canh }) {
-  return useCoBa() ? <div className="tv-nen" style={{ backgroundImage: `url(/phong/tv/nen-${GIO[canh]}.webp)` }} aria-hidden="true" /> : <CanhPhong canh={canh} members={[]} now={0} />;
+  return useCoBa() ? <div className="tv-nen" style={{ backgroundImage: `url(${anhNen(canh)})` }} aria-hidden="true" /> : <CanhPhong canh={canh} members={[]} now={0} />;
 }

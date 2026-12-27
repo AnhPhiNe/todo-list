@@ -150,7 +150,8 @@ export interface Ho {
   feed: (f: HoFeed | null) => void;
   canh: (h: number, rain: boolean) => void;
   level: (v: HieuUng) => void;
-  pause: (v: boolean) => void;
+  /** `sach`: chạy lại sau khi bị trang khác che kín, thuyền đang tan dở thì bỏ và vẽ lại cả cảnh ngay. */
+  pause: (v: boolean, sach?: boolean) => void;
   /** Vẽ lại đúng khung đang dừng. Khung vẽ lúc hồ còn bị che kín có thể bị trình duyệt bỏ, hiện ra chỉ thấy đen. */
   veLai: () => void;
   /** nền trang làm việc: lặng dần rồi đứng yên */
@@ -1202,8 +1203,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       gl.uniform3f(u.uSunC!, ...su);
       gl.uniform4fv(u.uL!, uL);
       gl.uniform4fv(u.uP!, uP);
-      // lớp dịu sau chữ: máy tính bên trái, điện thoại phía trên
-      gl.uniform1f(u.uDim!, tt ? 0 : nar() ? 0.7 : 0.56);
+      // lớp dịu sau chữ: máy tính bên trái, điện thoại phía trên; vào Tập trung thì tan dần, tắt ngay sẽ lộ một vệt ngang trên trời
+      gl.uniform1f(u.uDim!, (1 - (tinh() ? (tt ? 1 : 0) : S.tap)) * (nar() ? 0.7 : 0.56));
       gl.uniform1f(u.uDimX!, nar() ? 0.34 : 0.74);
       gl.uniform1f(u.uNar!, nar() ? 1 : 0);
     };
@@ -1336,7 +1337,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       gl.uniform1f(u.uT!, T0);
       gl.uniform1f(u.uGust!, S.gust);
       gl.uniform1f(u.uMix!, rn > 0 ? rn : m);
-      gl.uniform1f(u.uDim!, tt ? 0 : nar() ? 0.7 : 0.56);
+      gl.uniform1f(u.uDim!, (1 - (tinh() ? (tt ? 1 : 0) : S.tap)) * (nar() ? 0.7 : 0.56));
       gl.uniform1f(u.uDimX!, nar() ? 0.34 : 0.74);
       gl.uniform1f(u.uNar!, nar() ? 1 : 0);
       gl.uniformMatrix4x3fv(u.uCA!, false, mau(A));
@@ -1592,9 +1593,13 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     veLai() {
       if (ready && !huy) ve(1e-4);
     },
-    pause(v) {
+    pause(v, sach = false) {
       if (v === dung) return;
       dung = v;
+      if (sach) {
+        bongs = bongs.filter((o) => !o.bo);
+        veNgay();
+      }
       chay();
     },
     yen(v) {

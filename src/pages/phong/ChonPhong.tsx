@@ -7,7 +7,7 @@ import { nhanVatToi, useDo } from '../../store/phong';
 import { TEN_MO, xemDanhSach } from '../../store/phongMo';
 import { Button } from '../../ui/Button';
 import { MatNhanVat } from './AnhNhanVat';
-import { NenPhong } from './CanhHoc';
+import { anhNen, NenPhong } from './CanhHoc';
 import { BUOI } from './CanhPhong';
 import { Hop } from './Hop';
 import { namMa } from './canhGL';
@@ -29,6 +29,7 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, children }: { ten: string
   const [thu, setThu] = useState(false);
   const cua = useRef<HTMLDivElement>(null);
   const het = conCho(nguoi) <= 0;
+  const coBa = useCoBa();
   const cho = useDo((s) => s.cho);
   const toi = nhanVatToi({ nv: nhanVatSan('toi'), daChon: false }, cho);
   const re = (v: boolean) => (e: PointerEvent) => e.pointerType === 'mouse' && setThu(v);
@@ -41,7 +42,7 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, children }: { ten: string
   return (
     <article onClick={vao} className={`phg-the${lon ? ' lon' : ''}${het ? ' het' : ''}`} onPointerEnter={re(true)} onPointerLeave={re(false)} onFocus={(e: FocusEvent<HTMLElement>) => e.target.matches(':focus-visible') && setThu(true)} onBlur={() => setThu(false)}>
       {lon && (
-        <div ref={cua} className="cua">
+        <div ref={cua} className="cua" style={coBa ? { backgroundImage: `url(${anhNen(canh)})` } : undefined}>
           <OPhong nguoi={nguoi} canh={canh} son={sonCua()} toi={thu ? toi : null} />
         </div>
       )}
