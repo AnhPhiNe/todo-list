@@ -44,10 +44,10 @@ Chrome trên laptop, chip Intel UHD tích hợp.
 | Điện thoại 390, máy bình thường | 144 |
 | Máy tính 1024 | 129 đến 135 |
 | Máy tính 1440 | 80 đến 83 |
-| Điện thoại 390, giả lập CPU chậm 4 lần | 28 đến 30 khi đứng yên, có lúc giật khoảng 0,1 giây khi camera bay |
+| Điện thoại 390, giả lập CPU chậm 4 lần | 28 khi đang học, 17 khi camera đang bay (giật thấy được) |
 | Đang học | tự giữ 30 để đỡ nóng máy |
 
-Số 28 đến 30 là số khung thật sự vẽ: mẫu tự hạ về 30 khi thấy máy chậm.
+Mẫu tự hạ về tối đa 30 khung/giây khi thấy máy chậm.
 
 - Tải lần đầu khoảng 4 MB sau nén, chỉ khi mở Học cùng bạn. Ảnh phòng học hiện nay là 14 MB (cả thư mục, không phải tải hết một lần).
 - Điểm nặng: mỗi nhân vật đang là 4 đến 5 mảnh vẽ riêng. Khi vào app cần gộp thành một mảnh có khớp, việc này nên làm trước khi thử trên A25.
