@@ -105,7 +105,10 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
         hoBus.poke = e.poke;
         hoBus.ho = e;
         // đang mở app thì màn mở app tự gọi đúng lúc trời nước mở ra
-        if (v.noi === 'nay' && sau) e.moDau(true);
+        if (v.noi === 'nay' && sau) {
+          lanDauTrongNgay(today); // coi như đã mở đầu hôm nay, kẻo lần đầu quay lại trang này hồ phóng vào thêm lần nữa
+          e.moDau(true);
+        }
         else if (v.noi === 'nay' && lanDauTrongNgay(today) && !dangMo()) e.moDau();
         e.yen(v.noi === 'lam');
         e.canh(v.h, v.rain);

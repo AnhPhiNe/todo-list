@@ -586,7 +586,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     if (lanDau) {
       lanDau = false;
-      Object.assign(vit, { x: sx(0.12), y: 0.674 });
+      // chỉ lúc vừa mở app; quay lại Hôm nay thì vịt bơi tiếp từ chỗ đang bơi, không nhảy chỗ
+      if (vit.moi) Object.assign(vit, { x: sx(0.12), y: 0.674 });
       xep(0);
       noRa(choMo ? 0.25 : 0.05, choMo ? 0.2 : 0.1);
       choMo = false;
