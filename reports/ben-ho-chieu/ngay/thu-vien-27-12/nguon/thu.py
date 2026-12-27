@@ -48,7 +48,7 @@ def ban_hoc(L):
             # mắt nhìn xuống trang sách: mí trên phẳng
             x, y, z = tren(s * .118, .005, .008); cau((x, y, z), (.020, .034, .046), DEN, sub=2); cau((x + .017, y + .010, z + .016), (.007, .010, .012), 'fffdf5', sub=1)
             x, y, z = tren(s * .185, -.075, .008); cau((x, y, z), (.018, .042, .028), HONG, (0, 0, s * R(28)), 2)
-            ong([tren(s * (.118 + q), .092 - .42 * q, -.004) for q in (-.04, 0, .04)], .0075, SAM if L not in ('tho', 'vit') else 'c9b08a', res=3, bev=2)
+            ong([tren(s * (.118 + q), .090 + .012 * math.cos(q * 38) - .17 * q, -.004) for q in (-.04, 0, .04)], .0075, SAM if L not in ('tho', 'vit') else 'c9b08a', res=3, bev=2)
         if L == 'vit':
             cau((.285, 0, -.055), (.115, .105, .036), MO, (0, R(8), 0)); cau((.262, 0, -.092), (.085, .078, .024), 'd9702c', (0, R(-8), 0))
             for y, q in ((-.05, .30), (0, .34), (.05, .30)): ong([(0, y * .3, .24, .030), (-.02, y, q, .022), (-.09, y * 1.6, q + .02, .003)], .02, lo)
@@ -74,11 +74,11 @@ def ban_hoc(L):
         def f():
             nan([ong([(0, 0, 0, .085), (.10, s * .03, -.12, .080), (.22, -s * .01, -.185, .070)], .08, 'ffffff', a=0.)], .014)
             cau((.275, -s * .025, -.195), (.072, .062, .056), 'f3b94a' if L == 'vit' else SAM if L == 'cao' else lo)
-            if s < 0: ong([(.300, .030, -.215), (.255, .012, -.090), (.215, -.004, .020)], .0115, 'e8b04a', res=1, bev=2); cau((.303, .031, -.222), (.010, .010, .016), DEN, sub=1)
         return f
     return [khoi(L + '.than', (0, 0, 0), than), khoi(L + '.dau', (.045, 0, .845), dau), khoi(L + '.tayp', (.05, -.175, .50), tay(-1)), khoi(L + '.tayt', (.05, .175, .50), tay(1))]
 
 
+def but(): ong([(.300, .030, -.215), (.255, .012, -.090), (.215, -.004, .020)], .0115, 'e8b04a', res=1, bev=2); cau((.303, .031, -.222), (.010, .010, .016), DEN, sub=1)
 def tai_nghe():
     ong([(0, .315 * math.cos(q), .02 + .325 * math.sin(q)) for q in [math.pi * i / 12 for i in range(13)]], .026, 'ffffff', res=4, a=0.)
     for s in (-1, 1): cau((0, s * .300, .0), (.095, .045, .105), 'ffffff', a=0.); cau((0, s * .270, .0), (.080, .040, .090), '2f2a33')
@@ -89,7 +89,7 @@ def mu_noi(): xoay([(.215, .155), (.285, .195), (.310, .240), (.285, .290), (.20
 def mu_len():
     xoay([(.262, .13), (.262, .20), (.225, .275), (.14, .335), (.05, .358), (.001, .36)], 'ffffff', a=0.); ong([(.272 * math.cos(q), .285 * math.sin(q), .145) for q in [2 * math.pi * i / 20 for i in range(20)]], .036, 'fff6e2', True, res=3); cau((0, 0, .40), (.075, .075, .075), 'fff6e2')
 def khan(): ong([(.035 + .150 * math.cos(q), .165 * math.sin(q), .645) for q in [2 * math.pi * i / 14 for i in range(14)]], .055, 'ffffff', True, res=3, a=0.); cau((.18, .07, .53), (.032, .058, .13), 'ffffff', (0, R(-10), 0), a=0.)
-TH = [o for L in LONG for o in ban_hoc(L)] + [khoi('do.' + n, (0, 0, 0), f) for n, f in (('tainghe', tai_nghe), ('kinh', kinh), ('noi', mu_noi), ('len', mu_len), ('khan', khan))]
+TH = [o for L in LONG for o in ban_hoc(L)] + [khoi('do.' + n, (0, 0, 0), f) for n, f in (('but', but), ('tainghe', tai_nghe), ('kinh', kinh), ('noi', mu_noi), ('len', mu_len), ('khan', khan))]
 def thuyen():
     b = bmesh.new(); n = 16; g = []
     for i in range(n + 1): u = -1 + 2 * i / n; w = .42 * (1 - abs(u) ** 2.4); d = .30 * (1 - abs(u) ** 3); q = .10 * u * u; g.append([b.verts.new((u * 1.0, w * math.sin(a) * (1 if abs(a) < 1.6 else 1), q + .28 - d * math.cos(a))) for a in [R(-90 + 180 * j / 8) for j in range(9)]])

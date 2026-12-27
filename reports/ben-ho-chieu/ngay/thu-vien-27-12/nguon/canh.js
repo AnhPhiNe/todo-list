@@ -81,6 +81,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     const than = new THREE.Group(); than.position.set(.10, 0, .455); than.scale.setScalar(.93); g.add(than); const m = mThu(o), p = {};
     m.uniforms.den0.value.set(A.goc[goc].den[0], A.goc[goc].den[2] + .02, -A.goc[goc].den[1]);
     for (const t of ['than', 'dau', 'tayp', 'tayt']) { const q = B.khoi[`${o.loai}.${t}`], e = new THREE.Group(); e.position.set(...q.at); e.add(dat(new THREE.Mesh(q.g, m), q)); than.add(e); p[t] = e; }
+    { const q = B.khoi['do.but']; p.but = dat(new THREE.Mesh(q.g, m), q); p.tayp.add(p.but); }
     for (const t of o.do ?? []) { const q = B.khoi['do.' + t], mm = t === 'kinh' ? m : (() => { const x = mThu({ ao: o.mau ?? '#c9543f' }); x.uniforms.den0 = m.uniforms.den0; x.uniforms.sang = m.uniforms.sang; x.uniforms.bo = m.uniforms.bo; return x; })(); (t === 'khan' ? p.than : p.dau).add(dat(new THREE.Mesh(q.g, mm), q)); }
     if (o.loai === 'tho' || o.loai === 'cao') p.dau.scale.setScalar(.95);
     const n = { goc, o, g, than, p, m, dang: o.dang, pha: Math.random() * 9, e: { gat: 0, vay: 0, ngu: 0, nhin: 0 }, nay: 0 }; NHOM.push(n); return n;
@@ -134,7 +135,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const dom2 = hao(0, 0, 0, .9, 0);
 
   /* ---------- camera: vừa khung vào phần màn trống ---------- */
-  const T = { gio: 'chieu', nhin: 'xa', goc: 1, che: -1, sang: 0, ban: null, qua: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, re: { x: 0, y: 0 }, W: 1, HH: 1 };
+  const T = { gio: 'chieu', nhin: 'xa', goc: 1, che: -1, rieng: false, sang: 0, ban: null, qua: 0, quet: 0, o: { tren: 90, duoi: 90, trai: 0, phai: 0 }, re: { x: 0, y: 0 }, W: 1, HH: 1 };
   const NHIN = {
     xa: () => T.W < 900 ? { c: [0, 3.0, -1.2], r: 7.0, h: 7.6, p: .16, y: .0 } : { c: [0, 2.9, -1.0], r: 9.2, h: 6.9, p: .11, y: .03 },
     thap: () => T.W < 900 ? { c: [0, 1.75, 0], r: 5.0, h: 6.2, p: .34, y: 0 } : { c: [0, 1.55, .1], r: 5.6, h: 5.0, p: .29, y: .06 },
@@ -146,6 +147,7 @@ export async function dungCanh(cv, { nhe = false } = {}) {
   const cho = (dt, l = 2.6) => { V.c.x = damp(V.c.x, dich.c.x, l, dt); V.c.y = damp(V.c.y, dich.c.y, l, dt); V.c.z = damp(V.c.z, dich.c.z, l, dt); V.d = Math.exp(damp(Math.log(V.d), Math.log(dich.d), l, dt)); for (const k of ['p', 'y', 'sx', 'sy']) V[k] = damp(V[k], dich[k], l, dt); };
   const datCam = () => { const y = V.y + T.re.x * .16, p = V.p + T.re.y * .05; cam.position.set(V.c.x + V.d * Math.sin(y) * Math.cos(p), Math.max(.5, V.c.y + V.d * Math.sin(p)), V.c.z + V.d * Math.cos(y) * Math.cos(p)); cam.lookAt(V.c); cam.updateProjectionMatrix(); cam.projectionMatrix.elements[8] = -V.sx; cam.projectionMatrix.elements[9] = -V.sy; cam.projectionMatrixInverse.copy(cam.projectionMatrix).invert(); cam.updateMatrixWorld(); };
 
+  const tayNghi = new THREE.Vector3(.275, 0, -.195).normalize(), huong = new THREE.Vector3(), qv = new THREE.Quaternion();
   const cur = {}; for (const m of MAUG) cur[m] = C(GIO.chieu[m]); const so = { ...GIO.chieu, tam: [...GIO.chieu.tam] };
   let khong = false, dpr = 1, xong = null;
   const re2 = { x: 0, y: 0 };
@@ -155,17 +157,17 @@ export async function dungCanh(cv, { nhe = false } = {}) {
     ngam(); cho(dt); T.re.x = damp(T.re.x, re2.x, 3, dt); T.re.y = damp(T.re.y, re2.y, 3, dt); datCam();
     const co = new Array(8).fill(.0), a = 1 - Math.exp(-4 * dt);
     for (const n of NHOM) {
-      const hoc = n.dang === 'hoc', vay = n.dang === 'vay' || n.nay > 0; if (n.nay > 0) n.nay -= dt; n.g.visible = n.dang !== 'vang' && !(n.goc === T.che); if (n.dang === 'vang') continue; co[n.goc] = hoc ? 1 : n.dang === 'nghi' || vay ? .55 : 0;
+      const hoc = n.dang === 'hoc', vay = n.dang === 'vay' || n.nay > 0; if (n.nay > 0) n.nay -= dt; n.g.visible = n.dang !== 'vang' && !(n.goc === T.che) && !(T.rieng && !n.o.toi); if (n.dang === 'vang') continue; co[n.goc] = T.rieng && !n.o.toi ? 0 : hoc ? 1 : n.dang === 'nghi' || vay ? .55 : 0;
       const c = t + n.pha, x = n.e, nhin = Math.sin(c * .13) > .93 ? 1 : 0; x.gat += ((hoc && !vay ? 1 : 0) - x.gat) * a; x.vay += ((vay ? 1 : 0) - x.vay) * a; x.ngu += ((n.dang === 'lim' ? 1 : 0) - x.ngu) * a; x.nhin += ((hoc ? nhin : 0) - x.nhin) * a * .5;
       const { dau, tayp, tayt, than } = n.p, tho = Math.sin(c * 1.5); than.scale.set(1 + tho * .006, 1 + tho * .006, 1 + tho * .010);
       dau.rotation.set(Math.sin(c * .31) * .03 * (1 - x.ngu), .10 + .30 * x.gat * (1 - .8 * x.nhin) + .34 * x.ngu - .16 * x.vay + tho * .008, Math.sin(c * .23) * .10 * x.gat + (n.goc % 2 ? 1 : -1) * (.95 * x.vay + .34 * (1 - x.gat) * (1 - x.ngu)) + x.nhin * .5 * Math.sin(n.pha)); dau.position.z = B.khoi[n.o.loai + '.dau'].at[2] + tho * .004 - .03 * x.gat; dau.position.x = .045 + .05 * x.gat;
       const viet = x.gat * (1 - x.nhin), l = Math.sin(c * .5) > -.35 ? 1 : 0; tayp.rotation.set(0, Math.sin(c * 9) * .020 * viet * l, .22 + (Math.sin(c * 11.3) * .030 + ((c * .22) % 1 - .5) * .16) * viet * l); tayt.rotation.set(0, 0, -.22);
-      const tay = n.goc % 2 ? tayt : tayp; if (x.vay > .01) { tay.rotation.y += -2.1 * x.vay; tay.rotation.x += Math.sin(c * 8) * .28 * x.vay; }
+      const tay = n.goc % 2 ? tayt : tayp; n.p.but.visible = !(tay === tayp && x.vay > .12); /* vẫy thì đặt bút xuống */ if (x.vay > .01) { const ben = tay === tayp ? -1 : 1, lac = Math.sin(c * 7) * .16; huong.set(-.80 + lac * .9, ben * .46, .56 + lac).normalize(); tay.scale.setScalar(1 + .26 * x.vay); qv.setFromUnitVectors(tayNghi, huong); tay.quaternion.slerp(qv, x.vay); }
       n.than.position.z = .455 + (n.nay > 0 ? Math.abs(Math.sin(n.nay * 7)) * .05 : 0);
-      n.m.uniforms.sang.value = co[n.goc] * U.k.value[n.goc] / 1.0; n.m.uniforms.bo.value = damp(n.m.uniforms.bo.value, n.nay > 0 ? .9 : 0, 4, dt);
+      n.m.uniforms.sang.value = co[n.goc] * U.k.value[n.goc] / 1.0; n.m.uniforms.bo.value = damp(n.m.uniforms.bo.value, n.nay > 0 ? .22 : 0, 4, dt);
     }
     for (let i = 0; i < 8; i++) { U.k.value[i] += (co[i] * (.45 + .55 * so.den) * (1 + .015 * Math.sin(t * 7 + i * 9) * Math.sin(t * 3.1 + i)) - U.k.value[i]) * a; HG[i].material.opacity = U.k.value[i] * .28; }
-    const q = T.quet, ng = co.filter((x) => x > .9).length / 8; T.sang += (ng - T.sang) * a * .4; U.hai.value = (.16 + .62 * T.sang) * so.den + q * .55; HD.material.opacity = Math.min(.8, U.hai.value * .42 + q * .4); HD.scale.setScalar(4.5 + q * 4); mV.uniforms.m.value = .16 * (1 - so.sao) * (1 - so.mua); U.cam2.value = cam.position.y > 6.6 ? 1 : 0;
+    const q = T.quet, ng = T.rieng ? .22 : co.filter((x) => x > .9).length / 8; T.sang += (ng - T.sang) * a * .4; U.hai.value = (.16 + .62 * T.sang) * so.den + q * .55; HD.material.opacity = Math.min(.8, U.hai.value * .42 + q * .4); HD.scale.setScalar(4.5 + q * 4); mV.uniforms.m.value = .16 * (1 - so.sao) * (1 - so.mua); U.cam2.value = cam.position.y > 6.6 ? 1 : 0;
     for (const h of HT) h.material.opacity = .6 * U.hai.value;
     // thuyền
     const u = T.qua, z = -32 + u * 4; thuyen.position.set(-6.5 + u * 8.2, -2.58 + Math.sin(t * 1.1) * .03, z); thuyen.scale.setScalar(1.5); thuyen.rotation.set(Math.sin(t * .9) * .03, -.5, Math.sin(t * .7) * .04); mTh.uniforms.den0.value.copy(thuyen.position).add(new THREE.Vector3(0, 1, .9)); mTh.uniforms.sang.value = .8; hThuyen.position.set(thuyen.position.x, -1.7, thuyen.position.z); hThuyen.material.opacity = .7 * so.den;

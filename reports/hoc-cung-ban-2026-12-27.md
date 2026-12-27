@@ -36,6 +36,15 @@ Mở `reports/ben-ho-chieu/ngay/thu-vien-27-12/index.html` qua máy chủ xem th
 - Đồng hồ rời khỏi bên trái (đè lên mặt thỏ, gấu), xuống giữa phía dưới, kèm vạch tiến độ.
 - Đo lại: máy tính 1440 từ 80 đến 93 khung/giây; giả lập máy chậm lúc camera bay còn nhịp nghỉ dài nhất 0,09 giây.
 
+### Bản 3
+
+- **Về bàn mình** là góc riêng như app hiện nay: chỉ có bạn và đèn của bạn. "Nhìn cả phòng" thì các bạn hiện lại.
+- **Toàn màn hình** như app hiện nay: để yên 3 giây chỉ còn đồng hồ và cảnh, chạm hoặc rê chuột là nút hiện lại.
+- Sửa động tác vẫy: tay đưa ra bên cạnh, đặt bút xuống trước khi vẫy, bỏ viền trắng quanh người, lông mày bình thản.
+- Đã đo cả sáu con ở bốn trạng thái (học, nghỉ, vẫy, chưa học): không còn phần tay nào lọt vào đầu.
+
+![Động tác: học, nghỉ, vẫy](ben-ho-chieu/ngay/thu-vien-27-12/dong-tac.jpg)
+
 ## Cách làm
 
 - Blender dựng phòng và sáu con vật bằng mã (`nguon/dung_canh.py`, `nguon/thu.py`), không dùng mẫu của người khác.
