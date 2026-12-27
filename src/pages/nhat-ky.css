@@ -237,3 +237,13 @@
 
 /* điện thoại: chữ ngắn vẫn đủ rộng cho ngón tay */
 @media (max-width:900px){.nkFilt{min-width:44px;min-height:44px}}
+/* cửa sổ hẹp (máy tính bảng, laptop nhỏ): thu cột lịch lại để cột viết đủ chỗ cho năm gương mặt */
+@media (min-width:901px) and (max-width:1180px){
+  .pg-journal .vCols{grid-template-columns:minmax(0,1fr) minmax(0,300px)}
+  .pg-journal .vCols>div,.pg-journal .vCols>div+div,.pg-journal .vCols>div:first-child{padding:22px 20px 20px}
+  .v2pg .nkMood{gap:0}
+}
+@media (min-width:901px) and (max-width:1000px){
+  .pg-journal .vCols{grid-template-columns:minmax(0,1fr) 256px;gap:12px}
+  .pg-journal .vCols>div,.pg-journal .vCols>div+div,.pg-journal .vCols>div:first-child{padding:18px 15px}
+}

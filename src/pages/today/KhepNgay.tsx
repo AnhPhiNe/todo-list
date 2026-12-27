@@ -48,6 +48,13 @@ export function KhepNgay({ today, toi, onBuoc, onClose, onXong }: { today: IsoDa
   const theoGio = (a: Task, b: Task) => (a.start ?? 1e9) - (b.start ?? 1e9);
   const con = data.tasks.filter((t) => t.date === ngay && t.status === 'scheduled').sort(theoGio);
   const daXong = data.tasks.filter((t) => t.date === ngay && t.status === 'done').length;
+  // bấm Hoàn tác sau khi đã khép: trang nhật ký vừa lưu không còn thì quay lại bước cảm xúc, không báo "Khép ngày rồi" nữa
+  const daLuu = useRef('');
+  const trang = data.journal.find((e) => e.date === ngay);
+  const conLuu = !!trang && JSON.stringify([trang.mood, trang.answers]) === daLuu.current;
+  useEffect(() => {
+    if (xong && !conLuu) setXong(false);
+  }, [xong, conLuu]);
   const buoc: KhepBuoc = xong ? 'xong' : con.length && !deNguyen ? 'viec' : 'cam-xuc';
 
   const dong = xong ? onXong : onClose;
@@ -87,6 +94,7 @@ export function KhepNgay({ today, toi, onBuoc, onClose, onXong }: { today: IsoDa
     saveEntry(e, 'Đã lưu vào Nhật ký');
     clearDraft(ngay);
     haptic(14);
+    daLuu.current = JSON.stringify([e.mood, e.answers]);
     setXong(true);
   };
   const chonMat = (e: React.KeyboardEvent) => {

@@ -85,6 +85,8 @@ input.hv-q::-webkit-search-cancel-button{display:none}
 .hv-gall:hover{text-decoration:underline}
 .hv-grp ul{list-style:none;margin:0;padding:0}
 .hv-row{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;column-gap:4px;margin:1px 0;padding:6px 8px 6px 2px;border-radius:14px;transition:background .15s,transform .18s,opacity .2s}
+/* hàng ngoài màn chưa cần dựng: danh sách vài trăm việc vẫn nhẹ */
+.hv-row{content-visibility:auto;contain-intrinsic-size:auto 58px}
 .hv-row.selecting{grid-template-columns:auto minmax(0,1fr) auto}
 .hv-row:hover,.hv-row.cur{background:#ffffff0d}
 .hv-row.cur{box-shadow:inset 2px 0 0 var(--acc)}

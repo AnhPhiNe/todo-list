@@ -54,7 +54,8 @@ export function LakeRipple() {
 
   useEffect(() => {
     let n = 0;
-    return useStore.subscribe((s, prev) => {
+    let khung = 0;
+    const thoi = useStore.subscribe((s, prev) => {
       // chỉ thay đổi mới tại máy: có một bước Hoàn tác mới (không phải Hoàn tác, không phải đồng bộ)
       const last = s.history[s.history.length - 1];
       if (s.data === prev.data || !last || prev.history.includes(last)) return;
@@ -66,9 +67,19 @@ export function LakeRipple() {
       n += 1;
       haptic(14);
       hoaTaiChoCham();
-      const p = reduced() ? null : lakePoint();
-      if (p) setRip({ id: n, ...p });
+      if (reduced()) return;
+      // đo mặt hồ ở khung hình kế: đo ngay lúc này buộc trình duyệt dàn lại cả trang hai lần cho một cú bấm
+      const id = n;
+      cancelAnimationFrame(khung);
+      khung = requestAnimationFrame(() => {
+        const p = lakePoint();
+        if (p) setRip({ id, ...p });
+      });
     });
+    return () => {
+      thoi();
+      cancelAnimationFrame(khung);
+    };
   }, []);
 
   useEffect(() => {

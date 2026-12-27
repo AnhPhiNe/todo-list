@@ -5,6 +5,7 @@
 import { CAP, clashes, eventsOf, overlaps, toEv, type Ev } from './calendar';
 import { isLiveAt, isPastAt } from './nextUp';
 import { freeSlots, type Slot } from './schedule';
+import { soMoc } from './uuTien';
 import { addDays, ceilTo, type IsoDate } from './time';
 import type { Task } from '../store/types';
 
@@ -49,7 +50,7 @@ export function freeAt(blocks: ReadonlyArray<{ start: number; duration: number }
 export function fitTasks(tray: readonly Task[], minutes: number): Task[] {
   return tray
     .filter((t) => t.duration <= minutes)
-    .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) || (a.due ?? '9').localeCompare(b.due ?? '9') || b.duration - a.duration);
+    .sort((a, b) => Number(Boolean(b.urgent)) - Number(Boolean(a.urgent)) || soMoc(a.due ?? '9', b.due ?? '9') || b.duration - a.duration);
 }
 
 export interface PlaceOption {

@@ -14,6 +14,9 @@ export const CO_CHU: string[] = [
 ];
 const CHU = 'Ôn từ vựng mai 8h 30 phút Thêm vào hôm nay Thời lượng Nhãn Cá nhân Khác Giờ trống Chưa xếp Cài đặt Cảnh hồ Âm thanh Xong Hủy Lưu 0123456789:';
 
+/** đang chạm hay gõ thì đợi: phần dựng trước này không được chen vào thao tác của người dùng */
+const YEN = 1200;
+
 let xong = false;
 /** Gọi một lần sau khi giao diện đã hiện. Trả về hàm dừng. */
 export function hamChu(): () => void {
@@ -21,10 +24,27 @@ export function hamChu(): () => void {
   let i = 0;
   let bo = false;
   let huy: () => void = () => undefined;
+  let cham = -YEN;
+  const nho = () => {
+    cham = performance.now();
+  };
+  const nghe = ['pointerdown', 'keydown', 'wheel', 'touchmove'] as const;
+  nghe.forEach((k) => window.addEventListener(k, nho, { passive: true, capture: true }));
+  const thoi = () => nghe.forEach((k) => window.removeEventListener(k, nho, true));
   const mot = () => {
     if (bo) return;
+    const cho = cham + YEN - performance.now();
+    if (cho > 0) {
+      const t = window.setTimeout(() => (huy = whenIdle(mot)), cho);
+      huy = () => window.clearTimeout(t);
+      return;
+    }
     const f = CO_CHU[i++];
-    if (!f) return void (xong = true);
+    if (!f) {
+      xong = true;
+      thoi();
+      return;
+    }
     const o = document.createElement('div');
     o.setAttribute('aria-hidden', 'true');
     o.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:10px;visibility:hidden;pointer-events:none;contain:strict';
@@ -40,6 +60,7 @@ export function hamChu(): () => void {
   });
   return () => {
     bo = true;
+    thoi();
     huy();
   };
 }

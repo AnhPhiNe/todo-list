@@ -82,3 +82,18 @@
 @media (prefers-reduced-motion:no-preference){.s3 .det.tq .week .on i svg{animation:tqTick .3s cubic-bezier(.2,1.4,.4,1)}.s3 .tqThu i{animation:tqMoc .5s cubic-bezier(.2,.8,.2,1);transform-origin:bottom}}
 @keyframes tqTick{from{scale:0}}
 @keyframes tqMoc{from{scale:1 0}}
+/* cửa sổ hẹp: danh sách nhường chỗ cho chi tiết, bảy ngày nằm gọn trong khung */
+@media (min-width:901px) and (max-width:1240px){
+  .pg-habits .cols{grid-template-columns:296px minmax(0,1fr);gap:16px}
+  .s3 .det.tq .week{margin:0}
+  .s3 .det.tq .week i{width:36px;height:36px;font-size:14.5px}
+  .s3 .det.tq .sec>.eyebrow{flex-wrap:wrap;gap:0 12px}
+}
+/* tên viết liền không dấu cách thì xuống dòng, không bị cắt cụt */
+.s3 :is(.rowBtn b,.hrow b,.nextRow .tn,.stgHd .tx){overflow-wrap:anywhere}
+.pg-goals .det .detTop~.conf{clear:both;margin-bottom:18px}
+@media (min-width:901px) and (max-width:1000px){
+  .pg-habits .cols{grid-template-columns:236px minmax(0,1fr);gap:12px}.pg-habits .cols>.det{padding:20px 18px}
+  .s3 .det.tq .week i{width:34px;height:34px}
+  .pg-habits .hrow .str{display:none}
+}

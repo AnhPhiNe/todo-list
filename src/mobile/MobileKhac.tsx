@@ -3,6 +3,7 @@ import { useNavigate, useOutletContext } from 'react-router-dom';
 import { remainingCredits, useAuth } from '../store/auth';
 import type { MobileOutletCtx } from './MobileShell';
 import { useStore } from '../store/store';
+import { soMoc } from '../lib/uuTien';
 import { useClock } from '../lib/useClock';
 import { addDays, startOfWeek, fmtDuration } from '../lib/time';
 import { dayStats, isPaused, leftSeconds } from '../lib/focus';
@@ -57,7 +58,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   /* Thói quen: việc chưa tích hôm nay, theo giờ nhắc */
   const habits = data.habits;
   const doneN = habits.filter((h) => h.log[td]).length;
-  const nextH = [...habits].filter((h) => !h.log[td]).sort((a, b) => (a.at ?? '99').localeCompare(b.at ?? '99'))[0];
+  const nextH = [...habits].filter((h) => !h.log[td]).sort((a, b) => soMoc(a.at ?? '99', b.at ?? '99'))[0];
   const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `Còn ${habits.length - doneN} hôm nay` : 'Hôm nay xong cả';
 
   /* Nhật ký */
@@ -72,7 +73,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   /* Mục tiêu: mục tiêu đang làm có hạn gần nhất */
   const idx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const active = data.goals.filter((g) => !g.done);
-  const g0 = [...active].sort((a, b) => (a.due ?? '9999').localeCompare(b.due ?? '9999'))[0];
+  const g0 = [...active].sort((a, b) => soMoc(a.due ?? '9999', b.due ?? '9999'))[0];
   const goalSub = g0 ? g0.title : 'Đặt mục tiêu đầu tiên';
 
   /* Nhìn lại: phút tập trung tuần này */

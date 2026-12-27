@@ -1,3 +1,4 @@
+import { soMoc } from './uuTien';
 import { foldVi } from './fold';
 import { addDays, diffDays, fmtDateShort, fmtDuration, type IsoDate } from './time';
 import { unscheduledTasks } from './agentViews';
@@ -18,9 +19,6 @@ export function stripBullet(line: string): string {
 export function splitLines(text: string): string[] {
   return text.split(/\r?\n/).map(stripBullet).filter(Boolean);
 }
-
-/** So hai mốc ngày giờ dạng ISO: so thẳng ký tự là đủ, khỏi nạp bảng chữ cái như localeCompare. */
-export const soMoc = (a = '', b = '') => (a < b ? -1 : a > b ? 1 : 0);
 
 /** Việc đang chờ: trong Hộp việc, cộng việc đã có ngày mà chưa có giờ (không để việc biến mất). */
 export function pendingTasks(tasks: readonly Task[], today?: IsoDate): Task[] {

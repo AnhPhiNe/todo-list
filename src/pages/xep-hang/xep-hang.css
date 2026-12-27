@@ -205,3 +205,9 @@ button.xh-minh:hover{filter:brightness(1.08)}
 }
 
 @media (min-width:901px){.xh-ds>.xh-trong{min-height:100%;box-sizing:border-box;align-content:center;padding-bottom:60px}}
+/* cửa sổ hẹp: ba thuyền lệch cao thấp hơn và chữ nhỏ lại, tên không đè lên thuyền bên cạnh */
+@media (min-width:901px) and (max-width:1240px){
+  .xh-th.t2{left:19%;bottom:30cqh}.xh-th.t3{left:81%;bottom:22cqh}
+  .xh-th .ten{font-size:14px}.xh-th .ten b{font-size:16px}.xh-th .ten em{margin-right:5px;font-size:25px}
+}
+@media (min-width:901px) and (max-width:1000px){.xh-th.t2{left:26%}.xh-th.t3{left:73%}}

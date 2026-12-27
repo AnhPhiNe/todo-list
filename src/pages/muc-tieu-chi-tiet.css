@@ -59,3 +59,7 @@
   .pg-goals .det .gMain .stg.open::before{display:none}
 }
 @media (max-width:360px){.pg-goals .det .ring{width:76px;height:76px}.pg-goals .det .ring .n b{font-size:26px}.pg-goals .det .gChu h2{font-size:25px}}
+@media (min-width:901px) and (max-width:1000px){
+  .pg-goals .cols{grid-template-columns:216px minmax(0,1fr)!important;gap:12px!important}.pg-goals .cols>.det{padding:20px 18px 14px!important}
+  .pg-goals .det .ring{width:76px;height:76px}.pg-goals .det .gChu h2{font-size:25px}.pg-goals .gDau2{gap:14px}
+}

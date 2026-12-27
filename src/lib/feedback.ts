@@ -89,9 +89,9 @@ function todayTarget(): HTMLElement | null {
 let landTimer: number | undefined;
 /** Chấm trên biểu tượng Hôm nay nảy lên rồi mờ đi (CSS `.land`). */
 function land(target: HTMLElement) {
+  // gỡ rồi gắn lại qua hai khung hình để hiệu ứng chạy lại, khỏi buộc dàn lại trang ngay trong cú bấm
   target.classList.remove('land');
-  void target.offsetWidth;
-  target.classList.add('land');
+  requestAnimationFrame(() => requestAnimationFrame(() => target.classList.add('land')));
   window.clearTimeout(landTimer);
   landTimer = window.setTimeout(() => target.classList.remove('land'), 1300);
 }

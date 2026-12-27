@@ -6,6 +6,7 @@ import { BangChon, BangNho } from '../ui/BangNho';
 import { Icon } from '../components/Icon';
 import { periodOf, weekProgress, type Period } from '../lib/habits';
 import { goalOfHabit } from '../lib/habits';
+import { soMoc } from '../lib/uuTien';
 import { useClock } from '../lib/useClock';
 import { addHabit, addReminderBlock, removeHabit, toggleHabitDay, updateHabit, type HabitForm } from '../store/habits';
 import { useStore } from '../store/store';
@@ -57,7 +58,7 @@ export function HabitsPage() {
   }, [labels, habits]);
   const activeFilter = filter !== 'all' && usedLabels.some((l) => l.id === filter) ? filter : 'all';
   const vis = useMemo(() => (activeFilter === 'all' ? habits : habits.filter((h) => h.labelId === activeFilter)), [habits, activeFilter]);
-  const groups = useMemo(() => PERIODS.map((p) => ({ ...p, items: vis.filter((h) => periodOf(h.at) === p.key).sort((a, b) => (a.at ?? '').localeCompare(b.at ?? '')) })).filter((g) => g.items.length), [vis]);
+  const groups = useMemo(() => PERIODS.map((p) => ({ ...p, items: vis.filter((h) => periodOf(h.at) === p.key).sort((a, b) => soMoc(a.at ?? '', b.at ?? '')) })).filter((g) => g.items.length), [vis]);
   /** thứ tự hiện trên màn hình (theo nhóm buổi), dùng cho mũi tên và chọn mặc định */
   const ordered = useMemo(() => groups.flatMap((g) => g.items), [groups]);
   const sel = ordered.find((h) => h.id === selId) ?? ordered[0] ?? null;
