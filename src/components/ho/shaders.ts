@@ -1,13 +1,17 @@
 /* Shader của hồ ở trang Hôm nay (mockup reports/ben-ho-chieu/ngay/ho-den-22-12.html, duyệt 22/12).
- * CANH: tranh, nước, trời, bóng và vệt sáng, vẽ vào khung nhỏ. MAN: phóng khung đó lên màn. VAT: thuyền buồm, đèn, vịt, đèn trời, vẽ đúng độ nét màn hình.
+ * CANH: tranh, nước, trời, bóng và vệt sáng, vẽ vào khung nhỏ. MAN: phóng khung đó lên màn. VAT: thuyền buồm, hạc giấy, vịt, vẽ đúng độ nét màn hình.
  * Tấm vật (thuyen.webp, vat.webp) có 4 hàng: ánh trời, nắng ngược, nến, độ trong; nhờ vậy một vật đổi sáng theo mọi cảnh. */
 /* hd: cột hạc giấy thắp nến (8 san hô, 11 ngả hồng). Ánh nến giữ màu giấy để còn thấy nếp gấp. Đáy cong nên bóng nước cũng gập theo đường cong đó. */
 const CHUNG = `bool hd(float c){return(c>7.5&&c<8.5)||c>10.5;}
-float base(float c){return c<5.5?.748:c<6.5?.672:c<7.5?.85:hd(c)?.722:.734;}
-vec4 cel(float col,vec2 t,float lit,float l){t=clamp(t,.008,.992);bool v=col>5.5;vec2 u=vec2((col-(v?6.:0.)+t.x)/6.,t.y*.25);vec3 a,r,n;float al;
-  if(v){a=textureLod(uV,u,l).rgb;r=textureLod(uV,u+vec2(0.,.25),l).rgb;n=textureLod(uV,u+vec2(0.,.5),l).rgb;al=textureLod(uV,u+vec2(0.,.75),l).r;}
-  else{a=textureLod(uS,u,l).rgb;r=textureLod(uS,u+vec2(0.,.25),l).rgb;n=textureLod(uS,u+vec2(0.,.5),l).rgb;al=textureLod(uS,u+vec2(0.,.75),l).r;}
-  bool hoa=hd(col);n*=n;vec3 L=a*a*uAmb+r*r*uSunC+n/(n+.27)*(hoa?vec3(1.36,1.02,.72):vec3(1.62,.98,.50))*lit;return vec4(sqrt(L/(1.+.18*L)),smoothstep(.18,.82,al));}
+float base(float c){return c<5.5?.748:c<6.5?.672:c<7.5||hd(c)?.722:.734;}
+/* bay: hạc đang bay, 16 nhịp vỗ cánh nằm ở bốn ô đầu của thuyen.webp. Cột 7..7,5 là chiếc san hô, 6,5..7 là chiếc ngả hồng, phần lẻ là nhịp cánh. */
+bool bay(float c){return c>6.5&&c<7.5;}
+vec4 lay(vec2 u,float h,bool v,float l){u.y+=h*.25;return v?textureLod(uV,u,l):textureLod(uS,u,l);}
+vec4 cel(float col,vec2 t,float lit,float l){t=clamp(t,.008,.992);bool v=col>5.5,b=bay(col);vec2 u=vec2((col-(v?6.:0.)+t.x)/6.,t.y*.25);
+  if(b){float f=floor((col-(col<7.?6.5:7.))*32.+.1);t=clamp(t,.02,.98);u=vec2((floor(f/4.)+(mod(f,2.)+t.x)*.5)/6.,(floor(mod(f,4.)/2.)+t.y)*.125);v=false;l=max(l-1.,0.);}
+  vec3 a=lay(u,0.,v,l).rgb,r=lay(u,1.,v,l).rgb,n=lay(u,2.,v,l).rgb;float al=lay(u,3.,v,l).r;
+  if(b&&col<7.){mat3 h=mat3(1.,0.,.13,0.,.91,0.,0.,0.,.86);a=h*a;r=h*r;n=h*n;}
+  bool hoa=b||hd(col);n*=n;vec3 L=a*a*uAmb+r*r*uSunC+n/(n+.27)*(hoa?vec3(1.36,1.02,.72):vec3(1.62,.98,.50))*lit;return vec4(sqrt(L/(1.+.18*L)),smoothstep(.18,.82,al));}
 vec4 spr(float col,vec2 t,float lit,float l){if(col<4.99){float f=floor(col),w=col-f;if(w>.02){vec4 A=cel(f,t,lit,l),B=cel(f+1.,t,lit,l);w=smoothstep(0.,1.,w);float al=mix(A.a,B.a,w);return vec4(mix(A.rgb*A.a,B.rgb*B.a,w)/max(al,.001),al);}}return cel(col,t,lit,l);}
 `;
 /** lớp dịu sau chữ và tối dần ở mép màn hình */
@@ -72,7 +76,7 @@ void main(){
   if(uMist>.01){float g=fb(vec2(s.x*4.-uT*.03,s.y*16.))*fb(vec2(s.x*7.+uT*.045,s.y*9.+4.));float bd=exp(-pow((s.y-.645)/.055,2.));c=mix(c,mix(vec3(.96,.86,.90),vec3(.62,.62,.80),uNight),.74*(1.-exp(-g*bd*2.9*uMist*(1.-front*.85))));}
   /* dưới mỗi vật: bóng tiếp xúc, bóng phản chiếu, vệt sáng trên nước */
   for(int i=0;i<uN;i++){vec4 L=uL[i],P=uP[i];vec2 q=(b-L.xy)*k/L.z;float far=L.w>.01?3.4:1.1;if(abs(q.x)>far||abs(q.y)>far||P.z<.01)continue;
-    float col=P.x,bs=base(col);bool hoa=hd(col),sk=col>6.5&&col<7.5;vec2 hc=vec2(q.x,q.y+(sk?.42:.17));float rr=dot(hc,hc);
+    float col=P.x,bs=base(col);bool hoa=hd(col),sk=bay(col);vec2 hc=vec2(q.x,q.y+(sk?.2:.17));float rr=dot(hc,hc);
     if(!sk){vec2 gq=vec2(q.x*(1.+.5*max(q.y,0.)),(q.y-.05)*.60);c+=vec3(1.,.55,.23)*water*L.w*P.z*exp(-dot(gq,gq)*1.9)*(.20+1.05*max(n.y+n.x,-.2));
       if(abs(q.x)<.55&&q.y>-.2&&q.y<.8){float vy=q.y+bs,t0=bs-(hoa?.06*min(1.,q.x*q.x*9.):0.);vec2 sh=vec2(q.x*2.6,(vy-t0-.012)*11.);c*=1.-.44*water*P.z*exp(-dot(sh,sh));
         if(vy>t0&&!sk){float dy=vy-t0;vec2 t=vec2(q.x+n.x*.30*(.25+dy*2.),t0-dy*.95+n.y*.10);if(P.w<0.)t.x=-t.x;
@@ -146,7 +150,7 @@ precision highp float;
 uniform vec4 uMap; uniform vec2 uPar,uCss; uniform vec4 uL[30],uP[30];
 out vec2 vT;out vec2 vB;flat out vec4 vL,vP;
 void main(){vec4 L=uL[gl_InstanceID],P=uP[gl_InstanceID];int v=gl_VertexID;vec2 c=vec2(v==1||v==2||v==4?1.:0.,v==2||v==4||v==5?1.:0.);
-  float col=P.x,bs=col<5.5?.748:col<6.5?.672:col<7.5?.85:col<8.5||col>10.5?.722:.734;vec2 t=c-vec2(.5,bs);float cs=cos(P.y),sn=sin(P.y);vec2 q=vec2(t.x*cs+t.y*sn,-t.x*sn+t.y*cs);
+  float col=P.x,bs=col<5.5?.748:col<6.5?.672:col<8.5||col>10.5?.722:.734;vec2 t=c-vec2(.5,bs);float cs=cos(P.y),sn=sin(P.y);vec2 q=vec2(t.x*cs+t.y*sn,-t.x*sn+t.y*cs);
   vec2 b=L.xy+q*L.z/vec2(1.6,1.);float d=.14+.5*pow(clamp((L.y-.641)/.2,0.,1.6),.8);if(col>6.5&&col<7.5)d=.12;vec2 px=uMap.xy+(b-uPar*(d-.12))*uMap.zw;
   vT=c;vB=b;vL=L;vP=P;gl_Position=vec4(px.x/uCss.x*2.-1.,1.-px.y/uCss.y*2.,0.,1.);}`;
 
@@ -160,5 +164,5 @@ void main(){vec2 t=vT;if(vP.w<0.)t.x=1.-t.x;float l=clamp(log2(512./(vL.z*uMap.w
   float bs=base(vP.x);if(vP.x<6.5||vP.x>7.5)e.a*=smoothstep(bs+.022,bs-.004,t.y);
   /* hạc giấy: đáy giấy ướt sẫm lại, chiếc ở xa lẫn dần vào sương trên mặt hồ */
   if(hd(vP.x)){e.rgb*=mix(.70,1.,smoothstep(bs,bs-.09,t.y));e.rgb=mix(e.rgb,sqrt(uAmb)*.62,(1.-smoothstep(.655,.74,vL.y))*(.34-.16*min(vL.w,1.)));}
-  float fr=textureLod(uM,vec2(vB.x,clamp(vB.y,.004,1.)*.5+.5),0.).r;if(vB.y>.55&&vL.y>.668&&!(vP.x>6.5&&vP.x<7.5))fr=0.;vec2 uv=vec2(gl_FragCoord.x/uDpr,gl_FragCoord.y/uDpr);uv=vec2(uv.x/uCss.x,1.-uv.y/uCss.y);
+  float fr=textureLod(uM,vec2(vB.x,clamp(vB.y,.004,1.)*.5+.5),0.).r;if(bay(vP.x)||(vB.y>.55&&vL.y>.668))fr=0.;vec2 uv=vec2(gl_FragCoord.x/uDpr,gl_FragCoord.y/uDpr);uv=vec2(uv.x/uCss.x,1.-uv.y/uCss.y);
   float al=e.a*vP.z*(1.-fr);o=vec4(post(e.rgb,uv)*al,al);}`;

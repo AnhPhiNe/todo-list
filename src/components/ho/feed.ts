@@ -19,7 +19,7 @@ export interface HoTapTrung {
   bo?: string;
   /** đang chạy (cảnh tiến lại gần một chút) */
   chay: boolean;
-  /** vừa trọn phiên: thuyền ra khơi, đèn bay lên */
+  /** vừa trọn phiên: thuyền ra khơi, hạc bay lên */
   xong: boolean;
 }
 
@@ -58,5 +58,5 @@ export const hoBus: {
   /** chạm mặt nước hoặc cành hoa tại điểm màn hình */
   poke: ((x: number, y: number, move: boolean) => void) | null;
   /** bộ vẽ đang chạy, cho màn mở app (lib/moCanh.ts) ra hiệu thuyền vào và tạm dừng hồ khi đang bị che */
-  ho: Pick<import('./engine').Ho, 'moDau' | 'pause' | 'veLai'> | null;
+  ho: Pick<import('./engine').Ho, 'moDau' | 'pause' | 'veLai' | 'hacBay'> | null;
 } = { onFrame: null, poke: null, ho: null };

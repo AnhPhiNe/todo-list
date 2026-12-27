@@ -17,7 +17,7 @@ import './khep-ngay.css';
 
 export type KhepBuoc = 'viec' | 'cam-xuc' | 'xong';
 
-/** Bảy đêm gần nhất tính tới `ngay`: đêm nào có nhật ký thì đèn sáng. */
+/** Bảy đêm gần nhất tính tới `ngay`: đêm nào có nhật ký thì hạc sáng. */
 export function bayDem(journal: ReadonlyArray<{ date: IsoDate }>, ngay: IsoDate): Array<{ date: IsoDate; sang: boolean }> {
   const co = new Set(journal.map((e) => e.date));
   return Array.from({ length: 7 }, (_, i) => {
@@ -27,7 +27,7 @@ export function bayDem(journal: ReadonlyArray<{ date: IsoDate }>, ngay: IsoDate)
 }
 
 /**
- * Khép ngày: quyết từng việc còn lại, ghi cảm xúc (vào thẳng Nhật ký), rồi thả đèn. Việc nào cũng do người dùng chọn, app không tự dời.
+ * Khép ngày: quyết từng việc còn lại, ghi cảm xúc (vào thẳng Nhật ký), rồi thả hạc giấy. Việc nào cũng do người dùng chọn, app không tự dời.
  * Bước hiện tại tính từ dữ liệu: còn việc chưa quyết thì ở bước một, nên bấm Hoàn tác là việc hiện lại ngay.
  */
 export function KhepNgay({ today, toi, onBuoc, onClose, onXong }: { today: IsoDate; /** đang là buổi tối (câu chúc khác ban ngày) */ toi: boolean; onBuoc: (b: KhepBuoc) => void; onClose: () => void; onXong: () => void }) {

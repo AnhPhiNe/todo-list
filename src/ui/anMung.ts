@@ -2,6 +2,7 @@ import { indexTasks, milestoneDone } from '../lib/goals';
 import { today } from '../lib/time';
 import { mucThat, useMay } from '../lib/mayYeu';
 import { oTranh } from '../lib/ho';
+import { hoBus } from '../components/ho/feed';
 import { artBox } from '../components/SceneFx';
 import { useStore } from '../store/store';
 import type { AppData } from '../store/types';
@@ -124,6 +125,7 @@ export function ganAnMung() {
     if (s.data === truoc.data || performance.now() - cham > 1500) return;
     const d = today();
     const r = vuaTron(mocCua(truoc.data, d), mocCua(s.data, d), location.pathname);
-    if (r) mungMotLan(r.khoa, r.so);
+    // hết việc buổi tối: hạc giấy trên hồ đã tự bay lên, không thả thêm đèn trời chen vào
+    if (r && !(r.khoa === 'viec' && hoBus.ho?.hacBay())) mungMotLan(r.khoa, r.so);
   });
 }

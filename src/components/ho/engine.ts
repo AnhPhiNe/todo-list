@@ -78,15 +78,19 @@ const KHEP_DT: Cho[] = [[0.38, 0.69, 0.094], [0.64, 0.672, 0.084], [0.14, 0.676,
 const XA: Cho[] = [[-0.03, 0.668, 0.04], [0.03, 0.677, 0.046], [-0.004, 0.689, 0.052], [-0.064, 0.686, 0.05], [0.068, 0.697, 0.057], [-0.038, 0.705, 0.061], [0.026, 0.714, 0.066], [-0.08, 0.7, 0.055], [0.095, 0.681, 0.046], [-0.014, 0.661, 0.034], [0.05, 0.662, 0.034], [-0.055, 0.664, 0.036]];
 /** mỗi nhóm nhỏ ở xa vẽ nhiều nhất từng này chiếc */
 const XA_TOI_DA = 5;
-const BAY = [0.6, 0.55, 0.665, 0.7, 0.57, 0.63, 0.535];
-const BAY_DT = [0.34, 0.14, 0.52, 0.24, 0.44, 0.1, 0.6];
-const CO_BAY = [0.09, 0.058, 0.074, 0.05, 0.098, 0.054, 0.066];
+/** hạc bay lên trời: chỗ tới của từng chiếc. Hạc quay mặt sang phải nên chỗ tới luôn chếch về bên phải chỗ cất cánh lúc khép ngày. */
+const BAY: Array<readonly [number, number]> = [[0.665, 0.3], [0.765, 0.43], [0.86, 0.47], [0.95, 0.44], [0.7, 0.5], [0.81, 0.53], [0.9, 0.55]];
+const BAY_DT = [0.5, 0.76, 0.27, 0.92, 0.36, 0.62, 0.84];
+const CO_BAY = [0.115, 0.082, 0.092, 0.07, 0.076, 0.062, 0.068];
 /** một tấm cảnh chia thành từng này dải ngang, vẽ rải qua nhiều nhịp để không nhịp nào phải gánh cả tấm */
 const SO_DAI = 10;
 /** Mức vẽ tiết kiệm: số điểm ảnh của nền và của cả màn, thời gian giữa hai hình (ms), thời gian vẽ xong một lượt nền (ms). */
 const MEM = { nen: 0.3e6, man: 0.9e6, nhip: 64, dai: 400 };
 /** số chiếc hiện rõ; nhiều hơn thì nhỏ dần ở xa */
 const GAN = 4;
+
+/** nhịp cánh khi hạc đậu trên mặt nước (cùng thang với canh() lúc vẽ) */
+const CANH_NGHI = 0.676;
 
 type Khoa = 'x' | 'y' | 's' | 'op' | 'mo' | 'lit' | 'al' | 'tilt';
 type Em = (t: number) => number;
@@ -113,6 +117,9 @@ interface Bong {
   xa: boolean;
   /** đang rơi từ trên cao xuống: chưa có bóng nước, chưa hiện giờ và tên */
   roi?: { y: number; s: number; tilt: number; tren: boolean };
+  /** hạc bay: lúc cất cánh, và hướng mặt (-1 là quay trái) */
+  cat?: number;
+  quay?: number;
   /** đang trôi đi sau khi xong */
   di: number;
   bo: boolean;
@@ -155,6 +162,8 @@ export interface Ho {
   hienTroi: () => void;
   /** chỗ (px) và bán kính của trăng hay mặt trời đang vẽ trên hồ; không có thì null */
   troi: () => { x: number; y: number; r: number } | null;
+  /** trời đủ tối và tạnh: xong hết việc thì hạc trên hồ tự bay lên */
+  hacBay: () => boolean;
   destroy: () => void;
 }
 
@@ -275,14 +284,17 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const thaTroi = (o: Bong, k: number) => {
     const n = nar();
     // điện thoại: bay dưới các dòng chữ đầu trang (máy thấp thì tranh được nâng lên, xem oTranh)
-    const yy = (n ? (VH <= 780 ? 0.46 : 0.39) : 0.14) + ((k * 3) % 7) * (n ? 0.024 : 0.052);
+    const yy = n ? (VH <= 780 ? 0.46 : 0.39) + ((k * 3) % 7) * 0.024 : BAY[k]![1];
+    const xx = sx(n ? BAY_DT[k]! : BAY[k]![0]);
+    const dd = tinh() ? 0 : 9;
+    const tre = k * 0.5;
     if (!o.fly) {
       if (!tinh()) gon(o.x, o.y);
       o.fly = true;
+      o.cat = T + tre;
+      o.quay = xx < o.x - 0.02 ? -1 : 1;
     }
-    const dd = tinh() ? 0 : 9;
-    const tre = k * 0.5;
-    tw(o, 'x', sx((n ? BAY_DT : BAY)[k]!), dd, tre, ra);
+    tw(o, 'x', xx, dd, tre, ra);
     tw(o, 'y', yy, dd, tre, ra);
     tw(o, 's', CO_BAY[k]!, dd, tre, ra);
     tw(o, 'tilt', 0, 1);
@@ -449,6 +461,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
           const q: Bong = { id: `bay${j}`, x, y: 0.69, s: 0.045, op: 1, mo: 0, lit: 1, al: 0, tilt: 0, fly: true, ph: j * 1.9, i: j, data: { ...data, id: `bay${j}`, done: true }, xa: false, di: 0, bo: false, tw: {} };
           bongs.push(q);
           const tre = 0.8 + j * 0.55;
+          q.cat = T + tre;
           tw(q, 'al', 1, 1, tre);
           tw(q, 'x', x + (j - 2) * 0.012, 11, tre, ra);
           tw(q, 'y', 0.5 - ((j * 3) % 5) * 0.045, 11, tre, ra);
@@ -1138,6 +1151,14 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const nhun = (ph: number, s: number) => (tinh() ? 0 : sin(T * 1.05 + ph) * 0.0014 * (s / 0.13) * (1 + rn));
     // trôi lững lờ qua lại một chút, mỗi chiếc một nhịp
     const troi = (ph: number) => (tinh() || tt ? 0 : (sin(T * 0.31 + ph) + 0.5 * sin(T * 0.19 + ph * 2.3)) * 0.0028);
+    // nhịp cánh lúc bay, 1 là giương cao, -1 là hạ dưới thân: vỗ đều lúc cất cánh, lên cao thì lượn và chỉ vỗ từng đợt
+    const canh = (q: Bong) => {
+      const t = T - (q.cat ?? 0);
+      if (tinh() || t < 0) return CANH_NGHI;
+      const cao = ss(4, 8, t);
+      const manh = min(1, t * 2.5) * lerp(1, 0.12 + 0.6 * ss(0.1, 0.7, sin(T * 0.55 + q.ph)), cao);
+      return cl(lerp(CANH_NGHI, Math.cos(t * lerp(6.4, 4.6, cao) * (1 + 0.05 * sin(q.ph)) + 0.83), manh), -1, 1);
+    };
     const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + rn * 1.6));
     
     for (const q of bongs) {
@@ -1145,16 +1166,25 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const chap = q.fly ? 0 : (1 - (tinh() ? (khep ? 1 : 0) : S.khep)) * (hh < 4.5 ? 1 : ss(17.6 + min(q.i, 9) * 0.045, 17.8 + min(q.i, 9) * 0.045, hh)) * 0.92 * k;
       const lit = max(q.lit * (q.data.done && !q.fly ? lerp(1, 0.55, o.day * k) : 1), chap) * (tinh() ? 1 : 0.91 + 0.09 * sin(T * 7 + q.ph * 3) * sin(T * 3.1 + q.ph));
       const ro = 1 - 0.25 * q.mo;
-      const y = q.y + (q.fly ? (tinh() ? 0 : sin(T * 0.35 + q.ph) * 0.008) : nhun(q.ph, q.s));
-      if (q.fly) put(q.x, y, q.s, lit, 7, q.tilt + lac(q.ph), q.al, 1, 1);
-      else {
+      // đợi tới lượt cất cánh thì vẫn dập dềnh theo nước; bay rồi mới lững lờ lên xuống
+      const daBay = q.fly ? cl((T - (q.cat ?? 0)) / 3) : 0;
+      const y = q.y + (tinh() ? 0 : lerp(nhun(q.ph, q.s), sin(T * 0.35 + q.ph) * 0.008, daBay));
+      // hạc sắp bay vẫn đậu trên nước tới lượt mình; vừa rời mặt nước thì bóng nước tan trong chốc lát
+      const roiNuoc = q.fly ? (tinh() ? 1 : cl((T - (q.cat ?? 0)) / 0.3)) : 0;
+      if (roiNuoc > 0) {
+        const c = canh(q);
+        const len = tinh() ? 0 : cl((T - (q.cat ?? 0)) * 2) * cl(1 - (T - (q.cat ?? 0) - 1) / 5);
+        put(q.x, y - c * 0.03 * q.s, q.s * 0.94, lit, (q.i % 2 ? 6.5 : 7) + (Math.round((Math.acos(c) * 15) / Math.PI) + 0.3) / 32, q.tilt + (lac(q.ph) - 0.2 * len) * (q.quay ?? 1), q.al, q.quay ?? 1, 1);
+      }
+      if (roiNuoc < 1) {
+        const al = q.al * (1 - roiNuoc);
         {
           const e = hh < 4.5 ? 1 : ss(17.3 + min(q.i, 9) * 0.04, 17.5 + min(q.i, 9) * 0.04, hh);
           // thuyền luôn căng hết buồm; việc đã xong nhận ra bằng đèn sáng trên thuyền
-          if (e < 1) put(q.x + troi(q.ph), y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), q.id === vit.thuyen ? 4.98 - 0.98 * vit.hien : 4.98, q.tilt + lac(q.ph), q.al * k * ro * (1 - e), 1, 0);
-          if (e > 0) put(q.x + troi(q.ph), y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), q.al * k * ro * e, 1, 0);
+          if (e < 1) put(q.x + troi(q.ph), y, q.s * 1.12, q.lit * (q.data.done ? 1.15 : 0.8), q.id === vit.thuyen ? 4.98 - 0.98 * vit.hien : 4.98, q.tilt + lac(q.ph), al * k * ro * (1 - e), 1, 0);
+          if (e > 0) put(q.x + troi(q.ph), y, q.s * 0.94, lit * (0.6 + 0.4 * cl(q.op)), q.i % 2 ? 11 : 8, q.tilt * 0.6 + lac(q.ph), al * k * ro * e, 1, 0);
         }
-        put(q.x + troi(q.ph), y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), q.al * ro * rn, 1, 0);
+        put(q.x + troi(q.ph), y, q.s * 0.92, lit, 6, q.tilt + lac(q.ph), al * ro * rn, 1, 0);
       }
     }
     put(vit.x, vit.y + nhun(0, vit.s), vit.s, 0, o.night > 0.5 && k > 0.5 ? 10 : 9, lac(0), 1 - vit.hien, vit.dir, vit.thuyen === null ? 0 : 1);
@@ -1612,6 +1642,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     hienTroi() {
       troiDich = 1;
     },
+    hacBay: () => dem() && S.rain < 0.5,
     troi() {
       if (!troiNay) return null;
       const o = oTranh(VW, VH);
