@@ -34,11 +34,11 @@ cam(s, 2.35, 15, .56 if HAC else .60)
 # lớp trời và lớp nắng: tắt mọi thứ tự phát sáng
 sang = []
 # trên hồ thuyền chỉ rộng 60 đến 180 điểm ảnh: buồm trắng ngà sáng hơn, gỗ ấm hơn để tách khỏi nước
-for ten, he in (() if HAC else (('Lụa ngà', 1.5), ('Lụa lam', 1.7), ('Gỗ gụ', 2.6), ('Óc chó', 2.6), ('Sơn mài xanh ngọc', 1.7), ('Gỗ mật ong', 1.4))):
+for ten, he in (() if HAC else (('Lụa ngà', 1.5), ('Lụa lam', 1.7), ('Gỗ gụ', 2.6), ('Óc chó', 2.6), ('Sơn mài xanh ngọc', 1.7), ('Gỗ mật ong', 1.4), ('Lông tơ', (1.12, 1.30, 2.1)))):
     m = bpy.data.materials.get(ten)
     for n in m.node_tree.nodes if m else ():
         if n.type == 'BSDF_PRINCIPLED':
-            i = n.inputs['Base Color']; nt = m.node_tree; t = nt.nodes.new('ShaderNodeVectorMath'); t.operation = 'SCALE'; t.inputs['Scale'].default_value = he
+            i = n.inputs['Base Color']; nt = m.node_tree; t = nt.nodes.new('ShaderNodeVectorMath'); t.operation = 'MULTIPLY'; t.inputs[1].default_value = he if isinstance(he, tuple) else (he,) * 3
             if i.links: nt.links.new(i.links[0].from_socket, t.inputs[0])
             else: t.inputs[0].default_value = i.default_value[:3]
             c = nt.nodes.new('ShaderNodeVectorMath'); c.operation = 'MINIMUM'; c.inputs[1].default_value = (.94, .92, .86); nt.links.new(t.outputs[0], c.inputs[0]); nt.links.new(c.outputs[0], i)
