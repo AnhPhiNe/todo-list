@@ -27,8 +27,8 @@ export function HanMuc({ td, han, moc, onPick }: { td: IsoDate; han: IsoDate; mo
                 onPick(d, k);
               }}
             >
-              <b>{k} tháng</b>
-              <small>{fmtDayMonth(d)}</small>
+              <small>{k} tháng</small>
+              <b>{fmtDayMonth(d)}</b>
             </button>
           );
         })}
@@ -44,8 +44,8 @@ export function HanMuc({ td, han, moc, onPick }: { td: IsoDate; han: IsoDate; mo
         >
           {xa ? (
             <>
-              <b>{fmtDayMonth(han)}</b>
               <small>{han.slice(0, 4)}</small>
+              <b>{fmtDayMonth(han)}</b>
             </>
           ) : (
             <>

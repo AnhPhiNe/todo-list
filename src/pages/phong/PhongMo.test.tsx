@@ -40,12 +40,12 @@ describe('phòng mở', () => {
   });
   afterEach(cleanup);
 
-  it('Vào học ngay: có chỗ, thấy tên app đặt, học rồi ra thì trả chỗ còn đồng hồ vẫn chạy', async () => {
+  it('Vào Phòng chung: có chỗ, thấy tên app đặt, học rồi ra thì trả chỗ còn đồng hồ vẫn chạy', async () => {
     const { dem } = may(5);
     mo('/phong');
-    expect(await screen.findByText(/^4 người đang học, còn 3 chỗ/)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Vào học ngay: Học cùng mọi người' }));
-    expect(await screen.findByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
+    expect(await screen.findByText('5 người, còn 3 chỗ')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vào học: Phòng chung' }));
+    expect(await screen.findByRole('heading', { name: 'Phòng chung' })).toBeInTheDocument();
     // mã phòng nằm ngay dưới tên, bấm vào là hộp mời; phòng người lạ không có chuông cửa và nút đổi mã
     fireEvent.click(await screen.findByRole('button', { name: 'Mã phòng 615 208' }));
     expect(screen.getByRole('img', { name: 'Mã phòng 6 1 5 2 0 8' })).toBeInTheDocument();
@@ -65,10 +65,10 @@ describe('phòng mở', () => {
     expect(useMo.getState().phong).toBeNull();
   });
 
-  it('bấm vào cảnh hay chữ trên thẻ cũng vào phòng, và chỉ vào một lần', async () => {
+  it('bấm vào chữ trên hàng cũng vào phòng, và chỉ vào một lần', async () => {
     const { dem } = may(5);
     mo('/phong');
-    fireEvent.click(await screen.findByRole('heading', { name: 'Học cùng mọi người' }));
+    fireEvent.click(await screen.findByRole('heading', { name: 'Phòng chung' }));
     expect(await screen.findByText('4 trong 6 người đang học')).toBeInTheDocument();
     expect(dem('open_room_join')).toHaveLength(1);
   });
@@ -85,10 +85,10 @@ describe('phòng mở', () => {
   it('vắng người, ít người thì không khoe con số', async () => {
     may(0);
     mo('/phong');
-    expect(await screen.findByText(/^Ngồi vào là có chỗ/)).toBeInTheDocument();
-    expect(screen.getByText('Chưa có phòng nào khác đang học')).toBeInTheDocument();
+    expect(await screen.findByText('Lúc nào cũng mở')).toBeInTheDocument();
+    expect(screen.getByText('Ngồi học cạnh nhau, không chat')).toBeInTheDocument();
     expect(screen.queryByText(/\d người đang học/)).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Vào học ngay/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Vào học: Phòng chung' }));
     expect(await screen.findByText('Bạn là người đầu tiên lúc này')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Mời bạn/ })).toBeNull();
   });
@@ -108,7 +108,7 @@ describe('phòng mở', () => {
   it('mất chỗ vì đóng app lâu thì tự vào lại; mất mạng thì vẫn thấy phòng', async () => {
     const { m, dem } = may(3);
     mo('/phong/mo');
-    await screen.findByRole('heading', { name: 'Học cùng mọi người' });
+    await screen.findByRole('heading', { name: 'Phòng chung' });
     m.matCho();
     await act(() => capNhatMo());
     expect(dem('open_room_join')).toHaveLength(2);
@@ -116,7 +116,7 @@ describe('phòng mở', () => {
     m.mang = false;
     await act(() => capNhatMo());
     expect(screen.getByText('Mất mạng.')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Phòng chung' })).toBeInTheDocument();
     m.mang = true;
     await act(() => capNhatMo());
     expect(screen.queryByText('Mất mạng.')).toBeNull();
@@ -129,8 +129,8 @@ describe('phòng mở', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Ra ngoài' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Chọn phòng khác' }));
     expect(await screen.findByRole('button', { name: 'Về phòng: Ôn thi cuối kỳ' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Vào học: Học cùng mọi người' }));
-    expect(await screen.findByRole('heading', { name: 'Học cùng mọi người' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Vào học: Phòng chung' }));
+    expect(await screen.findByRole('heading', { name: 'Phòng chung' })).toBeInTheDocument();
     expect(usePhong.getState().phong?.name).toBe('Ôn thi cuối kỳ');
     expect(dem('study_room_leave')).toHaveLength(0);
   });

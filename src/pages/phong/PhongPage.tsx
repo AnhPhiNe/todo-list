@@ -50,7 +50,7 @@ export function PhongPage() {
     if (trong || chon) return null;
     if (!vao)
       return (
-        <Hop title={mo ? 'Học cùng mọi người' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve} san={CHAO}>
+        <Hop title={mo ? 'Vào Phòng chung' : code ? 'Bạn được mời vào phòng học' : 'Học cùng bạn bè'} onClose={ve} san={CHAO}>
           <p>{mo ? 'Đăng nhập để có chỗ ngồi. Mọi người thấy biệt danh và nhân vật của bạn, không thấy tên thật hay ảnh.' : code ? 'Đăng nhập để bạn bè nhận ra bạn. Xong là vào thẳng phòng này.' : 'Rủ bạn vào chung một phòng, thấy ai đang học và còn bao lâu. Đăng nhập để bạn bè nhận ra bạn.'}</p>
           <div className="nut">
             <Button onClick={() => { if (mo || laMaPhong(code)) nhoLinkCho(code! + (mo ? search : '')); openAuth(); }}>Đăng nhập</Button>

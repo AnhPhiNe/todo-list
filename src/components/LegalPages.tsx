@@ -108,7 +108,7 @@ export function PrivacyPolicyPage() {
             Người có mã phòng hoặc link mời xem được tên phòng, tên người mời và số người bên trong trước khi vào. Phòng không có nhắn tin, chỉ có ba câu cổ vũ soạn sẵn. Chủ phòng có thể mời một người ra hoặc đổi mã và link. Rời phòng hoặc xóa tài khoản là thông tin của bạn trong phòng bị xóa ngay. Riêng nhân vật và đồ được giữ theo tài khoản để lần sau khỏi chọn lại, xóa tài khoản thì mất.
           </p>
           <p>
-            <b>Trong "Học cùng mọi người" và các phòng ai cũng vào được:</b> bạn ngồi cùng người dùng Nhịp khác. Họ không thấy ảnh Google hay tên thật của bạn, chỉ thấy một biệt danh do app đặt và đổi mỗi lần vào, nhân vật bạn chọn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
+            <b>Trong Phòng chung và các phòng ai cũng vào được:</b> bạn ngồi cùng người dùng Nhịp khác. Họ không thấy ảnh Google hay tên thật của bạn, chỉ thấy một biệt danh do app đặt và đổi mỗi lần vào, nhân vật bạn chọn, hạng và sao (nếu bạn không ẩn), đang học hay đang nghỉ và còn bao lâu. Rời trang là chỗ của bạn bị xóa. Đóng app thì chỗ tự hết sau vài phút hoặc khi hết phiên đang chạy.
           </p>
         </Muc>
 

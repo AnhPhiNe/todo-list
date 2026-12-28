@@ -15,7 +15,7 @@ interface MoState {
 const DAU: MoState = { tai: 'chua', phong: null, sang: 0, het: null };
 export const useMo = create<MoState>(() => DAU);
 
-export const TEN_MO = 'Học cùng mọi người';
+export const TEN_MO = 'Phòng chung';
 /** đang ngồi (hoặc đang xin chỗ); rời rồi thì kết quả về trễ bị bỏ */
 let o = false;
 /** phòng theo chủ đề đang muốn ngồi; null là phòng chung */
