@@ -157,6 +157,7 @@ interface Kept {
   tay: Tay;
   draft: TaskDraft;
   repeat?: RepeatRule;
+  kin: boolean;
 }
 let keptDraft: Kept | null = null;
 /** Phần đang sửa dở của từng việc; mở lại thì trộn với bản mới nhất trong kho như khi form vẫn mở. */
@@ -424,8 +425,9 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   // bản nháp: giữ khi đóng bằng chạm ra ngoài/Esc, bỏ khi Hủy, ✕ hoặc Lưu
   const discard = useRef(false);
-  const snapshot = useRef<Kept>({ inbox: !slot, raw, tay, draft, repeat: newRepeat });
-  snapshot.current = { inbox: !slot, raw, tay, draft, repeat: newRepeat };
+  const [kin, setKin] = useState(() => (edit ? laKin(useKin.getState().viec, task.id) : restored?.kin ?? false));
+  const snapshot = useRef<Kept>({ inbox: !slot, raw, tay, draft, repeat: newRepeat, kin });
+  snapshot.current = { inbox: !slot, raw, tay, draft, repeat: newRepeat, kin };
   useEffect(() => {
     if (edit) return;
     return () => {
@@ -584,7 +586,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   /* ---------- Nhắc ---------- */
   const coKin = useKin((s) => s.co) && Boolean(eff.time);
-  const [kin, setKin] = useState(() => edit && laKin(useKin.getState().viec, task.id));
   const doiKin = async () => {
     setKin(!kin);
     if (!kin && !(await xinKin())) useStore.getState().say('Bật “Thông báo toàn màn hình” cho Nhịp ở trang vừa mở nhé.');
@@ -598,8 +599,17 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const chuoiNay = () => new Set((useStore.getState().data.taskSeries ?? []).map((s) => s.id));
   const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
   const remindItems = [{ key: 'def', label: 'Mặc định' }, ...remindChoices.map((m) => ({ key: String(m), label: fmtRemind(m) }))];
+  // luôn có dòng này: đổi lựa chọn mà nó biến mất thì các nút bên dưới nhảy lên, dễ bấm hụt
+  const truoc = draft.remind === '' ? notify.leadMinutes : Number(draft.remind);
+  const batDauLuc = eff.time ? parseClock(eff.time) : null;
+  const lucNhac = batDauLuc === null ? null : batDauLuc - truoc;
+  const theoCaiDat = draft.remind === '' ? 'Theo Cài đặt: ' : '';
+  const cauNhac =
+    lucNhac === null
+      ? `${theoCaiDat || 'Sẽ '}${truoc === 0 ? 'nhắc đúng giờ' : `nhắc trước ${fmtDuration(truoc)}`}.`
+      : `${theoCaiDat ? `${theoCaiDat}nhắc` : 'Sẽ nhắc'} lúc ${fmtClock((lucNhac + 2880) % 1440)}${lucNhac < 0 ? ' hôm trước' : ''}.`;
   const remindHint = [
-    draft.remind === '' ? `Theo Cài đặt: ${notify.leadMinutes === 0 ? 'nhắc đúng giờ' : `nhắc trước ${fmtDuration(notify.leadMinutes)}`}.` : '',
+    cauNhac,
     inActiveSeries ? 'Áp cho mọi buổi của chuỗi lặp.' : '',
     notify.enabled ? '' : 'Bật Thông báo trong Cài đặt để nhận nhắc.',
   ]

@@ -714,6 +714,12 @@ describe('TaskForm: việc mới', () => {
     moNhac();
     expect(screen.queryByRole('switch', { name: 'Nhắc kín màn hình' })).toBeNull();
     act(() => useKin.setState({ co: true }));
+    fireEvent.click(group('Nhắc').getByRole('button', { name: 'Đúng giờ' }));
+    expect(screen.getByText(/Sẽ nhắc lúc 08:00/)).toBeInTheDocument();
+    fireEvent.click(group('Nhắc').getByRole('button', { name: '1 ngày' }));
+    expect(screen.getByText(/Sẽ nhắc lúc 08:00 hôm trước/)).toBeInTheDocument();
+    fireEvent.click(group('Nhắc').getByRole('button', { name: 'Mặc định' }));
+    expect(screen.getByText(/Theo Cài đặt: nhắc lúc 07:50/)).toBeInTheDocument();
     await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình' }));
     expect(useKin.getState().viec).toEqual([]);
     await user.click(save());
