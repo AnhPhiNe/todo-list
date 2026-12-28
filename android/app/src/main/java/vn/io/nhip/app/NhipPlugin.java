@@ -1,8 +1,13 @@
 package vn.io.nhip.app;
 
 import android.Manifest;
+import android.content.ActivityNotFoundException;
 import android.content.Context;
+import android.content.Intent;
+import android.net.Uri;
 import android.os.Build;
+import android.provider.Settings;
+import android.view.WindowManager;
 import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
@@ -101,6 +106,43 @@ public class NhipPlugin extends Plugin {
     public void hienNgay(PluginCall call) {
         JSObject t = call.getObject("tin");
         if (t != null) ThongBao.nhac(getContext(), t);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void datKin(PluginCall call) {
+        Kho.ghiKin(getContext(), call.getData());
+        Phien.veLai(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void quyenKin(PluginCall call) {
+        call.resolve(new JSObject().put("duoc", NhacKin.duoc(getContext())));
+    }
+
+    /** Mở đúng trang cài đặt của máy để bật "Hiện thông báo toàn màn hình" cho Nhịp. */
+    @PluginMethod
+    public void xinKin(PluginCall call) {
+        if (Build.VERSION.SDK_INT >= 34) {
+            try {
+                getActivity().startActivity(new Intent(Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT, Uri.parse("package:" + getContext().getPackageName())));
+            } catch (ActivityNotFoundException e) {
+                call.reject("khong-co");
+                return;
+            }
+        }
+        call.resolve();
+    }
+
+    /** Giữ màn hình sáng khi đang học ở bàn mình. */
+    @PluginMethod
+    public void giuSang(PluginCall call) {
+        boolean bat = Boolean.TRUE.equals(call.getBoolean("bat", false));
+        getActivity().runOnUiThread(() -> {
+            if (bat) getActivity().getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+            else getActivity().getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        });
         call.resolve();
     }
 

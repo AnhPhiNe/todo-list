@@ -73,6 +73,15 @@
 .tf-plus{flex:none;width:9px;text-align:center;font-size:16px;font-weight:600;line-height:1}
 @media (max-width:360px){.tf-cols{margin-left:-8px}.tf-cols button{padding:0 8px}}
 
+/* ---------- nhắc kín màn hình (app Android) ---------- */
+.tf-kin{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:52px;margin-top:10px}
+.tf-kin b{display:block;font:600 15.5px/1.3 var(--sans);color:#fff}
+.tf-kin small{display:block;margin-top:2px;font:14px/1.4 var(--sans);color:var(--soft)}
+.tf-kin .nsw{border:0;background:#ffffff26;box-shadow:none}
+.tf-kin .nsw i{top:4px;left:4px;background:#fff;box-shadow:none}
+.tf-kin .nsw.on{background:var(--acc)}
+.tf-kin .nsw.on i{transform:translateX(20px);background:var(--accInk,#2a2036)}
+
 /* ---------- nút chữ ---------- */
 .tf-tx{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:10px;background:none;font:600 15px/1.2 var(--sans);color:var(--soft);cursor:pointer;white-space:nowrap}
 @media (hover:hover){.tf-tx:hover{background:#ffffff14;color:#fff}}

@@ -6,6 +6,7 @@ import { dayStats, fmtTimer, fractionLeft, graceSeconds, isInGrace, isOvertime, 
 import { PHIEN_TOI_THIEU, hangBat, hangCua } from '../../lib/hang';
 import { chuNgayHen, henVuaToi } from '../../lib/henPhong';
 import { CO_VU, MA_CHON, PHONG_TOI_DA, PHUT_PHONG, chuPin, chuTrangThai, dangHoc, keTen, soNguoiHoc, type Phong } from '../../lib/phong';
+import { useGiuSang } from '../../lib/nhacKin';
 import { fmtDuration } from '../../lib/time';
 import { useClock } from '../../lib/useClock';
 import { chotKet, completeWorkToBreak, docKet, enterOvertime, ketRaw, loadPrefs, stopRun } from '../../store/focus';
@@ -123,6 +124,8 @@ export function TrongPhong({ phong, canh, mo = false }: { phong: Phong; canh: Ca
   const left = run ? leftSeconds(run, now) : phut * 60;
   const frac = run ? 1 - fractionLeft(run, now) : 0;
   const taiBan = active && veBan;
+  // ngồi ở bàn mình lúc đồng hồ đang chạy thì màn hình không tự tắt; tạm dừng hay hết giờ thì máy tắt như thường
+  useGiuSang(taiBan && !dung && !cho && !them);
   useEffect(() => {
     if (!active) setVeBan(false);
   }, [active]);

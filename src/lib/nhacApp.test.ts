@@ -1,14 +1,17 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const may = vi.hoisted(() => ({ lich: [] as unknown[], lai: [] as Array<{ ma: string; taskId?: string }>, bo: [] as string[], hien: null as unknown }));
+const may = vi.hoisted(() => ({ lich: [] as unknown[], lai: [] as Array<{ ma: string; taskId?: string }>, bo: [] as string[], hien: null as unknown, kin: null as unknown }));
 vi.mock('@capacitor/core', async (goc) => ({
   ...(await goc<object>()),
-  registerPlugin: () => ({
+  // như Capacitor thật: tên hàm nào cũng có, hàm máy không có thì báo lỗi
+  registerPlugin: () => new Proxy({
     datLich: async ({ ds }: { ds: unknown[] }) => ((may.lich = ds), { henLai: may.lai }),
     hienNgay: async ({ tin }: { tin: unknown }) => void (may.hien = tin),
     henLai: async ({ tin }: { tin: { ma: string } }) => void may.lai.push(tin),
+    quyenKin: async () => ({ duoc: true }),
+    datKin: async (o: unknown) => void (may.kin = o),
     boHenLai: async ({ ma }: { ma: string[] }) => void (may.bo = ma),
-  }),
+  }, { get: (o, k) => (o as Record<PropertyKey, unknown>)[k] ?? (async () => { throw new Error(`${String(k)} is not implemented`); }) }),
 }));
 import { seedData } from '../store/seed';
 import { enterGrace, enterOvertime, ketRaw, loadRun, RUN_KEY, saveRun, sauPhien } from '../store/focus';
@@ -18,6 +21,7 @@ import { bangMay, SO_NGAY } from './bangMay';
 import { startRun } from './focus';
 import { duongTrongApp } from './linkApp';
 import { henLai, henNhac, hienNgay } from './nhacApp';
+import { datKinChung, datKinViec, khoiDongKin, useKin } from './nhacKin';
 import { noticePayloadForReminder, type Reminder } from './reminders';
 import { addDays, today } from './time';
 import { apDung, khoNay, nhan, type ViecNgoai } from './viecNgoai';
@@ -45,6 +49,25 @@ describe('hẹn nhắc với điện thoại', () => {
     await henLai(nhac('c', 0), 10);
     await henNhac([], (k) => k.taskId !== 'b');
     expect(may.bo).toEqual(['b']);
+  });
+});
+
+describe('nhắc kín màn hình', () => {
+  it('chỉ việc đã bật mới sáng màn hình, bật một buổi là cả chuỗi lặp', async () => {
+    datKinViec(['a', 'chuoi:2026-12-28'], true);
+    await henNhac([nhac('a', 5), nhac('b', 6), nhac('chuoi:2026-12-30', 7)], () => true);
+    expect(may.lich).toMatchObject([{ ma: 'a', kin: true }, { ma: 'b' }, { ma: 'chuoi:2026-12-30', kin: true }]);
+    expect(may.lich[1]).not.toHaveProperty('kin');
+    datKinViec(['chuoi:2026-12-29'], false);
+    expect(useKin.getState().viec).toEqual(['a']);
+    expect(JSON.parse(localStorage.getItem('nhip-nhac-kin')!)).toEqual({ viec: ['a'], het: false, an: false });
+  });
+
+  it('gửi lựa chọn chung sang điện thoại', async () => {
+    await khoiDongKin();
+    expect(useKin.getState().co).toBe(true);
+    datKinChung({ an: true });
+    await vi.waitFor(() => expect(may.kin).toEqual({ het: false, an: true }));
   });
 });
 

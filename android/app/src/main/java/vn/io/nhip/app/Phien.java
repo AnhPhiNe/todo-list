@@ -85,7 +85,7 @@ final class Phien {
         long con = dung ? p.optLong("left") : Math.max(0, (p.optLong("end") - now) / 1000);
         int tong = (int) Math.max(1, p.optLong("total"));
         int da = (int) Math.max(0, Math.min(tong, tong - con));
-        String ten = nghi ? "Giờ nghỉ" : p.optString("ten").isEmpty() ? "Tập trung tự do" : p.optString("ten");
+        String ten = nghi ? "Giờ nghỉ" : Kho.kin(c, "an") ? "Đang tập trung" : p.optString("ten").isEmpty() ? "Tập trung tự do" : p.optString("ten");
         String phu = dung ? "Đang tạm dừng, còn " + Math.max(1, Math.round(con / 60f)) + " phút" : "Xong lúc " + Kho.gioLuc(p.optLong("end"));
 
         NotificationCompat.Builder b = ThongBao.khung(c, ThongBao.KENH_DONG_HO, "/tap-trung")

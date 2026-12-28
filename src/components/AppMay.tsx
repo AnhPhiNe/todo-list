@@ -7,6 +7,7 @@ import { canExtend, dayStats, isInGrace, isOvertime, type FocusRun } from '../li
 import { greetingName } from '../lib/greetingName';
 import { docGio, HANG, hangBat, hangCua, PHIEN_TOI_THIEU, phutHang, viTri } from '../lib/hang';
 import { docQuyen, henNhac, Nhip, type PhienMay } from '../lib/nhacApp';
+import { khoiDongKin, useKin } from '../lib/nhacKin';
 import { datQuyenApp, notifyPermission } from '../lib/notify';
 import { duongTrongApp } from '../lib/linkApp';
 import { supabase } from '../lib/supabase';
@@ -82,6 +83,7 @@ export default function AppMay() {
   const focus = useStore((s) => s.data.focus);
   const notify = settings.notify;
   const hen = usePhong(khoaHen);
+  const kin = useKin((s) => s.viec);
   const taiKhoan = useAuth((s) => s.user?.id ?? null);
   const dangTai = useCloudLoading();
   const sanSang = useRef(false);
@@ -98,6 +100,7 @@ export default function AppMay() {
     const dongBo = () => setQuyen(notifyPermission());
     window.addEventListener('focus', dongBo);
     doc();
+    void khoiDongKin();
     const moLink = async (link: string) => {
       const d = duongTrongApp(link);
       if (!d) return;
@@ -148,7 +151,7 @@ export default function AppMay() {
       window.clearTimeout(id);
       document.removeEventListener('visibilitychange', an);
     };
-  }, [batNhac, tasks, habits, series, notify, hen]);
+  }, [batNhac, tasks, habits, series, notify, hen, kin]);
 
   // đồng hồ trên màn hình khóa luôn chạy theo phiên; hết giờ thì báo, trừ khi người dùng đã tự tắt thông báo
   const baoHet = quyen === 'granted' && notify?.enabled !== false;

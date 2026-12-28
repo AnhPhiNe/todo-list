@@ -193,6 +193,10 @@
 @media (max-width:900px){:root .hv-head{margin-top:-4px}:root .pg-lich.mob .calHead{margin-top:4px}:root .s3page .head{margin-top:-10px}:root .vHead,:root .pg-gopy .gy-head{margin-top:6px}}
 
 /* ---------- nhiều hơn năm lựa chọn: xếp hai hàng, chữ không đè nhau (Nhắc) ---------- */
+/* "Ngày cố định" dài hơn ba nút kia: cột rộng theo chữ, máy rất hẹp thì hai hàng */
+:root .tf-opts[aria-label="Lặp lại"]{grid-auto-columns:auto!important}
+:root .tf-opts[aria-label="Lặp lại"] button{white-space:nowrap;padding-inline:4px!important}
+@media (max-width:350px){:root .tf-opts[aria-label="Lặp lại"]{grid-auto-flow:row!important;grid-template-columns:1fr 1fr!important}}
 :root .tf-opts.tf-opts--nhieu{grid-auto-flow:row!important;grid-template-columns:repeat(4,minmax(0,1fr))!important}
 @media (max-width:360px){:root .tf-opts.tf-opts--nhieu button{font-size:14px!important;padding:0 2px!important}}
 

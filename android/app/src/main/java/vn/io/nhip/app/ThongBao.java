@@ -10,6 +10,7 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
+import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
@@ -28,12 +29,25 @@ final class ThongBao {
     static final String KENH_HET_GIO = "tap-trung";
     static final String KENH_DONG_HO = "dong-ho";
     static final String KENH_VUI = "vui";
+    static final String KENH_NHAC_KIN = "nhac-kin";
+    static final String KENH_HET_KIN = "het-kin";
     static final int MA_DONG_HO = 1;
     static final int MA_HET_GIO = 2;
     static final int MA_XONG_HET = 3;
     static final int MAU = 0xFFFFD2A1;
 
+    static final AudioAttributes AM = new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_NOTIFICATION).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build();
+
     private ThongBao() {}
+
+    private static NotificationChannel kenhKin(Context c, String ma, String ten, String chuong) {
+        NotificationChannel k = new NotificationChannel(ma, ten, NotificationManager.IMPORTANCE_HIGH);
+        k.setSound(Uri.parse("android.resource://" + c.getPackageName() + "/raw/" + chuong), AM);
+        k.enableVibration(true);
+        k.setVibrationPattern(new long[] { 0, 140, 110, 140 });
+        k.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
+        return k;
+    }
 
     static void taoKenh(Context c) {
         NotificationManager m = c.getSystemService(NotificationManager.class);
@@ -47,7 +61,7 @@ final class ThongBao {
         dongHo.setShowBadge(false);
         dongHo.setLockscreenVisibility(Notification.VISIBILITY_PUBLIC);
         NotificationChannel vui = new NotificationChannel(KENH_VUI, "Tin vui", NotificationManager.IMPORTANCE_DEFAULT);
-        for (NotificationChannel k : new NotificationChannel[] { nhac, het, dongHo, vui }) m.createNotificationChannel(k);
+        for (NotificationChannel k : new NotificationChannel[] { nhac, het, dongHo, vui, kenhKin(c, KENH_NHAC_KIN, "Nhắc kín màn hình", "chuong_gio"), kenhKin(c, KENH_HET_KIN, "Hết giờ tập trung, kín màn hình", "chuong_tram") }) m.createNotificationChannel(k);
     }
 
     static boolean coQuyen(Context c) {
@@ -133,11 +147,39 @@ final class ThongBao {
         b.setContentTitle(ten).setContentText(phu).setShowWhen(false).setStyle(new NotificationCompat.DecoratedCustomViewStyle()).setCustomContentView(nho).setCustomBigContentView(lon).setCustomHeadsUpContentView(nhanh);
     }
 
+    /** Màn hình khóa đang hiện và người dùng chọn giấu tên việc. */
+    private static boolean phaiAn(Context c) {
+        return Kho.kin(c, "an") && NhacKin.dangKhoa(c);
+    }
+
+    /** Gắn màn nhắc kín màn hình cho một việc tới giờ. */
+    private static void kinViec(Context c, NotificationCompat.Builder b, JSONObject kem, boolean an) {
+        try {
+            JSONObject v = kem.optString("ngay").equals(Kho.homNay()) ? Kho.tim(c, "viec", kem.optString("taskId")) : null;
+            String ten = kem.optString("ten"), phu = kem.optString("phu"), url = kem.optString("urlTapTrung");
+            if (v != null && v.optInt("g", -1) >= 0) {
+                int g = v.optInt("g"), con = g - Kho.phutTrongNgay();
+                ten = v.optString("ten");
+                phu = con > 0 ? "Bắt đầu " + Kho.gio(g) + ", còn " + con + " phút" : "Đến " + Kho.gio((g + v.optInt("dai")) % 1440);
+            }
+            JSONArray nut = new JSONArray();
+            if (an) nut.put(NhacKin.nut("Mở khóa để xem", "mo", kem.optString("url", "/hom-nay")));
+            else nut.put(NhacKin.nut("Bắt đầu tập trung", "mo", url.isEmpty() ? "/tap-trung" : url));
+            nut.put(NhacKin.nut("Nhắc lại sau 10 phút", "sau", "")).put(NhacKin.nut("Tắt nhắc", "tat", ""));
+            b.setFullScreenIntent(NhacKin.mo(c, new JSONObject().put("ten", an ? AN_VIEC : ten).put("phu", an ? "" : phu).put("vat", "hac").put("nut", nut).put("maTb", kem.optInt("maTb")).put("tin", kem)), true);
+        } catch (JSONException e) {
+            /* vẫn còn thông báo thường */
+        }
+    }
+
+    private static final String AN_VIEC = "Bạn có một việc lúc này";
+
     /** Một lần nhắc do app hẹn sẵn: việc, thói quen hoặc bản tin sáng. */
     static void nhac(Context c, JSONObject t) {
         String loai = t.optString("loai", "task");
         String ten = t.optString("ten"), phu = t.optString("phu").replace('\n', ' ');
-        NotificationCompat.Builder b = khung(c, KENH_NHAC, t.optString("url", "/hom-nay"))
+        boolean kin = t.optBoolean("kin") && "task".equals(loai);
+        NotificationCompat.Builder b = khung(c, kin ? KENH_NHAC_KIN : KENH_NHAC, t.optString("url", "/hom-nay"))
             .setContentTitle(ten)
             .setContentText(phu)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
@@ -153,6 +195,19 @@ final class ThongBao {
         }
         boolean dungNgay = t.optString("ngay").equals(Kho.homNay());
         PendingIntent sau = Viec.bam(c, Viec.NHAC_SAU, kem), xong = Viec.bam(c, Viec.XONG, kem);
+        boolean an = phaiAn(c);
+        if (kin) kinViec(c, b, kem, an);
+        if (Kho.kin(c, "an")) {
+            String chung = "digest".equals(loai) ? "Bản tin sáng của bạn" : "habit".equals(loai) ? "Đến giờ một thói quen" : AN_VIEC;
+            if (an) {
+                b.setContentTitle(chung).setContentText("Mở khóa để xem");
+                if (!"digest".equals(loai)) b.addAction(0, "Nhắc sau 10 phút", sau);
+                hien(c, ma, b);
+                return;
+            }
+            // báo lúc đang mở máy, sau đó máy mới khóa: màn hình khóa chỉ thấy bản này
+            b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(khung(c, KENH_NHAC, "/hom-nay").setContentTitle(chung).setContentText("Mở khóa để xem").build());
+        }
         if ("digest".equals(loai)) {
             if (!dungNgay || !banTin(c, b)) b.setStyle(new NotificationCompat.BigTextStyle().bigText(t.optString("phu"))).addAction(0, "Mở Hôm nay", Viec.moApp(c, "/hom-nay"));
         } else if ("habit".equals(loai)) {
@@ -231,9 +286,10 @@ final class ThongBao {
         boolean nghi = "break".equals(p.optString("loai"));
         if (!nghi && p.has("truoc")) Kho.ghiPhut(c, p.optInt("truoc") + Math.round(p.optLong("total") / 60f));
         Widget.veLai(c);
-        String ten = p.optString("ten");
+        String ten = Kho.kin(c, "an") ? "" : p.optString("ten");
         JSONObject len = p.optJSONObject("lenHang");
-        NotificationCompat.Builder b = khung(c, KENH_HET_GIO, "/tap-trung").setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM);
+        boolean kin = Kho.kin(c, "het");
+        NotificationCompat.Builder b = khung(c, kin ? KENH_HET_KIN : KENH_HET_GIO, "/tap-trung").setPriority(NotificationCompat.PRIORITY_HIGH).setCategory(NotificationCompat.CATEGORY_ALARM);
         if (!nghi && len != null) {
             String phu = "Đã tập trung " + len.optString("gio") + ".";
             b.setContentTitle("Bạn lên hạng " + len.optString("ten")).setContentText(phu).setStyle(new NotificationCompat.BigPictureStyle().bigPicture(anh(c, Kho.huy(len.optInt("b")))).setSummaryText(phu));
@@ -256,7 +312,22 @@ final class ThongBao {
                 for (Nut n : nut) b.addAction(0, n.chu, n.bam);
             }
         }
+        if (kin) kinHet(c, b, p, ten, nghi, nghi ? null : len);
         hien(c, MA_HET_GIO, b);
+    }
+
+    private static void kinHet(Context c, NotificationCompat.Builder b, JSONObject p, String viec, boolean nghi, JSONObject len) {
+        try {
+            int phut = Math.max(1, Math.round(p.optLong("total") / 60f)), brk = p.optInt("nghi"), lam = p.optInt("lam");
+            JSONArray nut = new JSONArray();
+            if (!nghi && brk > 0) nut.put(NhacKin.nut("Nghỉ " + brk + " phút", "mo", "/tap-trung?sau=nghi"));
+            if (lam > 0) nut.put(NhacKin.nut("Làm tiếp " + lam + " phút", "mo", "/tap-trung?sau=tiep"));
+            nut.put(NhacKin.nut(nghi ? "Tắt nhắc" : "Kết thúc", "tat", ""));
+            String ten = nghi ? "Hết giờ nghỉ" : len != null ? "Bạn lên hạng " + len.optString("ten") : "Hết " + phut + " phút tập trung";
+            b.setFullScreenIntent(NhacKin.mo(c, new JSONObject().put("ten", ten).put("phu", viec).put("vat", "thuyen").put("het", true).put("nut", nut).put("maTb", MA_HET_GIO)), true);
+        } catch (JSONException e) {
+            /* vẫn còn thông báo thường */
+        }
     }
 
     /** Việc cuối cùng của hôm nay vừa được đánh dấu xong từ thông báo hoặc widget. */

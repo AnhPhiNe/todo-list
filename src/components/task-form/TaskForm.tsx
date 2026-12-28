@@ -7,6 +7,7 @@ import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
 import { useMedia, MOBILE_Q } from '../../lib/useMedia';
 import { fmtDuration, fmtDate, fmtDateShort, fmtEndClock, addDays, fmtClock, nowMinutes, parseClock, today, weekday, type IsoDate, toIso } from '../../lib/time';
+import { datKinViec, laKin, useKin, xinKin } from '../../lib/nhacKin';
 import { notifyOf, remindChip, fmtRemind } from '../../lib/reminders';
 import { ghiHenNhac } from '../../lib/install';
 import {
@@ -582,6 +583,19 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   };
 
   /* ---------- Nhắc ---------- */
+  const coKin = useKin((s) => s.co) && Boolean(eff.time);
+  const [kin, setKin] = useState(() => edit && laKin(useKin.getState().viec, task.id));
+  const doiKin = async () => {
+    setKin(!kin);
+    if (!kin && !(await xinKin())) useStore.getState().say('Bật “Thông báo toàn màn hình” cho Nhịp ở trang vừa mở nhé.');
+  };
+  /** Lựa chọn này nằm trên máy, ghi khi bấm lưu; chuỗi vừa tạo hay vừa tách thì ghi cho cả chuỗi mới. */
+  const luuKin = (id: string, chuoiCu: ReadonlySet<string>) => {
+    const { data } = useStore.getState();
+    const ma = [id, data.tasks.find((t) => t.id === id)?.repeatSeriesId, ...(data.taskSeries ?? []).map((s) => s.id).filter((s) => !chuoiCu.has(s))].filter((m): m is string => Boolean(m));
+    if (kin || ma.some((m) => laKin(useKin.getState().viec, m))) datKinViec(ma, kin);
+  };
+  const chuoiNay = () => new Set((useStore.getState().data.taskSeries ?? []).map((s) => s.id));
   const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
   const remindItems = [{ key: 'def', label: 'Mặc định' }, ...remindChoices.map((m) => ({ key: String(m), label: fmtRemind(m) }))];
   const remindHint = [
@@ -634,7 +648,9 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     if (!checked.dirty && !rep) return;
     const future = chosen === 'future' && currentInSeries && seriesCoversOccurrence(current, currentData.taskSeries) && touchesSeriesFields(patch);
     const baseMsg = rep ? `Đã bật lặp lại cho “${mergedDraft.title.trim()}”` : checked.message ?? `Đã lưu “${mergedDraft.title.trim()}”`;
+    const chuoiCu = chuoiNay();
     saveTaskEdit(current.id, patch, future ? `${baseMsg} cho buổi này và các buổi sau` : baseMsg, currentInSeries ? current.repeatSeriesId : undefined, future ? 'future' : 'one', rep);
+    luuKin(current.id, chuoiCu);
     editProps.onSaved?.();
     onClose();
   };
@@ -655,7 +671,8 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       labelId = labels.find((l) => fold(l.name) === fold(name))?.id ?? useStore.getState().addLabel(name, LABEL_SWATCHES[labels.length % LABEL_SWATCHES.length]);
     }
     const date = eff.date || undefined;
-    const clock = date && eff.time ? snapTimeText(eff.time) : null;
+    // lưu đúng giờ nút đang ghi: gõ "13h27" trong tên thì là 13:27, không làm tròn ngầm
+    const clock = date && eff.time ? snapTimeText(eff.time, parseClock(eff.time) ?? undefined) : null;
     const start = clock ? parseClock(clock) ?? undefined : undefined;
     const dueTimeClock = eff.due && eff.dueTime ? snapTimeText(eff.dueTime) : null;
     const repeat = effectiveRepeat && date ? (effectiveRepeat.monthDay !== undefined ? { ...effectiveRepeat, monthDay: dayOfMonth(date) } : effectiveRepeat) : undefined;
@@ -678,7 +695,9 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
       ...(remind !== undefined ? { remind } : {}),
     };
     discard.current = true;
+    const chuoiCu = chuoiNay();
     const id = addTaskFromForm(created);
+    luuKin(id, chuoiCu);
     createProps?.onCreated?.(created, id);
     thaXuongHo(vatRef.current);
     onClose();
@@ -704,6 +723,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     }
     // chưa đổi gì: đóng như Hủy, không ghi gì và không thêm bước hoàn tác
     if (!result.dirty && !effectiveRepeat) {
+      luuKin(task.id, chuoiNay());
       onClose();
       return;
     }
@@ -1132,13 +1152,19 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </FormGroup>
 
         </>)}
-        {row('remind', 'Nhắc', draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind)), draft.remind !== '', <>
+        {row('remind', 'Nhắc', (draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind))) + (coKin && kin ? ', sáng màn hình' : ''), draft.remind !== '' || (coKin && kin), <>
         <FormGroup label="Nhắc" tag="trước giờ bắt đầu" hint={remindHint}>
           <ChoiceRow label="Nhắc" items={remindItems} value={draft.remind === '' ? 'def' : draft.remind} onPick={(k) => {
             cham('remind');
             set('remind', k === 'def' ? '' : k);
           }} />
         </FormGroup>
+        {coKin && (
+          <div className="tf-kin">
+            <span><b>Nhắc kín màn hình</b><small>Màn hình tự sáng lúc nhắc, kể cả khi máy đang khóa.</small></span>
+            <button type="button" role="switch" aria-checked={kin} aria-label="Nhắc kín màn hình" className={`nsw${kin ? ' on' : ''}`} onClick={() => void doiKin()}><i /></button>
+          </div>
+        )}
 
         </>)}
         {((inActiveSeries && series) || (when !== 'later' && !schedule)) && row('repeat', 'Lặp lại', inActiveSeries && series ? repeatSummary(series, task.repeatOn) : effectiveRepeat ? 'Có lặp' : 'Không', Boolean(inActiveSeries || effectiveRepeat), <>

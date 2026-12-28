@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useKin } from '../../lib/nhacKin';
 import { occurrence } from '../../store/repeat';
 import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
@@ -43,6 +44,11 @@ const openRow = (label: string) => {
 const group = (name: string) => {
   if (ROW_OF[name]) openRow(ROW_OF[name]);
   return within(screen.getByRole('group', { name }));
+};
+const moNhac = () => {
+  const them = screen.queryByRole('button', { name: /^Thêm chi tiết/ });
+  if (them?.getAttribute('aria-expanded') === 'false') fireEvent.click(them);
+  openRow('Nhắc');
 };
 const save = () => screen.getByRole('button', { name: 'Lưu thay đổi' });
 const addBtn = () => screen.getByRole('button', { name: /^Thêm (vào|việc)/ });
@@ -434,7 +440,7 @@ describe('TaskForm: sửa việc', () => {
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     await user.click(screen.getByRole('button', { name: /Thêm chi tiết/ }));
-    openRow('Nhắc');
+    moNhac();
     expect(screen.getByText(/Bật Thông báo trong Cài đặt/)).toBeInTheDocument();
     await user.click(group('Nhắc').getByRole('button', { name: '30 phút' }));
     await user.click(save());
@@ -690,6 +696,35 @@ describe('TaskForm: việc mới', () => {
     await user.type(screen.getByLabelText('Tên việc'), ' nhắc trước 15 phút');
     await user.click(addBtn());
     expect(useStore.getState().data.tasks[0]).toMatchObject({ title: 'Rà soát biểu đồ', date: '2026-12-14', start: 555, duration: 60, labelId: 'hoc', remindBefore: 15 });
+  });
+
+  it('gõ giờ lẻ thì lưu đúng giờ nút đang ghi, không làm tròn ngầm', async () => {
+    const user = userEvent.setup();
+    render(<TaskForm onClose={() => undefined} />);
+    await user.type(screen.getByLabelText('Tên việc'), 'Đón em mai 13h27');
+    expect(addBtn()).toHaveTextContent('Thêm vào 13:27 mai');
+    await user.click(addBtn());
+    expect(useStore.getState().data.tasks[0].start).toBe(807);
+  });
+
+  it('nhắc kín màn hình: chỉ hiện khi máy có, lưu khi bấm nút chính, tắt lại được', async () => {
+    const user = userEvent.setup();
+    load([base({ date: '2026-12-14', start: 480 })]);
+    const { unmount } = render(<TaskForm taskId="t1" onClose={() => undefined} />);
+    moNhac();
+    expect(screen.queryByRole('switch', { name: 'Nhắc kín màn hình' })).toBeNull();
+    act(() => useKin.setState({ co: true }));
+    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình' }));
+    expect(useKin.getState().viec).toEqual([]);
+    await user.click(save());
+    expect(useKin.getState().viec).toEqual(['t1']);
+    unmount();
+    render(<TaskForm taskId="t1" onClose={() => undefined} />);
+    moNhac();
+    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình', checked: true }));
+    await user.click(save());
+    expect(useKin.getState().viec).toEqual([]);
+    useKin.setState({ co: false });
   });
 
   it('giờ: gợi ý giờ trống né việc đã có, − + đổi 15 phút, xóa ô giờ thì việc nằm trong ngày không giờ', async () => {

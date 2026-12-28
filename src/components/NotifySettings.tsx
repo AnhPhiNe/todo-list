@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { appBadgeSupported } from '../lib/appBadge';
 import { laApp } from '../lib/laApp';
+import { datKinChung, useKin, xinKin } from '../lib/nhacKin';
 import {
   needsHomeScreenInstall,
   notifyPermission,
@@ -55,6 +56,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [perm, setPerm] = useState<NotifyPermission>(notifyPermission);
 
   const notify = notifyOf(data);
+  const kin = useKin();
+  const doiHet = async () => {
+    const bat = !kin.het;
+    datKinChung({ het: bat });
+    if (bat && !(await xinKin())) say('Bật “Thông báo toàn màn hình” cho Nhịp ở trang vừa mở nhé.');
+  };
   const isCustomLead = !(NOTIFY_LEADS as readonly number[]).includes(notify.leadMinutes);
   const digestMin = validDigestMinutes(notify.digestMinutes);
   const isCustomDigest = !(DIGEST_TIMES as readonly number[]).includes(digestMin);
@@ -330,6 +337,21 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
               <i />
             </button>
           </div>
+
+          {kin.co && ([
+            ['het', 'Sáng màn hình khi hết phiên', 'Kể cả lúc máy đang khóa. Từng việc thì bật ở dòng Nhắc khi sửa việc.', () => void doiHet()],
+            ['an', 'Ẩn tên việc khi máy khóa', 'Chỉ hiện “Bạn có một việc lúc này”.', () => datKinChung({ an: !kin.an })],
+          ] as const).map(([k, ten, chu, bam]) => (
+            <div className="notify-row" key={k}>
+              <div>
+                <b>{ten}</b>
+                <span>{chu}</span>
+              </div>
+              <button type="button" role="switch" aria-checked={kin[k]} aria-label={ten} className={`nsw${kin[k] ? ' on' : ''}`} onClick={bam}>
+                <i />
+              </button>
+            </div>
+          ))}
 
           <div className="notify-row">
             <div>

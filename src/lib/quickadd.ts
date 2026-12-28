@@ -402,6 +402,14 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
     repeat = { cadence: 'daily' };
   }
   if (!repeat) {
+    // "mỗi sáng 6h": chỉ nuốt "mỗi", để buổi lại cho giờ đọc
+    const m = find(SP + 'moi(?=\\s+(?:sang|trua|chieu|toi)\\s+(?:luc\\s+)?\\d)', (m) => wordOk(m, moiWords));
+    if (m) {
+      markTemporal(...spanOf(m));
+      repeat = { cadence: 'daily' };
+    }
+  }
+  if (!repeat) {
     const m = find(SP + 'moi\\s+cuoi\\s+tuan' + END, (m) => wordOk(m, moiWords));
     if (m) {
       markTemporal(...spanOf(m));
@@ -596,7 +604,7 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
 
   // hôm nay, sáng nay, chiều nay, tối nay
   {
-    const m = find(SP + '(hom\\s+nay|(sang|trua|chieu|toi)\\s+nay)' + END, (mm) => {
+    const m = find(SP + '(hom\\s+nay|hnay|(sang|trua|chieu|toi)\\s+nay)' + END, (mm) => {
       if (!mm[3]) return true;
       const a = mm.index + mm[1].length;
       return buoiOk(mm[3] as Buoi, text.slice(a, a + mm[3].length), 'nay', a === firstChar);
@@ -609,17 +617,34 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
       dRel = ctx.today;
     }
   }
-  // ngày mai, mai, mốt, ngày mốt, ngày kia (mai phải viết thường, mốt phải có dấu)
+  // ngày mai, mai, mốt, ngày mốt, ngày kia (mốt phải có dấu; viết hoa giữa câu là tên người, viết hoa đầu câu là do bàn phím tự viết hoa)
   if (!dRel) {
     const m = find(SP + '((?:ngay\\s+)?mai|(?:ngay\\s+)?mot|ngay\\s+kia)' + END, (mm) => {
       const [a, e] = spanOf(mm);
-      const last = text.slice(a, e).split(/\s+/).pop() as string;
+      let last = text.slice(a, e).split(/\s+/).pop() as string;
+      if (!text.slice(0, a).trim()) last = last.toLowerCase();
       return mm[2].endsWith('mai') ? last === 'mai' : mm[2].endsWith('mot') ? last === 'mốt' : true;
     });
     if (m) {
       const [a, e] = spanOf(m);
+      // "mai nhé 8h học": nuốt luôn tiếng đệm
+      const dem = /^\s+(?:nhé|nha|nghen|nghe)(?=$|[\s,.;!?)])/i.exec(text.slice(e));
       cover(a, e, 'mai', 'mai');
+      if (dem) markTemporal(e, e + dem[0].length);
       dRel = addDays(ctx.today, m[2].endsWith('mai') ? 1 : 2);
+    }
+  }
+
+  // 3 ngày nữa, 2 tuần nữa
+  if (!dRel) {
+    const m = find(SP + '(\\d{1,2})\\s*(ngay|tuan)\\s+nua' + END, (mm) => {
+      const w = text.slice(...spanOf(mm)).toLowerCase();
+      return +mm[2] > 0 && /(?:ngày|ngay|tuần|tuan)\s+(?:nữa|nua)$/.test(w);
+    });
+    if (m) {
+      const [a, e] = spanOf(m);
+      cover(a, e, 'date', 'date');
+      dRel = addDays(ctx.today, +m[2] * (m[3] === 'tuan' ? 7 : 1));
     }
   }
 

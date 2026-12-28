@@ -1,5 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { BangMay } from './bangMay';
+import { laKin, useKin } from './nhacKin';
 import { notifyPermission, type LocalNotice, type NotifyPermission } from './notify';
 import { noticePayloadForReminder, type Reminder } from './reminders';
 import type { ViecNgoai } from './viecNgoai';
@@ -20,6 +21,8 @@ export interface TinNhac {
   taskId?: string;
   habitId?: string;
   ngay?: string;
+  /** nhắc kín màn hình khi máy khóa */
+  kin?: true;
 }
 
 export interface PhienMay {
@@ -72,6 +75,10 @@ interface NhipMay {
   hienNgay(o: { tin: TinNhac }): Promise<void>;
   datPhien(o: { phien: PhienMay | null }): Promise<void>;
   datBang(o: { bang: BangMay }): Promise<void>;
+  datKin(o: { het: boolean; an: boolean }): Promise<void>;
+  quyenKin(): Promise<{ duoc: boolean }>;
+  xinKin(): Promise<void>;
+  giuSang(o: { bat: boolean }): Promise<void>;
   layViecNgoai(): Promise<{ ds: ViecNgoai[] }>;
   addListener(ten: 'viecNgoai', fn: () => void): Promise<PluginListenerHandle>;
 }
@@ -96,6 +103,7 @@ function tin(r: Reminder): TinNhac {
     ...(r.taskId ? { taskId: r.taskId } : {}),
     ...(r.habitId ? { habitId: r.habitId } : {}),
     ...(r.date ? { ngay: r.date } : {}),
+    ...(laKin(useKin.getState().viec, r.taskId) ? { kin: true as const } : {}),
   };
 }
 

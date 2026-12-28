@@ -7,7 +7,7 @@
 .kn-dau p{margin:10px 0 0;font-size:17px;text-shadow:0 1px 3px #0a1030,0 0 12px #0a1030}
 :where(.kn) button{font:inherit;color:inherit}
 .kn-thoat{position:absolute;z-index:2;top:26px;right:var(--hn-pad);min-height:44px;padding:0 12px;border-radius:10px;font-weight:600;text-shadow:0 1px 3px #0a1030,0 0 12px #0a1030}
-.kn-the{display:flex;flex-direction:column;min-height:0;width:min(560px,100%);box-sizing:border-box;margin-top:24px;padding:8px 22px 18px;border-radius:20px;background:#251f49f2;box-shadow:inset 0 0 0 1px #ffffff26;animation:knVao .42s .06s cubic-bezier(.2,.8,.3,1) backwards}
+.kn-the{display:flex;flex-direction:column;min-height:0;width:min(560px,100%);box-sizing:border-box;margin-top:24px;padding:8px 22px 18px;border-radius:20px;background:var(--glass);box-shadow:inset 0 0 0 1px var(--glass-edge);animation:knVao .42s .06s cubic-bezier(.2,.8,.3,1) backwards}
 @keyframes knVao{from{opacity:0;transform:translateY(14px)}}
 .kn-ds{flex:0 1 auto;min-height:0;margin:0;padding:0;list-style:none;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#ffffff40 transparent;-webkit-mask:linear-gradient(#000 calc(100% - 14px),transparent);mask:linear-gradient(#000 calc(100% - 14px),transparent)}
 .kn-ds li{padding:10px 0 12px}

@@ -8,6 +8,13 @@
         <item name="android:windowBackground">@color/nen</item>
     </style>
 
+    <style name="NhacKin" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@android:color/black</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
+
     <!-- màn hình lúc mở app: chỉ nền trời đêm, rồi tới cảnh mặt trời hoặc trăng của Nhịp -->
     <style name="AppTheme.NoActionBarLaunch" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">@color/nen</item>

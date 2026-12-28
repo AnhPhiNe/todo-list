@@ -22,6 +22,7 @@ final class Kho {
     private static final String BANG = "bang";
     private static final String PHIEN = "phien";
     private static final String HANG_DOI = "hang-doi";
+    private static final String KIN = "kin";
 
     private Kho() {}
 
@@ -84,6 +85,16 @@ final class Kho {
 
     static synchronized void ghiBang(Context c, JSONObject v) {
         ghi(c, BANG, v);
+    }
+
+    /** Nhắc kín màn hình: `het` là khi hết giờ tập trung, `an` là giấu tên việc lúc máy khóa. */
+    static synchronized boolean kin(Context c, String muc) {
+        JSONObject o = vat(c, KIN);
+        return o != null && o.optBoolean(muc);
+    }
+
+    static synchronized void ghiKin(Context c, JSONObject v) {
+        ghi(c, KIN, v);
     }
 
     static synchronized void themHangDoi(Context c, JSONObject viec) {

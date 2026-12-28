@@ -563,8 +563,20 @@ describe('không dấu và nhập nhằng', () => {
     expect(p('di cho toi nay')).toMatchObject({ date: '2026-12-01' });
   });
 
-  it('"Mai" viết hoa là tên người, không phải ngày mai', () => {
-    expect(p('Mai họp nhóm').date).toBeUndefined();
+  it('câu nhắn tin quen tay', () => {
+    expect(p('hnay 3h chiều lấy đồ')).toMatchObject({ title: 'Lấy đồ', date: '2026-12-01', start: 900 });
+    expect(p('Mai nhé 8h học')).toMatchObject({ title: 'Học', date: '2026-12-02', start: 480 });
+    expect(p('3 ngày nữa nộp báo cáo')).toMatchObject({ title: 'Nộp báo cáo', date: '2026-12-04' });
+    expect(p('nộp đồ án 2 tuần nữa')).toMatchObject({ title: 'Nộp đồ án', date: '2026-12-15' });
+    expect(p('mỗi sáng 6h chạy bộ')).toMatchObject({ title: 'Chạy bộ', start: 360, repeat: { cadence: 'daily' } });
+    expect(p('Mỗi tối đọc sách').repeat).toBeUndefined();
+  });
+
+  it('"Mai", "Mốt" đầu câu là ngày mai, ngày mốt vì bàn phím tự viết hoa; viết hoa giữa câu là tên người', () => {
+    expect(p('Mai 8h kiểm tra Lý')).toMatchObject({ title: 'Kiểm tra Lý', date: '2026-12-02', start: 480 });
+    expect(p('Mai nộp bài')).toMatchObject({ title: 'Nộp bài', date: '2026-12-02' });
+    expect(p('Mốt 8h đi khám')).toMatchObject({ title: 'Đi khám', date: '2026-12-03', start: 480 });
+    expect(p('Gọi Mai 8h')).toMatchObject({ title: 'Gọi Mai', date: '2026-12-01' });
     expect(p('Mua 2 quà sinh nhật Mai')).toMatchObject({ title: 'Mua 2 quà sinh nhật Mai' });
     expect(p('Mua 2 quà sinh nhật Mai').date).toBeUndefined();
     expect(p('gọi cho Mai chiều')).toMatchObject({ title: 'Gọi cho Mai chiều' });
