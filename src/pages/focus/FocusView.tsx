@@ -139,7 +139,6 @@ export function FocusView() {
   const [brk, setBrk] = useState(prefs.brk);
   const [autoBreak, setAutoBreak] = useState(prefs.autoBreak);
   const [custom, setCustom] = useState(!isPreset(prefs.work, prefs.brk));
-  const [customFocus, setCustomFocus] = useState(false);
   const [pick, setPick] = useState<Pick>({ title: '', labelId: '' });
   const [pickOpen, setPickOpen] = useState(false);
   const [chimeOn, setChimeOn] = useState(prefs.chime);
@@ -654,7 +653,7 @@ export function FocusView() {
 
         <div className="fcv-bot">
           {!active && (
-            <div className="fcv-dur">
+            <div className="fcv-dur" data-rieng={custom || undefined}>
               <div className="fcv-seg" role="group" aria-label="Độ dài phiên">
                 {PRESETS.map((p) => {
                   const on = !custom && work === p.work && brk === p.brk;
@@ -666,7 +665,6 @@ export function FocusView() {
                       aria-label={`${p.work} phút`}
                       onClick={() => {
                         setCustom(false);
-                        setCustomFocus(false);
                         setMode(p.work, p.brk);
                       }}
                     >
@@ -680,13 +678,12 @@ export function FocusView() {
                   aria-label="Tùy chỉnh"
                   onClick={() => {
                     setCustom(true);
-                    setCustomFocus(true);
                   }}
                 >
                   Khác
                 </button>
               </div>
-              {custom && <CustomRow work={work} brk={brk} autoFocus={customFocus} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
+              {custom && <CustomRow work={work} brk={brk} onWork={(n) => setMode(n, brk)} onBrk={(n) => setMode(work, n)} />}
             </div>
           )}
 

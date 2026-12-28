@@ -34,6 +34,7 @@ export const ICONS = {
   bell: "<path d=\"M18 8a6 6 0 0 0-12 0c0 6-2 7-2 8h16c0-1-2-2-2-8M10 20h4\"/>",
   hg: "<path d=\"M6 3h12M6 21h12M7 3c0 5 10 5 10 9s-10 4-10 9M17 3c0 5-10 5-10 9\"/>",
   flag: "<path d=\"M5 21V4h11l-2 4 2 4H5\"/>",
+  minus: "<path d=\"M5 12h14\"/>",
   plus: "<path d=\"M12 5v14M5 12h14\"/>",
   arrow: "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
   chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
