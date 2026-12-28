@@ -13,6 +13,7 @@ import android.media.AudioAttributes;
 import android.media.Ringtone;
 import android.media.RingtoneManager;
 import android.net.Uri;
+import android.os.PowerManager;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.core.app.NotificationCompat;
@@ -151,7 +152,9 @@ final class ThongBao {
 
     /** Màn hình khóa đang hiện và người dùng chọn giấu tên việc. */
     private static boolean phaiAn(Context c) {
-        return Kho.kin(c, "an") && NhacKin.dangKhoa(c);
+        if (!Kho.kin(c, "an")) return false;
+        // màn hình vừa tắt mà máy chưa kịp khóa cũng tính là đang khóa
+        return NhacKin.dangKhoa(c) || !c.getSystemService(PowerManager.class).isInteractive();
     }
 
     /** Gắn màn nhắc kín màn hình cho một việc tới giờ. */
@@ -227,8 +230,9 @@ final class ThongBao {
                 hien(c, ma, b);
                 return;
             }
-            // báo lúc đang mở máy, sau đó máy mới khóa: màn hình khóa chỉ thấy bản này
-            b.setVisibility(NotificationCompat.VISIBILITY_PRIVATE).setPublicVersion(khung(c, KENH_NHAC, "/hom-nay").setContentTitle(chung).setContentText("Mở khóa để xem").build());
+            // báo lúc đang mở máy, sau đó máy mới khóa: giấu hẳn khỏi màn hình khóa, mở khóa ra lại thấy.
+            // Không dùng PRIVATE: máy đặt "hiện toàn bộ nội dung" thì Android vẫn để lộ tên.
+            b.setVisibility(NotificationCompat.VISIBILITY_SECRET);
         }
         if ("digest".equals(loai)) {
             if (!dungNgay || !banTin(c, b)) b.setStyle(new NotificationCompat.BigTextStyle().bigText(t.optString("phu"))).addAction(0, "Mở Hôm nay", Viec.moApp(c, "/hom-nay"));
