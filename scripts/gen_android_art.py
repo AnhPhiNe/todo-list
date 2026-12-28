@@ -39,6 +39,13 @@ def main() -> None:
     for c in CANH:
         # tranh gốc cho widget: TranhHo.java tự cắt và ghép theo cỡ ô
         luu(tranh(c, 1000, 626), f"canh_{c}", 86)
+    # vịt cười cho màn Xong hết: thân, cánh, đầu cười nằm ở ô 0, 1, 3 của ảnh cảnh mở app
+    for c in CANH:
+        to = Image.open(GOC / f"public/mo/vit-{c}.webp").convert("RGBA")
+        vit = Image.new("RGBA", (400, 400))
+        for o in (0, 1, 3):
+            vit.alpha_composite(to.crop((o * 400, 0, o * 400 + 400, 400)))
+        luu(vit.resize((300, 300), Image.LANCZOS), f"vit_{c}", 90)
     for i, h in enumerate(HANG):
         im = tranh("sunset", 900, 450, 0.45)
         huy = Image.open(GOC / f"public/ranks/the/{h}.webp").convert("RGBA").resize((430, 430), Image.LANCZOS)

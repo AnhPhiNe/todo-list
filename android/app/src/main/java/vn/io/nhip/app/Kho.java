@@ -189,6 +189,10 @@ final class Kho {
         return "night";
     }
 
+    static int vit(String canh) {
+        return "dawn".equals(canh) ? R.drawable.vit_dawn : "day".equals(canh) ? R.drawable.vit_day : "sunset".equals(canh) ? R.drawable.vit_sunset : "rain".equals(canh) ? R.drawable.vit_rain : R.drawable.vit_night;
+    }
+
     static int tranh(String canh) {
         boolean dawn = "dawn".equals(canh), day = "day".equals(canh), sunset = "sunset".equals(canh), rain = "rain".equals(canh);
         return dawn ? R.drawable.canh_dawn : day ? R.drawable.canh_day : sunset ? R.drawable.canh_sunset : rain ? R.drawable.canh_rain : R.drawable.canh_night;

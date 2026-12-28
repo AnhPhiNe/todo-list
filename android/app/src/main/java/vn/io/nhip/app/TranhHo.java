@@ -201,22 +201,22 @@ final class TranhHo {
         return t.bo(16);
     }
 
-    /** Xong hết việc: đàn hạc bay về nhà thủy tạ. */
-    static Bitmap theVui(Context c, String tieu, String dong) {
-        TranhHo t = new TranhHo(c, THE, 142);
-        t.canhPhang(92, 0.5f, 0.18f, 0);
-        Bitmap hac = BitmapFactory.decodeResource(c.getResources(), R.drawable.vat_den);
-        float[][] cho = { { 146, 60, 46, -8 }, { 196, 52, 34, -12 }, { 108, 78, 32, -4 }, { 230, 45, 27, -14 }, { 78, 58, 25, -8 } };
-        for (float[] o : cho) {
-            t.quang(o[0] + o[2] / 2, o[1] + o[2] * 0.6f, o[2] * 0.75f, o[2] * 0.75f, 0x66FFB45C);
-            t.ve.save();
-            t.ve.rotate(o[3], o[0] + o[2] / 2, o[1] + o[2] / 2);
-            t.ve.drawBitmap(hac, null, new RectF(o[0], o[1], o[0] + o[2], o[1] + o[2]), t.son);
-            t.ve.restore();
-        }
-        t.viet(tieu, 24, true, TRANG, 14, 33, THE - 28);
-        t.viet(dong, 14, false, TRANG, 14, 128, THE - 28);
+    /** Thông báo xong hết việc: vịt cười giữa hồ. {@code phut} là số phút tập trung hôm nay, ít quá thì không kể. */
+    static Bitmap theVui(Context c, String tieu, int soViec, int phut) {
+        TranhHo t = new TranhHo(c, THE, 136);
+        t.canhVui(75, 333, 93, 73);
+        t.viet(tieu, 25, true, TRANG, 15, 36, 190);
+        float x = t.noi(soViec + " việc", MO, 15, 57);
+        if (phut >= 10) t.noi(phut + " phút", MO, t.noi(", tập trung ", TRANG, x, 57), 57);
+        else t.noi(" đã xong", TRANG, x, 57);
         return t.bo(16);
+    }
+
+    /** Widget Hôm nay khi đã xong hết. */
+    static Bitmap xongHet(Context c, int w, int h) {
+        TranhHo t = new TranhHo(c, w, h);
+        t.canhVui(t.h * 0.567f, t.w * 1.107f, t.w * 0.262f, Math.min(t.h * 0.54f, t.w * 0.36f));
+        return t.anh;
     }
 
     /** Ô nhỏ cạnh thông báo lúc chưa mở: một con số có nghĩa, như 45 phút hay 12 ngày. */
@@ -317,6 +317,33 @@ final class TranhHo {
         Paint lop = new Paint();
         lop.setShader(new LinearGradient(0, 0, w, 0, new int[] { phu(trai) | trong, phu(giua) | trong, phu(phai) | trong }, new float[] { 0, 0.52f, 1 }, Shader.TileMode.CLAMP));
         ve.drawRect(0, 0, w, h, lop);
+    }
+
+    /** Viết tiếp trên cùng một dòng, trả về chỗ chữ kế tiếp bắt đầu. */
+    private float noi(String s, int mau, float x, float y) {
+        TextPaint p = but(14, false, mau);
+        ve.drawText(s, x, y, p);
+        return x + p.measureText(s);
+    }
+
+    /** Cảnh sáng rõ, chỉ tối nhẹ ở góc có chữ, vịt cười bơi giữa hồ. */
+    private void canhVui(float nuoc, float r, float x, float co) {
+        r = Math.max(r, Math.max(nuoc / (TI_LE * CHAN_NUOC), (h - nuoc) / (TI_LE * (1 - CHAN_NUOC))));
+        float y = nuoc - r * TI_LE * CHAN_NUOC;
+        ve.drawBitmap(BitmapFactory.decodeResource(c.getResources(), Kho.tranh(canh)), null, new RectF(w - r, y, w, y + r * TI_LE), son);
+        quang(w * 0.14f, h * 0.2f, w * 0.62f, h * 0.78f, phu(0.62f) | (nen & 0x00FFFFFF));
+        float tren = nuoc - co * 0.23f;
+        quang(x + co * 0.48f, tren + co * 0.75f, co * 0.36f, co * 0.05f, phu(0.6f) | (nen & 0x00FFFFFF));
+        ve.drawBitmap(BitmapFactory.decodeResource(c.getResources(), Kho.vit(canh)), null, new RectF(x, tren, x + co, tren + co), son);
+        gon(x, x + co * 0.78f, tren + co * 0.752f, 0xDDFFFFFF);
+        gon(x + co * 0.1f, x + co * 0.66f, tren + co * 0.79f, 0x88FFFFFF);
+    }
+
+    /** Gợn nước mảnh, hai đầu mờ dần. */
+    private void gon(float tu, float den, float y, int mau) {
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(tu, 0, den, 0, new int[] { 0x00FFFFFF, mau, 0x00FFFFFF }, null, Shader.TileMode.CLAMP));
+        ve.drawRect(tu, y, den, y + 1.6f, p);
     }
 
     private static int phu(float a) {

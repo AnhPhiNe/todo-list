@@ -266,7 +266,7 @@ final class ThongBao {
         int phut = nay == null ? 0 : nay.optInt("phut");
         String ten = "Hôm nay xong hết rồi";
         NotificationCompat.Builder b = khung(c, KENH_VUI, "/hom-nay");
-        the(c, b, TranhHo.theVui(c, "Xong hết rồi", soViec + " việc đã xong" + (phut > 0 ? ", " + phut + " phút tập trung" : "")), anh(c, R.drawable.vat_den), ten + ". " + phu, ten, phu);
+        the(c, b, TranhHo.theVui(c, "Xong hết rồi", soViec, phut), anh(c, R.drawable.vat_den), ten + ". " + phu, ten, phu);
         hien(c, MA_XONG_HET, b);
     }
 }

@@ -67,12 +67,26 @@ public abstract class Widget extends AppWidgetProvider {
             return v;
         }
 
+        private static RemoteViews xongHet(Context c, int tong, int w, int h) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_xong_gon);
+            v.setImageViewBitmap(R.id.tranh, TranhHo.xongHet(c, w, h));
+            chu(c, v, R.id.tieu, "Xong hết rồi", 26, Math.max(90, w - 85), 1);
+            String so = tong + "/" + tong;
+            SpannableString s = new SpannableString(so + " việc hôm nay");
+            s.setSpan(new ForegroundColorSpan(0xFFFFD2A1), 0, so.length(), 0);
+            v.setTextViewText(R.id.phu, s);
+            v.setOnClickPendingIntent(R.id.cong, Viec.moApp(c, "/hop-viec?n=1"));
+            v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/hom-nay"));
+            return v;
+        }
+
         private static RemoteViews gon(Context c, JSONObject nay, int tong, int con, int w, int h) {
+            if (tong > 0 && con == 0) return xongHet(c, tong, w, h);
             int xong = tong - con, dau = 57, cho = Math.max(1, (h - dau - 4) / 30), hang = Math.min(con, cho);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_viec_gon);
             boolean nhieu = con > 1;
             v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * (nhieu ? 0.53f : 0.62f), nhieu ? 0.82f : 0.6f, nhieu ? 0.72f : con == 1 ? 0.36f : 0.12f, con == 0 ? -1 : (float) xong / tong));
-            chu(c, v, R.id.tieu, con > 0 ? "Còn " + con + " việc" : nay == null ? "Mở Nhịp để xem việc" : tong == 0 ? "Hôm nay chưa có việc" : "Xong hết rồi", con > 0 ? 21 : 23, Math.max(90, w - (con > 0 ? 150 : 34)), 1);
+            chu(c, v, R.id.tieu, con > 0 ? "Còn " + con + " việc" : nay == null ? "Mở Nhịp để xem việc" : "Hôm nay chưa có việc", con > 0 ? 21 : 23, Math.max(90, w - (con > 0 ? 150 : 34)), 1);
             v.setTextViewText(R.id.phu, tong == 0 || w < 230 ? "" : "xong " + xong + "/" + tong);
             v.setViewVisibility(R.id.cong, con > 0 ? View.VISIBLE : View.GONE);
             v.setViewVisibility(R.id.nut, con > 0 ? View.GONE : View.VISIBLE);
