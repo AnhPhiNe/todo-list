@@ -260,7 +260,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
           </div>
         </Nhom>
 
-        <Nhom ten="Nhãn" phu={labels.find((l) => l.id === labelId)?.name}>
+        <Nhom ten="Nhãn">
           <LabelSwatches labels={labels} value={labelId} onChange={setLabelId} />
         </Nhom>
 

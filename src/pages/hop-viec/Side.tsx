@@ -19,7 +19,7 @@ export interface LichNho {
   tu: number;
   /** chỗ thả được việc: cả ngày, hôm nay thì từ giờ hiện tại */
   slots: Slot[];
-  /** số phút còn trống trong khung thường 08:00 đến 22:00 (cùng khung với Xếp nhanh và Trợ lý) */
+  /** số phút còn trống trong khung thường 08:00 đến 22:00 (cùng khung với Trợ lý) */
   trong: number;
 }
 

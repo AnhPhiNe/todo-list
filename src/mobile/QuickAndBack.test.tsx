@@ -67,9 +67,9 @@ describe('Phím Back với menu phụ', () => {
     await waitFor(() => expect(window.history.state?.sheetKey).toBeUndefined());
 
     fireEvent.click(screen.getByRole('button', { name: /^Chưa xếp/ }));
-    expect(screen.getByRole('dialog', { name: 'Chưa xếp giờ' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: /chưa xếp giờ$/i })).toBeInTheDocument();
     window.history.back();
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Chưa xếp giờ' })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /chưa xếp giờ$/i })).not.toBeInTheDocument());
     expect(window.location.pathname).toBe('/lich');
   });
 });

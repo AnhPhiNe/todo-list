@@ -3,7 +3,6 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from './AuthModal';
 import { FeedbackModal } from './FeedbackModal';
 import { MemoryDialog } from './MemoryDialog';
-import { XepNhanhHost } from './xep-nhanh/XepNhanh';
 import { Rail } from './Rail';
 import { BangCai, MoiCai } from './MoiCai';
 import { SceneArt } from './SceneArt';
@@ -139,7 +138,6 @@ export function Layout() {
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
-      <XepNhanhHost />
       {!chao && !oPhong && <BatDauHost variant="desktop" />}
     </>
   );

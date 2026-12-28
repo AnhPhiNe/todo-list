@@ -465,16 +465,9 @@ html.hv-dang-keo body{cursor:grabbing}
 @media (min-width:375px) and (max-width:900px){.hv .hv-locbtn{width:auto;gap:5px;padding:0 6px;font-size:14.5px}.hv .hv-locbtn span{position:static;width:auto;height:auto;clip:auto;overflow:visible}}
 /* điện thoại: tên việc dài xuống tối đa hai dòng thay vì cụt giữa chừng */
 @media (max-width:900px){.hv-row:not(.hv-arow) .hv-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;white-space:normal}}
-/* Xếp nhanh: nút có chữ cạnh tên trang */
-.hv-xn{display:inline-flex;align-items:center;align-self:center;gap:8px;min-height:44px;margin-left:auto;padding:0 14px;border:0;border-radius:12px;background:color-mix(in srgb,var(--scrim) 66%,#ffffff24);color:var(--ink);font:600 15px var(--sans);white-space:nowrap;cursor:pointer}
-@media (hover:hover){.hv-xn:hover{background:color-mix(in srgb,var(--scrim) 56%,#ffffff33)}}
-@media (max-width:900px){.hv-ttl .hv-xn{order:1}.hv-ttl .hv-cau,.hv-ttl .hv-net{order:2}.hv-ttl .hv-cau{flex:1 0 100%}}
 /* hôm nay hết chỗ cho việc đang kéo: chỉ thẳng vào Ngày mai */
 .hv-ngay button.moi{color:var(--acc);box-shadow:inset 0 0 0 1.5px var(--acc)}
 @media (pointer:coarse){.hv-mep{inset:auto auto 0 calc(50% - min(44px,50%));width:min(88px,100%);height:min(20px,42%);touch-action:pan-y}}
-/* 25/12: cùng chất liệu với khung danh sách, không phải khối đen */
-.hv-xn{background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}
-@media (hover:hover){.hv-xn:hover{background:color-mix(in srgb,var(--panel) 88%,#fff)}}
 /* Đã xong, Để sau: dấu tích theo màu nhãn như danh sách Đang chờ */
 .hv-arow .hv-tick::before{box-shadow:inset 0 0 0 2px var(--c);background:color-mix(in srgb,var(--c) 16%,transparent)}
 .hv-arow .hv-tick.fill{color:#1b1430}

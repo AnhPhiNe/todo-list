@@ -23,6 +23,7 @@ import './styles/goi-thong-bao.css';
 import './styles/form-canh.css';
 import './styles/chuan-danh-sach.css';
 import './styles/hieu-ung.css';
+import './styles/nhan-co-ten.css';
 import './styles/bot-lap.css';
 
 applyResetParam();

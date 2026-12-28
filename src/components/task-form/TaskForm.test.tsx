@@ -188,11 +188,11 @@ describe('TaskForm: sửa việc', () => {
     expect(saved.urgent).toBeUndefined();
   });
 
-  it('chọn Chưa xếp giờ đưa việc về Hộp việc (bỏ ngày và giờ), ẩn giờ', async () => {
+  it('Bỏ ngày đưa việc về Hộp việc (bỏ ngày và giờ), ẩn giờ', async () => {
     load([base()]);
     const user = userEvent.setup();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
-    await user.click(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' }));
+    await user.click(group('Khi nào').getByRole('button', { name: 'Bỏ ngày' }));
     expect(screen.queryByLabelText('Giờ bắt đầu')).toBeNull();
     await user.click(save());
     const t = taskOf();
@@ -579,14 +579,14 @@ describe('TaskForm: buổi của việc lặp', () => {
     expect(useStore.getState().data.taskSeries).toEqual([untimedSeries]);
   });
 
-  it('buổi của chuỗi đã Dừng lặp được sửa như việc thường, kể cả đưa về Chưa xếp giờ', async () => {
+  it('buổi của chuỗi đã Dừng lặp được sửa như việc thường, kể cả bỏ ngày', async () => {
     const stopped = occurrence(series, '2026-12-02');
     load([stopped], { taskSeries: [] });
     const user = userEvent.setup();
     render(<TaskForm taskId={stopped.id} onClose={() => undefined} />);
 
     expect(screen.queryByRole('note')).toBeNull();
-    await user.click(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' }));
+    await user.click(group('Khi nào').getByRole('button', { name: 'Bỏ ngày' }));
     await user.click(save());
 
     const saved = taskOf(stopped.id);
@@ -719,10 +719,11 @@ describe('TaskForm: việc mới', () => {
     expect(useStore.getState().history).toHaveLength(1);
   });
 
-  it('mặc định Chưa xếp giờ: việc vào Hộp việc', async () => {
+  it('không chọn ngày: việc vào Hộp việc', async () => {
     const user = userEvent.setup();
     render(<TaskForm onClose={() => undefined} />);
-    expect(group('Khi nào').getByRole('button', { name: 'Chưa xếp giờ' })).toHaveAttribute('aria-pressed', 'true');
+    expect(group('Khi nào').getByText('Chưa biết thì bỏ qua')).toBeInTheDocument();
+    expect(group('Khi nào').queryByRole('button', { pressed: true })).toBeNull();
     expect(screen.getByRole('button', { name: 'Đặt tên trước' })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByLabelText('Giờ bắt đầu')).toBeNull();
     await user.type(screen.getByLabelText('Tên việc'), 'Đọc chương 4');

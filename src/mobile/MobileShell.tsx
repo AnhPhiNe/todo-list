@@ -5,7 +5,6 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { AuthModal } from '../components/AuthModal';
 import { FeedbackModal } from '../components/FeedbackModal';
 import { SceneArt } from '../components/SceneArt';
-import { XepNhanhHost } from '../components/xep-nhanh/XepNhanh';
 import { LakeScene, hoTrang } from '../components/ho/LakeScene';
 import { SceneFx } from '../components/SceneFx';
 import { LakeRipple } from '../components/LakeRipple';
@@ -458,7 +457,6 @@ export function MobileShell() {
       <AuthModal />
       <FeedbackModal />
       <MemoryDialog />
-      <XepNhanhHost />
     </div>
   );
 }

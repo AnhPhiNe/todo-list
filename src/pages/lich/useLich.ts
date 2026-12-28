@@ -4,7 +4,6 @@ import { soUuTien } from '../../lib/uuTien';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { askAgent } from '../../lib/agentActions';
-import { moXepNhanh } from '../../components/xep-nhanh/mo';
 import {
   GRID_START,
   addMonths,
@@ -65,6 +64,7 @@ export type LichSheet =
   | { k: 'clash'; id: string; date: IsoDate; start: number; hit: Ev[] }
   | { k: 'scope'; id: string; what: string; run: (s: Scope) => void }
   | { k: 'lighten'; date: IsoDate }
+  | { k: 'doi' }
   /** bảng Thêm việc: một ô gõ câu; `duration` là thời lượng của khoảng đã kéo (câu không ghi thời lượng thì dùng nó) */
   | { k: 'add'; date: IsoDate; start: number; duration?: number }
   | { k: 'edit'; id: string; schedule?: IsoDate }
@@ -380,7 +380,12 @@ export function useLich() {
         useStore.getState().say('Không có việc bị lỡ nào cần dời');
         return;
       }
+      setSheetState({ k: 'doi' });
+    },
+    /** Bấm dời trong hộp xem trước. */
+    rescueGo: (plan: ReturnType<typeof rescuePlan>) => {
       const by = new Map(plan.map((p) => [p.id, p]));
+      setSheetState(null);
       setBarExtra(null);
       useStore.getState().change(`Đã dời ${plan.length} việc bị lỡ`, (dd) => ({
         ...dd,
@@ -462,13 +467,9 @@ export function useLich() {
       }));
     },
 
-    /** Nhờ Trợ lý xếp, hoặc mở bảng Xếp nhanh không cần Trợ lý. */
+    /** Nhờ Trợ lý xếp. */
     askPlan: () =>
       askAgent('Xếp các việc chưa có giờ vào lịch mấy ngày tới giúp mình'),
-    quickPlan: () => {
-      setBarExtra(null);
-      moXepNhanh();
-    },
     focus: (t: { id: string; title: string; duration: number; labelId: string }) => nav(focusUrl({ title: t.title, taskId: t.id, minutes: t.duration, labelId: t.labelId })),
 
     /** Bảng Thêm việc ở (date, start); `duration` là thời lượng của khoảng đã kéo. */

@@ -127,9 +127,9 @@ describe('Bảng: thả thẻ sang cột khác', () => {
   });
 });
 
-describe('Chip lọc "Mình rảnh": bấm lại chip đang bật thì bỏ lọc, Esc cũng bỏ; không còn dòng "Bỏ lọc" hiện ra', () => {
+describe('Chip lọc "Mình rảnh": bấm lại chip đang bật thì bỏ lọc, nút Bỏ lọc và Esc cũng bỏ', () => {
   beforeEach(() => mq(false));
-  it('bật rồi tắt bằng chính chip; Esc bỏ lọc', () => {
+  it('bật rồi tắt bằng chính chip; Bỏ lọc; Esc đóng bảng rồi mới bỏ lọc', () => {
     load([task('a', 'Việc ngắn', { duration: 15 }), task('b', 'Việc dài', { duration: 90 })]);
     renderPage();
     fireEvent.click(screen.getByRole('button', { name: 'Lọc' }));
@@ -137,14 +137,18 @@ describe('Chip lọc "Mình rảnh": bấm lại chip đang bật thì bỏ lọ
     fireEvent.click(chip());
     expect(chip()).toHaveAttribute('aria-pressed', 'true');
     expect(screen.queryByText('Việc dài', { selector: '.hv-name' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Bỏ lọc' })).toBeNull();
     expect(screen.getByRole('status', { hidden: true }).className).toContain('sr-only');
     fireEvent.click(chip());
     expect(chip()).toHaveAttribute('aria-pressed', 'false');
     expect(screen.getByText('Việc dài', { selector: '.hv-name' })).toBeInTheDocument();
     fireEvent.click(chip());
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.click(screen.getByRole('button', { name: 'Bỏ lọc' }));
     expect(chip()).toHaveAttribute('aria-pressed', 'false');
+    fireEvent.click(chip());
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Lọc việc' })).toBeNull();
+    expect(screen.queryByText('Việc dài', { selector: '.hv-name' })).toBeNull();
+    fireEvent.keyDown(document, { key: 'Escape' });
     expect(screen.getByText('Việc dài', { selector: '.hv-name' })).toBeInTheDocument();
   });
 });

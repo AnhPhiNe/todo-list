@@ -553,8 +553,6 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 @media (max-width:900px){.pg-lich.mob .trayTog svg.i{display:none}.pg-lich.mob .calTools .trayTog{color:#fff}}
 @media (max-width:374px){.pg-lich.mob .trayTog{gap:4px;font-size:13.5px}.pg-lich.mob .trayTog b{min-width:19px;height:19px;padding:0 4px}}
 
-.ti-nhanh{flex:none;width:100%;min-height:44px;margin:4px 0 8px;gap:8px}
-.ti-nhanh svg.i{width:18px;height:18px}
 /* điện thoại (23/12): giờ và kẻ giờ rõ hơn, khối việc đậm hơn và chữ to hơn, đọc được trên cả nền xanh ban ngày */
 @media (max-width:900px){
   .pg-lich .gBody .gutter span{font-size:13px;color:#e6deef}
@@ -569,15 +567,13 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 /* điện thoại: vừa chạm là khối sáng lên, biết là nắm được */
 @media (pointer:coarse){.pg-lich .ev:not(.done):active{filter:brightness(1.18)}}
 
-/* điện thoại: xem ngày khác thì có thêm chữ Hôm nay, cả hàng co lại để nút ba chấm không bị đẩy ra ngoài mép */
+/* điện thoại: hàng công cụ một hàng, nút ba chấm không bị đẩy ra ngoài mép */
 @media (max-width:900px){
   .pg-lich.mob .calTools{flex-wrap:nowrap;min-width:0}
   .pg-lich.mob .calTools .u-tabs{min-width:0}
-  .pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .u-tab{padding:0 4px}
-  .pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .pillTxt{padding:0 6px;gap:5px}
   .pg-lich.mob .calTools .lcMore{flex:none}
 }
-@media (max-width:340px){.pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .u-tab{padding:0 2px;font-size:13px}.pg-lich.mob .calTools:has(>.pillTxt:not(.trayTog)) .pillTxt{padding:0 3px;gap:3px;font-size:13.5px}.pg-lich.mob .calTools .lcMore{margin-right:-8px}}
+@media (max-width:340px){.pg-lich.mob .calTools .lcMore{margin-right:-8px}}
 /* 25/12: bỏ hai dải nền đen lạc màu. Thanh công cụ cùng chất liệu với khung lịch, dòng phụ là chữ trên nền trời */
 @media (min-width:901px){
   .pg-lich .calTools{padding:0 8px;border-radius:14px;background:var(--panel);box-shadow:inset 0 0 0 1px var(--panelEdge)}

@@ -11,7 +11,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
 import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { fold, parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
 import { CAP, overlaps, type Ev } from '../../lib/calendar';
-import { dayWord, fitTasks, hitsAt, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
+import { dayWord, fitTasks, hitsAt, isMissed, nextFreeIn, placeOptions, rescuePlan } from '../../lib/lichModel';
 import { displayLinkTitle } from '../../lib/taskLinks';
 import { repeatSummary } from '../../store/repeat';
 import { useStore } from '../../store/store';
@@ -375,45 +375,43 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate; 
   );
 }
 
-/* ---------- Nhịp gợi ý giờ cho một việc ---------- */
+/* ---------- chọn giờ cho một việc chưa xếp ---------- */
 function PlaceSheet({ L, id }: { L: Lich; id: string }) {
-  const { api, td, now, data } = L;
   const t = L.tasksById.get(id);
-  const opts = useMemo(() => (t ? placeOptions(t, data.tasks, td, now) : []), [t, data.tasks, td, now]);
-  if (!t) return null;
+  return t ? <ChonGio L={L} t={t} /> : null;
+}
+
+/** Ngày, giờ và các giờ còn trống nằm chung một hộp; mở ra đã điền sẵn giờ trống sớm nhất hợp hạn của việc. */
+function ChonGio({ L, t }: { L: Lich; t: Task }) {
+  const { api, td, now, data } = L;
+  const banNgay = (d: IsoDate) => L.blockedOn(d).filter((e) => e.id !== t.id && !e.done);
+  const [goiY] = useState(() => placeOptions(t, data.tasks, td, now)[0]);
+  const ngay = t.date && t.date >= td ? t.date : (goiY?.date ?? td);
+  const { luc, doi, duoc } = useLuc({ date: ngay, dur: t.duration }, banNgay, td, now);
   const close = () => api.setSheet(null);
-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const xong = () => {
+    if (!duoc) return;
+    close();
+    api.place(t.id, luc.date, luc.start as number);
+  };
   return (
     <Sheet
       open
       onClose={close}
-      title="Xếp giờ"
+      title="Làm lúc nào?"
+      mid={460}
+      className="ts-m hop"
       footer={
-        <Button variant="quiet" icon="pen" onClick={() => api.setSheet({ k: 'edit', id, schedule: td })}>
-          Chọn giờ khác
-        </Button>
+        <button type="button" className="ts-go" disabled={!duoc} onClick={xong}>
+          {duoc ? `Xếp vào ${fmtClock(luc.start as number)} ${dayWord(luc.date, td, wk(luc.date))}` : 'Chọn giờ trước'}
+        </button>
       }
     >
-      <p className="lc-lead">
-        <b>{t.title}</b> · {fmtDuration(t.duration)}
-        {t.due ? ` · hạn ${dayWord(t.due, td, wk(t.due))}` : ''}
+      <p className="lc-ten">
+        <b>{t.title}</b>
+        {t.due && <span>Hạn {dayWord(t.due, td, wk(t.due))}</span>}
       </p>
-      <h4 className="lc-h">Nhịp gợi ý</h4>
-      <div className="lc-acts">
-        {opts.map((o) => (
-          <Choice
-            key={`${o.date}${o.start}`}
-            icon="clock"
-            title={`${cap(dayWord(o.date, td, wk(o.date)))} ${fmtClock(o.start)}–${fmtClock(o.start + t.duration)}`}
-            hint={o.dense ? 'Ngày này sẽ hơi dày' : undefined}
-            onClick={() => {
-              close();
-              api.place(id, o.date, o.start);
-            }}
-          />
-        ))}
-        {!opts.length && <p className="lc-quiet">{t.due ? 'Trước hạn không còn giờ trống đủ dài.' : 'Bốn ngày tới đã khá đầy.'} Chọn giờ khác hoặc nhẹ bớt một ngày trước.</p>}
-      </div>
+      <ChonLuc td={td} now={now} luc={luc} banNgay={banNgay} coDinh onChange={doi} onEnter={xong} />
     </Sheet>
   );
 }
@@ -421,6 +419,8 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
 /* ---------- khay chưa xếp giờ (mobile) ---------- */
 export function TrayList({ L }: { L: Lich }) {
   const { api, td, tray } = L;
+  // điện thoại: tên dài thì cắt một dòng, chạm vào tên để xem đủ
+  const [xemTen, setXemTen] = useState<string | null>(null);
   // còn việc bên dưới (khung cuộn) thì mờ dần ở đáy để người dùng biết cuộn được
   const listRef = useRef<HTMLUListElement>(null);
   const [more, setMore] = useState(false);
@@ -440,10 +440,6 @@ export function TrayList({ L }: { L: Lich }) {
   if (!tray.length) return <p className="emptyTray">{L.data.tasks.length ? 'Việc nào cũng đã có giờ.' : 'Chưa có việc nào.'}</p>;
   return (
     <>
-    <button type="button" className="u-btn u-btn--quiet ti-nhanh" onClick={() => { api.setSheet(null); api.quickPlan(); }}>
-      <Icon name="clock" />
-      Xếp nhanh {tray.length} việc
-    </button>
     <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
       {tray.map((t) => (
         <li
@@ -457,7 +453,13 @@ export function TrayList({ L }: { L: Lich }) {
           }}
         >
           <span className="tiBody">
-            <b>{t.title}</b>
+            {L.mobile ? (
+              <button type="button" className="tiTen" aria-expanded={xemTen === t.id} onClick={() => setXemTen((x) => (x === t.id ? null : t.id))}>
+                {t.title}
+              </button>
+            ) : (
+              <b>{t.title}</b>
+            )}
             <small>
               {t.date ? `${dayWord(t.date, td, wk(t.date))} · ` : ''}
               {fmtDuration(t.duration)}
@@ -468,7 +470,7 @@ export function TrayList({ L }: { L: Lich }) {
             <Icon name="pen" />
           </button>
           <button type="button" className="ti-b txt" aria-label={`Xếp giờ “${t.title}”`} onClick={() => api.setSheet({ k: 'place', id: t.id })}>
-            Xếp
+            Chọn giờ
           </button>
         </li>
       ))}
@@ -479,8 +481,7 @@ export function TrayList({ L }: { L: Lich }) {
 
 function TraySheet({ L }: { L: Lich }) {
   return (
-    <Sheet open onClose={() => L.api.setSheet(null)} title="Chưa xếp giờ">
-      <p className="lc-quiet">Việc gấp, gần hạn ở trên. Bấm Xếp để chọn giờ.</p>
+    <Sheet open onClose={() => L.api.setSheet(null)} title={L.tray.length ? `${L.tray.length} việc chưa xếp giờ` : 'Chưa xếp giờ'} className="lc-khay">
       <TrayList L={L} />
     </Sheet>
   );
@@ -633,6 +634,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
 }
 
 /* ---------- gom lại ---------- */
+/** Dời việc lỡ: cho xem mỗi việc sẽ sang giờ nào, đồng ý mới dời. */
+function DoiSheet({ L }: { L: Lich }) {
+  const { api, data, td, now } = L;
+  // chốt lúc mở: giờ hiện trong hộp đúng là giờ sẽ dời
+  const [plan] = useState(() => rescuePlan(data.tasks, td, now));
+  const close = () => api.setSheet(null);
+  const luc = (d: IsoDate, s: number, dai: number) => `${dayWord(d, td, wk(d))} ${fmtClock(s)}–${endClock(s + dai)}`;
+  return (
+    <Sheet
+      open
+      onClose={close}
+      title={`Dời ${plan.length} việc lỡ`}
+      footer={
+        <div className="lc-doi-nut">
+          <Button onClick={() => api.rescueGo(plan)}>Dời sang giờ mới</Button>
+          <Button variant="text" onClick={close}>
+            Giữ nguyên
+          </Button>
+        </div>
+      }
+    >
+      <ul className="lc-doi">
+        {plan.map((p) => {
+          const t = L.tasksById.get(p.id);
+          if (!t || t.date === undefined || t.start === undefined) return null;
+          return (
+            <li key={p.id}>
+              <b>{t.title}</b>
+              <p>
+                <span>{luc(t.date, t.start, t.duration)}</span>
+                <span aria-label="dời sang">→</span>
+                <strong>{luc(p.date, p.start, t.duration)}</strong>
+              </p>
+            </li>
+          );
+        })}
+      </ul>
+    </Sheet>
+  );
+}
+
 export function LichSheets({ L }: { L: Lich }) {
   const s = L.sheet;
   if (!s) return null;
@@ -656,6 +698,8 @@ export function LichSheets({ L }: { L: Lich }) {
       return <ClashSheet L={L} s={s} />;
     case 'scope':
       return <ScopeSheet L={L} s={s} />;
+    case 'doi':
+      return <DoiSheet L={L} />;
     case 'lighten':
       return <LightenSheet L={L} date={s.date} />;
     case 'edit':

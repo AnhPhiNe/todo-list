@@ -1,6 +1,7 @@
 import { isRealEnter } from '../../lib/keys';
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react';
-import { DAY_PREF_START, freeStartOptions, GRID_START, nextFreeStart, SNAP, type CalendarSlot } from '../../lib/calendar';
+import { DAY_PREF_START, GRID_START, nextFreeStart, SNAP, type CalendarSlot } from '../../lib/calendar';
+import { trongLuc } from './ChonLuc';
 import { splitLines } from '../../lib/hopViec';
 import { fold, parseQuickAdd, type QuickAddResult } from '../../lib/quickadd';
 import { useClock } from '../../lib/useClock';
@@ -527,7 +528,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
     () => {
       if (when === 'later' || !eff.date || eff.date < td || eff.done) return [];
       const l = durNumber > 0 ? durNumber : 30;
-      return freeStartOptions(occupiedOn(task.id, eff.date, tasks, taskSeries), eff.date === td ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / SNAP) * SNAP) : DAY_PREF_START, l, 4);
+      return trongLuc(occupiedOn(task.id, eff.date, tasks, taskSeries), eff.date, td, now, l);
     },
     [when, eff.date, eff.done, td, durNumber, task.id, tasks, taskSeries, now],
   );
@@ -890,7 +891,6 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
             )}
           </div>
         )}
-        {mobile && when === 'later' && <p className="tf-gio tf-gio--cho">Việc nằm trong Hộp việc. Chọn một ngày khi bạn muốn đặt giờ.</p>}
         {when !== 'later' && Boolean(draft.date) && !(mobile && moLich) && (
           <div className="tf-gio">
             <div className="gi">
@@ -1073,7 +1073,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         {durKey === 'other' && errP('duration', result.errors.duration)}
       </FormGroup>
 
-      <FormGroup label="Nhãn" phu={labels.find((l) => l.id === draft.labelId)?.name}>
+      <FormGroup label="Nhãn">
         <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => {
           cham('lab');
           set('labelId', id);

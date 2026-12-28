@@ -217,14 +217,22 @@ export function HangNgay({ td, date, khac, chuaXep, soViec, onPick }: {
 }) {
   const gan = ngayGan(td);
   const xa = Boolean(date) && !gan.some((g) => g.date === date);
+  const co = Boolean(date) || khac;
   return (
-    <div className={'tf-ngay' + (chuaXep ? '' : ' ko')} role="group" aria-label="Khi nào">
-      {chuaXep && (
-        <button type="button" aria-label="Chưa xếp giờ" aria-pressed={!date && !khac} onClick={() => onPick(null)}>
-          <Icon name="inbox" />
-          <small>Chưa xếp</small>
-        </button>
-      )}
+    <div role="group" aria-label="Khi nào">
+    {chuaXep && (
+      <div className="tf-hoi">
+        <b>Làm ngày nào?</b>
+        {co ? (
+          <button type="button" onClick={() => onPick(null)}>
+            Bỏ ngày
+          </button>
+        ) : (
+          <span>Chưa biết thì bỏ qua</span>
+        )}
+      </div>
+    )}
+    <div className="tf-ngay ko">
       {gan.map((g) => {
         const n = soViec(g.date);
         return (
@@ -253,6 +261,7 @@ export function HangNgay({ td, date, khac, chuaXep, soViec, onPick }: {
           </>
         )}
       </button>
+    </div>
     </div>
   );
 }

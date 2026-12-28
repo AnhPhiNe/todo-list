@@ -111,11 +111,14 @@ export interface Luc {
   dur: number;
 }
 
-/** Các giờ trống đầu tiên của một ngày cho một việc dài `dur`. */
+/** Vài giờ trống của một ngày cho một việc dài `dur`: luôn có giờ sớm nhất, các giờ còn lại rải đều tới tối. */
 export function trongLuc(ban: Ev[], date: IsoDate, today: IsoDate, now: number, dur: number, n = 4): number[] {
   if (date < today) return [];
   const tu = date === today ? Math.max(DAY_PREF_START, Math.ceil((now + 10) / NHIP) * NHIP) : DAY_PREF_START;
-  return freeStartOptions(ban, tu, dur, n);
+  const het = freeStartOptions(ban, tu, dur, 99);
+  if (het.length <= n) return het;
+  if (n === 1) return het.slice(0, 1);
+  return Array.from({ length: n }, (_, i) => het[Math.round((i * (het.length - 1)) / (n - 1))]);
 }
 
 /** Khuôn chọn lúc dùng chung cho mọi hộp nhỏ: năm ô ngày, ô giờ lớn, hàng giờ còn trống của ngày đó. */

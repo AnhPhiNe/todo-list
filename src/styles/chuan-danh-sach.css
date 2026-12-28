@@ -13,7 +13,6 @@
 
 :root .hn-day .hn-grp-h h3,
 :root .fcv-pick .fcv-grp,
-:root .xn-ngay h3,
 :root .rp .rp-h,
 :root .keys-sec h3,
 :root .s3 .grpH .eyebrow{margin:0;padding:0;border:0;font:var(--ds-nhom);letter-spacing:0;text-transform:none;color:var(--ds-nhom-mau)}
@@ -42,7 +41,6 @@
 :root .fcv-pk:not([aria-pressed=true]) .i{display:none}
 
 /* Xếp nhanh, Dời việc lỡ, Phím tắt, Thói quen */
-:root .xn-ngay h3{padding:14px 0 4px}
 :root .rp .rp-h{margin-bottom:4px}
 :root .rp .rp-row{border-top-color:var(--ds-ke)}
 :root .keys-sec+.keys-sec{margin-top:14px}

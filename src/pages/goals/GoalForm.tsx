@@ -184,7 +184,7 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
           </Nhom>
         )}
 
-        <Nhom ten="Nhãn" phu={labels.find((l) => l.id === labelId)?.name}>
+        <Nhom ten="Nhãn">
           <LabelSwatches labels={labels} value={labelId} onChange={setLabelId} />
         </Nhom>
 

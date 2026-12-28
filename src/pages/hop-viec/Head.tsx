@@ -1,10 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
+import { Button, Sheet } from '../../ui';
 import { Tabs } from '../../ui/Tabs';
 import { AVAIL_STEPS } from '../../lib/hopViec';
 import { fmtDuration } from '../../lib/time';
 import { useStore } from '../../store/store';
-import { moXepNhanh } from '../../components/xep-nhanh/mo';
-import { QUICK_PLAN_LABEL } from '../../lib/labels';
 import { HI } from './icons';
 import { MoreMenu, type MenuItem } from './Menu';
 import { NetStrip } from './NetStrip';
@@ -18,6 +17,8 @@ function Loc({ h }: { h: Hop }) {
   return (
     <div className="hv-loc" id="hv-loc">
       {xem === 'cho' && (
+        <div className="hv-lo">
+        <h2>Bạn đang rảnh bao lâu?</h2>
         <div className="tf-opts hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
           <button type="button" aria-pressed={filter.avail === null} onClick={() => patchFilter({ avail: null })}>Tất cả</button>
           {AVAIL_STEPS.map((m) => {
@@ -29,14 +30,24 @@ function Loc({ h }: { h: Hop }) {
             );
           })}
         </div>
+        </div>
       )}
-      <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
-        {h.data.labels.map((l) => (
-          <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
-            <i aria-hidden="true" />
-            <span aria-hidden="true">{l.name}</span>
+      <div className="hv-lo">
+        <h2>Nhãn nào?</h2>
+        <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
+          <button type="button" aria-pressed={filter.label === null} onClick={() => patchFilter({ label: null })}>
+            <span>Tất cả</span>
           </button>
-        ))}
+          {h.data.labels.map((l) => {
+            const trong = xem === 'cho' && filter.label !== l.id && !h.pending.some((t) => t.labelId === l.id);
+            return (
+              <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} disabled={trong} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
+                <i aria-hidden="true" />
+                <span aria-hidden="true">{l.name}</span>
+              </button>
+            );
+          })}
+        </div>
       </div>
     </div>
   );
@@ -53,6 +64,23 @@ export function Head({ h, onManage }: Props) {
   const undo = useStore((s) => s.undo);
   const canUndo = useStore((s) => s.history.length > 0);
   const [locMo, setLocMo] = useState(false);
+  const cum = useRef<HTMLDivElement>(null);
+  // máy tính: bảng lọc thả xuống, bấm ra ngoài hoặc Esc thì đóng
+  useEffect(() => {
+    if (!locMo || mobile) return;
+    const ngoai = (e: PointerEvent) => !cum.current?.contains(e.target as Node) && setLocMo(false);
+    const esc = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape') return;
+      e.stopPropagation();
+      setLocMo(false);
+    };
+    document.addEventListener('pointerdown', ngoai);
+    document.addEventListener('keydown', esc, true);
+    return () => {
+      document.removeEventListener('pointerdown', ngoai);
+      document.removeEventListener('keydown', esc, true);
+    };
+  }, [locMo, mobile]);
   useEffect(() => {
     if (h.qOpen) searchRef.current?.focus();
   }, [h.qOpen]);
@@ -67,6 +95,11 @@ export function Head({ h, onManage }: Props) {
   if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
 
   const dangLoc = [h.filter.avail ? RANH[h.filter.avail] : '', h.data.labels.find((l) => l.id === h.filter.label)?.name ?? ''].filter(Boolean).join(', ');
+  const boLoc = (
+    <Button variant="text" disabled={!dangLoc} onClick={() => h.patchFilter({ avail: null, label: null })}>
+      Bỏ lọc
+    </Button>
+  );
   const coLoc = xem === 'cho' ? h.pending.length > 0 : true;
 
   return (
@@ -74,12 +107,6 @@ export function Head({ h, onManage }: Props) {
       <div className="hv-ttl">
         <h1>Hộp việc</h1>
         {xem === 'cho' && h.pending.length > 0 && <p className="hv-cau">{h.pending.length} việc chưa có giờ làm.</p>}
-        {xem === 'cho' && h.pending.length > 0 && !h.isSelecting && (
-          <button type="button" className="hv-xn" onClick={moXepNhanh}>
-            <HI name="cal" size={18} />
-            {QUICK_PLAN_LABEL}
-          </button>
-        )}
         <NetStrip />
       </div>
       <div className="hv-tabrow">
@@ -125,12 +152,18 @@ export function Head({ h, onManage }: Props) {
             )}
           </div>
         )}
-      <div className="hv-tools">
+      <div className="hv-tools" ref={cum}>
         {coLoc && (
           <button type="button" className={'hv-locbtn' + (dangLoc ? ' on' : '')} aria-label={dangLoc ? `Lọc, đang chọn ${dangLoc}` : 'Lọc'} aria-expanded={locMo} aria-controls="hv-loc" onClick={() => setLocMo((v) => !v)}>
             <HI name="loc" size={20} />
             <span>{dangLoc || 'Lọc'}</span>
           </button>
+        )}
+        {coLoc && locMo && !mobile && (
+          <div className="hv-locmo" role="dialog" aria-label="Lọc việc">
+            <Loc h={h} />
+            {boLoc}
+          </div>
         )}
         {xem === 'cho' && (
         <MoreMenu
@@ -140,7 +173,21 @@ export function Head({ h, onManage }: Props) {
         )}
       </div>
       </div>
-      {coLoc && locMo && <Loc h={h} />}
+      {coLoc && locMo && mobile && (
+        <Sheet
+          open
+          onClose={() => setLocMo(false)}
+          title="Lọc việc"
+          footer={
+            <div className="hv-locnut">
+              <Button onClick={() => setLocMo(false)}>{xem === 'cho' ? `Xem ${h.filtered.length} việc` : 'Xong'}</Button>
+              {boLoc}
+            </div>
+          }
+        >
+          <Loc h={h} />
+        </Sheet>
+      )}
       <p className="sr-only" role="status">
         {h.hasFilter ? `${xem === 'cho' ? `${h.filtered.length} việc` : 'Đang lọc'}${h.filter.avail ? ` làm xong trong ${fmtDuration(h.filter.avail)}` : ''}${dangLoc ? ` · ${dangLoc}` : ''}` : ''}
       </p>

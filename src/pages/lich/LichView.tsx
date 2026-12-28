@@ -3,7 +3,7 @@ import { useMedia } from '../../lib/useMedia';
 import { createPortal } from 'react-dom';
 import { TaskForm } from '../../components/task-form/TaskForm';
 import { Icon } from '../../components/Icon';
-import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
+import { SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
 import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { CAP } from '../../lib/calendar';
 import { dayLoad } from '../../lib/lichModel';
@@ -113,10 +113,6 @@ function MoreMenu({ L }: { L: Lich }) {
               <Icon name="firefly" />
               <span className="l">{SCHEDULE_LABEL}</span>
             </button>
-            <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.quickPlan)}>
-              <Icon name="clock" />
-              <span className="l">{QUICK_PLAN_LABEL}</span>
-            </button>
             {L.missed.length > 0 && (
               <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.rescue)}>
                 <Icon name="back" />
@@ -135,10 +131,6 @@ function MoreMenu({ L }: { L: Lich }) {
           <button type="button" role="menuitem" onClick={run(L.api.askPlan)}>
             <Icon name="firefly" />
             {SCHEDULE_LABEL}
-          </button>
-          <button type="button" role="menuitem" onClick={run(L.api.quickPlan)}>
-            <Icon name="clock" />
-            {QUICK_PLAN_LABEL}
           </button>
           {L.missed.length > 0 && (
             <button type="button" role="menuitem" onClick={run(L.api.rescue)}>
@@ -357,6 +349,7 @@ export function LichView() {
   const [narrowWeekTray, setNarrowWeekTray] = useState(false);
   const weekNarrow = view === 'w' && narrow;
   const trayOpen = !mobile && (view === 'm' ? monthTray : weekNarrow ? narrowWeekTray : L.trayOpen);
+  const xaHomNay = selDay !== td && days[0] !== td;
   const dayOver = view === 'd' && mobile && dayLoad(L.evsOn(selDay), selDay, td, L.now) > CAP;
 
   return (
@@ -365,7 +358,13 @@ export function LichView() {
         <div className="headL">
           <h1>Lịch</h1>
           <p className="range">{rangeText(L)}</p>
-          {mobile && L.missed.length > 0 && (
+          {/* đang xem ngày khác thì chỗ này là đường về hôm nay; việc lỡ chỉ nhắc khi đang ở hôm nay */}
+          {mobile && xaHomNay && (
+            <button type="button" className="veNay" onClick={api.goToday}>
+              Về hôm nay
+            </button>
+          )}
+          {mobile && !xaHomNay && L.missed.length > 0 && (
             <button type="button" className="missM" aria-label={`${L.missed.length} việc bị lỡ, dời vào giờ trống`} onClick={api.rescue}>
               Dời {L.missed.length} việc lỡ
             </button>
@@ -394,11 +393,6 @@ export function LichView() {
             <span>{mobile ? 'Chưa xếp' : UNSCHEDULED_TITLE}</span>
             <b>{tray.length}</b>
           </button>
-          {mobile && selDay !== td && days[0] !== td && (
-            <button type="button" className="pillTxt" onClick={api.goToday}>
-              Hôm nay
-            </button>
-          )}
           <MoreMenu L={L} />
         </div>
       </header>

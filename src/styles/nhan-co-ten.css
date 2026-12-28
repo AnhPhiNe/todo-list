@@ -1,0 +1,68 @@
+/* Chọn nhãn: chấm màu luôn đi kèm tên. Ba ô đều nhau mỗi hàng, cùng khuôn với hàng Thời lượng ngay trên;
+   ô đang chọn cùng màu nhấn chung; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;overflow:visible!important}
+:root:not(#z) [data-ten]::after{content:none!important}
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg){position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;flex:none!important;width:auto!important;min-width:0!important;max-width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 8px!important;border:0!important;border-radius:10px!important;background:#ffffff14!important;box-shadow:none!important;color:#f4eef8!important;font:500 15px/1.25 var(--sans)!important}
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg)>:is(span,.nm,.lname):not(.tf-sw,.cd,.ts-dot,.tmDot){position:static!important;width:auto!important;height:auto!important;min-width:0;max-width:none!important;overflow:hidden!important;clip:auto!important;text-overflow:ellipsis;white-space:nowrap!important;font:inherit!important}
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg):not(.tf-newlab-btn,.newlab,.plus,.acc,.tm-newlab)>:is(i,.tf-sw,.cd,.ts-dot,.tmDot){flex:none!important;width:12px!important;height:12px!important;margin:0!important;border-radius:50%!important;outline:0!important;box-shadow:none!important;background:var(--lab,var(--lc,var(--c)))!important}
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on):not(.urg){background:color-mix(in srgb,var(--acc) 20%,transparent)!important;box-shadow:inset 0 0 0 1.5px var(--acc)!important;color:var(--acc)!important;font-weight:600!important}
+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){display:none!important}
+:root:not(#z) .lc-labs>button[role=radio][aria-checked=true]::after{content:none!important}
+:root:not(#z) :is(.tf-cols .tf-newlab-btn,.s3 .dtl .newlab,.lc-labs .plus,.tmLabs .acc)::before{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important;line-height:1!important}
+:root:not(#z) .tm-exp--labels .tm-newlab>b{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important}
+
+/* Lọc ở Hộp việc: mở đè lên trên, danh sách bên dưới đứng yên */
+:root .hv-loc{display:block;margin:0;animation:none}
+.hv-lo+.hv-lo{margin-top:18px}
+.hv-lo h2{margin:0 0 6px!important;font:600 14.5px/1.3 var(--sans)!important;color:#fff!important}
+:root .hv-nhan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
+:root .hv-nhan button{justify-content:center;gap:7px;min-width:0;min-height:44px;padding:0 8px!important;border-radius:10px;background:#ffffff14;font:500 15px/1.25 var(--sans);color:#f4eef8;box-shadow:none}
+:root .hv-nhan button i{width:12px;height:12px;margin:0!important;transform:none!important}
+:root .hv-nhan button span{max-width:none!important;min-width:0;margin:0!important;text-overflow:ellipsis;font:inherit;transition:none}
+:root .hv-nhan button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc);font-weight:600}
+:root .hv-nhan button:disabled{opacity:.45}
+.hv-locnut{display:flex;align-items:center;gap:8px;width:100%}
+.hv-locnut>:first-child{flex:1}
+.hv-locmo>.u-btn{margin:8px 0 0 -10px}
+.hv-tools{position:relative}
+.hv-locmo{position:absolute;z-index:30;top:calc(100% + 6px);right:0;width:400px;padding:16px 18px 12px;border-radius:16px;background:#22366b;box-shadow:0 0 0 1px #ffffff24,0 18px 40px -12px #000a}
+:root .hv .hv-locbtn span{white-space:nowrap}
+
+/* Dời việc lỡ: xem trước từng việc sẽ sang giờ nào rồi mới bấm */
+.lc-doi{display:flex;flex-direction:column;margin:2px 0 0;padding:0;list-style:none}
+.lc-doi li{padding:12px 0;border-top:1px solid #ffffff1c}
+.lc-doi li:first-child{border-top:0}
+.lc-doi b{display:block;font-size:16px;font-weight:600;color:#fff;overflow-wrap:anywhere}
+.lc-doi p{display:flex;flex-wrap:wrap;gap:0 8px;margin:3px 0 0;font-size:14.5px;color:var(--soft);font-variant-numeric:tabular-nums}
+.lc-doi p strong{color:#fff;font-weight:600}
+.lc-doi-nut{display:flex;flex-direction:column;gap:4px;width:100%}
+@media (min-width:901px){.lc-doi-nut{flex-direction:row;gap:12px}}
+
+/* Thêm việc: hỏi thẳng "Làm ngày nào?", bỏ qua được; không còn ô "Chưa xếp" lẫn trong hàng ngày */
+.tf-hoi{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:36px;margin-bottom:4px}
+.tf-hoi b{font:600 14.5px/1.3 var(--sans);color:#fff}
+.tf-hoi span{font-size:14.5px;color:var(--soft)}
+.tf-hoi button{min-height:44px;margin:-4px -10px -4px 0;padding:0 10px;border:0;border-radius:10px;background:none;color:#fff;font:600 14.5px var(--sans);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66;cursor:pointer}
+
+@media (max-width:360px){
+  :root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+  :root .hv-nhan{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+/* Lịch trên điện thoại: hàng công cụ chỉ còn cách xem, Chưa xếp và menu; "Về hôm nay" lên hàng tiêu đề */
+.veNay{flex:none;margin-left:auto;min-height:44px;padding:0 4px;border:0;background:none;color:#fff;font:600 15px var(--sans);white-space:nowrap;text-shadow:0 1px 3px #0a0f2e;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
+/* Hộp Chưa xếp giờ: mỗi việc một hàng, nút Chọn giờ có nền nên nhìn là biết bấm được */
+:root .lc-khay .trayList{gap:0}
+:root .lc-khay .ti{flex:none;align-items:center;gap:12px;min-height:68px;padding:10px 0;border:0;border-top:1px solid #ffffff1c;border-radius:0;background:none}
+:root .lc-khay .ti:first-child{border-top:0}
+:root .lc-khay .ti::before{position:static;flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
+:root .lc-khay .tiTen{display:block;width:100%;min-height:28px;padding:0;border:0;background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 16px/1.35 var(--sans);color:#fff;text-align:left}
+:root .lc-khay .tiTen[aria-expanded=true]{white-space:normal;overflow-wrap:anywhere}
+:root .lc-khay .tiBody small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:3px;font-size:14px;color:var(--soft)}
+:root .lc-khay .tiBody small .ut{margin:0}
+:root .lc-khay .ti-b.txt{flex:none;min-height:44px;padding:0 14px;border-radius:10px;background:#ffffff24;color:#fff;font:600 15px var(--sans)}
+
+/* Hộp chọn giờ cho việc chưa xếp: tên việc rõ, rồi tới ngày, giờ, giờ trống */
+.lc-ten{margin:4px 0 16px;overflow-wrap:anywhere}
+.lc-ten b{display:block;font-size:16.5px;font-weight:600;line-height:1.35;color:#fff}
+.lc-ten span{display:block;margin-top:2px;font-size:14.5px;color:var(--soft)}

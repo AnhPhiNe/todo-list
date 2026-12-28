@@ -58,12 +58,14 @@ describe('Lịch (dùng chung)', () => {
     expect(tk('b').start).toBeGreaterThanOrEqual(tk('a').start! + 60);
   });
 
-  it('việc bị lỡ: một chạm trên dòng trạng thái dời hết vào giờ trống, một bước hoàn tác', async () => {
+  it('việc bị lỡ: mở hộp xem giờ mới, đồng ý mới dời hết, một bước hoàn tác', async () => {
     const y = addDays(today(), -1);
     load([mk('l1', { date: y, start: 600 }), mk('l2', { date: y, start: 700 })]);
     const user = userEvent.setup();
     renderLich(`/lich?v=d`);
     await user.click(screen.getByRole('button', { name: /2 việc bị lỡ/ }));
+    expect(tk('l1').date).toBe(y); // mới xem, chưa dời
+    await user.click(within(screen.getByRole('dialog', { name: 'Dời 2 việc lỡ' })).getByRole('button', { name: 'Dời sang giờ mới' }));
     expect(tk('l1').date! >= today()).toBe(true);
     expect(tk('l2').date! >= today()).toBe(true);
     expect(`${tk('l1').date}${tk('l1').start}`).not.toBe(`${tk('l2').date}${tk('l2').start}`);
@@ -128,15 +130,15 @@ describe('Lịch (dùng chung)', () => {
     expect(tk('r1').start).toBe(615);
   });
 
-  it('nút Xếp trên khay mở gợi ý giờ của Nhịp', async () => {
+  it('nút Chọn giờ trên khay mở hộp chọn lúc, điền sẵn giờ trống', async () => {
     load([mk('t', { title: 'Soạn email', status: 'inbox', date: undefined, start: undefined, duration: 30 })]);
     const user = userEvent.setup();
     renderLich('/lich?v=d');
     await user.click(screen.getByRole('button', { name: 'Xếp giờ “Soạn email”' }));
-    const dlg = screen.getByRole('dialog', { name: 'Xếp giờ' });
-    expect(within(dlg).getByText('Nhịp gợi ý')).toBeInTheDocument();
+    const dlg = screen.getByRole('dialog', { name: 'Làm lúc nào?' });
+    expect(within(dlg).getByText('Soạn email')).toBeInTheDocument();
     await act(async () => {
-      fireEvent.click(within(dlg).getAllByRole('button').find((b) => /:/.test(b.textContent ?? ''))!);
+      fireEvent.click(within(dlg).getByRole('button', { name: /^Xếp vào \d\d:\d\d/ }));
     });
     expect(tk('t').status).toBe('scheduled');
   });
