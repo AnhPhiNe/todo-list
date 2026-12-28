@@ -47,7 +47,7 @@ const StepOpen = () => (
     <rect width="138" height="88" fill="#7fb0dc" />
     <g fill="#ffffff70">{[[12, 10], [48, 10], [84, 10], [12, 50], [84, 50]].map(([x, y]) => <rect key={`${x}-${y}`} x={x} y={y} width="28" height="28" rx="7" />)}</g>
     {/* biểu tượng trên màn hình chính luôn là bản ban ngày */}
-    <image href="/favicon.svg?v=e1" x="45" y="43" width="34" height="34" />
+    <image href="/favicon.svg?v=e2" x="45" y="43" width="34" height="34" />
     <text x="62" y="86" fontSize="8" fontWeight="600" textAnchor="middle" fill="#fff">Nhịp</text>
   </svg>
 );

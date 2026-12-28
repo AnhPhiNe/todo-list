@@ -416,7 +416,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
             <details ref={preview}>
               <summary>Xem mẫu</summary>
               <div className="notify-demo-copy">
-                <img src="/icon-192.png" alt="" width={32} height={32} />
+                <img src="/icon-192.png?v=e2" alt="" width={32} height={32} />
                 <div>
                   <b>{notify.morningDigest ? PREVIEW_DIGEST.title : sampleText.title}</b>
                   {(notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body) && <p>{notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body}</p>}

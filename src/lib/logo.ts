@@ -5,7 +5,7 @@ import { useCanhXem } from './useCanh';
 import { useClock } from './useClock';
 
 /** Tệp logo con vịt theo buổi và dịp lễ, do scripts/gen_brand_icons.py sinh. */
-export const duongLogo = (canh: Canh, le: Le | null) => `/logo/${canh === 'sunset' ? 'chieu' : canh === 'night' ? 'toi' : 'ngay'}${le ? `-${le}` : ''}.svg?v=1`;
+export const duongLogo = (canh: Canh, le: Le | null) => `/logo/${canh === 'sunset' ? 'chieu' : canh === 'night' ? 'toi' : 'ngay'}${le ? `-${le}` : ''}.svg?v=2`;
 
 /** Dịp lễ hôm nay, tự đổi khi qua ngày. */
 export const useLe = (): Le | null => leNgay(useClock().today);

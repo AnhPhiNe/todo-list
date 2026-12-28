@@ -161,7 +161,7 @@ export function MoiCai({ noi }: { noi: 'nay' | 'lam' | null }) {
     if (hen) {
       giua = (
         <div className="mc-tin">
-          <img src="/icon-192.png" alt="" width={36} height={36} />
+          <img src="/icon-192.png?v=e2" alt="" width={36} height={36} />
           <div>
             <b>{hen.ten}</b>
             {fmtClock(hen.gio)}

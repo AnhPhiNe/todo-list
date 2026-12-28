@@ -15,7 +15,7 @@
     var n = (d.getMonth() + 1) * 100 + d.getDate(), le = n >= 1220 && n <= 1226 ? 'noel' : n === 1231 || n === 101 ? 'nammoi' : '';
     window.NhipLe = le;
     var tab = document.querySelector('link[rel="icon"][type="image/svg+xml"]');
-    if (tab) tab.setAttribute('href', '/logo/' + (c === 'sunset' ? 'chieu' : c === 'night' ? 'toi' : 'ngay') + (le ? '-' + le : '') + '.svg?v=1');
+    if (tab) tab.setAttribute('href', '/logo/' + (c === 'sunset' ? 'chieu' : c === 'night' ? 'toi' : 'ngay') + (le ? '-' + le : '') + '.svg?v=2');
     // đường chân trời và chỗ của logo, khớp boCuc() trong mo-canh.js, để hình đầu tiên không nhảy
     var W = window.innerWidth, H = window.innerHeight;
     if (W && H) {
