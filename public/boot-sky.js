@@ -39,7 +39,7 @@
       hv.fetchPriority = 'high';
       hv.onload = function () { r.style.setProperty('--mo-vit', 'url("' + hv.src + '")'); if (hv.decode) hv.decode().then(du, du); else du(); };
       hv.onerror = du; // hụt mạng thì vẫn có chữ Nhịp
-      hv.src = '/mo/vit-' + c + '.webp';
+      hv.src = '/mo/vit-' + c + '.webp?v=2';
     } else {
       // tải sớm tranh hồ mà vịt sẽ bay vào; cùng srcset với LakeScene.tsx để không tải hai lần
       if (!ngan) {
@@ -56,7 +56,8 @@
       v.rel = 'preload';
       v.as = 'fetch';
       v.crossOrigin = 'anonymous';
-      v.href = '/mo/vit-' + (le ? 'day' : c) + '.webp';
+      v.setAttribute('fetchpriority', 'high'); // vịt lên hình trước, mã của app tải sau cũng kịp
+      v.href = '/mo/vit-' + (le ? 'day' : c) + '.webp?v=2';
       document.head.appendChild(v);
     }
   } catch (e) {}

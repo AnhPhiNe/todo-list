@@ -146,7 +146,7 @@ describe('cảnh mở không bị cụt', () => {
       moTrang('/lich#vao');
       chayBoot();
       expect(goc()).not.toHaveClass('mo-du');
-      expect(anh.at(-1)!.src).toBe('/mo/vit-rain.webp');
+      expect(anh.at(-1)!.src).toBe('/mo/vit-rain.webp?v=2');
       anh.at(-1)![tin]!();
       expect(goc()).toHaveClass('mo-du');
     }

@@ -47,11 +47,14 @@
       .boot-di{z-index:999;pointer-events:none;animation:boot-di .45s ease-out both}
       @keyframes boot-di{to{opacity:0}}
       /* Cảnh mở app (mẫu duyệt 25/12): màu trời do boot-sky.js chọn, vịt và mặt hồ do mo-canh.js vẽ ở luồng riêng, phần vào app ở src/lib/moCanh.ts */
-      #mo{position:fixed;inset:0;z-index:999;overflow:hidden;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) var(--mo-hz,62vh),var(--boot-day,#040717))}
+      #mo{position:fixed;inset:0;z-index:999;overflow:hidden;color:#fff;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:none;background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) calc(var(--mo-hz,62vh) - 9vh),var(--boot-nuoc,#101a48) calc(var(--mo-hz,62vh) + 9vh),var(--boot-day,#040717))}
+      /* nền chờ: trời chuyển êm sang nước, không kẻ đường chân trời; logo mờ chỉ hiện khi phải đợi lâu. Vẽ rõ hai mảng từ đầu thì trông như cái khung trống trước khi vịt lên hình */
       /* nền chờ và logo mờ nằm dưới hai khung vẽ tới tận lúc bay: gỡ sớm hơn thì có máy lộ một nháy nền xanh trước khi vịt lên hình */
       #mo.bay{background:none}
       #mo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-      .mo-chu{position:absolute;left:var(--mo-lx,10vw);top:var(--mo-ly,38vh);width:var(--mo-lw,80vw);overflow:visible;opacity:.055}
+      .mo-chu{position:absolute;left:var(--mo-lx,10vw);top:var(--mo-ly,38vh);width:var(--mo-lw,80vw);overflow:visible;opacity:.055;animation:mo-chu .9s ease-out 2s backwards}
+      @keyframes mo-chu{from{opacity:0}}
+      [data-mo=thang] .mo-chu{animation:none}
       /* máy giảm chuyển động hay mở từ thông báo: không chạy cảnh bơi, chỉ một hình đứng yên. Chữ và vịt cùng hiện khi hình vịt đã tải (boot-sky.js gắn .mo-du), kẻo thấy nửa vời */
       [data-mo=thang] #mo{background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) calc(var(--mo-hz,62vh) + 5px),var(--boot-day,#040717))}
       [data-mo=thang] .mo-chu,.mo-vit{opacity:0;transition:opacity .16s ease-out}
@@ -68,7 +71,7 @@
       .mo-cham{position:absolute;left:16px;right:16px;bottom:max(3.4vh,env(safe-area-inset-bottom));margin:0;text-align:center;font:500 16px/1.4 "DM Sans",system-ui,sans-serif;color:#fff3e0;opacity:0;transition:opacity .4s}
       #mo.cham .mo-cham{opacity:.88}
     </style>
-    <script src="/boot-sky.js?v=e7"></script>
+    <script src="/boot-sky.js?v=e8"></script>
   </head>
   <body>
     <div id="root"><span class="boot-sr" role="status">Đang mở Nhịp…</span></div>
@@ -79,7 +82,7 @@
       <canvas></canvas><canvas></canvas>
       <p class="mo-cham">Mạng hơi chậm, Nhịp đang mở</p>
     </div>
-    <script src="/mo-canh.js?v=e7" async></script>
+    <script src="/mo-canh.js?v=e8" async fetchpriority="high"></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

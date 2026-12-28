@@ -354,7 +354,7 @@
   }
   if (!mo || !/^(du|ngan)$/.test(goc.getAttribute('data-mo'))) { M.trang = 'hong'; return; }
   try {
-    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe, ngan: goc.getAttribute('data-mo') === 'ngan', nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
+    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp?v=2', location.href).href, le: window.NhipLe, ngan: goc.getAttribute('data-mo') === 'ngan', nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
     if (dat.giu) setTimeout(M.thay, 2600); // phòng khi app Android không gọi
     var veTaiCho = function () { c = mo.querySelectorAll('canvas'); layVit(dat.vit).then(function (v) { taiCho = taoVe(c[0], c[1], dat, v, nghe) || function () {}; doiGui.forEach(taiCho); }).catch(function () { nghe({ k: 'hong' }); }); };
     if (typeof Worker === 'function' && c[0].transferControlToOffscreen && typeof OffscreenCanvas !== 'undefined') {
