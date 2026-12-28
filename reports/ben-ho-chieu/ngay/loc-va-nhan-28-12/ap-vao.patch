@@ -1,0 +1,318 @@
+diff --git a/src/components/task-form/TaskForm.tsx b/src/components/task-form/TaskForm.tsx
+index fdb7a8d4..fe9542fd 100644
+--- a/src/components/task-form/TaskForm.tsx
++++ b/src/components/task-form/TaskForm.tsx
+@@ -1073,7 +1073,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
+         {durKey === 'other' && errP('duration', result.errors.duration)}
+       </FormGroup>
+ 
+-      <FormGroup label="Nhãn" phu={labels.find((l) => l.id === draft.labelId)?.name}>
++      <FormGroup label="Nhãn">
+         <LabelSwatches labels={labels} value={draft.labelId} onChange={(id) => {
+           cham('lab');
+           set('labelId', id);
+diff --git a/src/main.tsx b/src/main.tsx
+index 4c7bad3c..1aacf366 100644
+--- a/src/main.tsx
++++ b/src/main.tsx
+@@ -23,6 +23,7 @@ import './styles/goi-thong-bao.css';
+ import './styles/form-canh.css';
+ import './styles/chuan-danh-sach.css';
+ import './styles/hieu-ung.css';
++import './styles/nhan-co-ten.css';
+ import './styles/bot-lap.css';
+ 
+ applyResetParam();
+diff --git a/src/pages/goals/GoalForm.tsx b/src/pages/goals/GoalForm.tsx
+index 335788bb..078e7e48 100644
+--- a/src/pages/goals/GoalForm.tsx
++++ b/src/pages/goals/GoalForm.tsx
+@@ -184,7 +184,7 @@ export function GoalForm({ editing, labels, td, example, onClose, onSaved, onDon
+           </Nhom>
+         )}
+ 
+-        <Nhom ten="Nhãn" phu={labels.find((l) => l.id === labelId)?.name}>
++        <Nhom ten="Nhãn">
+           <LabelSwatches labels={labels} value={labelId} onChange={setLabelId} />
+         </Nhom>
+ 
+diff --git a/src/pages/habits/HabitForm.tsx b/src/pages/habits/HabitForm.tsx
+index 2db1446b..7b1da15d 100644
+--- a/src/pages/habits/HabitForm.tsx
++++ b/src/pages/habits/HabitForm.tsx
+@@ -260,7 +260,7 @@ export function HabitFormModal({ habit, labels, goals, defaultLabelId, initialNa
+           </div>
+         </Nhom>
+ 
+-        <Nhom ten="Nhãn" phu={labels.find((l) => l.id === labelId)?.name}>
++        <Nhom ten="Nhãn">
+           <LabelSwatches labels={labels} value={labelId} onChange={setLabelId} />
+         </Nhom>
+ 
+diff --git a/src/pages/hop-viec/Head.tsx b/src/pages/hop-viec/Head.tsx
+index 742ff910..20623d20 100644
+--- a/src/pages/hop-viec/Head.tsx
++++ b/src/pages/hop-viec/Head.tsx
+@@ -1,4 +1,5 @@
+ import { useEffect, useRef, useState } from 'react';
++import { Button, Sheet } from '../../ui';
+ import { Tabs } from '../../ui/Tabs';
+ import { AVAIL_STEPS } from '../../lib/hopViec';
+ import { fmtDuration } from '../../lib/time';
+@@ -15,9 +16,12 @@ const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 gi
+ /** Bộ lọc gọn sau nút "Lọc": đang rảnh bao lâu (chỉ Đang chờ) và nhãn. Bấm lại mục đang bật, hoặc Esc, để bỏ lọc. */
+ function Loc({ h }: { h: Hop }) {
+   const { filter, patchFilter, xem } = h;
++  const nhan = h.data.labels.filter((l) => xem !== 'cho' || filter.label === l.id || h.pending.some((t) => t.labelId === l.id));
+   return (
+     <div className="hv-loc" id="hv-loc">
+       {xem === 'cho' && (
++        <div className="hv-lo">
++        <h2>Bạn đang rảnh bao lâu?</h2>
+         <div className="tf-opts hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
+           <button type="button" aria-pressed={filter.avail === null} onClick={() => patchFilter({ avail: null })}>Tất cả</button>
+           {AVAIL_STEPS.map((m) => {
+@@ -29,15 +33,22 @@ function Loc({ h }: { h: Hop }) {
+             );
+           })}
+         </div>
++        </div>
+       )}
++      {nhan.length > 0 && (
++      <div className="hv-lo">
++      <h2>Chỉ xem nhãn</h2>
+       <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
+-        {h.data.labels.map((l) => (
++        {nhan.map((l) => (
+           <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
+             <i aria-hidden="true" />
+             <span aria-hidden="true">{l.name}</span>
++            {xem === 'cho' && <small aria-hidden="true">{h.pending.filter((t) => t.labelId === l.id).length}</small>}
+           </button>
+         ))}
+       </div>
++      </div>
++      )}
+     </div>
+   );
+ }
+@@ -53,6 +64,23 @@ export function Head({ h, onManage }: Props) {
+   const undo = useStore((s) => s.undo);
+   const canUndo = useStore((s) => s.history.length > 0);
+   const [locMo, setLocMo] = useState(false);
++  const cum = useRef<HTMLDivElement>(null);
++  // máy tính: bảng lọc thả xuống, bấm ra ngoài hoặc Esc thì đóng
++  useEffect(() => {
++    if (!locMo || mobile) return;
++    const ngoai = (e: PointerEvent) => !cum.current?.contains(e.target as Node) && setLocMo(false);
++    const esc = (e: KeyboardEvent) => {
++      if (e.key !== 'Escape') return;
++      e.stopPropagation();
++      setLocMo(false);
++    };
++    document.addEventListener('pointerdown', ngoai);
++    document.addEventListener('keydown', esc, true);
++    return () => {
++      document.removeEventListener('pointerdown', ngoai);
++      document.removeEventListener('keydown', esc, true);
++    };
++  }, [locMo, mobile]);
+   useEffect(() => {
+     if (h.qOpen) searchRef.current?.focus();
+   }, [h.qOpen]);
+@@ -67,6 +95,11 @@ export function Head({ h, onManage }: Props) {
+   if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
+ 
+   const dangLoc = [h.filter.avail ? RANH[h.filter.avail] : '', h.data.labels.find((l) => l.id === h.filter.label)?.name ?? ''].filter(Boolean).join(', ');
++  const boLoc = (
++    <Button variant="text" disabled={!dangLoc} onClick={() => h.patchFilter({ avail: null, label: null })}>
++      Bỏ lọc
++    </Button>
++  );
+   const coLoc = xem === 'cho' ? h.pending.length > 0 : true;
+ 
+   return (
+@@ -125,13 +158,19 @@ export function Head({ h, onManage }: Props) {
+             )}
+           </div>
+         )}
+-      <div className="hv-tools">
++      <div className="hv-tools" ref={cum}>
+         {coLoc && (
+           <button type="button" className={'hv-locbtn' + (dangLoc ? ' on' : '')} aria-label={dangLoc ? `Lọc, đang chọn ${dangLoc}` : 'Lọc'} aria-expanded={locMo} aria-controls="hv-loc" onClick={() => setLocMo((v) => !v)}>
+             <HI name="loc" size={20} />
+             <span>{dangLoc || 'Lọc'}</span>
+           </button>
+         )}
++        {coLoc && locMo && !mobile && (
++          <div className="hv-locmo" role="dialog" aria-label="Lọc việc">
++            <Loc h={h} />
++            {boLoc}
++          </div>
++        )}
+         {xem === 'cho' && (
+         <MoreMenu
+           items={items}
+@@ -140,7 +179,21 @@ export function Head({ h, onManage }: Props) {
+         )}
+       </div>
+       </div>
+-      {coLoc && locMo && <Loc h={h} />}
++      {coLoc && locMo && mobile && (
++        <Sheet
++          open
++          onClose={() => setLocMo(false)}
++          title="Lọc việc"
++          footer={
++            <div className="hv-locnut">
++              <Button onClick={() => setLocMo(false)}>{xem === 'cho' ? `Xem ${h.filtered.length} việc` : 'Xong'}</Button>
++              {boLoc}
++            </div>
++          }
++        >
++          <Loc h={h} />
++        </Sheet>
++      )}
+       <p className="sr-only" role="status">
+         {h.hasFilter ? `${xem === 'cho' ? `${h.filtered.length} việc` : 'Đang lọc'}${h.filter.avail ? ` làm xong trong ${fmtDuration(h.filter.avail)}` : ''}${dangLoc ? ` · ${dangLoc}` : ''}` : ''}
+       </p>
+diff --git a/src/pages/lich/Sheets.tsx b/src/pages/lich/Sheets.tsx
+index 58c243f8..35473efd 100644
+--- a/src/pages/lich/Sheets.tsx
++++ b/src/pages/lich/Sheets.tsx
+@@ -11,7 +11,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
+ import { addDays, fmtClock, fmtDateLong, fmtDuration, fmtDurationShort, WEEKDAY_NAME, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+ import { fold, parseQuickAdd, quickTaskSchedule } from '../../lib/quickadd';
+ import { CAP, overlaps, type Ev } from '../../lib/calendar';
+-import { dayWord, fitTasks, hitsAt, isMissed, nextFreeIn, placeOptions } from '../../lib/lichModel';
++import { dayWord, fitTasks, hitsAt, isMissed, nextFreeIn, placeOptions, rescuePlan } from '../../lib/lichModel';
+ import { displayLinkTitle } from '../../lib/taskLinks';
+ import { repeatSummary } from '../../store/repeat';
+ import { useStore } from '../../store/store';
+@@ -633,6 +633,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
+ }
+ 
+ /* ---------- gom lại ---------- */
++/** Dời việc lỡ: cho xem mỗi việc sẽ sang giờ nào, đồng ý mới dời. */
++function DoiSheet({ L }: { L: Lich }) {
++  const { api, data, td, now } = L;
++  // chốt lúc mở: giờ hiện trong hộp đúng là giờ sẽ dời
++  const [plan] = useState(() => rescuePlan(data.tasks, td, now));
++  const close = () => api.setSheet(null);
++  const luc = (d: IsoDate, s: number, dai: number) => `${dayWord(d, td, wk(d))} ${fmtClock(s)}–${endClock(s + dai)}`;
++  return (
++    <Sheet
++      open
++      onClose={close}
++      title={`Dời ${plan.length} việc lỡ`}
++      footer={
++        <div className="lc-doi-nut">
++          <Button onClick={() => api.rescueGo(plan)}>Dời sang giờ mới</Button>
++          <Button variant="text" onClick={close}>
++            Giữ nguyên
++          </Button>
++        </div>
++      }
++    >
++      <ul className="lc-doi">
++        {plan.map((p) => {
++          const t = L.tasksById.get(p.id);
++          if (!t || t.date === undefined || t.start === undefined) return null;
++          return (
++            <li key={p.id}>
++              <b>{t.title}</b>
++              <p>
++                <span>{luc(t.date, t.start, t.duration)}</span>
++                <span aria-label="dời sang">→</span>
++                <strong>{luc(p.date, p.start, t.duration)}</strong>
++              </p>
++            </li>
++          );
++        })}
++      </ul>
++    </Sheet>
++  );
++}
++
+ export function LichSheets({ L }: { L: Lich }) {
+   const s = L.sheet;
+   if (!s) return null;
+@@ -656,6 +697,8 @@ export function LichSheets({ L }: { L: Lich }) {
+       return <ClashSheet L={L} s={s} />;
+     case 'scope':
+       return <ScopeSheet L={L} s={s} />;
++    case 'doi':
++      return <DoiSheet L={L} />;
+     case 'lighten':
+       return <LightenSheet L={L} date={s.date} />;
+     case 'edit':
+diff --git a/src/pages/lich/useLich.ts b/src/pages/lich/useLich.ts
+index 3813f6a1..b4b5f685 100644
+--- a/src/pages/lich/useLich.ts
++++ b/src/pages/lich/useLich.ts
+@@ -65,6 +65,7 @@ export type LichSheet =
+   | { k: 'clash'; id: string; date: IsoDate; start: number; hit: Ev[] }
+   | { k: 'scope'; id: string; what: string; run: (s: Scope) => void }
+   | { k: 'lighten'; date: IsoDate }
++  | { k: 'doi' }
+   /** bảng Thêm việc: một ô gõ câu; `duration` là thời lượng của khoảng đã kéo (câu không ghi thời lượng thì dùng nó) */
+   | { k: 'add'; date: IsoDate; start: number; duration?: number }
+   | { k: 'edit'; id: string; schedule?: IsoDate }
+@@ -380,7 +381,12 @@ export function useLich() {
+         useStore.getState().say('Không có việc bị lỡ nào cần dời');
+         return;
+       }
++      setSheetState({ k: 'doi' });
++    },
++    /** Bấm dời trong hộp xem trước. */
++    rescueGo: (plan: ReturnType<typeof rescuePlan>) => {
+       const by = new Map(plan.map((p) => [p.id, p]));
++      setSheetState(null);
+       setBarExtra(null);
+       useStore.getState().change(`Đã dời ${plan.length} việc bị lỡ`, (dd) => ({
+         ...dd,
+diff --git a/src/styles/nhan-co-ten.css b/src/styles/nhan-co-ten.css
+new file mode 100644
+index 00000000..6702ed4a
+--- /dev/null
++++ b/src/styles/nhan-co-ten.css
+@@ -0,0 +1,39 @@
++/* Chọn nhãn: chấm màu luôn đi kèm tên, không bắt người dùng đoán theo màu. Xếp sát nhau như một dòng chữ,
++   chỉ nhãn đang chọn có nền; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:flex!important;flex-wrap:wrap!important;gap:2px 4px!important;margin:0 -10px!important;padding:0!important;overflow:visible!important}
++:root:not(#z) [data-ten]::after{content:none!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg){position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;flex:none!important;width:auto!important;min-width:0!important;max-width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:#f4eef8!important;font:500 15px/1.25 var(--sans)!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg)>:is(span,.nm,.lname):not(.tf-sw,.cd,.ts-dot,.tmDot){position:static!important;width:auto!important;height:auto!important;min-width:0;max-width:15ch!important;overflow:hidden!important;clip:auto!important;text-overflow:ellipsis;white-space:nowrap!important;font:inherit!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg):not(.tf-newlab-btn,.newlab,.plus,.acc,.tm-newlab)>:is(i,.tf-sw,.cd,.ts-dot,.tmDot){flex:none!important;width:12px!important;height:12px!important;margin:0!important;border-radius:50%!important;outline:0!important;box-shadow:none!important;background:var(--lab,var(--lc,var(--c)))!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on):not(.urg){background:color-mix(in srgb,var(--lab,var(--lc,var(--c))) 30%,transparent)!important;color:#fff!important;font-weight:600!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){position:static!important;flex:none;width:15px!important;height:15px!important;stroke:#fff!important;color:#fff!important}
++:root:not(#z) .lc-labs>button[role=radio][aria-checked=true]::after{content:'✓'!important;display:block;color:#fff!important}
++:root:not(#z) :is(.tf-cols .tf-newlab-btn,.s3 .dtl .newlab,.lc-labs .plus,.tmLabs .acc)::before{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important;line-height:1!important}
++:root:not(#z) .tm-exp--labels .tm-newlab>b{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important}
++
++/* Lọc ở Hộp việc: mở đè lên trên, danh sách bên dưới đứng yên */
++:root .hv-loc{display:block;margin:0;animation:none}
++.hv-lo+.hv-lo{margin-top:18px}
++.hv-lo h2{margin:0 0 6px!important;font:600 14.5px/1.3 var(--sans)!important;color:#fff!important}
++:root .hv-nhan{gap:2px 4px;margin:0 -10px}
++:root .hv-nhan button{gap:8px;min-width:0;min-height:44px;padding:0 10px!important;border-radius:10px;font:500 15px/1.25 var(--sans);box-shadow:none!important}
++:root .hv-nhan button i{width:12px;height:12px;margin:0!important;transform:none!important}
++:root .hv-nhan button span{max-width:15ch!important;margin:0!important;text-overflow:ellipsis;font:inherit;transition:none}
++.hv-nhan small{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
++:root .hv-nhan button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,transparent);font-weight:600}
++.hv-locnut{display:flex;align-items:center;gap:8px;width:100%}
++.hv-locnut>:first-child{flex:1}
++.hv-locmo>.u-btn{margin:8px 0 0 -10px}
++.hv-tools{position:relative}
++.hv-locmo{position:absolute;z-index:30;top:calc(100% + 6px);right:0;width:360px;padding:16px 18px 12px;border-radius:16px;background:#22366b;box-shadow:0 0 0 1px #ffffff24,0 18px 40px -12px #000a}
++:root .hv .hv-locbtn span{white-space:nowrap}
++
++/* Dời việc lỡ: xem trước từng việc sẽ sang giờ nào rồi mới bấm */
++.lc-doi{display:flex;flex-direction:column;margin:2px 0 0;padding:0;list-style:none}
++.lc-doi li{padding:12px 0;border-top:1px solid #ffffff1c}
++.lc-doi li:first-child{border-top:0}
++.lc-doi b{display:block;font-size:16px;font-weight:600;color:#fff;overflow-wrap:anywhere}
++.lc-doi p{display:flex;flex-wrap:wrap;gap:0 8px;margin:3px 0 0;font-size:14.5px;color:var(--soft);font-variant-numeric:tabular-nums}
++.lc-doi p strong{color:#fff;font-weight:600}
++.lc-doi-nut{display:flex;flex-direction:column;gap:4px;width:100%}
++@media (min-width:901px){.lc-doi-nut{flex-direction:row;gap:12px}}
