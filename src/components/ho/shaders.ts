@@ -53,14 +53,14 @@ void main(){
   vec2 n=vec2(0); float ring=0.;
   if(m1.g>.01){
     n=vec2(ns(vec2(w.x*7.+uT*.12,w.y*30.-uT*.55)),ns(vec2(w.x*5.-uT*.1+9.,w.y*24.+uT*.42)))-.5;
-    vec2 of=n*vec2(.0085,.0085)*z;
+    vec2 of=n*(uNar>.5?.0153:.0085)*z; /* màn điện thoại nhỏ: sóng cùng số điểm ảnh nhìn như đứng yên nên lắc gấp 1,8 lần */
     for(int i=0;i<8;i++){float ag=uT-uR[i].z;if(ag>0.&&ag<4.5){vec2 q=(s-uR[i].xy)*vec2(1.6,3.4);float r=length(q)+1e-4,x=r-ag*.085;float g=sin(x*210.)*exp(-abs(x)*52.)*exp(-ag*.85);ring+=g;of+=q/r*g*.0042;}}
     if(uRain>.01)for(int j=0;j<2;j++){float fj=float(j);vec2 g=vec2(w.x*(5.+fj*3.),w.y*(9.+fj*6.))+fj*3.7,id=floor(g),f=fract(g)-.5;float h=h1(id+fj*17.),ag=fract(uT*(.55+.3*h)+h*7.);
       vec2 q=f-(vec2(h1(id+2.3),h1(id+5.1))-.5)*.4;float rr=length(q*vec2(1.,1.25)),x=rr-ag*.42;float g2=exp(-x*x*900.)*(1.-ag)*step(.35,h);ring+=g2*uRain*1.1;of+=normalize(q+1e-4)*g2*.0025*uRain;}
     vec2 t=s+of*water;t.y=max(t.y,.6425);float ok=smoothstep(.35,.8,M1(t).g);c=mix(c,sc(t,lod),ok*water);
     float lx=mix(uSun.x,uMoon.x,step(uSun.w,uMoon.w));float gl=ns(vec2(w.x*24.,w.y*70.-uT*.9))*ns(vec2(w.x*41.+3.,w.y*52.+uT*.7));
     float col=exp(-pow((s.x-lx+n.x*.02)/(.016+.055*p),2.));vec3 lc=uSun.w>uMoon.w?vec3(1.,.74,.42):vec3(.80,.86,1.);
-    c+=lc*water*(1.-smoothstep(.75,1.25,p))*smoothstep(.40,.72,gl)*(col*1.15*max(uSun.w*(1.-uDay),uMoon.w)+uDay*.30);
+    c+=lc*water*(1.-smoothstep(.75,1.25,p))*smoothstep(.40,.72,gl)*(col*1.15*max(uSun.w*(1.-uDay),uMoon.w)+uDay*(uNar>.5?.375:.30));
     c+=water*ring*mix(vec3(.10),vec3(.16,.14,.12),uNight);
   }
   /* sao, mặt trời, trăng */
