@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { Canh } from '../lib/canh';
 
 const giamChuyenDong = () => typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
 /** Thời gian tranh cũ mờ đi khi đổi cảnh (khớp @keyframes saOut trong styles/canh.css). */
 const FADE_MS = 700;
 
-function Pic({ canh, hieu }: { canh: Canh; hieu?: 'in' | 'out' }) {
+function Pic({ canh, hieu, onXong }: { canh: Canh; hieu?: 'in' | 'out'; onXong?: () => void }) {
   return (
     <img
       className={'sa-pic' + (hieu ? ` sa-${hieu}` : '')}
@@ -15,6 +15,9 @@ function Pic({ canh, hieu }: { canh: Canh; hieu?: 'in' | 'out' }) {
       alt=""
       decoding="async"
       draggable={false}
+      ref={(e) => void (e?.complete && onXong?.())}
+      onLoad={onXong}
+      onError={onXong}
     />
   );
 }
@@ -34,11 +37,14 @@ export function SceneArt({ canh }: { canh: Canh }) {
     return () => clearTimeout(id);
   }, [st.prev, st.cur]);
 
+  // tranh chưa có thì cứ để hồ của trang trước, kẻo nháy một khoảng đen
+  const [co, setCo] = useState(false);
+  const xong = useCallback(() => setCo(true), []);
   const doi = st.prev !== null && st.prev !== canh;
   return (
-    <div className="sa" data-canh={canh} aria-hidden="true">
+    <div className={co ? 'sa co' : 'sa'} data-canh={canh} aria-hidden="true">
       {doi && <Pic key={`o-${st.prev}`} canh={st.prev!} hieu="out" />}
-      <Pic key={canh} canh={canh} hieu={doi ? 'in' : undefined} />
+      <Pic key={canh} canh={canh} hieu={doi ? 'in' : undefined} onXong={xong} />
       <div className="sa-shade" />
     </div>
   );

@@ -94,7 +94,9 @@
 .u-daymark{display:inline-grid;place-items:center;min-width:28px;min-height:28px;padding:0 6px;border-radius:10px;background:var(--acc);color:var(--accInk);font-weight:600}
 
 /* ---------- Sheet ---------- */
-.u-scrim{position:fixed;inset:0;z-index:110;display:flex;justify-content:flex-end;background:#04091499}
+.u-scrim{position:fixed;inset:0;z-index:110;display:flex;justify-content:flex-end;background:#04091499;animation:uPhu .2s ease-out}
+@keyframes uPhu{from{opacity:0}}
+@media (prefers-reduced-motion:reduce){.u-scrim{animation:none}}
 .u-sheet{display:flex;flex-direction:column;width:480px;max-width:100vw;height:100%;background:color-mix(in srgb,var(--panel) 92%,#000);box-shadow:-14px 0 65px #080b1b4d,inset 1px 0 0 var(--panelEdge);color:var(--ink)}
 @supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){.u-sheet{background:color-mix(in srgb,var(--scrim) 96%,#fff)}}
 .m-sheet-surface{--day:0px}

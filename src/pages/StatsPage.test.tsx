@@ -56,8 +56,13 @@ describe.each([
   ['desktop', () => <StatsPage />],
   ['mobile', () => <MobileStats />],
 ])('Nhìn lại %s', (_n, view) => {
-  it('mặc định là Tuần: tab, kỳ, 3 số so cùng kỳ, Thời gian đi đâu, thói quen tuần này', () => {
+  it('mặc định là Ngày', () => {
     open(view());
+    expect(screen.getByRole('tab', { name: 'Ngày' })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('Tuần: tab, kỳ, 3 số so cùng kỳ, Thời gian đi đâu, thói quen tuần này', () => {
+    open(view(), '/nhin-lai?k=tuan');
     expect(screen.getByRole('heading', { name: 'Nhìn lại' })).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: 'Tuần' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Tuần 07/12–13/12')).toBeInTheDocument();
@@ -76,7 +81,7 @@ describe.each([
   });
 
   it('mũi tên đổi kỳ: lùi một tuần, tiến lại; kỳ hiện tại khóa nút sau', () => {
-    open(view());
+    open(view(), '/nhin-lai?k=tuan');
     const next = screen.getByRole('button', { name: 'Kỳ sau' });
     expect(next).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Kỳ trước' }));
@@ -111,7 +116,7 @@ describe.each([
   });
 
   it('Thời gian đi đâu: việc đã xếp mà chưa làm, Xếp sang tuần tới chuyển mọi việc lỡ sang tuần 14–20/12 và hoàn tác được', () => {
-    open(view());
+    open(view(), '/nhin-lai?k=tuan');
     expect(screen.getByText('5 việc đã xếp mà chưa làm')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Xếp sang tuần tới' }));
     const dates = useStore.getState().data.tasks.filter((t) => t.id.startsWith('p')).map((t) => t.date);
@@ -155,7 +160,7 @@ describe.each([
   });
 
   it('Chi tiết: bấm Xếp lại ở việc lỡ mở trình sửa việc đó (?editTask)', () => {
-    open(view());
+    open(view(), '/nhin-lai?k=tuan');
     fireEvent.click(screen.getByRole('button', { name: /^Chi tiết tuần/ }));
     fireEvent.click(screen.getByRole('tab', { name: 'Việc' }));
     fireEvent.click(screen.getAllByRole('button', { name: /^Xếp lại: Việc dở/ })[0]);
@@ -163,7 +168,7 @@ describe.each([
   });
 
   it('Chi tiết tuần gập: mở ra có giờ tập trung (30 ngày/12 tuần), theo ngày, việc lỡ, việc hay dời, giờ vàng', () => {
-    open(view());
+    open(view(), '/nhin-lai?k=tuan');
     const fold = screen.getByRole('button', { name: /Chi tiết tuần/ });
     expect(fold).toHaveAttribute('aria-expanded', 'false');
     expect(screen.queryByRole('tab', { name: '12 tuần' })).toBeNull();

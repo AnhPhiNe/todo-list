@@ -149,7 +149,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
   }, [dialog, an]);
 
   return (
-    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .36s' } : { transform: dat }} aria-hidden="true">
+    <div className="ho" data-canh={canh} data-trang={noi} data-san={san ? '1' : undefined} style={an ? { visibility: 'hidden', transition: 'visibility 0s .7s' } : { transform: dat }} aria-hidden="true">
       <img className="ho-tranh" src={`/ho/${canh}.webp`} srcSet={`/ho/${canh}-900.webp 900w, /ho/${canh}.webp 1600w`} sizes="(max-width: 900px) 140vh, 102vw" alt="" decoding="async" draggable={false} />
       <div className="ho-diu" />
       {!hong && (

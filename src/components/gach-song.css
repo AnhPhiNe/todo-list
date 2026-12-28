@@ -1,0 +1,8 @@
+/* chữ "Đang mở…" cạnh mục vừa bấm */
+.dang-mo{position:fixed;z-index:31;transform:translateX(-50%);padding:6px 13px;border-radius:9px;background:color-mix(in srgb,var(--scrim) 82%,#fff);color:#fff;font:500 14.5px/1.35 var(--sans);white-space:nowrap;pointer-events:none;animation:vbHien .2s both}
+.dang-mo[data-doc]{transform:none}
+.dang-mo:empty{display:none}
+@keyframes vbHien{from{opacity:0}}
+/* hồ nhích theo chỗ của trang trên bờ */
+.ho{transition:transform .64s cubic-bezier(.25,.6,.2,1)}
+@media (prefers-reduced-motion:reduce){.ho{transition:none}}

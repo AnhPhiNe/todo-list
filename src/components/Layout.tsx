@@ -20,7 +20,7 @@ import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { choHo, useDuongChon } from '../lib/chuyenTrang';
 import { Toast } from './Toast';
 import { TrangTroi } from './TrangTroi';
-import { VitBoi } from './VitBoi';
+import { GachSong } from './GachSong';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
 import { ChaoPage, isWelcomed } from '../pages/ChaoPage';
@@ -123,7 +123,7 @@ export function Layout() {
       ) : (
         <>
           <Rail onSettings={() => setSettings(true)} />
-          <VitBoi canh={canh} chon=".rail .nv.on" song=".nv-wave" doc />
+          <GachSong chon=".rail .nv.on" song=".nv-wave" doc />
           <BangCai />
           <MoiCai noi={isToday ? 'nay' : null} />
           <main className="page">

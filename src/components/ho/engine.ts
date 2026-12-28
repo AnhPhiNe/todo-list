@@ -1084,7 +1084,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         xaHon.y = min(xaHon.y, y - s * 0.5);
       }
       const w = max(48, s * 0.86);
-      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && !o.roi?.tren && o.al > 0.5, di: !!o.tw.x && abs(o.tw.x.b - o.x) > 0.006 });
+      hits.push({ id: o.id, x: x - w / 2, y: y - s * 0.5, w, h: max(48, s * 0.62), show: !o.xa && !o.roi?.tren && o.al > 0.5, di: !!o.tw.x && abs(o.tw.x.b - o.x) > 0.03 });
     }
     // nhãn đứng giữa cụm, ngay trên chiếc cao nhất
     daXong.x /= veXong || 1;

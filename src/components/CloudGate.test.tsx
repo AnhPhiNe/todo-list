@@ -27,7 +27,7 @@ describe('Khung chờ dữ liệu đám mây', () => {
     useAuth.setState({ session, user, syncState: 'syncing' });
     gate();
     const skel = screen.getByTestId('cloud-gate');
-    expect(skel.querySelector('.boot-canh')).not.toBeNull();
+    expect(skel).toHaveTextContent('Đang ');
     expect(screen.getByRole('status', { name: /Đang tải dữ liệu/ })).toHaveAttribute('aria-busy', 'true');
     expect(screen.queryByText('Việc của bạn')).toBeNull();
     act(() => useAuth.getState().setSyncState('synced'));

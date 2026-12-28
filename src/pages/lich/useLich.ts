@@ -104,9 +104,9 @@ export const PPM = { d: 1.4, w: 1.25, '3': 1.15, dm: 1.3 };
 export const ppmOf = (view: LichView, mobile: boolean) => (mobile ? (view === '3' ? 1.15 : 1.3) : view === 'd' ? 1.4 : 1.25);
 
 const viewOf = (raw: string | null, mobile: boolean): LichView => {
-  if (raw === 'd' || raw === 'm') return raw;
-  if (mobile) return raw === '3' || raw === 'w' ? '3' : 'd';
-  return 'w';
+  if (raw === 'm') return raw;
+  if (raw === '3' || raw === 'w') return mobile ? '3' : 'w';
+  return 'd';
 };
 
 /** Dữ liệu mới nhất trong kho. Hành động nối tiếp ngay sau một thay đổi phải đọc ở đây, không đọc bản của lần vẽ trước (L.current). */

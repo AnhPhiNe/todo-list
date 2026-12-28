@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
@@ -8,6 +8,7 @@ import { useAuth } from '../../store/auth';
 import { dungDuocPhong, nhoLinkCho, taiPhong, useManPhong, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
+import { giam } from '../../ui/truot';
 import { LOI_MANG, OTen, useGui, useTenToi } from './bieuMau';
 import { NenPhong } from './CanhHoc';
 import { ChonPhong, Nen } from './ChonPhong';
@@ -23,6 +24,8 @@ const TAP_TRUNG = '/tap-trung';
 const DOI_MS = 900;
 /** Màn hiện dần xong (.35s ở phong.css). */
 const HIEN_MS = 400;
+/** Nền gỗ phủ kín trang cũ trong chừng này (phgVao ở phong.css) rồi căn phòng mới sáng lên. */
+const PHU_MS = 240;
 
 /** Bạn mèo chào ở hộp mở đầu, khi chưa có phòng nào. */
 const CHAO: San = { nv: docNhanVat('meo,trang,tai,do,khong,trang,len,reu')!, dang: 'vay', w: 560, day: 680 };
@@ -40,7 +43,21 @@ export function PhongPage() {
   const [lai, setLai] = useState(false);
 
   const [hien, setHien] = useState(dangVao);
-  const san = useCallback(() => setHien(true), []);
+  const [vaoTu] = useState(() => (dangVao() || giam() ? 0 : performance.now()));
+  const hen = useRef(0);
+  const san = useCallback(() => {
+    const con = vaoTu ? vaoTu + PHU_MS - performance.now() : 0;
+    window.clearTimeout(hen.current);
+    if (con <= 0) setHien(true);
+    else hen.current = window.setTimeout(() => setHien(true), con);
+  }, [vaoTu]);
+  useEffect(() => () => window.clearTimeout(hen.current), []);
+  const [vuaVao, setVuaVao] = useState(vaoTu > 0);
+  useEffect(() => {
+    if (!hien || !vuaVao) return;
+    const id = window.setTimeout(() => setVuaVao(false), 1300);
+    return () => window.clearTimeout(id);
+  }, [hien, vuaVao]);
   useEffect(() => {
     const id = window.setTimeout(san, DOI_MS);
     return () => window.clearTimeout(id);
@@ -122,7 +139,7 @@ export function PhongPage() {
   }, [coHinh, san]);
 
   return createPortal(
-    <main className={'phg' + (hien ? '' : ' doi')}>
+    <main className={'phg' + (hien ? (vuaVao ? ' vua-vao' : '') : ' doi')}>
       {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} onSan={san} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <NenPhong canh={canh} />}
       {hop}
     </main>,

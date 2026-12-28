@@ -343,7 +343,6 @@ html[data-nen="lai"] .scene::after{content:"";position:absolute;inset:0;backgrou
 
 /* khung chờ: trang lazy, dữ liệu đám mây đang kéo về lần đầu */
 .tai-trang{display:grid;place-content:center;justify-items:center;gap:4px;flex:1;min-height:min(60vh,520px);animation:taiHien .3s both}
-.tai-trang .boot-canh{width:150px;height:70px}
 .tai-trang p{margin:0;color:#fff;font:500 16px var(--sans);text-shadow:0 1px 8px color-mix(in srgb,var(--scrim) 90%,transparent)}
 @keyframes taiHien{from{opacity:0}}
 .skel-page{display:grid;gap:12px;padding:28px 6px;align-content:start}

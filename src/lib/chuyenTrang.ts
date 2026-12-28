@@ -18,11 +18,14 @@ export function useDuongChon(): string {
 const GIU_TOI_DA = 10000;
 /** Trang cũ trôi ra trong chừng này (ms) rồi mới đổi. */
 const RA = 95;
+/** Vào phòng học: trang cũ lùi ra chậm hơn một chút, nối liền với căn phòng đang sáng lên. */
+const RA_PHONG = 150;
+const oPhong = (p: string) => p.startsWith('/phong');
 /** Bấm tiếp trong khoảng này (ms) thì đổi trang ngay cho nhanh. */
 export const LIEN_TIEP = 700;
 
 const khungTrang = () => document.querySelector<HTMLElement>('[data-trang-troi]');
-const troiDuoc = (tu: string, den: string) => ![tu, den].some((p) => p === '/' || p === '/chao' || p.startsWith('/phong')) && !giam() && typeof khungTrang()?.animate === 'function';
+const troiDuoc = (tu: string, den: string) => ![tu, den].some((p) => p === '/' || p === '/chao') && !oPhong(tu) && !giam() && typeof khungTrang()?.animate === 'function';
 
 /**
  * Vị trí đưa cho <Routes>. Bấm sang trang chưa có tệp thì vẫn là vị trí cũ, nên trang cũ còn nguyên và còn dùng được.
@@ -38,7 +41,7 @@ export function useGiuTrang(mobile: boolean): Location {
   const [, ve] = useReducer((n: number) => n + 1, 0);
   const tu = giu.current.pathname;
   const den = that.pathname;
-  if (lan.current.key !== that.key) lan.current = { key: that.key, troi: !mobile && tu !== den && performance.now() - luc.current >= LIEN_TIEP && troiDuoc(tu, den) };
+  if (lan.current.key !== that.key) lan.current = { key: that.key, troi: (!mobile || oPhong(den)) && tu !== den && performance.now() - luc.current >= LIEN_TIEP && troiDuoc(tu, den) };
   const trang = tu !== den && den !== thoi.current ? trangCua(den, mobile) : null;
   const cho = !!trang && !trang.san();
   const troi = tu !== den && !cho && lan.current.troi;
@@ -68,11 +71,11 @@ export function useGiuTrang(mobile: boolean): Location {
   }, [cho, trang, den]);
   useLayoutEffect(() => {
     if (!troi) return;
-    const a = khungTrang()?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: kieuTroi(tu, den, mobile).ra }], { duration: RA, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
+    const a = khungTrang()?.animate([{ opacity: 1, transform: 'none' }, { opacity: 0, transform: oPhong(den) ? 'scale(1.03)' : kieuTroi(tu, den, mobile).ra }], { duration: oPhong(den) ? RA_PHONG : RA, easing: 'cubic-bezier(.4,0,1,1)', fill: 'forwards' });
     const hen = window.setTimeout(() => {
       lan.current.troi = false;
       startTransition(ve); // dựng trang mới từng phần nhỏ, không dồn một cục
-    }, RA);
+    }, oPhong(den) ? RA_PHONG : RA);
     return () => {
       window.clearTimeout(hen);
       a?.cancel();

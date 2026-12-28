@@ -78,7 +78,7 @@ describe.skipIf(!existsSync(python))('Agent approval from request through stored
         chatView.unmount();
         await act(async () => { await useStore.persist.rehydrate(); });
         vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
-        render(<MemoryRouter initialEntries={['/lich']}><LichPage /></MemoryRouter>);
+        render(<MemoryRouter initialEntries={['/lich?v=w']}><LichPage /></MemoryRouter>);
         for (const label of labels) expect(screen.getAllByLabelText(label)).toHaveLength(1);
       };
       const ask = async (followUp?: string) => {

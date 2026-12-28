@@ -1,6 +1,5 @@
 import { Component, createElement, useEffect, useLayoutEffect, useState, type ComponentProps, type ComponentType, type ErrorInfo, type ReactNode } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
-import { CanhCho } from '../components/BootSplash';
 import { useStore } from '../store/store';
 import { luuTep } from './luuTep';
 import { boMan, giuMan } from './moCanh';
@@ -68,7 +67,6 @@ export function DelayedSkeleton({ delay = 150, label = 'Đang tải trang…' }:
   if (!show) return null;
   return (
     <div className="tai-trang" role="status" aria-busy="true" aria-label={label}>
-      <CanhCho tuDau />
       <p aria-hidden="true">{label}</p>
     </div>
   );

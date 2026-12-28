@@ -51,7 +51,7 @@ import { isBarToast, DauLoi, isLoiToast, isWinToast, ToastDem } from '../compone
 import { useAnyDialogOpen } from '../components/useDialogFocus';
 import './mobile.css';
 import { TrangTroi } from '../components/TrangTroi';
-import { VitBoi } from '../components/VitBoi';
+import { GachSong } from '../components/GachSong';
 import { useDuongChon } from '../lib/chuyenTrang';
 import './mobile-moi.css';
 import './man-ngang.css';
@@ -373,7 +373,7 @@ export function MobileShell() {
           );
         })}
       </nav>}
-      {!chao && <VitBoi canh={canh} chon=".m-nav .m-tab.on" song="span::after" />}
+      {!chao && <GachSong chon=".m-nav .m-tab.on" song="span::after" />}
       {add && (
         <TaskForm
           initial={add.text ? { title: add.text, text: add.text } : isToday || add.today ? { title: '', date: today() } : undefined}

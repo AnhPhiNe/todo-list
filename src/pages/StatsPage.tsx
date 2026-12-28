@@ -35,7 +35,7 @@ import { MISSED_DAYS, rescuePlan } from '../lib/lichModel';
 import { doneKey } from '../lib/hopViec';
 import { longestStreak, streak, worstDay } from '../lib/habits';
 import { buildSeries, minutesByDay } from '../lib/stats';
-import { fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
+import { addDays, fmtClock, fmtDayMonth, WEEKDAY_SHORT, weekday } from '../lib/time';
 import { useClock } from '../lib/useClock';
 import { useStore } from '../store/store';
 import { mungMotLan } from '../ui/anMung';
@@ -76,7 +76,7 @@ export function StatsPage() {
   const { today, now } = useClock();
   const [sp, setSp] = useSearchParams();
   const k = sp.get('k');
-  const kind: RecapKind = k === 'ngay' || k === 'thang' ? k : 'tuan';
+  const kind: RecapKind = k === 'tuan' || k === 'thang' ? k : 'ngay';
   const earliest = useMemo(() => earliestData(data), [data]);
   const minOff = minOffset(kind, today, earliest);
   const raw = Number.parseInt(sp.get('o') ?? '0', 10);
@@ -291,7 +291,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
         color: '#7fdcb7',
         title: `Giờ vàng ${HOUR_FIRST + a}–${HOUR_FIRST + b + 1}h`,
         sub: 'Tập trung nhiều nhất',
-        action: p.isCurrent ? { label: 'Xem lịch mai', to: '/lich' } : undefined,
+        action: p.isCurrent ? { label: 'Xem lịch mai', to: `/lich?v=d&date=${addDays(today, 1)}` } : undefined,
       });
     }
   } else {
