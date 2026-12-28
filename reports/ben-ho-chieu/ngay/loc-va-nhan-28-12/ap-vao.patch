@@ -100,16 +100,22 @@ index 2db1446b..7b1da15d 100644
          </Nhom>
  
 diff --git a/src/pages/hop-viec/Head.tsx b/src/pages/hop-viec/Head.tsx
-index 742ff910..35fa4212 100644
+index 742ff910..62e1f94f 100644
 --- a/src/pages/hop-viec/Head.tsx
 +++ b/src/pages/hop-viec/Head.tsx
-@@ -1,4 +1,5 @@
+@@ -1,10 +1,9 @@
  import { useEffect, useRef, useState } from 'react';
 +import { Button, Sheet } from '../../ui';
  import { Tabs } from '../../ui/Tabs';
  import { AVAIL_STEPS } from '../../lib/hopViec';
  import { fmtDuration } from '../../lib/time';
-@@ -18,6 +19,8 @@ function Loc({ h }: { h: Hop }) {
+ import { useStore } from '../../store/store';
+-import { moXepNhanh } from '../../components/xep-nhanh/mo';
+-import { QUICK_PLAN_LABEL } from '../../lib/labels';
+ import { HI } from './icons';
+ import { MoreMenu, type MenuItem } from './Menu';
+ import { NetStrip } from './NetStrip';
+@@ -18,6 +17,8 @@ function Loc({ h }: { h: Hop }) {
    return (
      <div className="hv-loc" id="hv-loc">
        {xem === 'cho' && (
@@ -118,7 +124,7 @@ index 742ff910..35fa4212 100644
          <div className="tf-opts hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
            <button type="button" aria-pressed={filter.avail === null} onClick={() => patchFilter({ avail: null })}>Tất cả</button>
            {AVAIL_STEPS.map((m) => {
-@@ -29,14 +32,24 @@ function Loc({ h }: { h: Hop }) {
+@@ -29,14 +30,24 @@ function Loc({ h }: { h: Hop }) {
              );
            })}
          </div>
@@ -149,7 +155,7 @@ index 742ff910..35fa4212 100644
        </div>
      </div>
    );
-@@ -53,6 +66,23 @@ export function Head({ h, onManage }: Props) {
+@@ -53,6 +64,23 @@ export function Head({ h, onManage }: Props) {
    const undo = useStore((s) => s.undo);
    const canUndo = useStore((s) => s.history.length > 0);
    const [locMo, setLocMo] = useState(false);
@@ -173,7 +179,7 @@ index 742ff910..35fa4212 100644
    useEffect(() => {
      if (h.qOpen) searchRef.current?.focus();
    }, [h.qOpen]);
-@@ -67,6 +97,11 @@ export function Head({ h, onManage }: Props) {
+@@ -67,6 +95,11 @@ export function Head({ h, onManage }: Props) {
    if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
  
    const dangLoc = [h.filter.avail ? RANH[h.filter.avail] : '', h.data.labels.find((l) => l.id === h.filter.label)?.name ?? ''].filter(Boolean).join(', ');
@@ -185,7 +191,20 @@ index 742ff910..35fa4212 100644
    const coLoc = xem === 'cho' ? h.pending.length > 0 : true;
  
    return (
-@@ -125,13 +160,19 @@ export function Head({ h, onManage }: Props) {
+@@ -74,12 +107,6 @@ export function Head({ h, onManage }: Props) {
+       <div className="hv-ttl">
+         <h1>Hộp việc</h1>
+         {xem === 'cho' && h.pending.length > 0 && <p className="hv-cau">{h.pending.length} việc chưa có giờ làm.</p>}
+-        {xem === 'cho' && h.pending.length > 0 && !h.isSelecting && (
+-          <button type="button" className="hv-xn" onClick={moXepNhanh}>
+-            <HI name="cal" size={18} />
+-            {QUICK_PLAN_LABEL}
+-          </button>
+-        )}
+         <NetStrip />
+       </div>
+       <div className="hv-tabrow">
+@@ -125,13 +152,19 @@ export function Head({ h, onManage }: Props) {
              )}
            </div>
          )}
@@ -206,7 +225,7 @@ index 742ff910..35fa4212 100644
          {xem === 'cho' && (
          <MoreMenu
            items={items}
-@@ -140,7 +181,21 @@ export function Head({ h, onManage }: Props) {
+@@ -140,7 +173,21 @@ export function Head({ h, onManage }: Props) {
          )}
        </div>
        </div>
@@ -229,8 +248,78 @@ index 742ff910..35fa4212 100644
        <p className="sr-only" role="status">
          {h.hasFilter ? `${xem === 'cho' ? `${h.filtered.length} việc` : 'Đang lọc'}${h.filter.avail ? ` làm xong trong ${fmtDuration(h.filter.avail)}` : ''}${dangLoc ? ` · ${dangLoc}` : ''}` : ''}
        </p>
+diff --git a/src/pages/lich/LichView.tsx b/src/pages/lich/LichView.tsx
+index c0da1210..b7929f40 100644
+--- a/src/pages/lich/LichView.tsx
++++ b/src/pages/lich/LichView.tsx
+@@ -3,7 +3,7 @@ import { useMedia } from '../../lib/useMedia';
+ import { createPortal } from 'react-dom';
+ import { TaskForm } from '../../components/task-form/TaskForm';
+ import { Icon } from '../../components/Icon';
+-import { QUICK_PLAN_LABEL, SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
++import { SCHEDULE_LABEL, UNSCHEDULED_TITLE } from '../../lib/labels';
+ import { fmtClock, fmtDuration, fromIso, WEEKDAY_LONG, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
+ import { CAP } from '../../lib/calendar';
+ import { dayLoad } from '../../lib/lichModel';
+@@ -113,10 +113,6 @@ function MoreMenu({ L }: { L: Lich }) {
+               <Icon name="firefly" />
+               <span className="l">{SCHEDULE_LABEL}</span>
+             </button>
+-            <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.quickPlan)}>
+-              <Icon name="clock" />
+-              <span className="l">{QUICK_PLAN_LABEL}</span>
+-            </button>
+             {L.missed.length > 0 && (
+               <button type="button" role="menuitem" className="lc-opt" onClick={run(L.api.rescue)}>
+                 <Icon name="back" />
+@@ -136,10 +132,6 @@ function MoreMenu({ L }: { L: Lich }) {
+             <Icon name="firefly" />
+             {SCHEDULE_LABEL}
+           </button>
+-          <button type="button" role="menuitem" onClick={run(L.api.quickPlan)}>
+-            <Icon name="clock" />
+-            {QUICK_PLAN_LABEL}
+-          </button>
+           {L.missed.length > 0 && (
+             <button type="button" role="menuitem" onClick={run(L.api.rescue)}>
+               <Icon name="back" />
+@@ -357,6 +349,7 @@ export function LichView() {
+   const [narrowWeekTray, setNarrowWeekTray] = useState(false);
+   const weekNarrow = view === 'w' && narrow;
+   const trayOpen = !mobile && (view === 'm' ? monthTray : weekNarrow ? narrowWeekTray : L.trayOpen);
++  const xaHomNay = selDay !== td && days[0] !== td;
+   const dayOver = view === 'd' && mobile && dayLoad(L.evsOn(selDay), selDay, td, L.now) > CAP;
+ 
+   return (
+@@ -365,7 +358,13 @@ export function LichView() {
+         <div className="headL">
+           <h1>Lịch</h1>
+           <p className="range">{rangeText(L)}</p>
+-          {mobile && L.missed.length > 0 && (
++          {/* đang xem ngày khác thì chỗ này là đường về hôm nay; việc lỡ chỉ nhắc khi đang ở hôm nay */}
++          {mobile && xaHomNay && (
++            <button type="button" className="veNay" onClick={api.goToday}>
++              Về hôm nay
++            </button>
++          )}
++          {mobile && !xaHomNay && L.missed.length > 0 && (
+             <button type="button" className="missM" aria-label={`${L.missed.length} việc bị lỡ, dời vào giờ trống`} onClick={api.rescue}>
+               Dời {L.missed.length} việc lỡ
+             </button>
+@@ -394,11 +393,6 @@ export function LichView() {
+             <span>{mobile ? 'Chưa xếp' : UNSCHEDULED_TITLE}</span>
+             <b>{tray.length}</b>
+           </button>
+-          {mobile && selDay !== td && days[0] !== td && (
+-            <button type="button" className="pillTxt" onClick={api.goToday}>
+-              Hôm nay
+-            </button>
+-          )}
+           <MoreMenu L={L} />
+         </div>
+       </header>
 diff --git a/src/pages/lich/Sheets.tsx b/src/pages/lich/Sheets.tsx
-index 58c243f8..35473efd 100644
+index 58c243f8..f7aad809 100644
 --- a/src/pages/lich/Sheets.tsx
 +++ b/src/pages/lich/Sheets.tsx
 @@ -11,7 +11,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
@@ -242,7 +331,37 @@ index 58c243f8..35473efd 100644
  import { displayLinkTitle } from '../../lib/taskLinks';
  import { repeatSummary } from '../../store/repeat';
  import { useStore } from '../../store/store';
-@@ -633,6 +633,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
+@@ -440,10 +440,6 @@ export function TrayList({ L }: { L: Lich }) {
+   if (!tray.length) return <p className="emptyTray">{L.data.tasks.length ? 'Việc nào cũng đã có giờ.' : 'Chưa có việc nào.'}</p>;
+   return (
+     <>
+-    <button type="button" className="u-btn u-btn--quiet ti-nhanh" onClick={() => { api.setSheet(null); api.quickPlan(); }}>
+-      <Icon name="clock" />
+-      Xếp nhanh {tray.length} việc
+-    </button>
+     <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
+       {tray.map((t) => (
+         <li
+@@ -468,7 +464,7 @@ export function TrayList({ L }: { L: Lich }) {
+             <Icon name="pen" />
+           </button>
+           <button type="button" className="ti-b txt" aria-label={`Xếp giờ “${t.title}”`} onClick={() => api.setSheet({ k: 'place', id: t.id })}>
+-            Xếp
++            Chọn giờ
+           </button>
+         </li>
+       ))}
+@@ -479,8 +475,7 @@ export function TrayList({ L }: { L: Lich }) {
+ 
+ function TraySheet({ L }: { L: Lich }) {
+   return (
+-    <Sheet open onClose={() => L.api.setSheet(null)} title="Chưa xếp giờ">
+-      <p className="lc-quiet">Việc gấp, gần hạn ở trên. Bấm Xếp để chọn giờ.</p>
++    <Sheet open onClose={() => L.api.setSheet(null)} title={L.tray.length ? `${L.tray.length} việc chưa xếp giờ` : 'Chưa xếp giờ'} className="lc-khay">
+       <TrayList L={L} />
+     </Sheet>
+   );
+@@ -633,6 +628,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
  }
  
  /* ---------- gom lại ---------- */
@@ -290,7 +409,7 @@ index 58c243f8..35473efd 100644
  export function LichSheets({ L }: { L: Lich }) {
    const s = L.sheet;
    if (!s) return null;
-@@ -656,6 +697,8 @@ export function LichSheets({ L }: { L: Lich }) {
+@@ -656,6 +692,8 @@ export function LichSheets({ L }: { L: Lich }) {
        return <ClashSheet L={L} s={s} />;
      case 'scope':
        return <ScopeSheet L={L} s={s} />;
@@ -326,10 +445,10 @@ index 3813f6a1..b4b5f685 100644
          ...dd,
 diff --git a/src/styles/nhan-co-ten.css b/src/styles/nhan-co-ten.css
 new file mode 100644
-index 00000000..81f21aab
+index 00000000..2b2aa1b6
 --- /dev/null
 +++ b/src/styles/nhan-co-ten.css
-@@ -0,0 +1,50 @@
+@@ -0,0 +1,62 @@
 +/* Chọn nhãn: chấm màu luôn đi kèm tên. Ba ô đều nhau mỗi hàng, cùng khuôn với hàng Thời lượng ngay trên;
 +   ô đang chọn cùng màu nhấn chung; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
 +:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;overflow:visible!important}
@@ -380,3 +499,15 @@ index 00000000..81f21aab
 +  :root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){grid-template-columns:repeat(2,minmax(0,1fr))!important}
 +  :root .hv-nhan{grid-template-columns:repeat(2,minmax(0,1fr))}
 +}
++
++/* Lịch trên điện thoại: hàng công cụ chỉ còn cách xem, Chưa xếp và menu; "Về hôm nay" lên hàng tiêu đề */
++.veNay{flex:none;margin-left:auto;min-height:44px;padding:0 4px;border:0;background:none;color:#fff;font:600 15px var(--sans);white-space:nowrap;text-shadow:0 1px 3px #0a0f2e;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
++/* Hộp Chưa xếp giờ: mỗi việc một hàng, nút Chọn giờ có nền nên nhìn là biết bấm được */
++:root .lc-khay .trayList{gap:0}
++:root .lc-khay .ti{align-items:center;gap:12px;min-height:68px;padding:10px 0;border:0;border-top:1px solid #ffffff1c;border-radius:0;background:none}
++:root .lc-khay .ti:first-child{border-top:0}
++:root .lc-khay .ti::before{position:static;flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
++:root:not(#z) .lc-khay .tiBody b{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden!important;font-size:16px!important;font-weight:600;line-height:1.3!important;color:#fff;white-space:normal!important;overflow-wrap:anywhere}
++:root .lc-khay .tiBody small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:3px;font-size:14px;color:var(--soft)}
++:root .lc-khay .tiBody small .ut{margin:0}
++:root .lc-khay .ti-b.txt{flex:none;min-height:44px;padding:0 14px;border-radius:10px;background:#ffffff24;color:#fff;font:600 15px var(--sans)}
