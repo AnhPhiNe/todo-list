@@ -46,7 +46,7 @@
   var VS = '#version 300 es\nin vec2 a;out vec2 v;void main(){v=vec2(a.x,1.-a.y);gl_Position=vec4(a*2.-1.,0,1);}';
   /* mặt hồ: sóng cộng từ từng nhịp đạp, soi bóng chữ, vịt và mặt trời; `lo` là ô cửa nhìn xuống hồ thật */
   var FS = '#version 300 es\n' +
-    'precision highp float;out vec4 o;in vec2 v;uniform sampler2D guong;uniform vec2 co,cam,neo;uniform float zz,t,HZ,NY,F,chop,lo,tuyet;uniform vec3 c0,c1,c2,c3;uniform vec4 den;uniform vec3 e[' + NE + '];\n' +
+    'precision highp float;out vec4 o;in vec2 v;uniform sampler2D guong;uniform vec2 co,cam,neo;uniform float zz,t,HZ,NY,F,chop,lo,tuyet,ro;uniform vec3 c0,c1,c2,c3;uniform vec4 den;uniform vec3 e[' + NE + '];\n' +
     'float r1(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}\n' +
     'vec3 troi(vec2 p){float y=clamp(p.y/HZ,0.,1.);vec3 c=mix(c0,c1,pow(y,1.7));float X=(p.x-co.x*.5)/F,h1=HZ-F*(17.+9.*sin(X*.017+1.)+5.*sin(X*.041+.4)),h2=HZ-F*(8.+5.*sin(X*.023+3.)+3.*sin(X*.071));c=mix(c,mix(c0,c1,.62),smoothstep(-1.2*F,1.2*F,p.y-h1));c+=tuyet*vec3(.17,.21,.28)*exp(-max(p.y-h1,0.)/(4.5*F))*smoothstep(-F,F,p.y-h1);c=mix(c,mix(c0,c1,.34),smoothstep(-F,F,p.y-h2));return c+tuyet*vec3(.27,.32,.42)*exp(-max(p.y-h2,0.)/(3.6*F))*smoothstep(-F,F,p.y-h2);}\n' +
     'void main(){vec2 fp=v*co;float ngoai=lo>0.?smoothstep(lo-.8,lo+.8,length(fp-cam)):1.;if(ngoai<=0.){o=vec4(0.);return;}\n' +
@@ -59,7 +59,7 @@
     'float s=max(p.y-NY,0.);vec3 g=vec3(0.);for(int i=0;i<4;i++){float k=(float(i)-1.5+(r1(fp+3.)-.5))/1.5;vec2 q=vec2(p.x+G.x*(15.+s*.16)*F+k*s*.022,2.*NY-p.y+G.y*(20.+s*.30)*F+k*(1.5+s*.075));g+=textureLod(guong,vec2(q.x/co.x,q.y/NY),1.+min(3.6,s*.030/F)).rgb*step(0.,p.y-NY+1.);}\n' +
     'c+=g/4.*.58*exp(-s/(260.*F));\n' +
     'vec2 dw=vec2((den.x-co.x*.5)/F,0.)-w;float ld=length(dw*vec2(1.,.8)),f=exp(-ld*ld/15000.)*den.w,mat=max(0.,dot(G,dw/(ld+18.)));c+=am*f*(.05+.62*mat);c+=vec3(1.,.93,.78)*f*pow(clamp(mat*1.55,0.,1.),5.)*.75;c+=c1*.30*exp(-(p.y-HZ)/(5.*F));}\n' +
-    'c+=am*den.w*(.30*exp(-dl*dl/2600.)+.085*exp(-dl/100.));c*=1.+vec3(.62,.46,.26)*chop;c=mix(c,1.-exp(-c*1.25),smoothstep(.45,1.,max(c.r,c.g)));c+=(r1(fp+t)-.5)/200.;o=vec4(clamp(c,0.,1.)*ngoai,ngoai);}';
+    'c+=am*den.w*(.30*exp(-dl*dl/2600.)+.085*exp(-dl/100.));c*=1.+vec3(.62,.46,.26)*chop;c=mix(c,1.-exp(-c*1.25),smoothstep(.45,1.,max(c.r,c.g)));c+=(r1(fp+t)-.5)/200.;ngoai*=ro;o=vec4(clamp(c,0.,1.)*ngoai,ngoai);}';
 
   /* ---------- bộ vẽ ---------- */
   function taoVe(gv, cv, dat, vit, bao) {
@@ -79,7 +79,7 @@
       else {
         gl.useProgram(P); gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer()); gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
         var la = gl.getAttribLocation(P, 'a'); gl.enableVertexAttribArray(la); gl.vertexAttribPointer(la, 2, gl.FLOAT, false, 0, 0);
-        ['co', 'cam', 'neo', 'zz', 't', 'HZ', 'NY', 'F', 'chop', 'lo', 'tuyet', 'den', 'c0', 'c1', 'c2', 'c3', 'e'].forEach(function (n) { u[n] = gl.getUniformLocation(P, n); });
+        ['co', 'cam', 'neo', 'zz', 't', 'HZ', 'NY', 'F', 'chop', 'lo', 'tuyet', 'ro', 'den', 'c0', 'c1', 'c2', 'c3', 'e'].forEach(function (n) { u[n] = gl.getUniformLocation(P, n); });
         gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true); gl.bindTexture(gl.TEXTURE_2D, gl.createTexture());
         [[gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]].forEach(function (m) { gl.texParameteri(gl.TEXTURE_2D, m[0], m[1]); });
       }
@@ -232,6 +232,8 @@
       }
     }
 
+    /** cả cảnh hiện dần từ nền chờ trong khoảnh khắc đầu, không bật ra */
+    function hienDan(T) { return em(D(T, 0, 0.3)); }
     /** T: giờ thật của cảnh; cho: đã đợi trang bao lâu; doi: đang đợi */
     function ve(T, cho, doi) {
       var t = doi ? TOI_NOI : T < TOI_NOI ? T : T - cho, W = B.W, H = B.H, F = B.F, z = B.z, NY = B.NY, SX = B.SX, SY = B.SY, r0 = B.r0, i;
@@ -246,7 +248,7 @@
         // đứng đợi thì thỉnh thoảng gợn nhẹ một vòng
         for (i = 0; i < 4; i++) { var t1 = TOI_NOI + 0.35 + Math.floor((T - TOI_NOI - 0.35) / 3.2 - i / 4 + 1) * 3.2 - 3.2 + i * 0.8; A.set([xl, t1, T > TOI_NOI + 0.35 && t1 >= TOI_NOI + 0.34 ? 0.34 : 0], 66 + i * 3); }
         if (guongMoi) { gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, sg); gl.generateMipmap(gl.TEXTURE_2D); }
-        gl.uniform2f(u.co, W, H); gl.uniform2f(u.cam, C.X, C.Y); gl.uniform2f(u.neo, SX, SY); gl.uniform1f(u.zz, C.zz); gl.uniform1f(u.t, T); gl.uniform1f(u.HZ, B.HZ); gl.uniform1f(u.NY, NY); gl.uniform1f(u.F, F); gl.uniform1f(u.chop, bung); gl.uniform1f(u.tuyet, noel ? 1 : 0); gl.uniform1f(u.lo, p > 0 ? C.r : 0);
+        gl.uniform2f(u.co, W, H); gl.uniform2f(u.cam, C.X, C.Y); gl.uniform2f(u.neo, SX, SY); gl.uniform1f(u.zz, C.zz); gl.uniform1f(u.t, T); gl.uniform1f(u.HZ, B.HZ); gl.uniform1f(u.NY, NY); gl.uniform1f(u.F, F); gl.uniform1f(u.chop, bung); gl.uniform1f(u.tuyet, noel ? 1 : 0); gl.uniform1f(u.lo, p > 0 ? C.r : 0); gl.uniform1f(u.ro, hienDan(T));
         for (i = 0; i < 4; i++) gl.uniform3fv(u['c' + i], mau[i]);
         gl.uniform4f(u.den, m[1], m[2], 0, m[3] * (1 + 0.55 * bung + 0.35 * em(D(t, THAP, THAP + 0.2))) * (1 - 0.75 * em(D(p, 0.1, 0.6)))); gl.uniform3fv(u.e, A); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
       } else {
@@ -301,6 +303,7 @@
       }
       if (t >= QUA) { het = true; bao({ k: 'het' }); return; }
       ve(T, cho, doi);
+      if (T < 0.3) { x.setTransform(1, 0, 0, 1, 0, 0); x.globalAlpha = hienDan(T); x.globalCompositeOperation = 'destination-in'; x.fillStyle = '#000'; x.fillRect(0, 0, cv.width, cv.height); x.globalCompositeOperation = 'source-over'; x.globalAlpha = 1; }
       if (dau) { dau = false; bao({ k: 'hien' }); }
       hen = ke(khung);
     }
@@ -314,7 +317,9 @@
     };
   }
 
-  function layVit(duong) { return fetch(duong, { priority: 'high' }).then(function (r) { if (!r.ok) throw Error(duong); return r.blob(); }).then(function (b) { return createImageBitmap(b); }); }
+  /** Mạng chập chờn thì thử lại, kẻo hụt một lần là mất cả cảnh. */
+  function layVit(duong, lan) { lan = lan || 0; return layVit1(duong).catch(function (e) { if (lan > 2) throw e; return new Promise(function (r) { setTimeout(r, [150, 500, 1200][lan]); }).then(function () { return layVit(duong, lan + 1); }); }); }
+  function layVit1(duong) { return fetch(duong, { priority: 'high' }).then(function (r) { if (!r.ok) throw Error(duong); return r.blob(); }).then(function (b) { return createImageBitmap(b); }); }
 
   if (trongLuong) {
     var nhan = null, choNhan = [];
@@ -331,14 +336,13 @@
   var goc = document.documentElement, mo = document.getElementById('mo');
   var M = window.NhipMo = { TOI_NOI: TOI_NOI, BAY: BAY, QUA: QUA, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, phimQua: function (e) { return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Enter|Escape| )$/.test(e.key); }, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
   var luong = null, taiCho = null, doiGui = [], henCham = 0;
-  function gui(m) { if (luong) luong.postMessage(m); else if (taiCho) taiCho(m); else doiGui.push(m); }
+  function gui(m) { if (luong) { luong.postMessage(m); if (M.trang === 'cho' && m.k !== 'dung') doiGui.push(m); } else if (taiCho) taiCho(m); else doiGui.push(m); }
   /** App Android gọi khi màn khởi động đã tan hẳn (MainActivity.java). */
   M.thay = function () { gui({ k: 'thay' }); };
   function doiCo() { gui({ k: 'co', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1 }); }
   /** tin từ bộ vẽ: hien (đã có hình), bay, het, hong */
   function nghe(m) {
-    if (m.k === 'hien' && mo) mo.classList.add('ve');
-    if (m.k === 'bay') clearTimeout(henCham);
+    if (m.k === 'bay') { clearTimeout(henCham); if (mo) mo.classList.add('bay'); }
     M.trang = m.k;
     if (M.khi) M.khi(m.k, m.luc);
   }
@@ -346,17 +350,26 @@
   try {
     var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe, nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
     if (dat.giu) setTimeout(M.thay, 2600); // phòng khi app Android không gọi
+    var veTaiCho = function () { c = mo.querySelectorAll('canvas'); layVit(dat.vit).then(function (v) { taiCho = taoVe(c[0], c[1], dat, v, nghe) || function () {}; doiGui.forEach(taiCho); }).catch(function () { nghe({ k: 'hong' }); }); };
     if (typeof Worker === 'function' && c[0].transferControlToOffscreen && typeof OffscreenCanvas !== 'undefined') {
       var w = new Worker(document.currentScript.src);
       w.onmessage = function (e) { nghe(e.data); };
-      w.onerror = function () { nghe({ k: 'hong' }); };
+      // luồng riêng không dậy được (hụt mạng, bị chặn): thay hai khung vẽ mới rồi vẽ ngay trong trang
+      w.onerror = function () {
+        if (M.trang !== 'cho' || !luong) return nghe({ k: 'hong' });
+        w.terminate(); luong = null;
+        c.forEach(function (k) { k.replaceWith(document.createElement('canvas')); });
+        veTaiCho();
+      };
       dat.nen = c[0].transferControlToOffscreen(); dat.ve = c[1].transferControlToOffscreen();
       w.postMessage(dat, [dat.nen, dat.ve]); luong = w;
-    } else layVit(dat.vit).then(function (v) { taiCho = taoVe(c[0], c[1], dat, v, nghe) || function () {}; doiGui.forEach(taiCho); }).catch(function () { nghe({ k: 'hong' }); });
+    } else veTaiCho();
     addEventListener('resize', doiCo);
     // chạm hoặc bấm Enter, phím cách, Esc là vào ngay; phím khác thì không, vì Ctrl còn giữ sau Ctrl+R cũng gửi phím vào trang mới
-    mo.addEventListener('pointerdown', function () { gui({ k: 'cham' }); }, { once: true });
-    addEventListener('keydown', function (e) { if (M.phimQua(e)) gui({ k: 'cham' }); });
+    // vịt chưa lên hình mà lỡ chạm thì không tính, kẻo cảnh lướt vèo qua như bị lỗi
+    var cham = function () { if (M.trang === 'hien') gui({ k: 'cham' }); };
+    mo.addEventListener('pointerdown', cham);
+    addEventListener('keydown', function (e) { if (M.phimQua(e)) cham(); });
     henCham = setTimeout(function () { mo.classList.add('cham'); }, 3800);
   } catch (e) { nghe({ k: 'hong' }); }
 })();

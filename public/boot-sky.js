@@ -38,6 +38,13 @@
       t.setAttribute('imagesrcset', '/ho/' + c + '-900.webp 900w, /ho/' + c + '.webp 1600w');
       t.setAttribute('imagesizes', '(max-width: 900px) 140vh, 102vw');
       document.head.appendChild(t);
+      // hình vịt: luồng vẽ dậy là có ngay, không phải đợi tải nối đuôi; cùng tên với mo-canh.js
+      var v = document.createElement('link');
+      v.rel = 'preload';
+      v.as = 'fetch';
+      v.crossOrigin = 'anonymous';
+      v.href = '/mo/vit-' + (le ? 'day' : c) + '.webp';
+      document.head.appendChild(v);
     }
   } catch (e) {}
   // phông chữ: thẻ link do mã thêm vào thì không chặn lần vẽ đầu tiên và nằm sẵn trong app nên không phải chờ Google

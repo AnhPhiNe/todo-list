@@ -160,9 +160,20 @@ export function moMan(): void {
   });
 }
 
+/** Mã vẽ vịt là tệp riêng, có lúc về sau cả app (app nằm sẵn trong máy, tệp kia còn hỏi lại máy chủ): đợi một chút, đừng bỏ cảnh. */
+const CHO_VE_MS = 2500;
+function choVe(xong: () => void): void {
+  const dau = performance.now();
+  const xem = () => {
+    if (window.NhipMo || document.documentElement.dataset.mo !== 'du' || performance.now() - dau > CHO_VE_MS) xong();
+    else setTimeout(xem, 30);
+  };
+  xem();
+}
+
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
 function moCanh(): void {
-  (hoDungSau() ? khiDeu : khiHoSan)(() => choTranh(() => {
+  (hoDungSau() ? khiDeu : khiHoSan)(() => choTranh(() => choVe(() => {
     const mo = man();
     if (!mo) return;
     const ho = document.querySelector<HTMLElement>('.ho');
@@ -200,7 +211,7 @@ function moCanh(): void {
       }
     };
     ve.san();
-  }));
+  })));
 }
 
 /** Bay qua mặt trời: phóng hồ thật cho khớp ô cửa mo-canh.js đang khoét, rồi cho giao diện hiện dần. */

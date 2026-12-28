@@ -120,3 +120,22 @@ describe('màn mở app', () => {
     await vi.waitFor(() => expect(dangMo()).toBe(false), { timeout: 3000 });
   });
 });
+
+describe('cảnh mở không bị cụt', () => {
+  const html = readFileSync('index.html', 'utf8');
+  const ve = readFileSync('public/mo-canh.js', 'utf8');
+  it('nền chờ chỉ gỡ lúc bay, và nằm dưới hai khung vẽ', () => {
+    expect(html).toContain('#mo.bay{background:none}');
+    expect(html).not.toContain('#mo.ve');
+    expect(html.indexOf('class="mo-chu"')).toBeLessThan(html.indexOf('<canvas></canvas><canvas></canvas>'));
+    expect(ve).toMatch(/m\.k === 'bay'\) \{[^}]*classList\.add\('bay'\)/);
+  });
+  it('trang và service worker gọi cùng một bản mã cảnh mở', () => {
+    const sw = readFileSync('public/sw.js', 'utf8');
+    for (const t of ['mo-canh', 'boot-sky']) {
+      const v = html.match(new RegExp(`/${t}\\.js\\?v=\\w+`))?.[0];
+      expect(v).toBeTruthy();
+      expect(sw).toContain(`'${v}'`);
+    }
+  });
+});
