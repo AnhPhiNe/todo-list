@@ -1,7 +1,7 @@
 const CACHE_NAME = 'nhip-pwa-v12';
 // Vite thay giá trị này bằng mã băm của bản build, để mỗi lần phát hành sw.js đổi byte và trình duyệt cài lại (cache sẵn chunk mới)
 const BUILD_ID = 'dev';
-const CORE_ASSETS = ['/index.html', '/boot-sky.js?v=e8', '/chu/chu.css?v=1', '/chu/newsreader-latin.woff2', '/chu/newsreader-vietnamese.woff2', '/chu/newsreader-nghieng-latin.woff2', '/chu/newsreader-nghieng-vietnamese.woff2', '/chu/dm-latin.woff2', '/chu/dm-latin-ext.woff2', '/mo-canh.js?v=e8', '/mo/vit-dawn.webp?v=2', '/mo/vit-day.webp?v=2', '/mo/vit-sunset.webp?v=2', '/mo/vit-night.webp?v=2', '/mo/vit-rain.webp?v=2', '/manifest.webmanifest', '/favicon.svg?v=e2', '/icon-192.png', '/icon-192.png?v=e2', '/badge-96.png', '/notify/transparent.png'];
+const CORE_ASSETS = ['/index.html', '/boot-sky.js?v=e8', '/chu/chu.css?v=1', '/chu/newsreader-latin.woff2', '/chu/newsreader-vietnamese.woff2', '/chu/newsreader-nghieng-latin.woff2', '/chu/newsreader-nghieng-vietnamese.woff2', '/chu/dm-latin.woff2', '/chu/dm-latin-ext.woff2', '/mo-canh.js?v=e9', '/mo/vit-dawn.webp?v=2', '/mo/vit-day.webp?v=2', '/mo/vit-sunset.webp?v=2', '/mo/vit-night.webp?v=2', '/mo/vit-rain.webp?v=2', '/manifest.webmanifest', '/favicon.svg?v=e2', '/icon-192.png', '/icon-192.png?v=e2', '/badge-96.png', '/notify/transparent.png'];
 const ASSET_MANIFEST = '/asset-manifest.json';
 const ICON = '/icon-192.png';
 const BADGE = '/badge-96.png';

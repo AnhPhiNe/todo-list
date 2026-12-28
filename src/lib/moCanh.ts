@@ -17,6 +17,10 @@ const HO_NGHI_THEM = 420;
 interface MoVe {
   BAY: number;
   QUA: number;
+  /** chạm trong bấy nhiêu giây đầu là lỡ tay */
+  LO_TAY: number;
+  /** không bay vào hồ nữa: mặt trời đáp xuống chữ ị là xong */
+  gon: () => void;
   boCuc: (w: number, h: number) => unknown;
   oCua: (b: unknown, t: number) => { X: number; Y: number; s: number };
   /** tin mới nhất từ bộ vẽ */
@@ -175,37 +179,46 @@ function choVe(xong: () => void): void {
   xem();
 }
 
-/** Trang khác Hôm nay: vịt bơi vào, tung mặt trời lên chữ ị rồi màn tan vào trang (khoảng một giây rưỡi, tính từ lúc bắt đầu tải). */
-const NGAN_TREO_MS = 4500;
+/**
+ * Trang khác Hôm nay, hoặc ở Hôm nay mà chưa có hồ để bay vào: vịt bơi vào, tung mặt trời lên chữ ị rồi màn tan vào trang.
+ * Chạy đúng nhịp như cảnh đủ và luôn chạy tới hết, không cắt giữa chừng.
+ */
+const NGAN_TREO_MS = 6000;
 function moNgan(): void {
   choVe(() => {
     const mo = man();
-    if (!mo) return;
-    const ve = window.NhipMo;
-    let roi = false;
-    const xong = () => {
-      if (roi) return;
-      roi = true;
-      clearTimeout(hen);
-      if (ve) ve.khi = null;
-      window.removeEventListener('keydown', phim);
-      tan(mo);
-    };
-    const phim = (e: KeyboardEvent) => ve?.phimQua(e) && xong();
-    let hen = setTimeout(xong, NGAN_TREO_MS);
-    if (!ve || ve.trang === 'hong' || document.documentElement.dataset.mo !== 'ngan') return xong();
-    ve.khi = (tin) => {
-      if (tin === 'xong' || tin === 'hong') xong();
-      else if (tin === 'hien') {
-        clearTimeout(hen);
-        hen = setTimeout(xong, NGAN_TREO_MS);
-      }
-    };
-    // chạm hay bấm phím thì vào ngay
-    mo.addEventListener('pointerdown', xong, { once: true });
-    window.addEventListener('keydown', phim);
-    ve.san();
+    if (mo) ketGon(mo);
   });
+}
+function ketGon(mo: HTMLElement): void {
+  const ve = window.NhipMo;
+  let hienTu = performance.now(); // vịt có thể đã lên hình trước lúc này; tính từ đây thì chỉ chặn chạm thêm một chút
+  let roi = false;
+  const xong = () => {
+    if (roi) return;
+    roi = true;
+    clearTimeout(hen);
+    if (ve) ve.khi = null;
+    window.removeEventListener('keydown', phim);
+    tan(mo);
+  };
+  const cham = () => performance.now() - hienTu >= (ve?.LO_TAY ?? 0) * 1000 && xong();
+  const phim = (e: KeyboardEvent) => ve?.phimQua(e) && cham();
+  let hen = setTimeout(xong, NGAN_TREO_MS);
+  if (!ve || ve.trang === 'hong' || !coVit()) return xong();
+  ve.khi = (tin) => {
+    if (tin === 'xong' || tin === 'hong') xong();
+    else if (tin === 'hien') {
+      clearTimeout(hen);
+      hienTu = performance.now();
+      hen = setTimeout(xong, NGAN_TREO_MS);
+    }
+  };
+  // chạm hay bấm phím thì vào ngay
+  mo.addEventListener('pointerdown', cham);
+  window.addEventListener('keydown', phim);
+  ve.gon();
+  ve.san();
 }
 
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
@@ -218,8 +231,9 @@ function moCanh(): void {
     // mạng chậm thì hồ động chưa kịp vẽ, nhưng có tranh hồ là đủ để bay vào
     const tranh = ho?.querySelector<HTMLImageElement>('.ho-tranh');
     const coHo = Boolean(ho?.dataset.san || (tranh?.complete && tranh.naturalWidth));
-    // vào thẳng, trang khác, máy yếu, chưa có gì để nhìn thấy: tan dần
-    if (document.documentElement.dataset.mo !== 'du' || !ve || ve.trang === 'hong' || !ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return tan(mo);
+    if (document.documentElement.dataset.mo !== 'du' || !ve || ve.trang === 'hong') return tan(mo);
+    // trang khác, máy yếu, chưa có hồ để bay vào: vịt vẫn làm xong phần của nó rồi màn mới tan
+    if (!ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return ketGon(mo);
     // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
     hoBus.ho?.moDau(true);
     const nghi = setTimeout(() => hoBus.ho?.pause(true), 120);

@@ -155,6 +155,31 @@ describe('cảnh mở không bị cụt', () => {
     goc().classList.remove('mo-du');
     expect(html).toContain('[data-mo=thang].mo-du :is(.mo-chu,.mo-vit){opacity:1}');
   });
+  it('bản gọn dừng trước mốc bay, không khoét ô cửa', () => {
+    document.body.innerHTML = '<div id="mo"></div>';
+    moTrang('/lich');
+    chayBoot();
+    new Function(ve)();
+    const m = window.NhipMo as unknown as { XONG: number; BAY: number };
+    expect(m.XONG).toBeLessThan(m.BAY);
+  });
+  it.each(['du', 'ngan'])('kiểu %s mà không có hồ để bay vào: chạy hết cảnh rồi mới tan, chạm lỡ tay lúc đầu không tính', async (kieu) => {
+    vi.resetModules();
+    document.body.innerHTML = '<div id="mo"></div>';
+    goc().dataset.mo = kieu;
+    const gon = vi.fn();
+    const gia = { LO_TAY: 0.8, trang: 'hien', khi: null as null | ((t: string) => void), phimQua: () => true, san: vi.fn(), gon, dung: vi.fn() };
+    window.NhipMo = gia as never;
+    const { dangMo, moMan } = await import('./moCanh');
+    moMan();
+    await vi.waitFor(() => expect(gon).toHaveBeenCalled(), { timeout: 3000 });
+    document.getElementById('mo')!.dispatchEvent(new Event('pointerdown'));
+    expect(dangMo()).toBe(true);
+    gia.khi!('xong');
+    await vi.waitFor(() => expect(dangMo()).toBe(false), { timeout: 1500 });
+    delete window.NhipMo;
+    delete goc().dataset.mo;
+  });
   it('trang và service worker gọi cùng một bản mã cảnh mở', () => {
     const sw = readFileSync('public/sw.js', 'utf8');
     for (const t of ['mo-canh', 'boot-sky']) {

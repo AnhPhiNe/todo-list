@@ -14,8 +14,10 @@
   function ng(i) { var x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }
   /* mốc (giây): vịt tới nơi, nhún, mặt trời đáp, bắt đầu bay, qua khỏi mặt trời */
   var TOI_NOI = 1.75, TUNG = 1.97, THAP = 2.32, BAY = 2.6, QUA = 3.4;
-  /* bản ngắn (tải lại ở trang khác Hôm nay): cùng cảnh, bơi nhanh hơn, mặt trời đáp xuống chữ ị là xong */
-  var MAU_LE = 1.6, XONG = THAP + 0.16;
+  /* bản gọn (trang khác Hôm nay, hoặc chưa có hồ để bay vào): cùng cảnh, cùng nhịp, mặt trời đáp xuống chữ ị và sáng lên là xong */
+  var XONG = THAP + 0.26;
+  /* chạm sớm hơn chừng này (giây, tính từ lúc vịt hiện) là lỡ tay, không tính: tua ngay từ đầu thì cảnh vèo qua như bị lỗi */
+  var LO_TAY = 0.8;
 
   /** Bố cục theo cỡ màn hình: chữ, mặt nước, vịt. */
   function boCuc(W, H) {
@@ -282,7 +284,7 @@
     }
 
     /* ---------- chạy ---------- */
-    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0, daXong = false, doiLau = false;
+    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0, daXong = false;
     var ke = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     function khung(n) {
       if (het) return;
@@ -295,10 +297,8 @@
       var buoc = Math.min(ms, dat.nho ? 50 : 34) / 1000, t = T - cho, doi = false;
       // chạm lúc trang đã sẵn: tua nhanh phần còn lại trong 0,35 giây rồi bay, không nhảy cóc
       if (san && boQua && !bay && t < BAY) buoc *= nhanh = nhanh || Math.max(1, (BAY - t) / 0.35);
-      if (dat.ngan && t < XONG && !doiLau) buoc *= MAU_LE;
       if (thay || dau) T += buoc; // màn khởi động của Android còn che thì vịt đứng đợi, kẻo bơi mất một đoạn mà không ai thấy
       if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
-      doiLau = doi;
       // bản ngắn: báo trang tan màn, vịt còn nhấp nhô tới lúc đó
       if (dat.ngan && T - cho >= XONG) { cho = T - XONG; if (!daXong) { daXong = true; bao({ k: 'xong' }); } }
       t = T - cho;
@@ -317,7 +317,8 @@
     return function (m) {
       if (m.k === 'san') san = true;
       else if (m.k === 'thay') thay = true;
-      else if (m.k === 'cham') boQua = true;
+      else if (m.k === 'cham') boQua = boQua || T >= LO_TAY;
+      else if (m.k === 'gon') { if (!bay) dat.ngan = true; }
       else if (m.k === 'co' && !bay) co(m.W, m.H, m.d);
       else if (m.k === 'dung') het = true;
     };
@@ -340,7 +341,7 @@
 
   /* ---------- phần trong trang ---------- */
   var goc = document.documentElement, mo = document.getElementById('mo');
-  var M = window.NhipMo = { TOI_NOI: TOI_NOI, BAY: BAY, QUA: QUA, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, phimQua: function (e) { return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Enter|Escape| )$/.test(e.key); }, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
+  var M = window.NhipMo = { TOI_NOI: TOI_NOI, XONG: XONG, BAY: BAY, QUA: QUA, LO_TAY: LO_TAY, gon: function () { gui({ k: 'gon' }); }, boCuc: boCuc, oCua: oCua, trang: 'cho', khi: null, phimQua: function (e) { return !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && /^(Enter|Escape| )$/.test(e.key); }, san: function () { gui({ k: 'san' }); }, dung: function () { clearTimeout(henCham); removeEventListener('resize', doiCo); gui({ k: 'dung' }); if (luong) luong.terminate(); luong = null; } };
   var luong = null, taiCho = null, doiGui = [], henCham = 0;
   function gui(m) { if (luong) { luong.postMessage(m); if (M.trang === 'cho' && m.k !== 'dung') doiGui.push(m); } else if (taiCho) taiCho(m); else doiGui.push(m); }
   /** App Android gọi khi màn khởi động đã tan hẳn (MainActivity.java). */
