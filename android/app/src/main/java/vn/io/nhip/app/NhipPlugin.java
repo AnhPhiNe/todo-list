@@ -41,6 +41,12 @@ public class NhipPlugin extends Plugin {
         if (p != null) p.notifyListeners("viecNgoai", new JSObject());
     }
 
+    /** Nút trên bộ điều khiển nhạc của máy. */
+    static void nutNhac(JSObject o) {
+        NhipPlugin p = dang.get();
+        if (p != null) p.notifyListeners("nutNhac", o);
+    }
+
     private JSObject docQuyen() {
         Context c = getContext();
         String q = "granted";
@@ -149,6 +155,14 @@ public class NhipPlugin extends Plugin {
     @PluginMethod
     public void datPhien(PluginCall call) {
         Phien.dat(getContext(), call.getObject("phien"));
+        call.resolve();
+    }
+
+    /** Bài đang phát, để hiện trên thông báo; null là không còn nhạc. */
+    @PluginMethod
+    public void datNhac(PluginCall call) {
+        JSObject n = call.getObject("nhac");
+        getActivity().runOnUiThread(() -> NhacNen.dat(getContext(), n));
         call.resolve();
     }
 

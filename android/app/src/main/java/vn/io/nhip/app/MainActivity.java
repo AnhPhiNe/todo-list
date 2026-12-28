@@ -87,6 +87,13 @@ public class MainActivity extends BridgeActivity {
     }
 
     @Override
+    public void onDestroy() {
+        // khung phát nhạc mất theo app
+        NhacNen.tat();
+        super.onDestroy();
+    }
+
+    @Override
     public void onPause() {
         dangMo = false;
         super.onPause();

@@ -6,6 +6,7 @@ import { bangMay } from '../lib/bangMay';
 import { canExtend, dayStats, isInGrace, isOvertime, type FocusRun } from '../lib/focus';
 import { greetingName } from '../lib/greetingName';
 import { docGio, HANG, hangBat, hangCua, PHIEN_TOI_THIEU, phutHang, viTri } from '../lib/hang';
+import { noiNhacMay } from '../lib/nhacMay';
 import { docQuyen, henNhac, Nhip, type PhienMay } from '../lib/nhacApp';
 import { khoiDongKin, useKin } from '../lib/nhacKin';
 import { datQuyenApp, notifyPermission } from '../lib/notify';
@@ -169,6 +170,9 @@ export default function AppMay() {
     window.addEventListener(RUN_EVENT, hen);
     return () => window.removeEventListener(RUN_EVENT, hen);
   }, [baoHet, taiKhoan]);
+
+  // nhạc trên thông báo và màn hình khóa
+  useEffect(noiNhacMay, []);
 
   // widget
   useEffect(() => {

@@ -62,6 +62,20 @@ export interface TimBan {
   apk?: { ma: number; ten: string; tai: string; ghiChu?: string };
 }
 
+/** Bài đang phát, cho bộ điều khiển nhạc của máy. Thời gian tính bằng mili giây. */
+export interface NhacMay {
+  phat: boolean;
+  cho: boolean;
+  ten: string;
+  ai: string;
+  vt: number;
+  dai: number;
+}
+export interface NutNhac {
+  viec: 'phat' | 'dung' | 'truoc' | 'sau' | 'tua';
+  vt?: number;
+}
+
 interface NhipMay {
   banOn(): Promise<{ vuaDoi: boolean }>;
   banNay(): Promise<BanNay>;
@@ -78,9 +92,11 @@ interface NhipMay {
   datKin(o: { het: boolean; an: boolean }): Promise<void>;
   quyenKin(): Promise<{ duoc: boolean }>;
   xinKin(): Promise<void>;
+  datNhac(o: { nhac: NhacMay | null }): Promise<void>;
   giuSang(o: { bat: boolean }): Promise<void>;
   layViecNgoai(): Promise<{ ds: ViecNgoai[] }>;
   addListener(ten: 'viecNgoai', fn: () => void): Promise<PluginListenerHandle>;
+  addListener(ten: 'nutNhac', fn: (o: NutNhac) => void): Promise<PluginListenerHandle>;
 }
 
 export const Nhip = registerPlugin<NhipMay>('Nhip');

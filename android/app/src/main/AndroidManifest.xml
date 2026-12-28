@@ -57,6 +57,9 @@
             android:theme="@style/NhacKin"
             android:turnScreenOn="true" />
 
+        <!-- nhạc: bộ điều khiển trên thông báo và màn hình khóa -->
+        <service android:name=".NhacNen" android:exported="false" android:foregroundServiceType="mediaPlayback" />
+
         <!-- báo thức, nút trên thông báo và dấu tích trên widget; chỉ hệ thống và chính app gọi được -->
         <receiver android:name=".NhipReceiver" android:exported="false">
             <intent-filter>
@@ -100,6 +103,9 @@
     <!-- thiếu quyền này thì WebView không báo online, offline cho app web -->
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
+    <!-- nghe nhạc khi thu app lại hay tắt màn hình -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <!-- nhắc kín màn hình khi máy khóa -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <!-- app lịch: báo đúng phút mà không bắt người dùng bật thêm mục "Chuông báo và lời nhắc" -->
