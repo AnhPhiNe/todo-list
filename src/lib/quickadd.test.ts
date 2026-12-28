@@ -630,6 +630,11 @@ describe('không dấu và nhập nhằng', () => {
     expect([r.title, r.date, r.start]).toEqual([title, date, start]);
   });
 
+  it.each(['họp nhóm mai #8h# 10h #học', 'họp nhóm mai #8h #10h #học', 'họp nhóm mai #8h-10h #học', 'họp nhóm #học mai 8h-10h', 'mai #8h# 10h# #học họp nhóm'])('dấu # trước giờ: %s', (cau) => {
+    const r = p(cau);
+    expect([r.title, r.date, r.start, r.duration, r.labelId, r.newLabel]).toEqual(['Họp nhóm', '2026-12-02', 480, 120, 'hoc', undefined]);
+  });
+
   it('chữ dễ nhầm thì không cắt mất', () => {
     expect(p('mua 20g trà')).toMatchObject({ title: 'Mua 20g trà' });
     expect(p('mua trà 20g').start).toBeUndefined();

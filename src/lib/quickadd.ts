@@ -198,6 +198,13 @@ function hoaVoNghia(s: string): boolean {
 }
 const SO_CHU: Record<string, string> = { một: '1', hai: '2', ba: '3', bốn: '4', năm: '5', sáu: '6', bảy: '7', bẩy: '7', tám: '8', chín: '9', mười: '10', 'mười một': '11', 'mười hai': '12' };
 const BUOI_SAU = /^\s*(?:sang|trua|chieu|toi|dem|khuya)(?![a-z])/;
+/** "#8h# 10h", "#8h #10h", "#8h-10h", "#9:30": dấu # đặt trước giờ. Hai giờ liền nhau là giờ bắt đầu và kết thúc. */
+const GIO_THANG = '\\d{1,2}(?:\\s*(?:h|g|gio)(?:\\d{2})?|:\\d{2})(?![a-z\\d])';
+function boThang(f: string): string {
+  return f
+    .replace(new RegExp(`#(\\s*${GIO_THANG}\\s*)#(\\s*${GIO_THANG})(\\s*)#?(?![\\w])`, 'g'), (all: string, a: string, b: string, c: string) => ` ${a}-${b}${c}`.padEnd(all.length, ' '))
+    .replace(new RegExp(`#(?=\\s*${GIO_THANG})`, 'g'), ' ');
+}
 /**
  * Đưa các cách gõ khác về một dạng, giữ nguyên độ dài để vị trí cắt không lệch:
  * "9g sáng" → "9h sáng", "30'" → "30p", "tám giờ" → "8   giờ", "30-12" → "30/12".
@@ -269,10 +276,12 @@ export function parseQuickAdd(input: string, ctx: { today: IsoDate; labels: Labe
   const hoa = thuong.length === goc.length && hoaVoNghia(goc);
   /** câu để đọc; tên việc vẫn cắt từ câu gốc */
   const text = hoa ? thuong : goc;
-  const f = dongDang(fold(text), text);
+  const f0 = fold(text);
+  const f = dongDang(boThang(f0), text);
   const removed = new Array<boolean>(text.length).fill(false);
   const temporalRemoved = new Array<boolean>(text.length).fill(false);
   const res: QuickAddResult = { title: '' };
+  for (let i = 0; i < f.length; i++) if (f0[i] === '#' && f[i] === ' ') removed[i] = true;
   const firstChar = text.search(/\S/);
 
   const cur = () => f.split('').map((c, i) => (removed[i] ? ' ' : c)).join('');
