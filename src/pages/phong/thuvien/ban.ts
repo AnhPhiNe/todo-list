@@ -37,6 +37,10 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
     cDen: { value: trong as THREE.Texture },
     cHat: { value: trong as THREE.Texture },
     ho: { value: trong as THREE.Texture },
+    /** chỗ nào trong tranh hồ là nước (trừ hoa, cỏ, nhà thủy tạ) */
+    mat: { value: trong as THREE.Texture },
+    /** màn điện thoại nhỏ nên sóng lắc rộng hơn mới thấy */
+    lac: { value: nhe ? 0.030 : 0.020 },
     /** phần của tranh đang thấy trên màn: tâm và nửa cỡ, 0..1, gốc trên trái */
     khung: { value: new THREE.Vector4(0.5, 0.5, 0.5, 0.5) },
     /** phần ngang của tranh nằm trong tệp ảnh (bản điện thoại cắt hai bên) */
@@ -53,8 +57,9 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
       depthTest: false,
       depthWrite: false,
       vertexShader: 'varying vec2 q;void main(){q=vec2(position.x,-position.y);gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 q;uniform sampler2D tTroi,tDen,tHat,tDay,cTroi,cDen,cHat,ho;uniform vec4 khung,vung;uniform vec2 cat;uniform vec3 nang,anh;uniform float dg,den,sao,gap,mua,t,cuon,co,dich;
+      fragmentShader: `varying vec2 q;uniform sampler2D tTroi,tDen,tHat,tDay,cTroi,cDen,cHat,ho,mat;uniform vec4 khung,vung;uniform vec2 cat;uniform vec3 nang,anh;uniform float dg,den,sao,gap,mua,t,cuon,co,dich,lac;
       float bam(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
+      float nh(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bam(i),bam(i+vec2(1,0)),f.x),mix(bam(i+vec2(0,1)),bam(i+vec2(1,1)),f.x),f.y);}
       vec3 o8(sampler2D s,vec2 p,float n){p=clamp(p,.004,.996);return texture2D(s,vec2((mod(n,4.)+p.x)*.25,(floor(n*.25+.01)+p.y)*.5)).rgb;}
       void main(){vec2 p=khung.xy+q*khung.zw,v=vec2((p.x-cat.x)/(cat.y-cat.x),p.y);
       vec4 A=texture2D(tTroi,v);vec3 a=A.rgb,b=texture2D(tDen,v).rgb,c=texture2D(tHat,v).rgb,d=texture2D(tDay,v).rgb;
@@ -65,9 +70,13 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
       a*=a*${SO.muc.troi.toFixed(1)};b*=b*${SO.muc.den.toFixed(1)};c*=c*${SO.muc.hat.toFixed(1)};d*=d*${SO.muc.day.toFixed(1)};
       vec3 am=vec3(1.,.70,.40);b=b*1.6/(1.+1.4*dot(b,vec3(.33)));
       vec3 x=a*nang*mix(1.05,.50,sao)+c*(anh*mix(.80,.62,sao)+am*.34*den)+b*am*dg*2.1*clamp(.40+.55*den,0.,1.)+d*am*(.10*den+1.5*gap);
-      // ngoài cửa sổ: tranh hồ của app, mặt nước lay nhẹ
-      vec2 h=vec2((p.x-.158+dich)/.58,.25+(p.y-.232)*1.953);float nuoc=smoothstep(.645,.66,h.y)*smoothstep(.83,.76,h.y);
-      h.x+=nuoc*.0022*sin(h.y*420.+t*1.6+sin(h.x*30.)*1.5);vec3 H=texture2D(ho,h).rgb;H+=H*nuoc*.22*sin(h.y*600.-t*1.1)*sin(h.x*90.+t*.7);
+      // ngoài cửa sổ: tranh hồ của app, gợn sóng theo phối cảnh và nắng, trăng lấp lánh như hồ ở Hôm nay (components/ho/shaders.ts)
+      vec2 h=vec2((p.x-.158+dich)/.58,.25+(p.y-.232)*1.953);vec3 H=texture2D(ho,h).rgb;float nuoc=A.a<.99?texture2D(mat,h).g:0.;
+      if(nuoc>.01){float z=.10+clamp((h.y-.641)/.2,0.,1.7)*.95;vec2 w2=vec2((h.x-.6)*1.6/z,.42/z);
+        vec2 n=vec2(nh(vec2(w2.x*7.+t*.12,w2.y*30.-t*.55)),nh(vec2(w2.x*5.-t*.1+9.,w2.y*24.+t*.42)))-.5;
+        vec2 e=h+n*lac*z*nuoc;e.y=max(e.y,.6425);H=mix(H,texture2D(ho,e).rgb,nuoc*smoothstep(.2,.7,texture2D(mat,e).g));
+        float lap=nh(vec2(w2.x*24.,w2.y*70.-t*.9))*nh(vec2(w2.x*41.+3.,w2.y*52.+t*.7)),sg=dot(H,vec3(.3,.59,.11));
+        H*=1.+nuoc*(n.x+n.y)*.34;H+=H*nuoc*smoothstep(.34,.66,lap)*(.22+1.15*smoothstep(.12,.55,sg));}
       vec2 g=vec2(p.x*620.+p.y*40.,p.y*11.+t*3.4);float r=bam(floor(vec2(g.x,1.))),s=fract(g.y*(.6+r*.5)+r*17.);H+=mua*vec3(.55,.62,.68)*step(.80,r)*smoothstep(.0,.06,s)*smoothstep(.30,.06,s)*smoothstep(.5,.15,abs(fract(g.x)-.5))*.24;
       gl_FragColor=vec4(x/max(A.a,.25)*mix(1.,.93,gap),1.);${cuoi}
       gl_FragColor.rgb=mix(H*mix(1.,.86,gap),gl_FragColor.rgb,A.a)*co;}`,
@@ -155,6 +164,7 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
             u[d[0]].value = d[1];
             if (cu !== trong) cu.dispose();
           }
+        if (u.mat.value === trong) void tai('/phong/tv/nuoc.webp').then((m) => (u.mat.value = m), () => undefined);
         u.cat.value.fromArray(nho ? SO.nho : [0, 1]);
         san = true;
       },
@@ -245,7 +255,7 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
     },
     datSach: (n: number) => void (u.cuon.value = n),
     huy: () => {
-      for (const k of ['tTroi', 'tDen', 'tHat', 'tDay', 'cTroi', 'cDen', 'cHat', 'ho'] as const) u[k].value.dispose();
+      for (const k of ['tTroi', 'tDen', 'tHat', 'tDay', 'cTroi', 'cDen', 'cHat', 'ho', 'mat'] as const) u[k].value.dispose();
       chuT.dispose();
     },
   };

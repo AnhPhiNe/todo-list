@@ -775,7 +775,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     if (!coCho()) return;
     T.W = cv.clientWidth;
     T.HH = cv.clientHeight;
-    const dpr = Math.min(window.devicePixelRatio || 1, nhe ? 1.5 : 2) * net;
+    // bàn mình chủ yếu là một tấm tranh nên vẽ nét hơn cả phòng 3D được
+    const dpr = Math.min(window.devicePixelRatio || 1, nhe ? (trongGoc ? 2.25 : 1.5) : 2) * net;
     ve.setPixelRatio(dpr);
     ve.setSize(T.W, T.HH, false);
     cam.aspect = T.W / T.HH;
@@ -939,6 +940,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
         Ban.datSach(T.sach);
       }
       n.m.uniforms.mo!.value = vao ? 0.5 : 1;
+      doi();
       for (const h of [HD, ...HT, ...HG]) h.visible = !vao;
       if (!vao) datCho(n, n.goc);
       n.nguoi.bet = vao;
