@@ -17,11 +17,11 @@ TRUOC = "M-20 410C26 438 72 440 118 420S204 396 256 414S348 442 398 422S486 398 
 def mo(i, d): return f"<filter id='{i}' x='-60%' y='-60%' width='220%' height='220%'><feGaussianBlur stdDeviation='{d}'/></filter>"
 
 
-# màu theo buổi: trời, mặt trời hoặc trăng, quầng, núi xa và gần, sóng sau, nước, mây, vệt sáng, vệt màu
+# màu theo buổi: trời, mặt trời hoặc trăng, quầng, núi xa và gần, sóng sau, nước, vệt sáng, vệt màu
 BUOI = {
-    "chieu": dict(troi=((0, "#35298a"), (.32, "#7a3f9e"), (.58, "#d65f93"), (.8, "#ff9a76")), tron=((0, "#ffc56e", 1), (.62, "#ff9d52", 1), (1, "#ff7350", 1)), quang=((.5, "#ffb47a", .8), (1, "#ff8f80", 0)), nui=("#8a4a8c", "#5f3a80"), sau=("#a65a96", "#5b3f8c"), nuoc=("#5a3f92", "#352f78", "#191d4c"), may="#ffe3cf", vet="#ffd694", vet2="#e8a0b4", chan="#b9689a", vien="#ffd08c"),
-    "ngay": dict(troi=((0, "#1f6fd0"), (.4, "#4a9fe6"), (.8, "#bfe6f7")), tron=((0, "#ffe07a", 1), (.62, "#ffc244", 1), (1, "#ffa52e", 1)), quang=((.5, "#fff2b8", .75), (1, "#d6f0ff", 0)), nui=("#6fa9c9", "#3f8a86"), sau=("#58b4d8", "#2c86bd"), nuoc=("#2f93cf", "#1c68ac", "#123f7c"), may="#ffffff", vet="#fff0b8", vet2="#a9e0f2", chan="#5fb0cf", vien="#ffe6a0"),
-    "toi": dict(troi=((0, "#0b1238"), (.45, "#1c2b68"), (.85, "#4a5a9e")), tron=((0, "#7f97ea", 1), (.62, "#5a72cb", 1), (1, "#4258ae", 1)), quang=((.5, "#aebcf0", .55), (1, "#6f82d0", 0)), nui=("#2c3a74", "#1d2857"), sau=("#33478a", "#1f2e66"), nuoc=("#2a3a80", "#172358", "#0a1033"), may="#aab8ea", vet="#f3e9c0", vet2="#8fa2e0", chan="#4a5a9e", vien="#ffdf9e"),
+    "chieu": dict(troi=((0, "#35298a"), (.32, "#7a3f9e"), (.58, "#d65f93"), (.8, "#ff9a76")), tron=((0, "#ffc56e", 1), (.62, "#ff9d52", 1), (1, "#ff7350", 1)), quang=((.5, "#ffb47a", .8), (1, "#ff8f80", 0)), nui=("#8a4a8c", "#5f3a80"), sau=("#a65a96", "#5b3f8c"), nuoc=("#5a3f92", "#352f78", "#191d4c"), vet="#ffd694", vet2="#e8a0b4", chan="#b9689a", vien="#ffd08c"),
+    "ngay": dict(troi=((0, "#1f6fd0"), (.4, "#4a9fe6"), (.8, "#bfe6f7")), tron=((0, "#ffe07a", 1), (.62, "#ffc244", 1), (1, "#ffa52e", 1)), quang=((.5, "#fff2b8", .75), (1, "#d6f0ff", 0)), nui=("#6fa9c9", "#3f8a86"), sau=("#58b4d8", "#2c86bd"), nuoc=("#2f93cf", "#1c68ac", "#123f7c"), vet="#fff0b8", vet2="#a9e0f2", chan="#5fb0cf", vien="#ffe6a0"),
+    "toi": dict(troi=((0, "#0b1238"), (.45, "#1c2b68"), (.85, "#4a5a9e")), tron=((0, "#7f97ea", 1), (.62, "#5a72cb", 1), (1, "#4258ae", 1)), quang=((.5, "#aebcf0", .55), (1, "#6f82d0", 0)), nui=("#2c3a74", "#1d2857"), sau=("#33478a", "#1f2e66"), nuoc=("#2a3a80", "#172358", "#0a1033"), vet="#f3e9c0", vet2="#8fa2e0", chan="#4a5a9e", vien="#ffdf9e"),
 }
 
 
@@ -38,11 +38,10 @@ def vit(nho=False, r=115, buoi="chieu"):
         s += "".join(f"<circle cx='{x}' cy='{y}' r='{q}' fill='#fff' opacity='{o}'/>" for x, y, q, o in ((62, 96, 2.6, .9), (112, 52, 2, .7), (404, 46, 2.8, .9), (452, 104, 2, .75), (346, 28, 1.8, .6), (38, 168, 1.8, .5), (474, 176, 2, .5)) if not (toi and x in (404, 452)))
     s += f"<circle cx='256' cy='226' r='{204 if nho else 200}' fill='{U('m')}'/>"
     if not nho:
-        s += f"<g fill='{M['may']}' opacity='.62' filter='{U('b4')}'><path d='M-20 246C10 232 38 236 60 246C78 238 104 242 116 252C80 262 20 264 -20 260Z'/><path d='M396 226C416 214 440 218 456 226C480 216 510 220 540 230V244C490 250 430 246 396 238Z'/></g>"
         s += f"<path d='M-20 346C20 306 50 300 84 326C104 312 124 318 150 344V420H-20Z' fill='{M['nui'][0]}' opacity='.8'/><path d='M532 330C500 300 470 298 440 322C420 310 396 318 366 346V420H532Z' fill='{M['nui'][0]}' opacity='.85'/><path d='M-20 370C20 344 60 344 110 368V420H-20ZM532 362C490 338 450 342 404 368V420H532Z' fill='{M['nui'][1]}' opacity='.9'/>"
     s += f"<path d='{SAU}V512H-20Z' fill='{U('w1')}'/>"
     if not nho: s += f"<path d='{SAU}' fill='none' stroke='#ffd9b8' stroke-width='4' opacity='.55'/>"
-    if toi: s += f"<circle cx='408' cy='100' r='58' fill='#ffe9a8' opacity='.35' filter='{U('b16')}'/><path d='M416 {60 if nho else 64}A{40 if nho else 36} {40 if nho else 36} 0 1 0 446 118A{33 if nho else 30} {33 if nho else 30} 0 0 1 416 {60 if nho else 64}Z' fill='#ffeeb5'/>"
+    if toi: s += f"<circle cx='408' cy='100' r='58' fill='#9db4ff' opacity='.38' filter='{U('b16')}'/><path d='M416 {60 if nho else 64}A{40 if nho else 36} {40 if nho else 36} 0 1 0 446 118A{33 if nho else 30} {33 if nho else 30} 0 0 1 416 {60 if nho else 64}Z' fill='#ffeeb5'/>"
     # vịt
     s += "<g transform='translate(-20.500 -14) scale(1.08)'>"
     s += "".join(f"<path d='{c}' fill='{U('c')}'/>" for c in CHOM)
@@ -66,7 +65,6 @@ def vit(nho=False, r=115, buoi="chieu"):
     s += f"<path d='{TRUOC}V512H-20Z' fill='{U('w2')}'/><g clip-path='{U('cw')}'>"
     if nho: s += f"<rect x='176' y='456' width='160' height='16' rx='8' fill='{M['vet']}' opacity='.8'/>"
     else:
-        s += f"<ellipse cx='256' cy='436' rx='150' ry='34' fill='{M['vet']}' opacity='{.28 if toi else .5}' filter='{U('b16')}'/>"
         s += "".join(f"<rect x='{x}' y='{y}' width='{w}' height='{h}' rx='{h / 2}' fill='{c}' opacity='{o}'/>" for x, y, w, h, c, o in ((176, 446, 160, 7, M["vet"], .85), (206, 464, 112, 6, M["vet"], .65), (228, 480, 66, 5, M["vet"], .45), (92, 456, 46, 5, M["vet2"], .5), (376, 462, 54, 5, M["vet2"], .5), (128, 480, 34, 4, M["vet2"], .45), (350, 484, 40, 4, M["vet2"], .4)))
     s += f"</g><path d='{TRUOC}' fill='none' stroke='{U('f')}' stroke-width='{15 if nho else 11}'/>"
     if not nho:
