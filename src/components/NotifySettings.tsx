@@ -187,7 +187,8 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const sendTestNotice = async () => {
     setTesting(true);
     setTestStatus('');
-    const sent = await showLocalNotification(noticePayloadForReminder(previewSample()));
+    const mau = previewSample();
+    const sent = await showLocalNotification({ ...noticePayloadForReminder(mau), nhac: mau });
     setTesting(false);
     setTestStatus(sent ? 'Đã gửi thông báo thử.' : 'Thiết bị chưa hiện được thông báo. Bạn có thể xem mẫu ở đây.');
     if (!sent && preview.current) preview.current.open = true;

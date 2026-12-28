@@ -114,15 +114,23 @@ final class ThongBao {
         return v;
     }
 
-    /** Kéo mở thì thấy thẻ cảnh hồ và nút có nền; lúc trượt xuống trên màn hình thì hai dòng chữ kèm nút. {@code doc} là lời cho trình đọc màn hình. */
-    private static void the(Context c, NotificationCompat.Builder b, Bitmap the, String doc, String ten, String phu, Nut... nut) {
+    /**
+     * Ba dạng của một thông báo: chưa mở là hai dòng chữ kèm hình nhỏ {@code ben}; trượt xuống trên màn hình thì thêm hai nút đầu;
+     * kéo mở thì thấy thẻ cảnh hồ và đủ nút. Hình nhỏ nằm trong khung tự vẽ chứ không dùng setLargeIcon, vì ảnh đó ép hẹp cả thẻ mở.
+     * {@code doc} là lời cho trình đọc màn hình.
+     */
+    private static void the(Context c, NotificationCompat.Builder b, Bitmap the, Bitmap ben, String doc, String ten, String phu, Nut... nut) {
         RemoteViews lon = xepNut(c, R.layout.tb_the, nut);
         lon.setImageViewBitmap(R.id.tranh, the);
         lon.setContentDescription(R.id.tranh, doc);
-        RemoteViews nhanh = xepNut(c, R.layout.tb_nhanh, nut);
-        nhanh.setTextViewText(R.id.ten, ten);
-        nhanh.setTextViewText(R.id.phu, phu);
-        b.setContentTitle(ten).setContentText(phu).setStyle(new NotificationCompat.DecoratedCustomViewStyle()).setCustomBigContentView(lon).setCustomHeadsUpContentView(nhanh);
+        RemoteViews nho = new RemoteViews(c.getPackageName(), R.layout.tb_nho);
+        nho.setImageViewBitmap(R.id.tranh, ben);
+        RemoteViews nhanh = xepNut(c, R.layout.tb_nhanh, nut.length > 2 ? new Nut[] { nut[0], nut[1] } : nut);
+        for (RemoteViews v : new RemoteViews[] { nho, nhanh }) {
+            v.setTextViewText(R.id.ten, ten);
+            v.setTextViewText(R.id.phu, phu);
+        }
+        b.setContentTitle(ten).setContentText(phu).setShowWhen(false).setStyle(new NotificationCompat.DecoratedCustomViewStyle()).setCustomContentView(nho).setCustomBigContentView(lon).setCustomHeadsUpContentView(nhanh);
     }
 
     /** Một lần nhắc do app hẹn sẵn: việc, thói quen hoặc bản tin sáng. */
@@ -153,8 +161,7 @@ final class ThongBao {
                 String tenQuen = q.optString("ten"), tuan = q.optString("tuan");
                 int chuoi = q.optInt("chuoi");
                 String loi = chuoi > 0 ? "Làm tiếp để giữ chuỗi " + chuoi + " ngày" : tuan.contains("1") ? "Bắt đầu lại từ hôm nay nhé" : "Đến giờ rồi, mình làm nhé";
-                b.setLargeIcon(chuoi > 0 ? TranhHo.oSo(c, chuoi, "ngày") : anh(c, R.drawable.vat_den));
-                the(c, b, TranhHo.theQuen(c, tenQuen, chuoi, tuan), tenQuen + ". " + loi, tenQuen, loi, new Nut("Đã làm", xong), new Nut("Nhắc sau 10 phút", sau));
+                the(c, b, TranhHo.theQuen(c, tenQuen, chuoi, tuan), chuoi > 0 ? TranhHo.oSo(c, chuoi, "ngày") : anh(c, R.drawable.vat_den), tenQuen + ". " + loi, tenQuen, loi, new Nut("Đã làm", xong), new Nut("Nhắc sau 10 phút", sau));
             } else {
                 b.setLargeIcon(vat(c, Kho.canh(c)));
                 b.addAction(0, "Đã làm", xong).addAction(0, "Nhắc sau 10 phút", sau);
@@ -165,8 +172,8 @@ final class ThongBao {
             if (v != null && v.optInt("g", -1) >= 0 && !tapTrung.isEmpty()) {
                 int g = v.optInt("g"), dai = v.optInt("dai");
                 String tenViec = v.optString("ten"), gio = Kho.gio(g) + " đến " + Kho.gio((g + dai) % 1440), ke = sauDo(c, v);
-                b.setLargeIcon(dai < 60 ? TranhHo.oSo(c, dai, "phút") : dai % 60 == 0 ? TranhHo.oSo(c, dai / 60, "giờ") : vat(c, Kho.canh(c)));
-                the(c, b, TranhHo.theViec(c, gio, tenViec, ke), tenViec + ", " + gio + ". " + ke, tenViec, phu.isEmpty() ? gio : gio + " · " + phu,
+                Bitmap ben = dai < 60 ? TranhHo.oSo(c, dai, "phút") : dai % 60 == 0 ? TranhHo.oSo(c, dai / 60, "giờ") : vat(c, Kho.canh(c));
+                the(c, b, TranhHo.theViec(c, gio, tenViec, ke), ben, tenViec + ", " + gio + ". " + ke, tenViec, phu.isEmpty() ? gio : gio + " · " + phu,
                     new Nut("Tập trung", Viec.moApp(c, tapTrung)), new Nut("Xong", xong), new Nut("Nhắc sau 10 phút", sau));
             } else {
                 b.setLargeIcon(vat(c, Kho.canh(c)));
@@ -206,8 +213,7 @@ final class ThongBao {
         String ten = "Hôm nay có " + (soViec > 0 ? soViec : soQuen) + don;
         StringBuilder phu = new StringBuilder();
         for (String[] o : dong) phu.append(phu.length() > 0 ? ", " : "").append(o[0]).append(o[0].isEmpty() ? "" : " ").append(o[1]);
-        b.setLargeIcon(soViec > 0 ? TranhHo.oSo(c, soViec, "việc") : anh(c, R.drawable.vat_den));
-        the(c, b, TranhHo.theSang(c, ten, dong, them), ten + ": " + phu + (them.isEmpty() ? "" : ", " + them), ten, phu.toString(), new Nut("Mở Hôm nay", Viec.moApp(c, "/hom-nay")), new Nut("Xem Lịch", Viec.moApp(c, "/lich")));
+        the(c, b, TranhHo.theSang(c, ten, dong, them), soViec > 0 ? TranhHo.oSo(c, soViec, "việc") : anh(c, R.drawable.vat_den), ten + ": " + phu + (them.isEmpty() ? "" : ", " + them), ten, phu.toString(), new Nut("Mở Hôm nay", Viec.moApp(c, "/hom-nay")), new Nut("Xem Lịch", Viec.moApp(c, "/lich")));
         return true;
     }
 
@@ -244,8 +250,7 @@ final class ThongBao {
             if (p.has("truoc") && muc > 0) {
                 int nay = p.optInt("truoc") + phut;
                 String phu = nay >= muc ? "Đủ mục tiêu hôm nay, " + nay + " phút" : "Hôm nay " + nay + "/" + muc + " phút";
-                b.setLargeIcon(TranhHo.vong(c, nay / (float) muc));
-                the(c, b, TranhHo.thePhien(c, tieu, nay, muc), tieu + ". " + phu, tieu, phu, nut.toArray(new Nut[0]));
+                the(c, b, TranhHo.thePhien(c, tieu, nay, muc), TranhHo.vong(c, nay / (float) muc), tieu + ". " + phu, tieu, phu, nut.toArray(new Nut[0]));
             } else {
                 b.setContentTitle(tieu).setContentText(ten.isEmpty() ? "Nghỉ một chút nhé" : ten);
                 for (Nut n : nut) b.addAction(0, n.chu, n.bam);
@@ -256,12 +261,12 @@ final class ThongBao {
 
     /** Việc cuối cùng của hôm nay vừa được đánh dấu xong từ thông báo hoặc widget. */
     static void xongHet(Context c, int soViec) {
-        String phu = (soViec > 1 ? "Xong cả " + soViec + " việc." : "Xong việc của hôm nay.") + (Kho.phutTrongNgay() >= 20 * 60 ? " Ngủ ngon nhé." : " Nghỉ một chút nhé.");
+        String phu = (soViec > 1 ? "Xong cả " + soViec + " việc." : "Xong việc của hôm nay.") + (Kho.phutTrongNgay() >= 20 * 60 ? " Ngủ ngon nhé." : " Nghỉ chút nhé.");
         JSONObject nay = Kho.homNay(Kho.bang(c));
         int phut = nay == null ? 0 : nay.optInt("phut");
         String ten = "Hôm nay xong hết rồi";
-        NotificationCompat.Builder b = khung(c, KENH_VUI, "/hom-nay").setLargeIcon(anh(c, R.drawable.vat_den));
-        the(c, b, TranhHo.theVui(c, ten, soViec + " việc đã xong" + (phut > 0 ? ", " + phut + " phút tập trung" : "")), ten + ". " + phu, ten, phu);
+        NotificationCompat.Builder b = khung(c, KENH_VUI, "/hom-nay");
+        the(c, b, TranhHo.theVui(c, "Xong hết rồi", soViec + " việc đã xong" + (phut > 0 ? ", " + phut + " phút tập trung" : "")), anh(c, R.drawable.vat_den), ten + ". " + phu, ten, phu);
         hien(c, MA_XONG_HET, b);
     }
 }

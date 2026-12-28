@@ -115,7 +115,7 @@ export const henLai = (r: Reminder, phut: number): Promise<void> =>
 export async function hienNgay(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
   await Nhip.hienNgay({
-    tin: { ma: n.tag ?? n.title, luc: Date.now(), loai: n.actionUrls?.focus ? 'task' : n.actionUrls?.habits ? 'habit' : 'digest', ten: n.title, phu: n.body, url: n.url ?? '/hom-nay', ...(n.actionUrls?.focus ? { urlTapTrung: n.actionUrls.focus } : {}) },
+    tin: n.nhac ? tin(n.nhac) : { ma: n.tag ?? n.title, luc: Date.now(), loai: n.actionUrls?.focus ? 'task' : n.actionUrls?.habits ? 'habit' : 'digest', ten: n.title, phu: n.body, url: n.url ?? '/hom-nay', ...(n.actionUrls?.focus ? { urlTapTrung: n.actionUrls.focus } : {}) },
   });
   return true;
 }

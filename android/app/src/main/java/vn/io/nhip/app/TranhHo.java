@@ -125,12 +125,14 @@ final class TranhHo {
     static Bitmap theViec(Context c, String gio, String ten, String sau) {
         TranhHo t = new TranhHo(c, THE, 100);
         t.canhPhang(62, 0.88f, 0.62f, 0.05f);
-        t.vat(1, 180, 25, 62);
+        // tên dài thì bỏ thuyền, nhường chỗ cho chữ
+        boolean dai = t.but(23, true, TRANG).measureText(ten) > 172;
+        if (!dai) t.vat(1, 180, 25, 62);
         Paint lop = new Paint();
         lop.setShader(new LinearGradient(0, 54, 0, 100, 0, 0xAA000000, Shader.TileMode.CLAMP));
         t.ve.drawRect(0, 54, THE, 100, lop);
         t.viet(gio, 14, false, MO, 14, 25, 200);
-        t.viet(ten, 23, true, TRANG, 14, 50, 172);
+        t.viet(ten, 23, true, TRANG, 14, 50, dai ? THE - 28 : 172);
         t.viet(sau, 13.5f, false, TRANG, 14, 88, THE - 28);
         return t.bo(16);
     }

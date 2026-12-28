@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const may = vi.hoisted(() => ({ lich: [] as unknown[], lai: [] as Array<{ ma: string; taskId?: string }>, bo: [] as string[] }));
+const may = vi.hoisted(() => ({ lich: [] as unknown[], lai: [] as Array<{ ma: string; taskId?: string }>, bo: [] as string[], hien: null as unknown }));
 vi.mock('@capacitor/core', async (goc) => ({
   ...(await goc<object>()),
   registerPlugin: () => ({
     datLich: async ({ ds }: { ds: unknown[] }) => ((may.lich = ds), { henLai: may.lai }),
+    hienNgay: async ({ tin }: { tin: unknown }) => void (may.hien = tin),
     henLai: async ({ tin }: { tin: { ma: string } }) => void may.lai.push(tin),
     boHenLai: async ({ ma }: { ma: string[] }) => void (may.bo = ma),
   }),
@@ -16,8 +17,8 @@ import type { Task, TaskSeries } from '../store/types';
 import { bangMay, SO_NGAY } from './bangMay';
 import { startRun } from './focus';
 import { duongTrongApp } from './linkApp';
-import { henLai, henNhac } from './nhacApp';
-import type { Reminder } from './reminders';
+import { henLai, henNhac, hienNgay } from './nhacApp';
+import { noticePayloadForReminder, type Reminder } from './reminders';
 import { addDays, today } from './time';
 import { apDung, khoNay, nhan, type ViecNgoai } from './viecNgoai';
 
@@ -135,6 +136,16 @@ describe('nút trên thông báo hết phiên', () => {
     expect(loadRun()).toEqual(run);
     saveRun(null);
     expect(sauPhien('nghi')).toBe(false);
+  });
+});
+
+describe('báo ngay khi app đang mở', () => {
+  it('gửi đủ thói quen và ngày để máy vẽ thẻ có chuỗi ngày', async () => {
+    vi.stubGlobal('Notification', { permission: 'granted' });
+    const r = { key: 'habit:q:2026-12-28:690', fire_at: '2026-12-28T04:30:00.000Z', title: 'Đọc sách', body: '', url: '/hom-nay', kind: 'habit' as const, habitId: 'q', date: '2026-12-28', start: 690 };
+    await hienNgay({ ...noticePayloadForReminder(r), nhac: r });
+    vi.unstubAllGlobals();
+    expect(may.hien).toMatchObject({ ma: r.key, loai: 'habit', habitId: 'q', ngay: '2026-12-28' });
   });
 });
 

@@ -71,7 +71,7 @@ public abstract class Widget extends AppWidgetProvider {
             int xong = tong - con, dau = 57, cho = Math.max(1, (h - dau - 4) / 30), hang = Math.min(con, cho);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_viec_gon);
             boolean nhieu = con > 1;
-            v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * (nhieu ? 0.53f : 0.62f), nhieu ? 0.82f : 0.6f, nhieu ? 0.72f : 0.12f, con == 0 ? -1 : (float) xong / tong));
+            v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * (nhieu ? 0.53f : 0.62f), nhieu ? 0.82f : 0.6f, nhieu ? 0.72f : con == 1 ? 0.36f : 0.12f, con == 0 ? -1 : (float) xong / tong));
             chu(c, v, R.id.tieu, con > 0 ? "Còn " + con + " việc" : nay == null ? "Mở Nhịp để xem việc" : tong == 0 ? "Hôm nay chưa có việc" : "Xong hết rồi", con > 0 ? 21 : 23, Math.max(90, w - (con > 0 ? 150 : 34)), 1);
             v.setTextViewText(R.id.phu, tong == 0 || w < 230 ? "" : "xong " + xong + "/" + tong);
             v.setViewVisibility(R.id.cong, con > 0 ? View.VISIBLE : View.GONE);

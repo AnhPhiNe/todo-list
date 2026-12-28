@@ -1,3 +1,4 @@
+import type { Reminder } from './reminders';
 import { create } from 'zustand';
 import { laApp } from './laApp';
 import { getRegistration } from './push';
@@ -49,6 +50,8 @@ export interface LocalNotice {
   actions?: NoticeAction[];
   actionUrls?: Record<string, string>;
   silent?: boolean;
+  /** lần nhắc gốc: app Android cần để vẽ thẻ có chuỗi ngày, việc kế tiếp và nút đúng việc */
+  nhac?: Reminder;
 }
 
 /** Hiện thông báo ngay trên máy: qua Service Worker nếu có (chạy được cả khi tab nền), không thì Notification thường. */

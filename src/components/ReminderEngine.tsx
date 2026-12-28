@@ -80,7 +80,7 @@ export function snoozeLiveReminder(item: Reminder, minutes: number): void {
     };
     useLiveReminders.getState().push(nextItem);
     if (!henApp && notifyPermission() === 'granted' && notifyOf(data).enabled) {
-      void showLocalNotification(noticePayloadForReminder(nextItem));
+      void showLocalNotification({ ...noticePayloadForReminder(nextItem), nhac: nextItem });
     }
   }, minutes * 60000);
   snoozeTimers.set(baseKey, timerId);
@@ -379,7 +379,7 @@ export function ReminderEngine() {
                 if (r.kind === 'phong' && phongTuMoi(window.location.pathname)) continue;
                 useLiveReminders.getState().push(r);
               }
-              if (perm === 'granted' && !pushActive) void showLocalNotification(noticePayloadForReminder(r, new Date().getHours()));
+              if (perm === 'granted' && !pushActive) void showLocalNotification({ ...noticePayloadForReminder(r, new Date().getHours()), nhac: r });
             }
           });
         if (isVisible) bao();
