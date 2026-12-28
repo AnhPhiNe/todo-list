@@ -69,7 +69,6 @@ function body(k: Canh, o: Tone): string {
       <ellipse cx="44.2" cy="29.4" rx="2.2" ry="1.4" fill="#ff9c86" opacity=".42"/>
       ${acc.head||''}
     </g>
-    <g class="dots" fill="#fff"${k==='night'?' transform="translate(-35 7)"':''}><circle cx="50" cy="12" r="1.3"/><circle cx="54.5" cy="10" r="1.6"/><circle cx="59.5" cy="7.4" r="1.9"/></g>
     <g class="spk" fill="#fff3c4"><path d="M53 15l.8-2.2.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8z"/><path d="M58 22l.5-1.4.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5z"/><path d="M47.5 9.5l.5-1.4.5 1.4 1.4.5-1.4.5-.5 1.4-.5-1.4-1.4-.5z"/></g>
     <circle class="spl" style="--dx:-4px" cx="18" cy="44" r=".9" fill="#e4f2ff"/><circle class="spl" style="--dx:4px" cx="40" cy="44" r=".8" fill="#e4f2ff"/><circle class="spl" style="--dx:-2px" cx="24" cy="45" r=".6" fill="#e4f2ff"/>
   </g>`;

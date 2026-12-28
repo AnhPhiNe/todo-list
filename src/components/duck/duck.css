@@ -44,10 +44,7 @@
 @keyframes nd-drop{0%{opacity:0;transform:translateY(-6px)}15%{opacity:.8}85%{opacity:.8}100%{opacity:0;transform:translateY(10px)}}
 
 /* 3 trạng thái nhìn khác nhau cả khi đứng yên */
-.ndk .dots,.ndk .spk{opacity:0}
-.ndk.think .dots{opacity:1}
-.ndk.think .dots circle{animation:nd-dot 1.2s ease-in-out infinite;opacity:.25}
-.ndk.think .dots circle:nth-child(2){animation-delay:.2s}.ndk.think .dots circle:nth-child(3){animation-delay:.4s}
+.ndk .spk{opacity:0}
 .ndk.think .hd{transform:rotate(-7deg)}
 .ndk.done .eyes{opacity:0;animation:none}
 .ndk.done .happy{opacity:1;animation:none}
@@ -55,7 +52,6 @@
 .ndk.done .spk{opacity:1}
 .ndk.done .spk path{transform-origin:center;animation:nd-tw 1.6s ease-in-out infinite}
 .ndk.done .spk path:nth-child(2){animation-delay:-.5s}.ndk.done .spk path:nth-child(3){animation-delay:-1s}
-@keyframes nd-dot{0%,100%{opacity:.25}40%{opacity:1}}
 @keyframes nd-wave{0%,100%{transform:rotate(-46deg)}50%{transform:rotate(-24deg)}}
 /* đang nghe nhạc: lắc lư, cười tít mắt */
 .ndk.nghe .eyes{opacity:0;animation:none}.ndk.nghe .happy{opacity:1}

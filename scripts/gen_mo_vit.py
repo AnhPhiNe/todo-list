@@ -23,7 +23,7 @@ LAY = "require('esbuild').buildSync({entryPoints:['src/components/duck/duckSvg.t
 JS = "const m={exports:{}};new Function('module','exports'," + LAY + ")(m,m.exports);const r={};for(const c of ['dawn','day','sunset','night','rain'])r[c]=m.exports.duckSvgBody(c);process.stdout.write(JSON.stringify(r))"
 
 VE = """async ([than, O]) => {
-  const an = '.rp,.bub,.spl,.drop,.refl,.tw,.dots,.spk,.mep{display:none}';
+  const an = '.rp,.bub,.spl,.drop,.refl,.tw,.spk,.mep{display:none}';
   const mot = (c) => an + `.duck *{visibility:hidden}.duck .${c},.duck .${c} *{visibility:visible}`;
   const ve = async (css) => {
     const i = new Image();
