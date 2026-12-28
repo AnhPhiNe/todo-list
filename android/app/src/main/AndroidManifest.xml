@@ -83,6 +83,8 @@
     <!-- Permissions -->
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- thiếu quyền này thì WebView không báo online, offline cho app web -->
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <!-- app lịch: báo đúng phút mà không bắt người dùng bật thêm mục "Chuông báo và lời nhắc" -->
     <uses-permission android:name="android.permission.USE_EXACT_ALARM" />

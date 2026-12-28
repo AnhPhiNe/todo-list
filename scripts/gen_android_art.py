@@ -32,13 +32,6 @@ def vat_theo_canh(canh: str, cao: int, sang: bool = True) -> Image.Image:
     return vat("form-thuyen", 5, cao)
 
 
-def phu(im: Image.Image, trai: int, phai: int) -> Image.Image:
-    """Lớp tối nhạt dần từ trái sang phải để chữ trắng đọc rõ."""
-    lop = Image.new("L", (256, 1))
-    lop.putdata([round(trai + (phai - trai) * min(1, i / 190)) for i in range(256)])
-    return Image.composite(Image.new("RGB", im.size, "#0b1230"), im, lop.resize(im.size))
-
-
 def dan(im: Image.Image, v: Image.Image, x: int, y: int) -> None:
     im.paste(v, (x, y), v)
 
@@ -65,9 +58,6 @@ def main() -> None:
         luu(im, f"tb_{c}")
         # tranh gốc cho widget: TranhHo.java tự cắt và ghép theo cỡ ô
         luu(tranh(c, 1000, 626), f"canh_{c}", 86)
-        im = phu(tranh(c, 1080, 420, 0.60), 190, 0)
-        dan(im, vat_theo_canh(c, 230, sang=False), 640, 150)
-        luu(im, f"tiep_{c}")
     im = tranh("night", 900, 450)
     den_troi(im)
     luu(im, "tb_xong")
@@ -82,7 +72,6 @@ def main() -> None:
         luu(the.crop((x - n, y - n, x + n, y + n)).resize((280, 280), Image.LANCZOS), f"the_{i}", 88)
     for ten in ("den", "thuyen"):
         luu(Image.open(GOC / f"public/ho/form-{ten}.webp").convert("RGBA").resize((1200, 200), Image.LANCZOS), f"dai_{ten}", 88)
-    luu(Image.open(GOC / "public/ho/den-troi.webp").convert("RGBA").resize((64, 80), Image.LANCZOS), "den_troi", 90)
     # vật nhỏ: biểu tượng lớn cạnh chữ và thuyền chạy trên thanh tiến độ
     for ten, v in (("vat_thuyen", vat("form-thuyen", 5, 150)), ("vat_den", vat("form-den", 5, 150))):
         o = Image.new("RGBA", (168, 168), (0, 0, 0, 0))

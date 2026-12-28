@@ -12,9 +12,12 @@ import android.graphics.Paint;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Layout;
+import android.text.SpannableString;
 import android.text.StaticLayout;
 import android.text.TextPaint;
 import android.text.TextUtils;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.RelativeSizeSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.core.content.res.ResourcesCompat;
@@ -39,19 +42,22 @@ public abstract class Widget extends AppWidgetProvider {
             int tong = ds.length(), xong = tong - con, w = rong(c, ma, 320), h = cao(c, ma);
             float phan = tong == 0 ? 0 : (float) xong / tong;
             String tieu = nay == null ? "Mở Nhịp để xem việc" : tong == 0 ? "Chưa có việc nào" : con == 0 ? "Xong hết rồi" : "Còn " + con + " việc";
-            String phu = nay == null ? "Mở một lần để cập nhật" : tong == 0 ? "Bấm dấu + để thêm" : (w < 230 ? "Đã xong " : "Hôm nay đã xong ") + xong + "/" + tong;
+            String phu = nay == null ? "Mở một lần để cập nhật" : tong == 0 ? "Bấm dấu + để thêm" : "Đã xong " + xong + "/" + tong;
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hom_nay);
-            v.setImageViewBitmap(R.id.tranh, con > 0 ? TranhHo.homNay(c, w, h, phan) : TranhHo.toanCanh(c, w, h, phan));
+            // ô thấp thì dòng sát hơn; phần cao còn lại đều là cảnh
+            boolean cao = h >= 220;
+            int dau = cao ? 98 : 62, dong = cao ? 31 : 29, hang = con == 0 ? 0 : Math.max(1, Math.min(con, (h - dau - 12 - 7) / dong));
+            int mo = con == 0 ? h : h - 12 - 7 - hang * dong;
+            v.setImageViewBitmap(R.id.tranh, TranhHo.homNay(c, w, h, mo, phan));
             chu(c, v, R.id.tieu, tieu, w < 230 ? 20 : 25, Math.max(90, w - 80), 1);
             v.setTextViewText(R.id.phu, phu);
             v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/hom-nay"));
             v.setOnClickPendingIntent(R.id.cong, Viec.moApp(c, "/hop-viec?n=1"));
             v.removeAllViews(R.id.ds);
             if (con > 0) {
-                int dau = TranhHo.dauHomNay(h);
                 float d = c.getResources().getDisplayMetrics().density;
-                v.setViewPadding(R.id.ds, 0, Math.round(dau * d), 0, Math.round(6 * d));
-                danhSach(c, v, "viec", soDong(c, ma, dau + 6, 29));
+                v.setViewPadding(R.id.ds, 0, Math.round((mo + 6) * d), 0, Math.round(6 * d));
+                danhSach(c, v, "viec", hang, w);
             }
             return v;
         }
@@ -66,7 +72,8 @@ public abstract class Widget extends AppWidgetProvider {
             JSONArray ds = Kho.ds(nay, "viec");
             JSONObject t = tiep(ds);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_tiep_theo);
-            v.setImageViewResource(R.id.tranh, Kho.tranh(c, "tiep", Kho.canh(c)));
+            int w = rong(c, ma, 320);
+            v.setImageViewBitmap(R.id.tranh, TranhHo.tiepTheo(c, w, cao(c, ma)));
             String nhan = "Tiếp theo", ten, nut, duong;
             if (t != null) {
                 int g = t.optInt("g", -1), het = g + t.optInt("dai");
@@ -81,8 +88,14 @@ public abstract class Widget extends AppWidgetProvider {
                 duong = nay == null ? "/hom-nay" : "/hop-viec?n=1";
             }
             v.setTextViewText(R.id.nhan, nhan);
-            chu(c, v, R.id.tieu, ten, 25, 200, 1);
+            chu(c, v, R.id.tieu, ten, 25, w >= 270 ? Math.round(w * 0.56f) : w - 32, 1);
             v.setTextViewText(R.id.nut, nut);
+            boolean coXong = t != null && w >= 200;
+            v.setViewVisibility(R.id.xong, coXong ? View.VISIBLE : View.GONE);
+            if (coXong) {
+                v.setContentDescription(R.id.xong, "Đánh dấu xong: " + ten);
+                v.setOnClickPendingIntent(R.id.xong, tich(c, "viec", t.optString("id"), true));
+            }
             v.setOnClickPendingIntent(R.id.nut, Viec.moApp(c, duong));
             v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/hom-nay"));
             return v;
@@ -103,7 +116,10 @@ public abstract class Widget extends AppWidgetProvider {
                 v.setViewVisibility(R.id.con, View.GONE);
             } else {
                 v.setImageViewResource(R.id.khung, Kho.the(h.optInt("b")));
-                chu(c, v, R.id.dong, h.optString("ten"), 18, Math.max(100, rong(c, ma, 155) - 20), 1);
+                int sao = h.optInt("sao", -1);
+                // tên hạng gọn lại khi có sao đứng cạnh; bản chép cũ chưa có số sao thì giữ nguyên tên
+                chu(c, v, R.id.dong, sao < 0 ? h.optString("ten") : kemSao(h.optString("ten").replace("Hạng ", ""), sao), 18, Math.max(100, rong(c, ma, 155) - 20), 1);
+                if (sao >= 0) v.setContentDescription(R.id.dong, h.optString("ten") + ", " + sao + " trên 3 sao");
                 v.setTextViewText(R.id.con, h.optString("con"));
                 v.setViewVisibility(R.id.con, h.optString("con").isEmpty() ? View.GONE : View.VISIBLE);
             }
@@ -124,14 +140,20 @@ public abstract class Widget extends AppWidgetProvider {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_thoi_quen);
             JSONArray ds = Kho.ds(nay, "quen");
             int tong = ds.length(), xong = tong - Kho.con(ds);
-            v.setImageViewBitmap(R.id.tranh, TranhHo.thoiQuen(c, rong(c, ma, 155), cao(c, ma), xong));
-            chu(c, v, R.id.tieu, "Thói quen", 19, 130, 1);
-            v.setTextViewText(R.id.phu, tong == 0 ? "" : xong + "/" + tong + " xong");
+            int w = rong(c, ma, 155), h = cao(c, ma), hang = Math.min(tong, Math.max(1, (h - 62) / 26)), mo = tong == 0 ? h - 60 : h - 5 - hang * 26;
+            v.setImageViewBitmap(R.id.tranh, TranhHo.thoiQuen(c, w, h, mo, xong, tong));
+            chu(c, v, R.id.tieu, "Thói quen", 18, 110, 1);
+            v.setTextViewText(R.id.phu, tong == 0 ? "" : xong + "/" + tong);
             v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/thoi-quen"));
             v.setTextViewText(R.id.trong, nay == null ? "Mở Nhịp một lần để cập nhật." : "Chưa có thói quen.");
             v.setViewVisibility(R.id.trong, tong == 0 ? View.VISIBLE : View.GONE);
             v.removeAllViews(R.id.ds);
-            if (tong > 0) danhSach(c, v, "quen", soDong(c, ma, 57, 27));
+            if (tong > 0) {
+                float d = c.getResources().getDisplayMetrics().density;
+                v.setContentDescription(R.id.phu, "Đã xong " + xong + " trên " + tong);
+                v.setViewPadding(R.id.ds, 0, Math.round(mo * d), 0, Math.round(5 * d));
+                danhSach(c, v, "quen", hang, w);
+            }
             return v;
         }
     }
@@ -173,11 +195,6 @@ public abstract class Widget extends AppWidgetProvider {
         return w > 0 ? w : macDinh;
     }
 
-    /** Số dòng vừa trong ô: phần còn lại sau đầu widget chia cho chiều cao thấp nhất của một dòng. */
-    private static int soDong(Context c, int ma, int dau, int dong) {
-        return Math.max(1, Math.min(12, (cao(c, ma) - dau) / dong));
-    }
-
     static void veLai(Context c) {
         AppWidgetManager m = AppWidgetManager.getInstance(c);
         if (m == null) return;
@@ -187,8 +204,8 @@ public abstract class Widget extends AppWidgetProvider {
         }
     }
 
-    /** Các dòng chia đều chiều cao nên không dòng nào bị cắt. Chưa xong ở trên; không đủ chỗ thì dòng cuối nói còn bao nhiêu. */
-    private static void danhSach(Context c, RemoteViews v, String loai, int cho) {
+    /** Đúng {@code cho} dòng. Việc: chỉ việc còn lại, việc sắp tới lên đầu và viết to. Thói quen: chưa làm ở trên. Thiếu chỗ thì dòng cuối nói còn bao nhiêu. */
+    private static void danhSach(Context c, RemoteViews v, String loai, int cho, int w) {
         boolean viec = "viec".equals(loai);
         JSONArray a = Kho.ds(Kho.homNay(Kho.bang(c)), loai);
         List<JSONObject> ds = new ArrayList<>(), xong = new ArrayList<>();
@@ -196,40 +213,60 @@ public abstract class Widget extends AppWidgetProvider {
             JSONObject o = a.optJSONObject(i);
             if (o != null) (o.optBoolean("xong") ? xong : ds).add(o);
         }
-        ds.addAll(xong);
-        // việc sắp tới (hay đang tới giờ) có nền sáng để thấy ngay
-        JSONObject toi = viec ? tiep(a) : null;
+        if (viec) {
+            JSONObject toi = tiep(a);
+            if (toi != null && ds.remove(toi)) ds.add(0, toi);
+        } else {
+            ds.addAll(xong);
+        }
         int hien = ds.size() <= cho ? ds.size() : Math.max(1, cho - 1);
-        for (int i = 0; i < hien; i++) v.addView(R.id.ds, dong(c, ds.get(i), viec, ds.get(i) == toi));
+        for (int i = 0; i < hien; i++) v.addView(R.id.ds, dong(c, ds.get(i), viec, viec && i == 0, w));
         if (hien < ds.size() && cho > 1) {
             RemoteViews t = new RemoteViews(c.getPackageName(), R.layout.w_dong_them);
             t.setTextViewText(R.id.ten, "Xem thêm " + (ds.size() - hien) + (viec ? " việc" : ""));
             v.addView(R.id.ds, t);
         }
-        for (int i = ds.size(); i < cho; i++) v.addView(R.id.ds, new RemoteViews(c.getPackageName(), R.layout.w_dong_trong));
     }
 
-    private static RemoteViews dong(Context c, JSONObject o, boolean viec, boolean toi) {
+    private static RemoteViews dong(Context c, JSONObject o, boolean viec, boolean dau, int w) {
         boolean xong = o.optBoolean("xong");
-        String ten = o.optString("ten"), id = o.optString("id"), ngay = Kho.homNay(), loai = viec ? "viec" : "quen";
-        RemoteViews v = new RemoteViews(c.getPackageName(), toi ? R.layout.w_dong_dau : viec ? R.layout.w_dong_viec : R.layout.w_dong_quen);
-        v.setTextViewText(R.id.ten, ten);
-        v.setTextColor(R.id.ten, xong ? 0xFFC5CAE0 : 0xFFFFFFFF);
-        v.setInt(R.id.ten, "setPaintFlags", Paint.ANTI_ALIAS_FLAG | (xong ? Paint.STRIKE_THRU_TEXT_FLAG : 0));
-        if (viec) v.setTextViewText(R.id.gio, o.optInt("g", -1) >= 0 ? Kho.gio(o.optInt("g")) : "");
+        String ten = o.optString("ten"), loai = viec ? "viec" : "quen";
+        RemoteViews v = new RemoteViews(c.getPackageName(), dau ? R.layout.w_dong_dau : viec ? R.layout.w_dong_viec : R.layout.w_dong_quen);
+        boolean coGio = viec && o.optInt("g", -1) >= 0;
+        if (dau) {
+            chu(c, v, R.id.ten, ten, 20, Math.max(80, w - 50 - (coGio ? 68 : 16)), 1);
+        } else {
+            v.setTextViewText(R.id.ten, ten);
+            v.setTextColor(R.id.ten, xong ? 0xA6FFFFFF : 0xFFFFFFFF);
+        }
+        if (viec) v.setTextViewText(R.id.gio, coGio ? Kho.gio(o.optInt("g")) : "");
         v.setImageViewResource(R.id.tich, xong ? R.drawable.o_xong : R.drawable.o_chua);
         // thói quen: chạm cả dòng để đánh dấu; việc: chỉ ô tròn, chạm tên thì mở app
         int nut = viec ? R.id.tich : R.id.hang;
         v.setContentDescription(nut, (xong ? "Bỏ dấu xong: " : "Đánh dấu xong: ") + ten);
-        // đường dẫn riêng từng dòng để các dòng không dùng chung một lệnh
-        Intent i = new Intent(TICH, new Uri.Builder().scheme("nhip").authority("tich").appendPath(loai).appendPath(id).appendPath(ngay).build(), c, NhipReceiver.class)
-                .putExtra("loai", loai).putExtra("id", id).putExtra("ngay", ngay).putExtra("xong", !xong);
-        v.setOnClickPendingIntent(nut, PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE));
+        v.setOnClickPendingIntent(nut, tich(c, loai, o.optString("id"), !xong));
         return v;
     }
 
+    /** Lệnh đánh dấu xong; đường dẫn riêng từng mục để các mục không dùng chung một lệnh. */
+    private static PendingIntent tich(Context c, String loai, String id, boolean xong) {
+        String ngay = Kho.homNay();
+        Intent i = new Intent(TICH, new Uri.Builder().scheme("nhip").authority("tich").appendPath(loai).appendPath(id).appendPath(ngay).build(), c, NhipReceiver.class)
+                .putExtra("loai", loai).putExtra("id", id).putExtra("ngay", ngay).putExtra("xong", xong);
+        return PendingIntent.getBroadcast(c, 0, i, PendingIntent.FLAG_UPDATE_CURRENT | PendingIntent.FLAG_IMMUTABLE);
+    }
+
+    private static CharSequence kemSao(String ten, int sao) {
+        SpannableString s = new SpannableString(ten + " ★★★");
+        int dau = ten.length() + 1;
+        s.setSpan(new RelativeSizeSpan(0.8f), dau, dau + 3, 0);
+        s.setSpan(new ForegroundColorSpan(0xFFFFD2A1), dau, dau + Math.min(3, sao), 0);
+        if (sao < 3) s.setSpan(new ForegroundColorSpan(0x66FFD2A1), dau + sao, dau + 3, 0);
+        return s;
+    }
+
     /** Tiêu đề bằng chữ Newsreader của Nhịp. Widget không nạp được phông của app nên vẽ ra ảnh; trình đọc màn hình đọc theo mô tả. */
-    static void chu(Context c, RemoteViews v, int id, String s, int sp, int rongDp, int dong) {
+    static void chu(Context c, RemoteViews v, int id, CharSequence s, int sp, int rongDp, int dong) {
         android.util.DisplayMetrics d = c.getResources().getDisplayMetrics();
         TextPaint son = new TextPaint(Paint.ANTI_ALIAS_FLAG);
         son.setTypeface(ResourcesCompat.getFont(c, R.font.newsreader));

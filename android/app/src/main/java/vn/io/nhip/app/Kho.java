@@ -160,8 +160,6 @@ final class Kho {
         switch (nhom) {
             case "tb":
                 return dawn ? R.drawable.tb_dawn : day ? R.drawable.tb_day : sunset ? R.drawable.tb_sunset : rain ? R.drawable.tb_rain : R.drawable.tb_night;
-            case "tiep":
-                return dawn ? R.drawable.tiep_dawn : day ? R.drawable.tiep_day : sunset ? R.drawable.tiep_sunset : rain ? R.drawable.tiep_rain : R.drawable.tiep_night;
             default:
                 return dawn ? R.drawable.canh_dawn : day ? R.drawable.canh_day : sunset ? R.drawable.canh_sunset : rain ? R.drawable.canh_rain : R.drawable.canh_night;
         }

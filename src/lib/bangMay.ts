@@ -14,7 +14,7 @@ export interface BangMay {
   kho: string;
   canh: string;
   chu: string;
-  hang: { b: number; ten: string; con: string } | null;
+  hang: { b: number; ten: string; con: string; sao: number } | null;
   ngay: Record<IsoDate, { viec: ViecMay[]; quen: QuenMay[] }>;
 }
 
@@ -43,7 +43,7 @@ export function bangMay(data: AppData, homNay: IsoDate, kho: string, ten: string
     kho,
     canh: data.settings.canh ?? 'auto',
     chu: (ten.trim()[0] ?? 'N').toUpperCase(),
-    hang: hangBat(data) ? { b: h.b, ten: `Hạng ${HANG[h.b].ten}`, con: conBaoNhieu(h) } : null,
+    hang: hangBat(data) ? { b: h.b, ten: `Hạng ${HANG[h.b].ten}`, con: conBaoNhieu(h), sao: h.sao } : null,
     ngay,
   };
 }

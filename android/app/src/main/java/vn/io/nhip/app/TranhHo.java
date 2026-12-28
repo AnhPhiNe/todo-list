@@ -5,6 +5,8 @@ import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.graphics.BitmapShader;
 import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
 import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.RadialGradient;
@@ -46,54 +48,66 @@ final class TranhHo {
         ve.drawColor(nen);
     }
 
-    /** Chiều cao phần tiêu đề của Hôm nay: ô cao thì cảnh rộng rãi, ô thấp thì nhường chỗ cho việc. */
-    static int dauHomNay(int h) {
-        return h >= 220 ? Math.max(96, Math.min(114, h - 6 - 5 * 32)) : 70;
-    }
-
-    /** Còn việc: cảnh ở phần đầu, danh sách nằm trên nền trơn. {@code phan} là phần việc đã xong, 0 tới 1. */
-    static Bitmap homNay(Context c, int w, int h, float phan) {
+    /**
+     * Hôm nay: cảnh phủ kín ô, {@code mo} là mép trên của danh sách (bằng chiều cao ô khi không còn việc), nên càng ít việc cảnh càng cao.
+     * Thuyền (tối là hạc) đi dần về nhà thủy tạ theo {@code phan} việc đã xong, 0 tới 1.
+     */
+    static Bitmap homNay(Context c, int w, int h, int mo, float phan) {
         TranhHo t = new TranhHo(c, w, h);
-        int dau = dauHomNay(h);
-        boolean rong = dau > 90;
-        float nuoc = dau - (rong ? 42 : 26), rongTranh = Math.max(t.w, 322);
-        t.canh(rongTranh, t.w - rongTranh, nuoc - rongTranh * TI_LE * CHAN_NUOC, dau + (rong ? 48 : 30), 0.5f);
-        if (t.w >= 250) {
-            float co = rong ? 70 : 54;
-            t.vat(phan, t.w * 0.52f, dau - co - 2, co);
-        }
+        boolean con = mo < t.h, cao = mo > 130;
+        float nuoc = con ? Math.max(50, mo - (cao ? 42 : 32)) : t.h * 0.6f, rongTranh = t.canhKin(nuoc, con ? mo : t.h + 60, 1);
+        if (t.w < 250) return t.anh;
+        float co = Math.min(Math.min(104, nuoc * 0.86f), Math.max(56, rongTranh * 0.205f));
+        // cảnh thấp thì thuyền nhường chỗ cho tiêu đề ở bên trái
+        float x = t.w * (con && !cao ? 0.40f + 0.12f * phan : 0.06f + 0.36f * phan), day = nuoc + co * 0.20f + (cao || !con ? 18 : 13);
+        t.troi(phan, x, day, co);
         return t.anh;
     }
 
-    /** Xong hết hoặc chưa có việc: cả ô là bức tranh. */
-    static Bitmap toanCanh(Context c, int w, int h, float phan) {
+    static Bitmap tiepTheo(Context c, int w, int h) {
         TranhHo t = new TranhHo(c, w, h);
-        float cao = t.h + 30, rongTranh = Math.max(t.w, cao / TI_LE), y = (cao - rongTranh * TI_LE) * 0.62f;
-        t.canh(rongTranh, (t.w - rongTranh) / 2, y, cao, 0.8f);
-        float co = Math.min(92, t.h * 0.52f), day = Math.min(t.h - 16, y + rongTranh * TI_LE * CHAN_NUOC + co * 0.62f);
-        t.vat(phan, t.w * 0.37f, day - co, co);
+        float nuoc = t.h * 0.55f;
+        t.canhKin(nuoc, t.h + 40, 1);
+        // bên trái tối dần cho chữ và nút
+        Paint lop = new Paint();
+        int trong = t.nen & 0x00FFFFFF;
+        lop.setShader(new LinearGradient(0, 0, t.w, 0, new int[] { 0xD1000000 | trong, 0x80000000 | trong, trong }, new float[] { 0, 0.46f, 0.72f }, Shader.TileMode.CLAMP));
+        t.ve.drawRect(0, 0, t.w, t.h, lop);
+        float co = Math.max(54, Math.min(88, t.h * 0.5f));
+        if (t.w >= 270) t.vat(1, t.w * 0.59f, t.h * 0.6f + 24 - co, co);
         return t.anh;
     }
 
-    /** Mỗi thói quen đã xong là một đèn trời, tối đa bốn chiếc cho khỏi rối. */
-    static Bitmap thoiQuen(Context c, int w, int h, int xong) {
+    /** Mỗi thói quen là một con hạc, đã làm thì sáng lên; nhiều hơn năm thì vẽ năm con, sáng theo tỉ lệ. */
+    static Bitmap thoiQuen(Context c, int w, int h, int mo, int xong, int tong) {
         TranhHo t = new TranhHo(c, w, h);
-        float rongTranh = Math.max(t.w, 240);
-        t.canh(rongTranh, (t.w - rongTranh) * 0.08f, 0, 98, 0.4f);
-        float[][] cho = { { 59, 30, 15 }, { 35, 38, 12 }, { 83, 38, 9 }, { 21, 30, 9 } };
-        Bitmap den = BitmapFactory.decodeResource(c.getResources(), R.drawable.den_troi);
-        for (int i = 0; i < Math.min(xong, cho.length); i++) {
-            float x = t.w - cho[i][0], y = cho[i][1], r = cho[i][2];
-            t.quang(x + r / 2, y + r * 0.8f, r * 1.3f, r * 1.3f, 0x59FFB05C);
-            t.ve.drawBitmap(den, null, new RectF(x, y, x + r, y + r * 1.26f), t.son);
+        t.canhKin(Math.max(40, mo - 8), mo, 0.9f);
+        if (tong == 0 || mo < 58) return t.anh;
+        int k = Math.min(5, tong), sang = Math.round((float) xong / tong * k);
+        // đã làm ít nhất một, hay còn sót một, thì hình không được nói khác đi
+        if (xong > 0) sang = Math.max(1, sang);
+        if (xong < tong) sang = Math.min(k - 1, sang);
+        // ít thói quen thì hạc to lên và đứng giữa, nhiều thì xếp sát hàng
+        float cho = (t.w - 28f) / k, co = Math.max(25, Math.min(54, Math.min(cho * 0.9f, (mo - 34) * 0.55f))), buoc = Math.min(cho, co * 1.2f), dau = (t.w - k * buoc) / 2;
+        Bitmap hac = BitmapFactory.decodeResource(c.getResources(), R.drawable.vat_den);
+        Paint mo2 = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+        ColorMatrix xam = new ColorMatrix();
+        xam.setSaturation(0);
+        xam.postConcat(new ColorMatrix(new float[] { 1.5f, 0, 0, 0, 0, 0, 1.5f, 0, 0, 0, 0, 0, 1.5f, 0, 0, 0, 0, 0, 0.5f, 0 }));
+        mo2.setColorFilter(new ColorMatrixColorFilter(xam));
+        for (int i = 0; i < k; i++) {
+            float x = dau + i * buoc + (buoc - co) / 2, y = mo - co - 3 + (k > 1 && i % 2 == 1 ? 4 : -1);
+            if (i < sang) t.quang(x + co / 2, y + co * 0.6f, co * 0.72f, co * 0.72f, 0x80FFB45C);
+            t.ve.drawBitmap(hac, null, new RectF(x, y, x + co, y + co), i < sang ? t.son : mo2);
         }
         return t.anh;
     }
 
     static Bitmap tapTrung(Context c, int w, int h) {
         TranhHo t = new TranhHo(c, w, h);
-        float cao = t.h * 0.91f, rongTranh = Math.max(t.w, cao / TI_LE);
-        t.canh(rongTranh, t.w - rongTranh, 0, cao, 0.45f);
+        t.canhKin(t.h * 0.46f, t.h * 0.52f, 0.95f);
+        // quầng tối sau huy hiệu cho nổi trên trời sáng
+        if (t.h >= 135) t.quang(t.w / 2f, 39, 55, 35, 0x8C000000 | (t.nen & 0x00FFFFFF));
         return t.anh;
     }
 
@@ -162,6 +176,37 @@ final class TranhHo {
         p.setColor(0xFFFFFFFF);
         p.setShadowLayer(4, 0, 1.5f, 0xAA000000);
         ve.drawText(TextUtils.ellipsize(s, p, w - 52, TextUtils.TruncateAt.END).toString(), 26, y, p);
+    }
+
+    /**
+     * Cảnh phủ kín ô với đường chân nước ở {@code nuoc}: phóng tranh vừa đủ để không hở trên dưới. Từ {@code mo} trở xuống tối dần cho chữ.
+     * {@code lech} 1 là bám mép phải (có nhà thủy tạ). Trả về bề rộng tranh đã phóng.
+     */
+    private float canhKin(float nuoc, float mo, float lech) {
+        float duoi = h - nuoc, r = Math.max(w * 1.02f, nuoc / (TI_LE * CHAN_NUOC));
+        // phần dưới danh sách đã tan vào màu nền; chỉ phóng thêm khi còn nhìn thấy đáy tranh
+        if (mo >= h) r = Math.max(r, duoi / (TI_LE * (1 - CHAN_NUOC)));
+        float x = (w - r) * lech, y = nuoc - r * TI_LE * CHAN_NUOC;
+        Bitmap b = BitmapFactory.decodeResource(c.getResources(), Kho.tranh(c, "canh", canh));
+        ve.drawBitmap(b, null, new RectF(x, y, x + r, y + r * TI_LE), son);
+        int trong = nen & 0x00FFFFFF;
+        Paint lop = new Paint();
+        lop.setShader(new LinearGradient(0, 0, 0, 84, new int[] { 0x80000000 | trong, 0x1F000000 | trong, trong }, new float[] { 0, 0.69f, 1 }, Shader.TileMode.CLAMP));
+        ve.drawRect(0, 0, w, 84, lop);
+        if (mo < h) {
+            lop.setShader(new LinearGradient(0, mo - 34, 0, mo + 56, new int[] { trong, 0xCC000000 | trong, 0xF5000000 | trong }, new float[] { 0, 0.44f, 1 }, Shader.TileMode.CLAMP));
+            ve.drawRect(0, mo - 34, w, h, lop);
+        }
+        return r;
+    }
+
+    /** Vật trôi kèm vệt nước sau lưng, dài theo đoạn đã đi. */
+    private void troi(float phan, float x, float day, float co) {
+        int mau = "night".equals(canh) || "sunset".equals(canh) ? 0xF2FFD696 : 0xF2FFFFFF;
+        float y = day - co * 0.15f - 2, toi = x + co * 0.3f;
+        vet(8, toi, y, 2.4f, mau);
+        vet(24, toi, y + 5, 1.6f, 0x99000000 | (mau & 0x00FFFFFF));
+        vat(phan, x, day - co, co);
     }
 
     /** Vẽ cảnh cao {@code cao}, trên cùng tối nhẹ cho chữ, từ mốc {@code tan} thì tan dần vào màu nền. */

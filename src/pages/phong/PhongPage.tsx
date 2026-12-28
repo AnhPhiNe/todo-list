@@ -45,9 +45,14 @@ export function PhongPage() {
   // có mạng lại thì tự mở phòng, không bắt bấm Thử lại
   useEffect(() => {
     if (!vao || tai !== 'loi') return;
-    const noi = () => void taiPhong();
+    const noi = () => void (document.visibilityState === 'visible' && taiPhong());
     window.addEventListener('online', noi);
-    return () => window.removeEventListener('online', noi);
+    // mạng vừa bật có khi chưa thông ngay, nên vẫn hỏi lại vài giây một lần
+    const id = window.setInterval(noi, 6000);
+    return () => {
+      window.removeEventListener('online', noi);
+      window.clearInterval(id);
+    };
   }, [vao, tai]);
 
   const trong = phong && !code;
