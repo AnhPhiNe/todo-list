@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { useState } from 'react';
-import { NutGio } from '../ui/GioXoay';
+import { docSo, NutGio } from '../ui/GioXoay';
 import { DateInput, TimeInput } from './DateTimeFields';
 
 function DateHarness({ initial = '' }: { initial?: string }) {
@@ -88,11 +88,32 @@ describe('TimeInput trên máy cảm ứng: chọn giờ bằng bánh xe', () =>
     window.matchMedia = original;
   });
 
-  it('chạm ô thì mở bánh xe, không có ô gõ; chọn giờ, phút rồi Xong', () => {
+  it('gõ giờ bằng số: 820 là 08:20, chưa đủ số thì chưa Xong, đọc rõ sáng chiều', () => {
+    render(<TimeHarness initial="14:30" />);
+    fireEvent.click(screen.getByRole('button', { name: 'Giờ: 14:30' }));
+    const bang = within(screen.getByRole('dialog', { name: 'Giờ' }));
+    const go = (s: string) => [...s].forEach((x) => fireEvent.click(bang.getByRole('button', { name: x })));
+    go('82');
+    expect(bang.getByText('Gõ thêm một số')).toBeInTheDocument();
+    expect(bang.getByRole('button', { name: 'Xong' })).toBeDisabled();
+    go('0');
+    expect(bang.getByText('8 giờ 20 sáng')).toBeInTheDocument();
+    fireEvent.click(bang.getByRole('button', { name: 'Xong' }));
+    expect(screen.getByTestId('v')).toHaveTextContent('08:20');
+  });
+  it.each([['8', 480], ['17', 1020], ['1730', 1050], ['0730', 450], ['125', 85], ['0', 0], ['99', null], ['2460', null], ['25', null], ['173', null]] as const)('docSo %s', (t, m) => {
+    expect(docSo(t).m).toBe(m);
+  });
+  it('docSo 24 chỉ dùng cho giờ kết thúc', () => {
+    expect(docSo('24').m).toBeNull();
+    expect(docSo('2400', true).m).toBe(1440);
+  });
+  it('đổi sang bánh xe: chọn giờ, phút rồi Xong', () => {
     render(<TimeHarness initial="14:30" />);
     expect(screen.queryByRole('textbox')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Giờ: 14:30' }));
     const bang = within(screen.getByRole('dialog', { name: 'Giờ' }));
+    fireEvent.click(bang.getByRole('button', { name: 'Xoay để chọn' }));
     fireEvent.click(within(bang.getByRole('spinbutton', { name: 'Giờ' })).getByText('07'));
     fireEvent.click(within(bang.getByRole('spinbutton', { name: 'Phút' })).getByText('05'));
     fireEvent.click(bang.getByRole('button', { name: 'Xong' }));
