@@ -319,7 +319,7 @@ index c0da1210..b7929f40 100644
          </div>
        </header>
 diff --git a/src/pages/lich/Sheets.tsx b/src/pages/lich/Sheets.tsx
-index 58c243f8..659ddda6 100644
+index 58c243f8..43fe9b5e 100644
 --- a/src/pages/lich/Sheets.tsx
 +++ b/src/pages/lich/Sheets.tsx
 @@ -11,7 +11,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
@@ -331,7 +331,79 @@ index 58c243f8..659ddda6 100644
  import { displayLinkTitle } from '../../lib/taskLinks';
  import { repeatSummary } from '../../store/repeat';
  import { useStore } from '../../store/store';
-@@ -421,6 +421,8 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
+@@ -375,45 +375,43 @@ function AddSheet({ L, date, start, duration, free }: { L: Lich; date: IsoDate;
+   );
+ }
+ 
+-/* ---------- Nhịp gợi ý giờ cho một việc ---------- */
++/* ---------- chọn giờ cho một việc chưa xếp ---------- */
+ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
+-  const { api, td, now, data } = L;
+   const t = L.tasksById.get(id);
+-  const opts = useMemo(() => (t ? placeOptions(t, data.tasks, td, now) : []), [t, data.tasks, td, now]);
+-  if (!t) return null;
++  return t ? <ChonGio L={L} t={t} /> : null;
++}
++
++/** Ngày, giờ và các giờ còn trống nằm chung một hộp; mở ra đã điền sẵn giờ trống sớm nhất hợp hạn của việc. */
++function ChonGio({ L, t }: { L: Lich; t: Task }) {
++  const { api, td, now, data } = L;
++  const banNgay = (d: IsoDate) => L.blockedOn(d).filter((e) => e.id !== t.id && !e.done);
++  const [goiY] = useState(() => placeOptions(t, data.tasks, td, now)[0]);
++  const ngay = t.date && t.date >= td ? t.date : (goiY?.date ?? td);
++  const { luc, doi, duoc } = useLuc({ date: ngay, dur: t.duration }, banNgay, td, now);
+   const close = () => api.setSheet(null);
+-  const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
++  const xong = () => {
++    if (!duoc) return;
++    close();
++    api.place(t.id, luc.date, luc.start as number);
++  };
+   return (
+     <Sheet
+       open
+       onClose={close}
+-      title="Xếp giờ"
++      title="Làm lúc nào?"
++      mid={460}
++      className="ts-m hop"
+       footer={
+-        <Button variant="quiet" icon="pen" onClick={() => api.setSheet({ k: 'edit', id, schedule: td })}>
+-          Chọn giờ khác
+-        </Button>
++        <button type="button" className="ts-go" disabled={!duoc} onClick={xong}>
++          {duoc ? `Xếp vào ${fmtClock(luc.start as number)} ${dayWord(luc.date, td, wk(luc.date))}` : 'Chọn giờ trước'}
++        </button>
+       }
+     >
+-      <p className="lc-lead">
+-        <b>{t.title}</b> · {fmtDuration(t.duration)}
+-        {t.due ? ` · hạn ${dayWord(t.due, td, wk(t.due))}` : ''}
++      <p className="lc-ten">
++        <b>{t.title}</b>
++        {t.due && <span>Hạn {dayWord(t.due, td, wk(t.due))}</span>}
+       </p>
+-      <h4 className="lc-h">Nhịp gợi ý</h4>
+-      <div className="lc-acts">
+-        {opts.map((o) => (
+-          <Choice
+-            key={`${o.date}${o.start}`}
+-            icon="clock"
+-            title={`${cap(dayWord(o.date, td, wk(o.date)))} ${fmtClock(o.start)}–${fmtClock(o.start + t.duration)}`}
+-            hint={o.dense ? 'Ngày này sẽ hơi dày' : undefined}
+-            onClick={() => {
+-              close();
+-              api.place(id, o.date, o.start);
+-            }}
+-          />
+-        ))}
+-        {!opts.length && <p className="lc-quiet">{t.due ? 'Trước hạn không còn giờ trống đủ dài.' : 'Bốn ngày tới đã khá đầy.'} Chọn giờ khác hoặc nhẹ bớt một ngày trước.</p>}
+-      </div>
++      <ChonLuc td={td} now={now} luc={luc} banNgay={banNgay} coDinh onChange={doi} onEnter={xong} />
+     </Sheet>
+   );
+ }
+@@ -421,6 +419,8 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
  /* ---------- khay chưa xếp giờ (mobile) ---------- */
  export function TrayList({ L }: { L: Lich }) {
    const { api, td, tray } = L;
@@ -340,7 +412,7 @@ index 58c243f8..659ddda6 100644
    // còn việc bên dưới (khung cuộn) thì mờ dần ở đáy để người dùng biết cuộn được
    const listRef = useRef<HTMLUListElement>(null);
    const [more, setMore] = useState(false);
-@@ -440,10 +442,6 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -440,10 +440,6 @@ export function TrayList({ L }: { L: Lich }) {
    if (!tray.length) return <p className="emptyTray">{L.data.tasks.length ? 'Việc nào cũng đã có giờ.' : 'Chưa có việc nào.'}</p>;
    return (
      <>
@@ -351,7 +423,7 @@ index 58c243f8..659ddda6 100644
      <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
        {tray.map((t) => (
          <li
-@@ -457,7 +455,13 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -457,7 +453,13 @@ export function TrayList({ L }: { L: Lich }) {
            }}
          >
            <span className="tiBody">
@@ -366,7 +438,7 @@ index 58c243f8..659ddda6 100644
              <small>
                {t.date ? `${dayWord(t.date, td, wk(t.date))} · ` : ''}
                {fmtDuration(t.duration)}
-@@ -468,7 +472,7 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -468,7 +470,7 @@ export function TrayList({ L }: { L: Lich }) {
              <Icon name="pen" />
            </button>
            <button type="button" className="ti-b txt" aria-label={`Xếp giờ “${t.title}”`} onClick={() => api.setSheet({ k: 'place', id: t.id })}>
@@ -375,7 +447,7 @@ index 58c243f8..659ddda6 100644
            </button>
          </li>
        ))}
-@@ -479,8 +483,7 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -479,8 +481,7 @@ export function TrayList({ L }: { L: Lich }) {
  
  function TraySheet({ L }: { L: Lich }) {
    return (
@@ -385,7 +457,7 @@ index 58c243f8..659ddda6 100644
        <TrayList L={L} />
      </Sheet>
    );
-@@ -633,6 +636,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
+@@ -633,6 +634,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
  }
  
  /* ---------- gom lại ---------- */
@@ -433,7 +505,7 @@ index 58c243f8..659ddda6 100644
  export function LichSheets({ L }: { L: Lich }) {
    const s = L.sheet;
    if (!s) return null;
-@@ -656,6 +700,8 @@ export function LichSheets({ L }: { L: Lich }) {
+@@ -656,6 +698,8 @@ export function LichSheets({ L }: { L: Lich }) {
        return <ClashSheet L={L} s={s} />;
      case 'scope':
        return <ScopeSheet L={L} s={s} />;
@@ -469,10 +541,10 @@ index 3813f6a1..b4b5f685 100644
          ...dd,
 diff --git a/src/styles/nhan-co-ten.css b/src/styles/nhan-co-ten.css
 new file mode 100644
-index 00000000..d13ff1da
+index 00000000..4fd9b896
 --- /dev/null
 +++ b/src/styles/nhan-co-ten.css
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,68 @@
 +/* Chọn nhãn: chấm màu luôn đi kèm tên. Ba ô đều nhau mỗi hàng, cùng khuôn với hàng Thời lượng ngay trên;
 +   ô đang chọn cùng màu nhấn chung; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
 +:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;overflow:visible!important}
@@ -536,3 +608,8 @@ index 00000000..d13ff1da
 +:root .lc-khay .tiBody small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:3px;font-size:14px;color:var(--soft)}
 +:root .lc-khay .tiBody small .ut{margin:0}
 +:root .lc-khay .ti-b.txt{flex:none;min-height:44px;padding:0 14px;border-radius:10px;background:#ffffff24;color:#fff;font:600 15px var(--sans)}
++
++/* Hộp chọn giờ cho việc chưa xếp: tên việc rõ, rồi tới ngày, giờ, giờ trống */
++.lc-ten{margin:4px 0 16px;overflow-wrap:anywhere}
++.lc-ten b{display:block;font-size:16.5px;font-weight:600;line-height:1.35;color:#fff}
++.lc-ten span{display:block;margin-top:2px;font-size:14.5px;color:var(--soft)}
