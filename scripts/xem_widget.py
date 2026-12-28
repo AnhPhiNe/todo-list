@@ -119,13 +119,56 @@ def bo(c, ten, n, xong, b, hang, sao, con, q=Q):
             f"<div class=hg>{thoi_quen(c, 149, 169, q)}{tap_trung(c, 149, 169, b, hang, sao, con)}</div></div>")
 
 
+# Bản gọn, cỡ mặc định của widget.
+def nen(c, w, h, nuoc, mo=.70, phai=.30, r=None):
+    """Cảnh chỉ còn là nền: phủ màu tối đều, hé dần về bên phải."""
+    r = r or max(w * 1.05, (h - nuoc) / (.6256 * .447), nuoc / (.6256 * .553)); n = NEN[c]
+    return (f'<div class=p style="inset:0;background:url({D}/canh_{c}.webp) {w - r:.0f}px {nuoc - r * .6256 * .553:.0f}px/{r:.0f}px auto no-repeat"></div>'
+            f'<div class=p style="inset:0;background:linear-gradient(90deg,rgba({n},{mo + .2}),rgba({n},{mo}) 55%,rgba({n},{phai}))"></div>')
+
+
+def o_gon(ten, c, w, h, s): return f'<div class=w data-n={ten} style="width:{w}px;height:{h}px;background:rgb({NEN[c]})">{s}</div>'
+
+
+def tiep_gon(c, gio, ten, con):
+    s = nen(c, 336, 80, 50) + f'<div class=p style="left:17px;top:11px;width:220px"><div class="s mo">{gio}</div><div class=t style="font-size:21px;margin-top:1px">{ten}</div></div>'
+    s += '<div class="p nut" style="right:14px;top:19px;width:72px;line-height:42px">Xong</div>'
+    return o_gon("tiep_theo", c, 336, 80, s)
+
+
+def viec_gon(c, ds, xong, w=336, h=181):
+    con = len(ds); tong = con + xong
+    s = nen(c, w, h, 96, .82, .72) if con > 1 else nen(c, w, h, 112, .62, .12)
+    if not con:
+        return o_gon("hom_nay", c, w, h, nen(c, w, h, 100, .5, .05) + f'<div class=p style="left:17px;top:15px"><div class=t style="font-size:23px">{"Xong hết rồi" if xong else "Hôm nay chưa có việc"}</div><div class=s>{f"Đã xong {xong}/{xong}" if xong else ""}</div></div><div class="p nut" style="left:17px;bottom:15px;width:104px">Thêm việc</div>')
+    dai = w - 17 - 74; di = dai * xong / tong
+    s += f'<div class="p hg" style="left:17px;top:10px;width:{dai}px;align-items:baseline;gap:9px"><div class=t style="font-size:21px">Còn {con} việc</div><div class=s>xong {xong}/{tong}</div></div>'
+    s += f'<div class=p style="left:17px;top:48px;width:{dai}px;height:3px;border-radius:2px;background:#ffffff40"></div><div class=p style="left:17px;top:48px;width:{di:.0f}px;height:3px;border-radius:2px;background:#FFD2A1"></div>'
+    s += '<div class="p nut" style="right:13px;top:10px;width:42px;height:42px;font:300 28px/40px sans-serif">+</div>'
+    hien = ds if con <= 4 else ds[:3]; co = 44 if con == 1 else min(36, 120 / len(hien + ([1] if con > 4 else [])))
+    s += f'<div class=p style="left:0;right:0;top:57px">' + "".join(f'<div class=r style="height:{co}px">{O}<span style="{"font:21px/1.3 N" if con == 1 else "font-weight:600" if i == 0 else ""}">{t}</span><em>{g}</em></div>' for i, (t, g, _) in enumerate(hien))
+    s += (f'<div class=r style="height:{co}px"><em style="margin-left:33px">Xem thêm {con - 3} việc</em></div>' if con > 4 else "") + "</div>"
+    return o_gon("hom_nay", c, w, h, s)
+
+
+def quen_gon(c, ten, x, n):
+    s = nen(c, 157, 80, 46, .70, .42) + f'<div class="p hg" style="left:14px;right:14px;top:10px;justify-content:space-between"><div class=s>Thói quen</div><div class="s mo">{x}/{n}</div></div>'
+    return o_gon("thoi_quen", c, 157, 80, s + f'<div class="p r" style="left:0;right:0;top:35px;height:36px;padding:0 12px 0 13px">{O}<span style="font-weight:500">{ten}</span></div>')
+
+
+def hoc_gon(c, da, muc):
+    s = nen(c, 157, 80, 46, .70, .42) + f'<div class=p style="left:14px;top:8px"><div class=s><span class=mo>{da}/{muc}</span> phút hôm nay</div></div>'
+    return o_gon("tap_trung", c, 157, 80, s + '<div class="p nut" style="left:11px;right:11px;bottom:9px;line-height:36px">Học 25 phút</div>')
+
+
 def main():
     q = lambda a: [(t, "", int(i < a)) for i, (t, _, _) in enumerate(Q)]
     than = bo("night", "Tối", 5, 7, 3, "Vàng", 1, "còn 12h tới 2 sao", Q) + bo("dawn", "Sáng sớm", 3, 0, 0, "Sắt", 1, "còn 3h20 tới 2 sao", q(0)) + bo("day", "Ban ngày", 5, 3, 0, "Sắt", 2, "còn 2h tới 3 sao", q(1))
     than += bo("sunset", "Chiều", 1, 5, 1, "Đồng", 2, "còn 6h tới 3 sao", q(3)) + bo("rain", "Mưa, xong hết", 0, 8, 2, "Bạc", 1, "còn 5h tới 2 sao", q(4))
     with tempfile.TemporaryDirectory() as t, sync_playwright() as p:
+        gon = "<style>.mo{color:#FFD2A1;font-weight:500}.t{overflow:hidden;text-overflow:ellipsis}.s{font-size:14px;line-height:1.3}.w .nut{border-radius:12px}</style>" + tiep_gon("day", "Tiếp theo · 09:15", "Học tiếng Anh", 2) + viec_gon("day", V[:3], 2) + quen_gon("day", "Đọc sách", 1, 4) + hoc_gon("day", 45, 120)
         f = Path(t) / "w.html"
-        f.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style><div class=hg style='width:1650px'>{than}</div>", encoding="utf-8")
+        f.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style><div class=hg style='width:1650px'>{than}</div><div id=gon>{gon}</div>", encoding="utf-8")
         b = p.chromium.launch(channel="msedge")
         g = b.new_page(viewport={"width": 1675, "height": 668}, device_scale_factor=2)
         g.goto(f.as_uri())
@@ -134,7 +177,7 @@ def main():
             g.screenshot(path=sys.argv[1])
         for n in ("hom_nay", "tiep_theo", "thoi_quen", "tap_trung"):
             anh = Path(t) / "x.png"
-            g.locator(f"[data-n={n}]").first.screenshot(path=str(anh))
+            g.locator(f"#gon [data-n={n}]").first.screenshot(path=str(anh))
             im = Image.open(anh).convert("RGBA")
             m = Image.new("L", im.size, 0)
             ImageDraw.Draw(m).rounded_rectangle((0, 0, im.width - 1, im.height - 1), 52, fill=255)

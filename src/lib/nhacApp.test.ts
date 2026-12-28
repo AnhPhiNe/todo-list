@@ -147,6 +147,17 @@ describe('bảng cho widget', () => {
     expect(b.ngay[addDays(today(), 1)].viec).toEqual([]);
     expect(b.chu).toBe('A');
   });
+
+  it('thói quen kèm chuỗi tới hôm trước và sáu ngày trước đó; số phút tập trung hôm nay', () => {
+    const t = today();
+    const d = useStore.getState().data;
+    const quen = { ...d.habits[0], id: 'q', name: 'Đọc sách', perWeek: 7, log: { [addDays(t, -4)]: true, [addDays(t, -2)]: true, [addDays(t, -1)]: true, [t]: true } } as (typeof d.habits)[number];
+    const b = bangMay({ ...d, habits: [quen], focus: [{ id: 'f', date: t, start: 480, minutes: 45, title: 'Toán', labelId: '' }] }, t, 'kho', 'an');
+    expect(b.ngay[t].quen).toEqual([{ id: 'q', ten: 'Đọc sách', xong: true, chuoi: 2, tuan: '001011' }]);
+    expect(b.ngay[addDays(t, 1)].quen[0]).toMatchObject({ xong: false, chuoi: 3, tuan: '010111' });
+    expect(b.ngay[t].phut).toBe(45);
+    expect(b.muc).toBe(d.settings.focusGoalMinutes);
+  });
 });
 
 describe('link mở app', () => {

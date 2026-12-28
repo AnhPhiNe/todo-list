@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Typeface;
 import android.net.Uri;
 import android.os.Bundle;
 import android.text.Layout;
@@ -18,6 +19,7 @@ import android.text.TextPaint;
 import android.text.TextUtils;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.RelativeSizeSpan;
+import android.text.style.StyleSpan;
 import android.view.View;
 import android.widget.RemoteViews;
 import androidx.core.content.res.ResourcesCompat;
@@ -30,6 +32,8 @@ import org.json.JSONObject;
 public abstract class Widget extends AppWidgetProvider {
 
     static final String TICH = "vn.io.nhip.app.TICH";
+    /** Ô thấp hơn mức này chỉ cao một hàng, hoặc hai hàng với danh sách việc: hiện bản gọn. Kéo cao hơn thì có cảnh hồ. */
+    private static final int MOT_HANG = 118, HAI_HANG = 225;
 
     /** Danh sách việc hôm nay. */
     public static class HomNay extends Widget {
@@ -43,6 +47,7 @@ public abstract class Widget extends AppWidgetProvider {
             float phan = tong == 0 ? 0 : (float) xong / tong;
             String tieu = nay == null ? "Mở Nhịp để xem việc" : tong == 0 ? "Chưa có việc nào" : con == 0 ? "Xong hết rồi" : "Còn " + con + " việc";
             String phu = nay == null ? "Mở một lần để cập nhật" : tong == 0 ? "Bấm dấu + để thêm" : "Đã xong " + xong + "/" + tong;
+            if (h < HAI_HANG) return gon(c, nay, tong, con, w, h);
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hom_nay);
             // ô thấp thì dòng sát hơn; phần cao còn lại đều là cảnh
             boolean cao = h >= 220;
@@ -57,7 +62,30 @@ public abstract class Widget extends AppWidgetProvider {
             if (con > 0) {
                 float d = c.getResources().getDisplayMetrics().density;
                 v.setViewPadding(R.id.ds, 0, Math.round((mo + 6) * d), 0, Math.round(6 * d));
-                danhSach(c, v, "viec", hang, w);
+                danhSach(c, v, "viec", hang, w, true);
+            }
+            return v;
+        }
+
+        private static RemoteViews gon(Context c, JSONObject nay, int tong, int con, int w, int h) {
+            int xong = tong - con, dau = 57, cho = Math.max(1, (h - dau - 4) / 30), hang = Math.min(con, cho);
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_viec_gon);
+            boolean nhieu = con > 1;
+            v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * (nhieu ? 0.53f : 0.62f), nhieu ? 0.82f : 0.6f, nhieu ? 0.72f : 0.12f, con == 0 ? -1 : (float) xong / tong));
+            chu(c, v, R.id.tieu, con > 0 ? "Còn " + con + " việc" : nay == null ? "Mở Nhịp để xem việc" : tong == 0 ? "Hôm nay chưa có việc" : "Xong hết rồi", con > 0 ? 21 : 23, Math.max(90, w - (con > 0 ? 150 : 34)), 1);
+            v.setTextViewText(R.id.phu, tong == 0 || w < 230 ? "" : "xong " + xong + "/" + tong);
+            v.setViewVisibility(R.id.cong, con > 0 ? View.VISIBLE : View.GONE);
+            v.setViewVisibility(R.id.nut, con > 0 ? View.GONE : View.VISIBLE);
+            v.setTextViewText(R.id.nut, nay == null ? "Mở Nhịp" : "Thêm việc");
+            v.setOnClickPendingIntent(R.id.nut, Viec.moApp(c, nay == null ? "/hom-nay" : "/hop-viec?n=1"));
+            v.setOnClickPendingIntent(R.id.cong, Viec.moApp(c, "/hop-viec?n=1"));
+            v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/hom-nay"));
+            v.removeAllViews(R.id.ds);
+            if (con > 0) {
+                float d = c.getResources().getDisplayMetrics().density;
+                int dong = Math.min(con == 1 ? 46 : 38, (h - dau - 4) / hang);
+                v.setViewPadding(R.id.ds, 0, Math.round(dau * d), 0, Math.max(0, Math.round((h - dau - dong * hang) * d)));
+                danhSach(c, v, "viec", hang, w, con == 1);
             }
             return v;
         }
@@ -71,9 +99,10 @@ public abstract class Widget extends AppWidgetProvider {
             JSONObject nay = Kho.homNay(Kho.bang(c));
             JSONArray ds = Kho.ds(nay, "viec");
             JSONObject t = tiep(ds);
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_tiep_theo);
-            int w = rong(c, ma, 320);
-            v.setImageViewBitmap(R.id.tranh, TranhHo.tiepTheo(c, w, cao(c, ma)));
+            int w = rong(c, ma, 320), h = cao(c, ma);
+            boolean gon = h < MOT_HANG;
+            RemoteViews v = new RemoteViews(c.getPackageName(), gon ? R.layout.w_tiep_gon : R.layout.w_tiep_theo);
+            v.setImageViewBitmap(R.id.tranh, gon ? TranhHo.nenMo(c, w, h, h * 0.62f, 0.66f, 0.2f, -1) : TranhHo.tiepTheo(c, w, h));
             String nhan = "Tiếp theo", ten, nut, duong;
             if (t != null) {
                 int g = t.optInt("g", -1), het = g + t.optInt("dai");
@@ -83,11 +112,19 @@ public abstract class Widget extends AppWidgetProvider {
                 duong = t.optString("url", "/tap-trung");
             } else {
                 nhan = "Hôm nay";
-                ten = nay == null ? "Mở Nhịp để xem việc" : ds.length() > 0 && Kho.con(ds) == 0 ? "Xong hết rồi" : "Không còn việc có giờ";
+                ten = nay == null ? "Mở Nhịp để xem việc" : ds.length() > 0 && Kho.con(ds) == 0 ? "Xong hết rồi" : "Hết việc có giờ";
                 nut = nay == null ? "Mở Nhịp" : "Thêm việc";
                 duong = nay == null ? "/hom-nay" : "/hop-viec?n=1";
             }
             v.setTextViewText(R.id.nhan, nhan);
+            if (gon) {
+                chu(c, v, R.id.tieu, ten, 21, Math.max(80, w - 17 - (t != null ? 98 : 122)), 1);
+                v.setTextViewText(R.id.nut, t != null ? "Xong" : nut);
+                if (t != null) v.setContentDescription(R.id.nut, "Đánh dấu xong: " + ten);
+                v.setOnClickPendingIntent(R.id.nut, t != null ? tich(c, "viec", t.optString("id"), true) : Viec.moApp(c, duong));
+                v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, t != null ? duong : "/hom-nay"));
+                return v;
+            }
             chu(c, v, R.id.tieu, ten, 25, w >= 270 ? Math.round(w * 0.56f) : w - 32, 1);
             v.setTextViewText(R.id.nut, nut);
             boolean coXong = t != null && w >= 200;
@@ -108,6 +145,7 @@ public abstract class Widget extends AppWidgetProvider {
         @Override
         RemoteViews ve(Context c, int ma) {
             JSONObject b = Kho.bang(c), h = b == null ? null : b.optJSONObject("hang");
+            if (cao(c, ma) < MOT_HANG) return gon(c, b, rong(c, ma, 155), cao(c, ma));
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_tap_trung);
             v.setImageViewBitmap(R.id.tranh, TranhHo.tapTrung(c, rong(c, ma, 155), cao(c, ma)));
             if (h == null) {
@@ -129,6 +167,21 @@ public abstract class Widget extends AppWidgetProvider {
             v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/tap-trung"));
             return v;
         }
+
+        /** Một hàng: đã học bao nhiêu hôm nay và nút học ngay. */
+        private static RemoteViews gon(Context c, JSONObject b, int w, int h) {
+            JSONObject nay = Kho.homNay(b);
+            int muc = b == null ? 0 : b.optInt("muc"), phut = nay == null ? 0 : nay.optInt("phut");
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hoc_gon);
+            v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * 0.58f, 0.7f, 0.42f, -1));
+            String so = muc > 0 ? phut + "/" + muc : "";
+            SpannableString s = new SpannableString(so.isEmpty() ? "Tập trung" : so + " phút" + (w >= 150 ? " hôm nay" : ""));
+            if (!so.isEmpty()) s.setSpan(new ForegroundColorSpan(0xFFFFD2A1), 0, so.length(), 0);
+            v.setTextViewText(R.id.con, s);
+            v.setOnClickPendingIntent(R.id.nut, Viec.moApp(c, "/tap-trung?min=25&go=1"));
+            v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/tap-trung"));
+            return v;
+        }
     }
 
     /** Thói quen hôm nay. */
@@ -137,9 +190,10 @@ public abstract class Widget extends AppWidgetProvider {
         @Override
         RemoteViews ve(Context c, int ma) {
             JSONObject nay = Kho.homNay(Kho.bang(c));
-            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_thoi_quen);
             JSONArray ds = Kho.ds(nay, "quen");
             int tong = ds.length(), xong = tong - Kho.con(ds);
+            if (cao(c, ma) < MOT_HANG) return gon(c, nay, tong, xong, rong(c, ma, 155), cao(c, ma));
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_thoi_quen);
             int w = rong(c, ma, 155), h = cao(c, ma), hang = Math.min(tong, Math.max(1, (h - 62) / 26)), mo = tong == 0 ? h - 60 : h - 5 - hang * 26;
             v.setImageViewBitmap(R.id.tranh, TranhHo.thoiQuen(c, w, h, mo, xong, tong));
             chu(c, v, R.id.tieu, "Thói quen", 18, 110, 1);
@@ -152,8 +206,23 @@ public abstract class Widget extends AppWidgetProvider {
                 float d = c.getResources().getDisplayMetrics().density;
                 v.setContentDescription(R.id.phu, "Đã xong " + xong + " trên " + tong);
                 v.setViewPadding(R.id.ds, 0, Math.round(mo * d), 0, Math.round(5 * d));
-                danhSach(c, v, "quen", hang, w);
+                danhSach(c, v, "quen", hang, w, false);
             }
+            return v;
+        }
+
+        /** Một hàng: làm được mấy thói quen và thói quen kế tiếp, chạm là đánh dấu. */
+        private static RemoteViews gon(Context c, JSONObject nay, int tong, int xong, int w, int h) {
+            RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_quen_gon);
+            v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * 0.58f, 0.7f, 0.42f, -1));
+            v.setTextViewText(R.id.phu, tong == 0 ? "" : xong + "/" + tong);
+            if (tong > 0) v.setContentDescription(R.id.phu, "Đã xong " + xong + " trên " + tong);
+            v.setOnClickPendingIntent(android.R.id.background, Viec.moApp(c, "/thoi-quen"));
+            v.setTextViewText(R.id.trong, nay == null ? "Mở Nhịp để xem" : tong == 0 ? "Chưa có thói quen" : "Hôm nay làm đủ rồi");
+            boolean con = xong < tong;
+            v.setViewVisibility(R.id.trong, con ? View.GONE : View.VISIBLE);
+            v.removeAllViews(R.id.ds);
+            if (con) danhSach(c, v, "quen", 1, w, false);
             return v;
         }
     }
@@ -205,7 +274,7 @@ public abstract class Widget extends AppWidgetProvider {
     }
 
     /** Đúng {@code cho} dòng. Việc: chỉ việc còn lại, việc sắp tới lên đầu và viết to. Thói quen: chưa làm ở trên. Thiếu chỗ thì dòng cuối nói còn bao nhiêu. */
-    private static void danhSach(Context c, RemoteViews v, String loai, int cho, int w) {
+    private static void danhSach(Context c, RemoteViews v, String loai, int cho, int w, boolean dauTo) {
         boolean viec = "viec".equals(loai);
         JSONArray a = Kho.ds(Kho.homNay(Kho.bang(c)), loai);
         List<JSONObject> ds = new ArrayList<>(), xong = new ArrayList<>();
@@ -220,7 +289,7 @@ public abstract class Widget extends AppWidgetProvider {
             ds.addAll(xong);
         }
         int hien = ds.size() <= cho ? ds.size() : Math.max(1, cho - 1);
-        for (int i = 0; i < hien; i++) v.addView(R.id.ds, dong(c, ds.get(i), viec, viec && i == 0, w));
+        for (int i = 0; i < hien; i++) v.addView(R.id.ds, dong(c, ds.get(i), viec, dauTo && i == 0, viec && i == 0, w));
         if (hien < ds.size() && cho > 1) {
             RemoteViews t = new RemoteViews(c.getPackageName(), R.layout.w_dong_them);
             t.setTextViewText(R.id.ten, "Xem thêm " + (ds.size() - hien) + (viec ? " việc" : ""));
@@ -228,7 +297,7 @@ public abstract class Widget extends AppWidgetProvider {
         }
     }
 
-    private static RemoteViews dong(Context c, JSONObject o, boolean viec, boolean dau, int w) {
+    private static RemoteViews dong(Context c, JSONObject o, boolean viec, boolean dau, boolean dam, int w) {
         boolean xong = o.optBoolean("xong");
         String ten = o.optString("ten"), loai = viec ? "viec" : "quen";
         RemoteViews v = new RemoteViews(c.getPackageName(), dau ? R.layout.w_dong_dau : viec ? R.layout.w_dong_viec : R.layout.w_dong_quen);
@@ -236,7 +305,9 @@ public abstract class Widget extends AppWidgetProvider {
         if (dau) {
             chu(c, v, R.id.ten, ten, 20, Math.max(80, w - 50 - (coGio ? 68 : 16)), 1);
         } else {
-            v.setTextViewText(R.id.ten, ten);
+            SpannableString s = new SpannableString(ten);
+            if (dam) s.setSpan(new StyleSpan(Typeface.BOLD), 0, ten.length(), 0);
+            v.setTextViewText(R.id.ten, s);
             v.setTextColor(R.id.ten, xong ? 0xA6FFFFFF : 0xFFFFFFFF);
         }
         if (viec) v.setTextViewText(R.id.gio, coGio ? Kho.gio(o.optInt("g")) : "");

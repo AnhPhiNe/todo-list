@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nen_widget" android:clipToOutline="true" android:theme="@android:style/Theme.DeviceDefault">
+<ImageView android:id="@+id/tranh" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal" android:gravity="center_vertical" android:paddingStart="17dp" android:paddingEnd="14dp">
+<LinearLayout android:layout_width="0dp" android:layout_height="wrap_content" android:layout_weight="1" android:orientation="vertical">
+<TextView android:id="@+id/nhan" android:layout_width="wrap_content" android:layout_height="wrap_content" android:textColor="#FFD2A1" android:textSize="14sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end" android:shadowColor="#99000000" android:shadowDy="2" android:shadowRadius="8"/>
+<ImageView android:id="@+id/tieu" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="2dp" android:scaleType="fitStart"/></LinearLayout>
+<TextView android:id="@+id/nut" android:layout_width="wrap_content" android:layout_height="44dp" android:layout_marginStart="8dp" android:minWidth="72dp" android:background="@drawable/nut_kem" android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="Xong" android:textColor="#1C2350" android:textSize="14.5sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/></LinearLayout>
+</FrameLayout>

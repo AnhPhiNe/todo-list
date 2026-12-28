@@ -4,7 +4,7 @@ Chạy lại khi đổi tranh: python scripts/gen_android_art.py
 """
 from pathlib import Path
 
-from PIL import Image, ImageDraw, ImageFilter
+from PIL import Image
 
 GOC = Path(__file__).resolve().parents[1]
 RA = GOC / "android/app/src/main/res/drawable-nodpi"
@@ -26,12 +26,6 @@ def vat(ten: str, khung: int, cao: int) -> Image.Image:
     return im.resize((round(im.width * cao / im.height), cao), Image.LANCZOS)
 
 
-def vat_theo_canh(canh: str, cao: int, sang: bool = True) -> Image.Image:
-    if canh in ("sunset", "night"):
-        return vat("form-den", 5 if sang else 0, cao)
-    return vat("form-thuyen", 5, cao)
-
-
 def dan(im: Image.Image, v: Image.Image, x: int, y: int) -> None:
     im.paste(v, (x, y), v)
 
@@ -40,27 +34,11 @@ def luu(im: Image.Image, ten: str, q: int = 84) -> None:
     im.save(RA / f"{ten}.webp", quality=q, method=6)
 
 
-def den_troi(im: Image.Image) -> None:
-    den = Image.open(GOC / "public/ho/den-troi.webp").convert("RGBA")
-    for x, y, w in [(70, 120, 74), (220, 30, 46), (330, 170, 98), (478, 44, 56), (600, 130, 80), (715, 22, 40), (790, 118, 62)]:
-        d = den.resize((w, round(w * 1.25)), Image.LANCZOS)
-        quang = Image.new("L", im.size, 0)
-        ImageDraw.Draw(quang).ellipse((x - 14, y - 6, x + w + 14, y + d.height + 18), fill=95)
-        im.paste("#ffb05c", (0, 0), quang.filter(ImageFilter.GaussianBlur(18)))
-        dan(im, d, x, y)
-
-
 def main() -> None:
     RA.mkdir(parents=True, exist_ok=True)
     for c in CANH:
-        im = tranh(c, 900, 450)
-        dan(im, vat_theo_canh(c, 150), 130, 212)
-        luu(im, f"tb_{c}")
         # tranh gốc cho widget: TranhHo.java tự cắt và ghép theo cỡ ô
         luu(tranh(c, 1000, 626), f"canh_{c}", 86)
-    im = tranh("night", 900, 450)
-    den_troi(im)
-    luu(im, "tb_xong")
     for i, h in enumerate(HANG):
         im = tranh("sunset", 900, 450, 0.45)
         huy = Image.open(GOC / f"public/ranks/the/{h}.webp").convert("RGBA").resize((430, 430), Image.LANCZOS)

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:background="@drawable/nen_widget" android:clipToOutline="true" android:theme="@android:style/Theme.DeviceDefault">
+<ImageView android:id="@+id/tranh" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:importantForAccessibility="no"/>
+<LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="vertical" android:paddingTop="8dp" android:paddingStart="10dp" android:paddingEnd="10dp" android:paddingBottom="9dp">
+<TextView android:id="@+id/con" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4dp" android:textColor="#FFFFFF" android:textSize="14sp" android:maxLines="1" android:ellipsize="end" android:shadowColor="#99000000" android:shadowDy="2" android:shadowRadius="8"/>
+<TextView android:id="@+id/nut" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:layout_marginTop="6dp" android:background="@drawable/nut_kem" android:gravity="center" android:paddingStart="16dp" android:paddingEnd="16dp" android:text="Học 25 phút" android:textColor="#1C2350" android:textSize="14.5sp" android:fontFamily="sans-serif-medium" android:maxLines="1" android:ellipsize="end"/></LinearLayout>
+</FrameLayout>

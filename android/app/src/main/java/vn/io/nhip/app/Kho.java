@@ -134,6 +134,7 @@ final class Kho {
             if (o == null || !id.equals(o.optString("id"))) continue;
             try {
                 o.put("xong", xong);
+                if ("quen".equals(loai)) noiChuoi(cacNgay, ngay, id, o.optInt("chuoi"), xong);
             } catch (JSONException e) {
                 return false;
             }
@@ -141,6 +142,39 @@ final class Kho {
             return true;
         }
         return false;
+    }
+
+    /** Đánh dấu ngoài app thì các ngày sau trong bản chép cũng phải thấy, kẻo hôm sau nhắc là đứt chuỗi. */
+    private static void noiChuoi(JSONObject cacNgay, String ngay, String id, int chuoi, boolean xong) throws JSONException {
+        for (int n = 1; n <= 6; n++) {
+            JSONArray a = ds(cacNgay.optJSONObject(java.time.LocalDate.parse(ngay).plusDays(n).toString()), "quen");
+            for (int i = 0; i < a.length(); i++) {
+                JSONObject o = a.optJSONObject(i);
+                String t = o.optString("tuan");
+                if (!id.equals(o.optString("id")) || t.length() != 6) continue;
+                o.put("tuan", t.substring(0, 6 - n) + (xong ? "1" : "0") + t.substring(7 - n));
+                if (n == 1) o.put("chuoi", xong ? chuoi + 1 : 0);
+            }
+        }
+    }
+
+    /** Mục (việc hay thói quen) của hôm nay theo id; null khi bản chép không có. */
+    static JSONObject tim(Context c, String loai, String id) {
+        JSONArray a = ds(homNay(bang(c)), loai);
+        for (int i = 0; i < a.length(); i++) if (!id.isEmpty() && id.equals(a.optJSONObject(i).optString("id"))) return a.optJSONObject(i);
+        return null;
+    }
+
+    /** Phiên vừa hết khi app đóng: cộng vào số phút hôm nay cho widget. */
+    static synchronized void ghiPhut(Context c, int phut) {
+        JSONObject b = bang(c), nay = homNay(b);
+        if (nay == null) return;
+        try {
+            nay.put("phut", phut);
+        } catch (JSONException e) {
+            return;
+        }
+        ghiBang(c, b);
     }
 
     /** Cảnh theo giờ, khớp canhTheoGio trong src/lib/canh.ts; người dùng chọn cảnh cố định thì theo cảnh đó. */
@@ -155,14 +189,9 @@ final class Kho {
         return "night";
     }
 
-    static int tranh(Context c, String nhom, String canh) {
+    static int tranh(String canh) {
         boolean dawn = "dawn".equals(canh), day = "day".equals(canh), sunset = "sunset".equals(canh), rain = "rain".equals(canh);
-        switch (nhom) {
-            case "tb":
-                return dawn ? R.drawable.tb_dawn : day ? R.drawable.tb_day : sunset ? R.drawable.tb_sunset : rain ? R.drawable.tb_rain : R.drawable.tb_night;
-            default:
-                return dawn ? R.drawable.canh_dawn : day ? R.drawable.canh_day : sunset ? R.drawable.canh_sunset : rain ? R.drawable.canh_rain : R.drawable.canh_night;
-        }
+        return dawn ? R.drawable.canh_dawn : day ? R.drawable.canh_day : sunset ? R.drawable.canh_sunset : rain ? R.drawable.canh_rain : R.drawable.canh_night;
     }
 
     private static final int[] HUY = { R.drawable.hang_0, R.drawable.hang_1, R.drawable.hang_2, R.drawable.hang_3, R.drawable.hang_4, R.drawable.hang_5, R.drawable.hang_6, R.drawable.hang_7 };

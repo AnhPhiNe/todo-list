@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="tb_chinh">#FFF3E0</color>
+    <color name="tb_chinh_chu">#1C2350</color>
+    <color name="tb_phu">#24FFFFFF</color>
+    <color name="tb_phu_chu">#F1F1F5</color>
+</resources>
