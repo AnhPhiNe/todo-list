@@ -30,7 +30,7 @@ describe('dịp lễ', () => {
       const le = leNgay(iso);
       expect(window.NhipLe || null, iso).toBe(le);
       const canh = document.documentElement.dataset.moCanh as 'dawn' | 'day' | 'sunset' | 'night';
-      expect(document.querySelector('link[rel=icon]')!.getAttribute('href'), iso).toBe(duongLogo(canh, le));
+      expect(document.querySelector('link[rel=icon]')!.getAttribute('href'), iso).toBe(duongLogo(canh));
     }
   });
 });

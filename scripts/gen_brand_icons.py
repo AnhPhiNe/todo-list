@@ -1,4 +1,4 @@
-"""Sinh bộ logo Nhịp (duyệt 28/12/2026): vịt con nhìn thẳng trên hồ hoàng hôn, hình vẽ ở logo_vit.py. Bản Noel, Năm mới còn theo vịt cũ, chờ mẫu mới.
+"""Sinh bộ logo Nhịp (duyệt 28/12/2026): vịt con nhìn thẳng trên hồ hoàng hôn, hình vẽ ở logo_vit.py. Dùng quanh năm, dịp lễ không đổi.
 
 Chạy từ gốc dự án:  python scripts/gen_brand_icons.py   (cần playwright + Edge hoặc Chrome, Pillow)
 Ra: favicon.svg, brand/nhip-mark.svg, brand/nhip-mark-1024.png, icon-192/512, icon-maskable-512, apple-touch-icon, badge-96,
@@ -11,16 +11,12 @@ from __future__ import annotations
 import io
 from pathlib import Path
 
-from logo_vit import MOT_MAU, vit
+from logo_vit import BUOI, MOT_MAU, vit
 from PIL import Image
 from playwright.sync_api import sync_playwright
 
 ROOT = Path(__file__).resolve().parent.parent
 PUBLIC = ROOT / "public"
-
-# vịt cũ, chỉ còn dùng cho logo dịp lễ; hình vẽ trong hệ 512×512; mép nước kéo dài hai bên để nới nền ra vẫn liền
-SONG = "M-384 380C-344 352 -300 352 -256 380S-168 408 -128 380S-40 352 0 380S88 408 128 380S216 352 256 380S344 408 384 380S472 352 512 380S600 408 640 380S728 352 768 380S856 408 896 380"
-VIT = '''<path fill="#fff6d8" d="M96 246C120 274 152 288 190 284C214 281 232 274 240 262C226 244 220 226 222 204C226 156 264 126 310 126C360 126 396 162 394 210C393 238 380 260 368 276C382 296 388 318 386 342C382 390 334 424 246 424C152 424 74 346 96 246Z"/><path d="M384 200C404 188 432 192 451 208C459 215 456 227 445 230C424 237 402 238 384 233C391 222 391 211 384 200Z" fill="#ff8a3c"/><ellipse cx="346" cy="240" rx="19" ry="12" fill="#ffab8a" opacity=".75"/><circle cx="345" cy="197" r="14.5" fill="#17305c"/><circle cx="350" cy="192" r="4.6" fill="#fff"/><path d="M166 336C186 308 216 308 233 333S278 354 298 322" fill="none" stroke="#ffbd6e" stroke-width="18" stroke-linecap="round"/>'''
 
 # (rộng, cao) theo pixel thật; media query tương ứng nằm trong index.html
 SPLASH = [(1290, 2796), (1179, 2556), (1284, 2778), (1170, 2532), (1125, 2436), (1242, 2688), (828, 1792), (750, 1334)]
@@ -33,62 +29,7 @@ SHORTCUTS = {
 }
 
 
-def grad(gid: str, stops: list[tuple[float, str]]) -> str:
-    body = "".join(f'<stop offset="{o}" stop-color="{c}"/>' for o, c in stops)
-    return f'<linearGradient id="{gid}" x2="0" y2="1">{body}</linearGradient>'
-
-
-TROI = '<circle cx="250" cy="252" r="168" fill="url(#m)"/>'
-
-
-def nuoc(day: float) -> str:
-    """Mặt nước từ mép sóng xuống tới `day`, kèm hai vạch bóng nắng."""
-    return (
-        f'<path d="{SONG}V{day}H-384Z" fill="url(#n)"/><path d="{SONG}" fill="none" stroke="#fff4dc" stroke-width="17"/>'
-        '<g stroke="#ffcf94" stroke-width="15" stroke-linecap="round"><path d="M204 436H300"/><path d="M228 470H276" opacity=".6"/></g>'
-    )
-
-
 BADGE = f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="40 34 432 432">{MOT_MAU}</svg>'
-
-
-# màu logo dịp lễ theo buổi: trời, mặt trời (tối là mặt trăng), nước
-BUOI = {
-    "ngay": (("#2a63ad", "#6fb1df"), ("#ffcf7a", "#ff9d4c"), ("#2b78b8", "#123a74")),
-    "chieu": (("#3a2058", "#e2705c"), ("#ffc65c", "#ff7f3f"), ("#7a3a68", "#2a1440")),
-    "toi": (("#0d1440", "#3b3f8f"), ("#b9c3ff", "#7f8ae0"), ("#27327a", "#0b1238")),
-}
-# mũ: đầu vịt là hình tròn bán kính 100, tâm (0, 0); khớp veMu trong public/mo-canh.js
-MU = {
-    "noel": '<path d="M-84 -46C-92 -84 -112 -112 -152 -114C-134 -186 -62 -226 0 -204C46 -186 64 -132 62 -84Q-30 -118 -84 -46Z" fill="#dc3b3c"/>'
-    '<path d="M-104 -106C-72 -128 -44 -132 -16 -124M-30 -172C-6 -170 14 -158 26 -140" fill="none" stroke="#8f1d28" stroke-opacity=".5" stroke-width="7" stroke-linecap="round"/>'
-    '<circle cx="-156" cy="-110" r="28" fill="#fff"/><path d="M-86 -38Q-44 -116 64 -80" fill="none" stroke="#fffdf8" stroke-width="36" stroke-linecap="round"/>',
-    "nammoi": '<clipPath id="u"><path d="M-62 -78Q-8 -112 50 -88L-20 -236Z"/></clipPath><path d="M-62 -78Q-8 -112 50 -88L-20 -236Z" fill="#f77d5c" stroke="#f77d5c" stroke-width="6" stroke-linejoin="round"/>'
-    '<path clip-path="url(#u)" d="M-50 -108Q-4 -138 42 -110M-39 -147Q-6 -166 25 -147M-29 -184Q-14 -194 6 -185" fill="none" stroke="#fff3e0" stroke-width="13"/>'
-    + "".join(f'<ellipse cx="17" rx="16" ry="8" fill="#ffd98a" transform="translate(-20 -238) rotate({i * 45})"/>' for i in range(8))
-    + '<path d="M-64 -74Q-8 -110 52 -84" fill="none" stroke="#ffd98a" stroke-width="16" stroke-linecap="round"/>',
-}
-TROI_LE = {
-    "noel": "".join(f'<circle cx="{x}" cy="{y}" r="{r}" fill="#fff"/>' for x, y, r in ((70, 92, 9), (132, 48, 7), (440, 120, 9), (392, 56, 7), (60, 232, 7), (452, 268, 7))),
-    "nammoi": "".join(
-        f'<g transform="translate({x} {y}) scale({s})" stroke="{m}" stroke-width="11" stroke-linecap="round">' + "".join(f'<path d="M22 0H50" transform="rotate({i * 45 + 22})"/>' for i in range(8)) + "</g>"
-        for x, y, m, s in ((92, 104, "#ffb08f", 1), (430, 92, "#ffc0cf", 1.1))
-    ),
-}
-
-
-def logo_app(buoi: str, le: str) -> str:
-    """Logo trong app và trên tab trình duyệt: hiện rất nhỏ nên dùng bản giản lược."""
-    if not le:
-        return vit(nho=True, buoi=buoi)
-    t, m, n = BUOI[buoi]
-    defs = grad("t", [(0, t[0]), (0.72, t[1])]) + grad("m", [(0, m[0]), (1, m[1])]) + grad("n", [(0, n[0]), (1, n[1])])
-    # dịp lễ thì vịt nhỏ lại và thấp xuống một chút để còn chỗ cho mũ
-    con = f'<g transform="translate(6 48) scale(.9)">{VIT}<g transform="translate(308 212) scale(.86)">{MU[le]}</g></g>'
-    return (
-        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><defs>{defs}<clipPath id="r"><rect width="512" height="512" rx="115"/></clipPath></defs>'
-        f'<g clip-path="url(#r)"><rect width="512" height="512" fill="url(#t)"/>{TROI_LE[le]}{TROI}{con}{nuoc(512)}</g></svg>\n'
-    )
 
 
 def shortcut(kind: str) -> str:
@@ -108,9 +49,8 @@ def main() -> None:
     (PUBLIC / "favicon.svg").write_text(vit(nho=True), encoding="utf-8")
     (PUBLIC / "brand" / "nhip-mark.svg").write_text(rounded, encoding="utf-8")
     (PUBLIC / "logo").mkdir(exist_ok=True)
-    for buoi in BUOI:
-        for le in ("", *MU):
-            (PUBLIC / "logo" / f"{buoi}{'-' + le if le else ''}.svg").write_text(logo_app(buoi, le), encoding="utf-8")
+    for buoi in BUOI:  # logo trong app và trên tab trình duyệt hiện rất nhỏ nên dùng bản giản lược
+        (PUBLIC / "logo" / f"{buoi}.svg").write_text(vit(nho=True, buoi=buoi), encoding="utf-8")
     with sync_playwright() as p:
         browser = p.chromium.launch(channel="msedge")
         page = browser.new_page(device_scale_factor=1)

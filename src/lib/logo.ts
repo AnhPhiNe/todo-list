@@ -4,17 +4,17 @@ import { leNgay, type Le } from './ngayLe';
 import { useCanhXem } from './useCanh';
 import { useClock } from './useClock';
 
-/** Tệp logo con vịt theo buổi và dịp lễ, do scripts/gen_brand_icons.py sinh. */
-export const duongLogo = (canh: Canh, le: Le | null) => `/logo/${canh === 'sunset' ? 'chieu' : canh === 'night' ? 'toi' : 'ngay'}${le ? `-${le}` : ''}.svg?v=2`;
+/** Tệp logo con vịt theo buổi, do scripts/gen_brand_icons.py sinh. */
+export const duongLogo = (canh: Canh) => `/logo/${canh === 'sunset' ? 'chieu' : canh === 'night' ? 'toi' : 'ngay'}.svg?v=2`;
 
 /** Dịp lễ hôm nay, tự đổi khi qua ngày. */
 export const useLe = (): Le | null => leNgay(useClock().today);
 
 export function useLogo(): string {
-  return duongLogo(useCanhXem(), useLe());
+  return duongLogo(useCanhXem());
 }
 
-/** Giữ biểu tượng trên tab trình duyệt đúng buổi và đúng dịp khi app mở lâu. */
+/** Giữ biểu tượng trên tab trình duyệt đúng buổi khi app mở lâu. */
 export function BieuTuongTab(): null {
   const src = useLogo();
   useEffect(() => {

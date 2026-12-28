@@ -1,6 +1,6 @@
 import { useLe, useLogo } from '../lib/logo';
 
-/** Logo con vịt, đổi theo buổi và dịp lễ. */
+/** Logo con vịt, đổi theo buổi. */
 export function NhipMark({ size = 30, className }: { size?: number; className?: string }) {
   return <img src={useLogo()} width={size} height={size} className={className} alt="" />;
 }
