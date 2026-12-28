@@ -57,6 +57,9 @@
             android:theme="@style/NhacKin"
             android:turnScreenOn="true" />
 
+        <!-- Trợ lý đang xếp mà rời app: giữ mạng tới lúc xong -->
+        <service android:name=".GiuMang" android:exported="false" android:foregroundServiceType="shortService" />
+
         <!-- nhạc: bộ điều khiển trên thông báo và màn hình khóa -->
         <service android:name=".NhacNen" android:exported="false" android:foregroundServiceType="mediaPlayback" />
 

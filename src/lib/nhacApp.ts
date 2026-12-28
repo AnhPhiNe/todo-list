@@ -96,6 +96,7 @@ interface NhipMay {
   quyenKin(): Promise<{ duoc: boolean }>;
   xinKin(): Promise<void>;
   datNhac(o: { nhac: NhacMay | null }): Promise<void>;
+  datTroLy(o: { dang: boolean }): Promise<void>;
   giuSang(o: { bat: boolean }): Promise<void>;
   layViecNgoai(): Promise<{ ds: ViecNgoai[] }>;
   addListener(ten: 'viecNgoai', fn: () => void): Promise<PluginListenerHandle>;

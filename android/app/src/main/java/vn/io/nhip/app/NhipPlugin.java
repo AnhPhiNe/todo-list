@@ -158,6 +158,14 @@ public class NhipPlugin extends Plugin {
         call.resolve();
     }
 
+    /** Trợ lý đang làm hay đã xong: rời app giữa chừng thì giữ mạng tới lúc xong. */
+    @PluginMethod
+    public void datTroLy(PluginCall call) {
+        boolean xep = Boolean.TRUE.equals(call.getBoolean("dang", false));
+        getActivity().runOnUiThread(() -> GiuMang.dat(xep));
+        call.resolve();
+    }
+
     /** Bài đang phát, để hiện trên thông báo; null là không còn nhạc. */
     @PluginMethod
     public void datNhac(PluginCall call) {

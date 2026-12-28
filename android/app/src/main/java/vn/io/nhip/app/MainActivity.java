@@ -82,6 +82,7 @@ public class MainActivity extends BridgeActivity {
     public void onResume() {
         super.onResume();
         dangMo = true;
+        GiuMang.veLai();
         // vào app là hộp hết phiên đã nói đủ, thông báo không cần nằm lại
         ThongBao.bo(this, ThongBao.MA_HET_GIO);
     }
@@ -90,12 +91,14 @@ public class MainActivity extends BridgeActivity {
     public void onDestroy() {
         // khung phát nhạc mất theo app
         NhacNen.tat();
+        GiuMang.dat(false);
         super.onDestroy();
     }
 
     @Override
     public void onPause() {
         dangMo = false;
+        GiuMang.roi(this);
         super.onPause();
     }
 }
