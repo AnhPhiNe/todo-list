@@ -164,7 +164,7 @@ final class ThongBao {
             }
             JSONArray nut = new JSONArray();
             if (an) nut.put(NhacKin.nut("Mở khóa để xem", "mo", kem.optString("url", "/hom-nay")));
-            else nut.put(NhacKin.nut("Bắt đầu tập trung", "mo", url.isEmpty() ? "/tap-trung" : url));
+            else nut.put(NhacKin.nut("Bắt đầu tập trung", "mo", url.startsWith("/tap-trung?") ? url + "&go=1" : url.isEmpty() ? "/tap-trung?go=1" : url));
             nut.put(NhacKin.nut("Nhắc lại sau 10 phút", "sau", "")).put(NhacKin.nut("Tắt nhắc", "tat", ""));
             b.setFullScreenIntent(NhacKin.mo(c, new JSONObject().put("ten", an ? AN_VIEC : ten).put("phu", an ? "" : phu).put("vat", "hac").put("nut", nut).put("maTb", kem.optInt("maTb")).put("tin", kem)), true);
         } catch (JSONException e) {

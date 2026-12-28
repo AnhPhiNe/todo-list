@@ -38,7 +38,7 @@ final class CanhKin extends View {
     private String canh = "day";
     private boolean thuyen, denDem;
     private long batDau, diLuc;
-    private float k, dx;
+    private float k, dx, nutTren = Float.MAX_VALUE;
     private Shader quangDen, quangVat, bong, day;
 
     CanhKin(Context c) {
@@ -68,6 +68,11 @@ final class CanhKin extends View {
         nen = null;
         if (getWidth() > 0) dungNen(getWidth(), getHeight());
         invalidate();
+    }
+
+    /** Mép trên của hàng nút: hạc, thuyền đậu phía trên, không bị nút che. */
+    void nutTu(float y) {
+        nutTren = y;
     }
 
     /** Hạc cất cánh, thuyền trôi về nhà. */
@@ -177,7 +182,7 @@ final class CanhKin extends View {
         }
         if (den != null) veDen(c, dong ? t : 9);
 
-        float n = h * .71f, x = w * .215f, y = n + (float) Math.sin(t * 1.25) * 2.2f * d, s = (thuyen ? 128 : 138) * d, q = (float) Math.sin(t * .9) * .025f, mo = 1, cao = 0;
+        float n = Math.max(h * .665f, Math.min(h * .71f, nutTren - 16 * d)), x = w * .215f, y = n + (float) Math.sin(t * 1.25) * 2.2f * d, s = (thuyen ? 128 : 138) * d, q = (float) Math.sin(t * .9) * .025f, mo = 1, cao = 0;
         int o = 0;
         if (diLuc > 0) {
             float u = dong ? kep((nay - diLuc) / (thuyen ? 2600f : 1500f)) : 1, e = u < .5f ? 2 * u * u : 1 - (1 - u) * (1 - u) * 2;

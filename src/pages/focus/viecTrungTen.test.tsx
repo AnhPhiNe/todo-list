@@ -37,6 +37,13 @@ it('hai việc trùng tên: xong phiên chỉ gạch đúng việc đã chọn',
   expect(trangThai()).toEqual({ a: 'scheduled', b: 'done' });
 });
 
+it('bấm Bắt đầu tập trung ở màn nhắc khi đang có phiên khác: giữ phiên đó và nói rõ', () => {
+  saveRun(startRun({ phase: 'work', minutes: 25, title: 'Việc khác', labelId: 'hoc', work: 25, brk: 5 }, Date.now()));
+  mo(focusUrl({ title: 'Ôn bài', taskId: 'b' }) + '&go=1');
+  expect(loadRun()).toMatchObject({ title: 'Việc khác' });
+  expect(useStore.getState().toast?.message).toBe('Đang có một phiên chạy, chưa đổi việc.');
+});
+
 it('phiên cũ chỉ có tên mà tên bị trùng thì không gạch việc nào', () => {
   saveRun({ ...startRun({ phase: 'work', minutes: 25, title: 'Ôn bài', labelId: 'hoc', work: 25, brk: 5 }, Date.now() - 3600000), ended: true });
   mo('/tap-trung');

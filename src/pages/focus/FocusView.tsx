@@ -166,7 +166,7 @@ export function FocusView() {
       // nút trên thông báo hết phiên của app Android
       if (sau === 'nghi' || sau === 'tiep') sauPhien(sau);
     } else if (loadRun()) {
-      if (!go) say('Đang có một phiên chạy, chưa đổi việc.');
+      if (!go || q.title) say('Đang có một phiên chạy, chưa đổi việc.');
     } else {
       const viec = taskOfFocus(data.tasks, { title: q.title, taskId: q.taskId ?? undefined }, td);
       const title = viec?.title ?? q.title;

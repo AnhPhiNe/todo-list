@@ -142,6 +142,8 @@ public class NhacKin extends Activity {
             nut.setLayoutParams(ln);
             return in;
         });
+        nut.addOnLayoutChangeListener((v, l, t, r, b, a1, a2, a3, a4) -> canh.nutTu(t));
+        if (Build.VERSION.SDK_INT >= 29) getWindow().setNavigationBarContrastEnforced(false);
         setContentView(goc);
     }
 
