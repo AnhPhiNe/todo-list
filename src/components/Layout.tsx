@@ -15,6 +15,7 @@ import { createChordHandler, isTodayKey } from '../lib/shortcuts';
 import { useCanh } from '../lib/useCanh';
 import { useStore } from '../store/store';
 import { useAuth } from '../store/auth';
+import { useManPhong } from '../store/phong';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { choHo, useDuongChon } from '../lib/chuyenTrang';
 import { Toast } from './Toast';
@@ -57,6 +58,7 @@ export function Layout() {
   // màn Chào lần đầu (hoặc đường dẫn /chao): không thanh bên, không phím tắt của app
   // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
   const oPhong = pathname.startsWith('/phong');
+  const phongKin = useManPhong((s) => s.kin);
   const chao = (!welcomed && !oPhong) || pathname === '/chao';
   // hồ là nền chung của mọi trang, trừ màn Chào và trang Trợ lý
   const coHo = !pathname.startsWith('/tro-ly');
@@ -108,7 +110,7 @@ export function Layout() {
 
   return (
     <>
-      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} dat={choHo(duongChon)} />
+      <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || (oPhong && phongKin)} dat={choHo(duongChon)} />
       {!coHo && <SceneArt canh={canh} />}
       {!chao && !oPhong && <LakeRipple />}
       {!coHo && <SceneFx canh={canh} variant="page" />}

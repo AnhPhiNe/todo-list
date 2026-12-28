@@ -1,5 +1,5 @@
 /* Vịt con, linh vật của Nhịp (mockup reports/ben-ho-chieu/ngay/vit-con-v4-22-12.html, chốt 22/12).
- * Nhìn ngang, lông tơ kem, nhuộm ánh sáng theo cảnh; 3 trạng thái idle / think / done do lớp trên thẻ svg quyết định.
+ * Nhìn ngang, lông kem, nhuộm ánh sáng theo cảnh; 3 trạng thái idle / think / done do lớp trên thẻ svg quyết định.
  * Chuỗi SVG tĩnh do mã tự dựng, không chứa dữ liệu người dùng. */
 import type { Canh } from '../../lib/canh';
 export type { Canh };
@@ -7,25 +7,26 @@ export type DuckState = 'idle' | 'think' | 'done';
 interface Tone { L: string; Lo: number; sleepy?: number }
 interface Acc { head?: string; water?: string; back?: string; noTuft?: number }
 
-/** Mép lông tơ: đường bao hơi gợn, tính sẵn một lần. Không dùng bộ lọc nhiễu SVG vì rất nặng máy khi vịt chuyển động. */
-function longTo(cx: number, cy: number, rx: number, ry: number, n: number, tran = (_x: number, y: number) => y): string {
-  let d = '';
-  for (let i = 0; i <= n; i++) {
+/** Đường bao trơn của thân và đầu. Trước đây viền gợn nhỏ giả lông tơ, phóng to thì trông như răng cưa. */
+function vienTron(cx: number, cy: number, rx: number, ry: number, n: number, tran = (_x: number, y: number) => y): string {
+  // điểm kẹp của mỗi đoạn cong nằm ngoài hình bầu dục một chút thì các đoạn nối nhau mới trơn
+  const ngoai = 1 / Math.cos(Math.PI / n);
+  const diem = (g: number, k: number) => {
+    const x = cx + rx * k * Math.cos(g);
+    return `${x.toFixed(2)} ${tran(x, cy + ry * k * Math.sin(g)).toFixed(2)}`;
+  };
+  let d = `M${diem(0, 1)}`;
+  for (let i = 1; i <= n; i++) {
     const g = (i / n) * Math.PI * 2;
-    const nho = (r: number, k: number) => r + k * (0.5 + 0.5 * Math.sin(i * 12.9898 + cx));
-    const xs = (t: number, k: number) => cx + nho(rx, k) * Math.cos(t);
-    const x = (t: number, k: number) => xs(t, k).toFixed(2);
-    const y = (t: number, k: number) => tran(xs(t, k), cy + nho(ry, k) * Math.sin(t)).toFixed(2);
-    const giua = g - Math.PI / n;
-    d += i ? `Q${x(giua, 0.62)} ${y(giua, 0.62)} ${x(g, -0.1)} ${y(g, -0.1)}` : `M${x(0, -0.1)} ${y(0, -0.1)}`;
+    d += `Q${diem(g - Math.PI / n, ngoai)} ${diem(g, 1)}`;
   }
   return `${d}z`;
 }
 /* Thân dừng ở mép nước và các mảng sáng tô bằng dải màu theo đúng hình thân: không dùng clip-path,
  * vì cắt hình lồng nhau làm lần vẽ đầu khựng khoảng 0,1 giây và mỗi lần vịt nhún lại phải cắt lại. */
 const mepNuoc = (x: number, y: number) => Math.min(y, 43.5 + 4.7 * Math.sqrt(Math.max(0, 1 - ((x - 28) / 14.9) ** 2)));
-const THAN = longTo(28, 40, 15.5, 11.5, 52, mepNuoc);
-const DAU = longTo(39, 26.5, 10.5, 10.5, 42);
+const THAN = vienTron(28, 40, 15.65, 11.65, 40, mepNuoc);
+const DAU = vienTron(39, 26.5, 10.65, 10.65, 24);
 
 const DEFS = '<defs><radialGradient id="nd-fl" cx="40%" cy="28%" r="78%"><stop offset="0" stop-color="#fff7da"/><stop offset=".55" stop-color="#f8dc92"/><stop offset="1" stop-color="#e7b765"/></radialGradient><linearGradient id="nd-reflG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f8dc92" stop-opacity=".55"/><stop offset="1" stop-color="#f8dc92" stop-opacity="0"/></linearGradient><radialGradient id="nd-lamp" cx="50%" cy="50%" r="50%"><stop offset="0" stop-color="#fff3c4"/><stop offset=".35" stop-color="#ffd98a" stop-opacity=".85"/><stop offset="1" stop-color="#ffb35c" stop-opacity="0"/></radialGradient><radialGradient id="nd-than" gradientUnits="userSpaceOnUse" cx=".4" cy=".28" r=".78" gradientTransform="matrix(32 0 0 24 12 28)"><stop offset="0" stop-color="#fff7da"/><stop offset=".55" stop-color="#f8dc92"/><stop offset="1" stop-color="#e7b765"/></radialGradient><linearGradient id="nd-chim" gradientUnits="userSpaceOnUse" x1="0" y1="41.5" x2="0" y2="48.5"><stop offset="0" stop-color="#7d95b8" stop-opacity="0"/><stop offset="1" stop-color="#4f6c96" stop-opacity=".62"/></linearGradient></defs>';
 

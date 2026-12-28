@@ -1,11 +1,11 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { useCanh } from '../../lib/useCanh';
 import { docNhanVat } from '../../lib/nhanVat';
 import { MA_CHON, MA_MO, laMaPhong } from '../../lib/phong';
 import { useAuth } from '../../store/auth';
-import { dungDuocPhong, nhoLinkCho, taiPhong, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
+import { dungDuocPhong, nhoLinkCho, taiPhong, useManPhong, usePhong, vaoPhong, xemLink, type XemPhong } from '../../store/phong';
 import { useStore } from '../../store/store';
 import { Button } from '../../ui/Button';
 import { LOI_MANG, OTen, useGui, useTenToi } from './bieuMau';
@@ -14,11 +14,15 @@ import { ChonPhong, Nen } from './ChonPhong';
 import { Hop, type San } from './Hop';
 import { PhongMo } from './PhongMo';
 import { TrongPhong } from './TrongPhong';
-import { raNgoai } from './moCua';
+import { dangVao, raNgoai } from './moCua';
 import '../focus/focus.css';
 import './phong.css';
 
 const TAP_TRUNG = '/tap-trung';
+/** Đợi danh sách phòng về rồi mới hiện màn, để chỉ có một lần chuyển hình; mạng chậm hơn chừng này thì hiện luôn. */
+const DOI_MS = 900;
+/** Màn hiện dần xong (.35s ở phong.css). */
+const HIEN_MS = 400;
 
 /** Bạn mèo chào ở hộp mở đầu, khi chưa có phòng nào. */
 const CHAO: San = { nv: docNhanVat('meo,trang,tai,do,khong,trang,len,reu')!, dang: 'vay', w: 560, day: 680 };
@@ -35,10 +39,22 @@ export function PhongPage() {
   const ve = () => raNgoai(() => navigate(TAP_TRUNG));
   const [lai, setLai] = useState(false);
 
+  const [hien, setHien] = useState(dangVao);
+  const san = useCallback(() => setHien(true), []);
   useEffect(() => {
+    const id = window.setTimeout(san, DOI_MS);
+    return () => window.clearTimeout(id);
+  }, [san]);
+  useEffect(() => {
+    if (!hien) return;
     document.body.classList.add('nhip-phong');
-    return () => document.body.classList.remove('nhip-phong');
-  }, []);
+    const id = window.setTimeout(() => useManPhong.setState({ kin: true }), HIEN_MS);
+    return () => {
+      window.clearTimeout(id);
+      document.body.classList.remove('nhip-phong');
+      useManPhong.setState({ kin: false });
+    };
+  }, [hien]);
   useEffect(() => {
     if (vao) void taiPhong();
   }, [vao]);
@@ -99,10 +115,15 @@ export function PhongPage() {
       );
     return null;
   })();
+  // màn chọn phòng tự báo khi có danh sách; các màn khác có gì hiện nấy
+  const coHinh = !!hop || !!trong || (mo && vao);
+  useEffect(() => {
+    if (coHinh) san();
+  }, [coHinh, san]);
 
   return createPortal(
-    <main className="phg">
-      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <NenPhong canh={canh} />}
+    <main className={'phg' + (hien ? '' : ' doi')}>
+      {mo && vao ? <PhongMo canh={canh} onVe={ve} /> : trong ? <TrongPhong phong={phong} canh={canh} /> : chon ? <ChonPhong canh={canh} phong={phong} onVe={ve} onSan={san} /> : /* chưa biết có phòng hay chưa thì để nền mờ của màn chọn phòng, kẻo căn phòng hiện lên rồi bị thay ngay */ vao && (!code || code === MA_CHON) ? <Nen canh={canh} /> : <NenPhong canh={canh} />}
       {hop}
     </main>,
     document.body,

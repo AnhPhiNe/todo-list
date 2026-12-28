@@ -160,6 +160,22 @@ describe('phòng mở', () => {
     await waitFor(() => expect(dem('open_room_leave')).toHaveLength(1));
   });
 
+  it('đợi có danh sách rồi mới hiện màn, để không đổi hình hai lần; đợi lâu quá thì vẫn hiện với phòng chung', async () => {
+    const m = phongGia(4, 5);
+    let tha = () => {};
+    const cua = new Promise<void>((r) => (tha = r));
+    datMayPhong({ ...m, goi: async (h, t) => (h === 'open_room_list' && (await cua), m.goi(h, t)) });
+    mo('/phong');
+    const man = () => document.querySelector('.phg')!;
+    await waitFor(() => expect(document.querySelector('.phg-chonp')).not.toBeNull());
+    expect(man()).toHaveClass('doi');
+    expect(document.body).not.toHaveClass('nhip-phong');
+    await waitFor(() => expect(man()).not.toHaveClass('doi'), { timeout: 2000 });
+    expect(screen.getByRole('button', { name: 'Vào học: Phòng chung' })).toBeEnabled();
+    tha();
+    expect(await screen.findByText('5 người, còn 3 chỗ')).toBeInTheDocument();
+  });
+
   it('mở phòng theo chủ đề: làm chủ, mời ra được', async () => {
     const { m, dem } = may(4);
     mo('/phong');

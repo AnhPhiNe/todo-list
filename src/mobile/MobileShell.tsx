@@ -25,6 +25,7 @@ import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
 import { useAuth } from '../store/auth';
+import { useManPhong } from '../store/phong';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { unscheduledTasks } from '../lib/agentViews';
 import { Duck } from '../components/duck/Duck';
@@ -164,6 +165,7 @@ export function MobileShell() {
   const canh = useCanh();
   // người mới mở link mời thì vào thẳng phòng, chưa qua màn Chào
   const oPhong = pathname.startsWith('/phong');
+  const phongKin = useManPhong((s) => s.kin);
   // phòng học phủ kín màn ở ngoài khung này, nên lời báo cũng phải ra ngoài mới thấy được
   const raNgoai = (n: ReactElement) => (oPhong ? createPortal(n, document.body) : n);
   const chao = (!welcomed && !oPhong) || pathname === '/chao';
@@ -271,7 +273,7 @@ export function MobileShell() {
   return (
     <div className={`m-root${hidden ? ' m-paused' : ''}`}>
       <div className="m-stage m-stage--work">
-        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || oPhong} />
+        <LakeScene canh={canh} trang={chao ? 'nay' : hoTrang(pathname)} an={!coHo || (oPhong && phongKin)} />
       {!coHo && <SceneArt canh={canh} />}
         {!chao && !oPhong && <LakeRipple />}
         {/* đầu trang làm việc: lớp tối mờ dần để chữ không chìm vào cành hoa (đợt wow 21/12); Hôm nay, Tập trung giữ tranh rõ */}

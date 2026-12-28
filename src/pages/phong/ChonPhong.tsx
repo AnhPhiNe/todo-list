@@ -71,12 +71,13 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, chinh = lon, children }: 
 }
 
 /** Chọn phòng để học: phòng bạn bè của mình (nếu có), phòng chung, rồi các phòng đang có người học. */
-export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | null; onVe: () => void }) {
+export function ChonPhong({ canh, phong, onVe, onSan }: { canh: Canh; phong: Phong | null; onVe: () => void; /** đã có danh sách */ onSan: () => void }) {
   const navigate = useNavigate();
   const [ds, setDs] = useState<DanhSachPhong | 'loi' | null | undefined>(undefined);
   const [hop, setHop] = useState<'tao' | 'ma' | null>(null);
   const [dang, setDang] = useState(false);
   const song = useRef(true);
+  const tranh = useRef<HTMLElement>(null);
   const hoi = useCallback(async () => {
     const v = await xemDanhSach();
     // mất mạng thoáng qua thì giữ danh sách đang có
@@ -85,8 +86,16 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
   useEffect(() => namMa(), []);
   // từ trong phòng ra: danh sách có rồi thì sáng lên
   useEffect(() => {
-    if (ds !== undefined) vaoXong();
-  }, [ds]);
+    if (ds === undefined) return;
+    vaoXong();
+    // đợi cả ảnh căn phòng, kẻo khung hiện trước rồi ảnh mới nhảy vào; trang tự hiện nếu đợi lâu
+    const url = tranh.current && /url\("(.+?)"\)/.exec(getComputedStyle(tranh.current).backgroundImage)?.[1];
+    if (!url) return onSan();
+    const anh = new Image();
+    anh.src = url;
+    if (typeof anh.decode !== 'function') return onSan();
+    void anh.decode().then(onSan, onSan);
+  }, [ds, onSan]);
   useEffect(() => {
     song.current = true;
     const lai = () => document.visibilityState === 'visible' && void hoi();
@@ -102,7 +111,6 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
     };
   }, [hoi]);
 
-  if (ds === undefined) return <Nen canh={canh} />;
   // máy chủ chưa bật phòng mở: chỉ có phòng bạn bè
   if (ds === null)
     return (
@@ -112,17 +120,19 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
       </>
     );
   const loi = ds === 'loi';
-  const co = ds === 'loi' ? { dangHoc: 0, chung: [], phong: [], coChuDe: false } : ds;
+  // chưa có danh sách thì dựng sẵn với phòng chung, vì phòng đó lúc nào cũng có
+  const co = ds === 'loi' || !ds ? { dangHoc: 0, chung: [], phong: [], coChuDe: false } : ds;
   const now = Date.now();
   const ban = phong?.members.filter((m) => !m.me).map((m) => ({ nv: m.nv, hoc: dangHoc(m, now) }));
   return (
     <>
-      <Nen canh={canh} />
+      {phong && <Nen canh={canh} />}
       <div className="phg-chonp">
         <div className={'long' + (phong ? '' : ' cobia')}>
           {/* căn phòng chung thật: ai đang học thì thấy ngồi ở đây */}
           {!phong && (
-            <div className="phg-bia" style={{ ['--ngang' as string]: `url(${anhBia(canh)})`, ['--doc' as string]: `url(${anhBia(canh, true)})` }} aria-hidden="true">
+            <div className="phg-bia" style={{ ['--ngang' as string]: `url(${anhBia(canh)})`, ['--rong' as string]: `url(${anhBia(canh, '-rong')})`, ['--doc' as string]: `url(${anhBia(canh, '-doc')})` }} aria-hidden="true">
+              <i ref={tranh} />
               <OPhong nguoi={co.chung} canh={canh} son={sonCua()} />
             </div>
           )}

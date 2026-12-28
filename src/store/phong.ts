@@ -169,6 +169,8 @@ export const coVu = (id: string, cau: number): Promise<KetQua> => lam('study_roo
 
 /* Bộ đồ: máy chủ giữ bản chính để đổi máy vẫn còn; máy này nhớ thêm một bản cho lúc chưa có máy chủ. */
 const DO_KEY = 'nhip-nhan-vat';
+/** Màn phòng học đã phủ kín trang: lúc đó hồ phía sau mới được nghỉ, kẻo trong lúc chờ người dùng thấy nền trống. */
+export const useManPhong = create<{ kin: boolean }>(() => ({ kin: false }));
 /** bộ trên máy này còn chờ gửi (mất mạng, hoặc đóng app ngay sau khi đổi) */
 const CHUA_KEY = 'nhip-nhan-vat-cho';
 const conCho = () => doc<boolean>(CHUA_KEY) === true;
