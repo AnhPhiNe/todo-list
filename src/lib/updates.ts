@@ -12,6 +12,8 @@ export interface AppUpdate {
 }
 
 export const UPDATES: AppUpdate[] = [
+  { id: '2026-12-29-tro-ly', date: '29/12', title: 'Trợ lý báo khi xếp xong', body: 'Bạn cứ sang trang khác, xong là có thẻ báo. Rời app hay khóa máy thì có thông báo, cần app 3.0.' },
+  { id: '2026-12-29-tat-ca', date: '29/12', title: 'Trang Tất cả mới, dời việc lỡ dễ hơn', body: 'Khi dời việc lỡ, bạn đổi được ngày giờ của từng việc.' },
   { id: '2026-12-28-phong', date: '28/12', title: 'Phòng học và bàn học mới', body: 'Ngồi chung thư viện bên hồ với bạn bè, hoặc về bàn riêng để tập trung.' },
   { id: '2026-12-28-nhac', date: '28/12', title: 'Nhắc kín màn hình trên Android', body: 'Tới giờ là màn hình tự sáng, kể cả khi máy khóa. Bật ở dòng Nhắc khi sửa việc. Cần app 2.7.' },
   { id: '2026-12-28-khep', date: '28/12', title: 'Khép ngày', body: 'Cuối ngày nhìn lại việc đã xong, dời việc còn dở sang hôm khác.' },
