@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Duck } from '../duck/Duck';
 import { useStore } from '../../store/store';
 import { useCanh } from '../../lib/useCanh';
@@ -62,6 +62,34 @@ const VAO_SAU_MS = 90;
 const DEN = [[76, 34, 34, 0.4], [88, 24, 42, 0.62], [40, 17, 50, 0.72], [72, 13, 58, 0.2], [20, 12, 60, 0.5], [52, 9, 70, 0.86], [90, 10, 66, 0.3], [8, 8, 74, 0.78], [33, 8, 72, 0.12]] as const;
 const LAP_LANH = Array.from({ length: 16 }, (_, i) => ({ left: `${(i * 37 + 11) % 96}%`, top: `${57 + ((i * 13) % 30)}%`, width: 7 + (i % 4) * 5, animationDelay: `${-i * 0.61}s` }));
 
+/** Tính theo cỡ vịt: phần trống dưới chân trong khung hình, và mức nhích lên tối đa (cao hơn thì vịt rời mặt nước nên ẩn hẳn). */
+const CHAN_TRONG = 0.12;
+const NHICH_MAX = 0.28;
+
+/** Các nút bị đẩy lên (gõ nhiều dòng, màn hình thấp) thì đoàn thuyền nhích lên theo, hết chỗ thì ẩn: không bao giờ đè lên nút. */
+function useNhuongNut(ref: RefObject<HTMLDivElement | null>, vao: boolean) {
+  useLayoutEffect(() => {
+    const doan = ref.current;
+    const tro = doan?.closest<HTMLElement>('.tro');
+    const list = tro?.querySelector('.tro-list');
+    if (!doan || !tro || !list || typeof ResizeObserver === 'undefined') return;
+    const xem = () => {
+      const nut = tro.querySelector('.tro-mo-nut .u-btn');
+      // offsetTop không tính hiệu ứng đang chạy; margin-top là phần đã nhích lần trước
+      const day = doan.offsetTop - (parseFloat(doan.style.marginTop) || 0) + doan.offsetHeight * (1 - CHAN_TRONG);
+      const max = doan.offsetHeight * NHICH_MAX;
+      const lan = nut ? Math.ceil(day - (nut.getBoundingClientRect().top - tro.getBoundingClientRect().top)) : 0;
+      doan.style.marginTop = lan > 0 && lan <= max ? `${-lan}px` : '';
+      doan.toggleAttribute('data-khuat', lan > max);
+    };
+    const ro = new ResizeObserver(xem);
+    ro.observe(list);
+    ro.observe(doan);
+    xem();
+    return () => ro.disconnect();
+  }, [ref, vao]);
+}
+
 /** Vịt con dắt đoàn thuyền, mỗi thuyền là một việc chưa có giờ (tối đa 3). Việc vừa được xếp thì thuyền ra khơi. */
 export function DoanThuyen({ viec }: { viec: number }) {
   const canh = useCanh();
@@ -79,6 +107,8 @@ export function DoanThuyen({ viec }: { viec: number }) {
     const id = setTimeout(() => setHien(so), so < hien ? RA_KHOI_MS : 0);
     return () => clearTimeout(id);
   }, [so, hien]);
+  const doan = useRef<HTMLDivElement>(null);
+  useNhuongNut(doan, vao);
   const hen = useRef<ReturnType<typeof setTimeout>>(undefined);
   useEffect(() => () => clearTimeout(hen.current), []);
   if (!vao) return null;
@@ -96,7 +126,7 @@ export function DoanThuyen({ viec }: { viec: number }) {
           ))}
         </div>
       )}
-      <div className={'tro-doan' + (di ? ' di' : '')}>
+      <div ref={doan} className={'tro-doan' + (di ? ' di' : '')}>
         {hien > 0 && (
           <svg className="tro-day" viewBox="0 0 100 18" preserveAspectRatio="none">
             <path d="M8 9Q34 17 62 6" vectorEffect="non-scaling-stroke" />

@@ -84,6 +84,24 @@ describe('Bản nháp hiện dần trong lúc chờ Trợ lý', () => {
     expect(useStore.getState().data.tasks).toBe(truoc);
   });
 
+  it('chạm Gửi hai lần liền: lần thừa rơi vào nút Dừng nhưng không hủy câu vừa gửi; đợi một chút thì Dừng vẫn chạy', async () => {
+    mayChu();
+    render(<MemoryRouter><AgentChat variant="mobile" /></MemoryRouter>);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Nhắn Trợ lý' }), { target: { value: 'Mai rảnh không?' } });
+    const cho = (ms: number) => act(() => new Promise<void>((r) => setTimeout(r, ms)));
+    fireEvent.click(screen.getByRole('button', { name: 'Gửi' }));
+    await cho(30);
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));
+    await cho(30);
+    expect(useAssistant.getState().busy).toBe(true);
+    expect(screen.getByText('Mai rảnh không?')).toBeInTheDocument();
+    await cho(700);
+    fireEvent.click(screen.getByRole('button', { name: 'Dừng' }));
+    await cho(30);
+    expect(useAssistant.getState().busy).toBe(false);
+    expect(useAssistant.getState().draft).toBe('Mai rảnh không?');
+  });
+
   it('lỗi giữa chừng hoặc lượt không còn đề xuất: bản nháp biến mất', async () => {
     const mc = await hoi();
     await mc.gui('draft', { ops: [op('1', 'Gọi khách', 570)] });

@@ -18,13 +18,14 @@
 .tro-link:disabled{opacity:.5;cursor:default}
 
 /* đầu trang */
-.tro-head{flex:none;display:flex;align-items:center;gap:4px;width:100%;max-width:760px;margin:0 auto;padding:18px 16px 8px}
-.tro-head h1{font:400 30px/1.1 var(--serif);letter-spacing:0;color:var(--ink)}
+.tro-head{flex:none;display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;width:100%;max-width:760px;margin:0 auto;padding:18px 16px 8px}
+.tro-head h1{white-space:nowrap;font:400 30px/1.1 var(--serif);letter-spacing:0;color:var(--ink)}
 .tro-head p{font-size:14px;color:var(--soft)}
-.tro-head>div{flex:1;min-width:0}
+/* chữ lớn thì các nút xuống hàng dưới, không đè lên tên */
+.tro-head>div{flex:1;min-width:max-content}
 .tro--page .tro-head>div{flex:none;margin-right:18px}
 /* trang trên máy tính: tiêu đề đứng đúng chỗ, đúng cỡ như mọi trang khác */
-.tro--page .tro-head{box-sizing:border-box;width:calc(100% - 2*clamp(20px,4vw,48px));max-width:1160px;padding:26px 2px 4px}
+.tro--page .tro-head{box-sizing:border-box;justify-content:flex-start;width:calc(100% - 2*clamp(20px,4vw,48px));max-width:1160px;padding:26px 2px 4px}
 .tro--page .tro-head h1{font-size:42px;text-shadow:0 1px 10px color-mix(in srgb,var(--scrim) 60%,transparent)}
 
 /* cuộc trò chuyện */
@@ -89,12 +90,12 @@
 .tro-group-h h3{min-width:0;font:var(--ds-nhom);color:var(--ds-nhom-mau)}
 .tro-card .tro-link{color:var(--ink);text-decoration:underline;text-decoration-color:#ffffff66;text-underline-offset:4px}
 .tro-group-h .tro-link{flex:none;margin:-9px 0}
-.tro-row{position:relative;display:grid;grid-template-columns:76px minmax(0,1fr) 48px;column-gap:12px;align-items:center;min-height:60px;padding:6px 8px 6px 18px!important}
+.tro-row{position:relative;display:grid;grid-template-columns:minmax(76px,max-content) minmax(0,1fr) 48px;column-gap:12px;align-items:center;min-height:60px;padding:6px 8px 6px 18px!important}
 .tro-row.no-time{grid-template-columns:minmax(0,1fr) 48px}
 /* kẻ mảnh giữa hai mục cùng nhóm, bắt đầu đúng chỗ chữ */
 .tro-row+.tro-row::before,.tro-kq+.tro-kq::before{content:'';position:absolute;left:106px;right:18px;top:0;height:1px;background:var(--ds-ke)}
 .tro-row+.tro-row:is(.no-time,.tro-hai)::before{left:18px}
-.tro-time{box-sizing:border-box;min-height:48px;padding:3px 0;border:0;border-radius:11px;background:none;color:var(--ink);font:600 16px/1.25 var(--sans);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
+.tro-time{box-sizing:border-box;min-height:48px;padding:3px 4px;border:0;border-radius:11px;background:none;color:var(--ink);font:600 16px/1.25 var(--sans);font-variant-numeric:tabular-nums;text-align:center;white-space:nowrap}
 button.tro-time{background:#ffffff17;cursor:pointer}
 button.tro-time:is(:hover,[aria-expanded=true]){background:#ffffff2b}
 span.tro-time{display:grid;align-content:center}
@@ -219,7 +220,7 @@ span.tro-time{display:grid;align-content:center}
 .tro .tro-form textarea:focus-visible{outline:0}
 .tro-form textarea::placeholder{color:#e3dbecd9}
 .tro-form .u-btn{min-height:44px}
-.tro .ai-over{padding:0 4px 8px;font-size:15px;color:var(--tro-warn)}
+.tro .ai-over{margin-bottom:8px;padding:9px 14px;border-radius:14px;background:color-mix(in srgb,var(--scrim) 92%,transparent);font-size:15px;color:var(--tro-warn)}
 .tro-private{margin-top:7px!important;font-size:14px;color:var(--soft);text-align:center}
 .tro-note{position:absolute;left:50%;top:78px;z-index:5;box-sizing:border-box;translate:-50%;display:flex;align-items:center;gap:6px;width:max-content;max-width:calc(100% - 24px);padding:4px 6px 4px 16px;border-radius:14px;background:color-mix(in srgb,var(--scrim) 88%,#fff);box-shadow:0 8px 26px #0006,inset 0 0 0 1px var(--tro-edge);animation:troIn .3s both}
 
@@ -245,7 +246,9 @@ span.tro-time{display:grid;align-content:center}
 .tro--mobile.is-typing .tro-head h1{font-size:26px}
 .tro--mobile.is-typing .tro-dock{padding:6px 12px 8px}
 /* thông báo nổi đứng trên hàng vịt, không che ô nhắn */
-html.co-tro .toast{bottom:calc(max(8px,env(safe-area-inset-bottom)) + 200px)}
+/* thông báo nằm dưới hàng tên, không che ô nhắn */
+html.co-tro .m-toast:not(.m-toast--over){top:calc(62px + env(safe-area-inset-top,0px));bottom:auto}
+html.co-tro-trang .toast{top:20px;bottom:auto}
 html[data-phim=trang] .m-nav{display:none}
 @media (max-width:350px){
   .tro--sheet .tro-head h1{font-size:24px}
@@ -276,7 +279,7 @@ html[data-phim=trang] .m-nav{display:none}
 .tro-mo>p{font-size:17px;font-weight:500}
 .tro--mo .tro-mo :is(h2,p){text-shadow:0 1px 3px color-mix(in srgb,var(--scrim) 70%,transparent),0 2px 18px color-mix(in srgb,var(--scrim) 85%,transparent)}
 .tro-mo-nut{display:grid;grid-template-columns:1fr 1fr;gap:8px;width:100%;margin-top:auto;padding-top:16px}
-.tro-mo-nut .u-btn{min-height:48px;padding:0 6px;border-radius:14px;white-space:nowrap}
+.tro-mo-nut .u-btn{min-width:0;min-height:48px;padding:4px 6px;border-radius:14px;white-space:normal;text-wrap:balance}
 .tro-mo-nut .u-btn--primary{grid-column:1/-1;min-height:56px;font-size:17px;border-radius:16px}
 .tro-mo-nut .u-btn--quiet{background:color-mix(in srgb,var(--scrim) 66%,#ffffff24);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 .tro-mo-nut .u-btn--primary+.u-btn--quiet:last-child{grid-column:1/-1}
@@ -286,6 +289,7 @@ html[data-phim=trang] .m-nav{display:none}
 .tro--mo .tro-private{text-shadow:0 1px 6px var(--scrim)}
 .tro-canh{position:absolute;inset:0;overflow:hidden;pointer-events:none}
 .tro-doan{position:absolute;z-index:2;left:50%;top:var(--nuoc);display:flex;align-items:flex-end;translate:-50% 0;animation:troVao 2.4s cubic-bezier(.2,.7,.2,1) both}
+.tro-doan[data-khuat]{opacity:0;visibility:hidden}
 @keyframes troVao{from{transform:translateX(-46vw);opacity:0}}
 /* chỉ thân vịt nhận chạm: ô vuông quanh vịt lấn xuống nút bên dưới */
 .tro-vit{flex:none;margin-left:-6px;-webkit-tap-highlight-color:transparent}
@@ -407,6 +411,9 @@ html:is([data-canh=sunset],[data-canh=night]) .meo-doan i{background-image:url(/
   .tro--page{--v:210px;--t:92px;--nuoc:52%}
   .tro--page .tro-mo{align-items:center;padding-top:26px;text-align:center}
   .tro--page .tro-mo-nut{display:flex;justify-content:center}
+  /* trên máy tính nền có cành hoa ngay sau câu nhắn, và chỗ trống của hàng tên nằm bên phải */
+  .tro--page .tro-list .tro-me{background:color-mix(in srgb,var(--scrim) 84%,#fff)}
+  .tro--page .tro-note{left:auto;right:clamp(20px,4vw,48px);top:26px;translate:none}
   .tro--page .tro-mo-nut .u-btn{padding:0 22px}
   .tro--page .tro-gt h2 em{display:inline}
   .tro--page .tro-mo-nut .u-btn{min-height:54px}

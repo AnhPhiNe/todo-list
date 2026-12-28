@@ -38,6 +38,8 @@ const CAU_KE = 'Ví dụ: ôn thi 2 tiếng, mua quà';
 /** Vịt vẫy cánh trong chừng này sau khi duyệt xong. */
 const HAPPY_MS = 4000;
 const UNDO_NEW_MS = 8000;
+/** Chạm Gửi hai lần liền: nút đã thành Dừng, lần chạm thừa trong chừng này không được hủy câu vừa gửi. */
+const CHAM_THUA_MS = 700;
 /** Cách đáy bao nhiêu px thì vẫn coi là đang ở cuối cuộc trò chuyện. */
 const NEAR_BOTTOM = 80;
 
@@ -136,6 +138,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   const listRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const wasBusy = useRef(busy);
+  const guiLuc = useRef(0);
 
   const signedOut = configured && !user;
   const ready = !signedOut && consent;
@@ -191,6 +194,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
 
   const send = (text: string) => {
     if (!text.trim() || isOverLimit(text) || busy || out) return;
+    guiLuc.current = Date.now();
     markAskedAssistant(); // bước "Hỏi Trợ lý một câu" trong Bắt đầu với Nhịp
     void sendToAgent(text);
   };
@@ -234,6 +238,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
   };
 
   useCoGoc('co-tro', variant === 'mobile');
+  useCoGoc('co-tro-trang', variant === 'page');
   return (
     <div className={`tro pg-ai tro--${variant}${keyboard ? ' is-typing' : ''}${canh ? ' tro--mo' : ''}`}>
       {canh && <DoanThuyen viec={ready ? waiting : 0} />}
@@ -318,7 +323,7 @@ export function AgentChat({ variant = 'page' }: { variant?: ChatVariant }) {
                   />
                   {/* key khác nhau: nếu dùng lại một nút, bấm Dừng xong nó thành nút Gửi và gửi lại ngay câu vừa trả về */}
                   {busy ? (
-                    <button key="dung" type="button" className="u-btn u-btn--quiet" onClick={stopAgent}>
+                    <button key="dung" type="button" className="u-btn u-btn--quiet" onClick={() => Date.now() - guiLuc.current >= CHAM_THUA_MS && stopAgent()}>
                       Dừng
                     </button>
                   ) : (
