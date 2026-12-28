@@ -57,7 +57,7 @@ function nhoPhim(cao: number): void {
  * --kb chỉ đặt cho những chỗ thật sự dùng. Đặt ở gốc trang thì mỗi lần bàn phím lên, xuống máy phải tính lại kiểu dáng của mọi phần tử,
  * kể cả trang đang nằm dưới bảng: trên Galaxy A25 đó là cú khựng hơn 100 ms lúc mở form. Thêm chỗ mới đọc var(--kb) thì thêm vào đây.
  */
-export const CHO_KB = ".m-sheet-surface,.m-feedback-scrim,html[data-phim='trang'] .m-layer";
+export const CHO_KB = ".m-sheet-surface,.m-feedback-scrim,html[data-phim='trang'] .m-layer,html[data-phim='trang'] .s3 .det.open";
 let the: HTMLStyleElement | null = null;
 let cao = 0;
 /** Độ cao bàn phím đang phủ lên app, px. */

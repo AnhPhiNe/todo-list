@@ -70,6 +70,13 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
               }}
             >
               <span className="mNum">{dm.getDate()}</span>
+              {mobile && (
+                <span className="mCham" aria-hidden="true">
+                  {list.slice(0, 3).map((e) => (
+                    <s key={e.id} className={e.done ? 'done' : undefined} style={{ ['--c' as string]: labelOf(e.labelId).color }} />
+                  ))}
+                </span>
+              )}
               <span className="mList">
                 {list.slice(0, shown).map((e) => {
                   const t = tasksById.get(e.id);

@@ -7,7 +7,7 @@ import { nhanVatToi, useDo } from '../../store/phong';
 import { TEN_MO, xemDanhSach } from '../../store/phongMo';
 import { Button } from '../../ui/Button';
 import { MatNhanVat } from './AnhNhanVat';
-import { anhNen, NenPhong } from './CanhHoc';
+import { anhCua, NenPhong } from './CanhHoc';
 import { BUOI } from './CanhPhong';
 import { Hop } from './Hop';
 import { namMa } from './canhGL';
@@ -42,7 +42,7 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, children }: { ten: string
   return (
     <article onClick={vao} className={`phg-the${lon ? ' lon' : ''}${het ? ' het' : ''}`} onPointerEnter={re(true)} onPointerLeave={re(false)} onFocus={(e: FocusEvent<HTMLElement>) => e.target.matches(':focus-visible') && setThu(true)} onBlur={() => setThu(false)}>
       {lon && (
-        <div ref={cua} className="cua" style={coBa ? { backgroundImage: `url(${anhNen(canh)})` } : undefined}>
+        <div ref={cua} className="cua" style={coBa ? { backgroundImage: `url(${anhCua(canh)})` } : undefined}>
           <OPhong nguoi={nguoi} canh={canh} son={sonCua()} toi={thu ? toi : null} />
         </div>
       )}

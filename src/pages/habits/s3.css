@@ -473,6 +473,11 @@
   .s3 .rowBtn>.chev{display:block}
   .s3 .det{display:none}
   .s3 .det.open{display:block;position:fixed;inset:0;z-index:40;overflow:auto;overscroll-behavior:contain;background:#151836;padding:6px 20px calc(110px + env(safe-area-inset-bottom))}
+  /* đang gõ thì dừng ngay trên bàn phím, ô đang gõ luôn thấy được */
+  html[data-phim='trang'] .s3 .det.open{bottom:var(--kb,0px);padding-bottom:28px}
+  html[data-phim='trang'] .s3 .det.open :is(textarea,input){scroll-margin-block:80px 28px}
+  /* chữ cuộn xuống dưới hàng phím của Android thì mờ dần, hai lớp không đè lên nhau */
+  html:not([data-phim]) .s3 .det.open::after{content:'';position:fixed;z-index:1;left:0;right:0;bottom:0;height:calc(env(safe-area-inset-bottom) + 14px);background:linear-gradient(0deg,#151836 calc(100% - 14px),#15183600);pointer-events:none}
   .s3 .back{display:inline-flex;align-items:center;gap:2px;min-height:48px;margin-left:-10px;padding:0 12px 0 6px;border-radius:10px;font-size:16px;font-weight:600;color:var(--peach)}
   .s3 .back svg{width:20px;height:20px;color:var(--peach)}
   .s3 .det h2{font-size:28px}

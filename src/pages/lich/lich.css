@@ -284,6 +284,10 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
   .mNum{font-size:16px}
   .mCell.isToday .mNum{width:28px;height:28px;margin:-3px 0 0;align-self:center}
   .mList{display:none}
+  .mCham{display:flex;align-items:center;justify-content:center;gap:3px;height:6px;margin-top:3px}
+  .mCham s{width:5px;height:5px;border-radius:50%;background:var(--c);text-decoration:none}
+  .mCham .done{opacity:.4}
+  .mCell.out .mCham{opacity:.35}
   /* Tháng trên điện thoại: lưới co lại để bảng việc của ngày chọn luôn hiện trong màn */
   .pg-lich.mob.vm{padding-bottom:calc(max(8px,env(safe-area-inset-bottom)) + 76px)}
   .pg-lich.mob.vm .calBody{display:flex;flex-direction:column;align-items:stretch;flex:1 1 0;min-height:0}

@@ -295,7 +295,7 @@
       if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
       t = T - cho;
       if (!bay && t >= BAY) {
-        bay = true; bao({ k: 'bay' });
+        bay = true; bao({ k: 'bay', luc: performance.timeOrigin + performance.now() - (t - BAY) * 1000 });
         // đang phóng to thì hình vốn nhòe, hạ độ nét của nước để nhường card hình cho hồ thật
         if (nhe === 1 && (!B.doc || dat.nho)) { nhe = 0.6; coNuoc(); }
       }
@@ -340,7 +340,7 @@
     if (m.k === 'hien' && mo) mo.classList.add('ve');
     if (m.k === 'bay') clearTimeout(henCham);
     M.trang = m.k;
-    if (M.khi) M.khi(m.k);
+    if (M.khi) M.khi(m.k, m.luc);
   }
   if (!mo || goc.getAttribute('data-mo') !== 'du') { M.trang = 'hong'; return; }
   try {

@@ -21,7 +21,8 @@ interface MoVe {
   oCua: (b: unknown, t: number) => { X: number; Y: number; s: number };
   /** tin mới nhất từ bộ vẽ */
   trang: 'cho' | 'hien' | 'bay' | 'het' | 'hong';
-  khi: ((tin: MoVe['trang']) => void) | null;
+  /** `luc`: lúc bộ vẽ bắt đầu bay, tính theo giờ chung của máy (chỉ có ở tin 'bay') */
+  khi: ((tin: MoVe['trang'], luc?: number) => void) | null;
   /** phím này có nghĩa là muốn vào ngay không */
   phimQua: (e: KeyboardEvent) => boolean;
   san: () => void;
@@ -185,7 +186,7 @@ function moCanh(): void {
       hen = window.setTimeout(() => (document.hidden ? canh() : thoi()), TREO_MS); // tab đang ẩn thì cảnh cũng dừng, đợi mở lại
     };
     canh();
-    ve.khi = (tin) => {
+    ve.khi = (tin, luc) => {
       if (tin === 'hong') {
         clearTimeout(hen);
         thoi();
@@ -193,7 +194,7 @@ function moCanh(): void {
         clearTimeout(hen);
         clearTimeout(nghi);
         hoBus.ho?.pause(true);
-        bay(mo, ho, ve);
+        bay(mo, ho, ve, luc);
         // ô cửa vừa hé: vẽ lại vài khung khi hồ đã lộ ra, không thì có máy chỉ thấy một khoảng đen cho tới lúc hồ chạy lại
         for (const ms of [0, 60, 160]) setTimeout(() => dangMo() && hoBus.ho?.veLai(), ms);
       }
@@ -203,7 +204,7 @@ function moCanh(): void {
 }
 
 /** Bay qua mặt trời: phóng hồ thật cho khớp ô cửa mo-canh.js đang khoét, rồi cho giao diện hiện dần. */
-function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe): void {
+function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe, luc?: number): void {
   dangBay = true;
   const ds: Animation[] = [];
   /** một chuyển động: phần tử, khung hình, bắt đầu, độ dài (ms) */
@@ -219,6 +220,11 @@ function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe): void {
   cd(ho, [{ transform: 'scale(1.05)' }, { transform: 'none' }], qua, 620, RA, 'forwards');
   for (const [bo, tu, dy, dx = 0] of MANH)
     for (const e of document.querySelectorAll(`#root :is(${bo})`)) cd(e, [{ opacity: 0, translate: `${dx}px ${dy}px` }, { opacity: 1, translate: '0 0' }], tu, 560, RA, 'backwards');
+
+  // Ô cửa do luồng khác vẽ và đã mở từ `luc`; máy yếu thì trang này bắt đầu trễ hơn cả trăm mili giây, tranh hồ nhỏ hơn ô cửa, lộ nền đen quanh nó.
+  // Nên cho mọi chuyển động tính từ đúng lúc đó.
+  const goc = luc === undefined ? NaN : luc - performance.timeOrigin;
+  if (goc <= performance.now() && performance.now() - goc < 700) for (const a of ds) a.startTime = goc;
 
   // hồ đứng yên trong lúc bay (vẽ hai cảnh nặng cùng lúc thì khựng), qua khỏi mặt trời là chạy lại
   let chay = false;

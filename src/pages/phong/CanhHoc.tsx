@@ -29,6 +29,8 @@ export function CanhHoc(p: CanhPhongProps) {
 }
 
 export const anhNen = (canh: Canh) => `/phong/tv/nen-${GIO[canh]}.webp`;
+/** Phòng trống đúng góc nhìn của ô phòng ở Chọn phòng: hiện trong lúc chờ cảnh 3D, lên hình không đổi cảnh. */
+export const anhCua = (canh: Canh) => `/phong/tv/cua-${GIO[canh]}.webp`;
 
 /** Căn phòng phía sau khi chưa vào phòng nào: chỉ là tranh tĩnh. */
 export function NenPhong({ canh }: { canh: Canh }) {
