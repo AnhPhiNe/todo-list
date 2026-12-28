@@ -24,6 +24,8 @@ import { useFocusWatcher } from '../components/useFocusWatcher';
 import { askAgent, cancelPending } from '../lib/agentActions';
 import { today, fmtDateShort, fmtClock } from '../lib/time';
 import { useAssistant } from '../store/assistant';
+import { useNhanTroLy } from '../store/baoTroLy';
+import { BaoTroLy } from '../components/agent/BaoTroLy';
 import { useAuth } from '../store/auth';
 import { useManPhong } from '../store/phong';
 import { useFeedbackBoot } from '../lib/useFeedbackBoot';
@@ -158,6 +160,7 @@ export function MobileShell() {
       /* không lưu được thì lần sau lại có chữ */
     }
   }, [isAiPage]);
+  const nhanAi = useNhanTroLy();
   // trang có nút Cảnh ở đầu trang; Ngắm cảnh nằm trong bảng đó. Hôm nay tự lo hai bảng này trong TodayView.
   const sceneBtns = isToday || SCENE_PAGES.has(pathname);
   const shellScene = !isToday && SCENE_PAGES.has(pathname);
@@ -288,9 +291,9 @@ export function MobileShell() {
             <div className="m-head-acts">
               {sceneBtns && <NutCanh onClick={() => setScenePanel(true)} />}
               <NutLoa className="m-head-btn" size={23} />
-              <button type="button" className={'m-head-btn' + (quenAi ? '' : ' m-head-ai')} aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
-                <MIcon name="spark" size={quenAi ? 23 : 20} />
-                {!quenAi && <span>Trợ lý</span>}
+              <button type="button" className={'m-head-btn' + (quenAi && !nhanAi.chu ? '' : ' m-head-ai') + (nhanAi.chu ? (nhanAi.dang ? ' dang' : ' xong') : '')} aria-label={nhanAi.chu ? `Trợ lý Nhịp, ${nhanAi.chu.toLowerCase()}` : 'Trợ lý Nhịp'} onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
+                {nhanAi.dang ? <i className="vong" aria-hidden="true" /> : <MIcon name="spark" size={quenAi && !nhanAi.chu ? 23 : 20} />}
+                {(nhanAi.chu || !quenAi) && <span>{nhanAi.chu || 'Trợ lý'}</span>}
               </button>
               <button ref={moreBtnRef} type="button" className="m-head-btn m-head-avatar" aria-label="Tài khoản và cài đặt" aria-haspopup="dialog" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(true)}>
                 <Avatar name={displayName} src={profile?.avatarUrl ?? undefined} size={32} />
@@ -456,6 +459,7 @@ export function MobileShell() {
         </div>,
       )}
 
+      {!chao && <BaoTroLy />}
       {!chao && <BatDauHost variant="mobile" />}
       <AuthModal />
       <FeedbackModal />

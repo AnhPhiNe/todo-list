@@ -50,6 +50,9 @@ export interface LocalNotice {
   actions?: NoticeAction[];
   actionUrls?: Record<string, string>;
   silent?: boolean;
+  /** app Android: chữ trên nút, và câu nói chung khi máy khóa mà người dùng chọn giấu tên việc */
+  nut?: string;
+  chung?: string;
   /** lần nhắc gốc: app Android cần để vẽ thẻ có chuỗi ngày, việc kế tiếp và nút đúng việc */
   nhac?: Reminder;
 }

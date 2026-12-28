@@ -77,15 +77,18 @@ export function NhanNgay({ focus, alloc, lo, colorOf, nameOf, children }: { focu
   );
 }
 
-/** Việc đã tự xếp lịch mà chưa làm: thanh viền đứt đứng cạnh giờ đã tập trung, kèm nút sửa ngay. Chỉ nói điều app biết chắc, không gọi là lãng phí. */
+/** Việc đã tự xếp lịch mà chưa làm: thanh cùng thước với giờ đã tập trung, tên việc ngay dưới, kèm nút sửa. Chỉ nói điều app biết chắc, không gọi là lãng phí. */
 export function ChuaLam({ count, minutes, max, viec, action }: { count: number; minutes: number; max: number; viec: ViecCon[]; action?: { label: string; onClick: () => void } }) {
   return (
     <Dong lo ten={`${count} việc đã xếp mà chưa làm`} minutes={minutes} max={max} viec={viec}>
-      {action && (
-        <button type="button" className="sua" onClick={action.onClick}>
-          {action.label}
-        </button>
-      )}
+      <div className="chan">
+        <p aria-hidden="true">{viec.slice(0, 3).map((v) => v.title).join(', ')}</p>
+        {action && (
+          <button type="button" className="sua" onClick={action.onClick}>
+            {action.label}
+          </button>
+        )}
+      </div>
     </Dong>
   );
 }

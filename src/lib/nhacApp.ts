@@ -23,6 +23,9 @@ export interface TinNhac {
   ngay?: string;
   /** nhắc kín màn hình khi máy khóa */
   kin?: true;
+  /** Trợ lý làm xong: chữ trên nút, câu chung khi giấu tên việc */
+  nut?: string;
+  chung?: string;
 }
 
 export interface PhienMay {
@@ -139,7 +142,7 @@ export const henLai = (r: Reminder, phut: number): Promise<void> =>
 export async function hienNgay(n: LocalNotice): Promise<boolean> {
   if (notifyPermission() !== 'granted') return false;
   await Nhip.hienNgay({
-    tin: n.nhac ? tin(n.nhac) : { ma: n.tag ?? n.title, luc: Date.now(), loai: n.actionUrls?.focus ? 'task' : n.actionUrls?.habits ? 'habit' : 'digest', ten: n.title, phu: n.body, url: n.url ?? '/hom-nay', ...(n.actionUrls?.focus ? { urlTapTrung: n.actionUrls.focus } : {}) },
+    tin: n.nhac ? tin(n.nhac) : { ma: n.tag ?? n.title, luc: Date.now(), loai: n.actionUrls?.focus ? 'task' : n.actionUrls?.habits ? 'habit' : 'digest', ten: n.title, phu: n.body, url: n.url ?? '/hom-nay', ...(n.nut ? { nut: n.nut } : {}), ...(n.chung ? { chung: n.chung } : {}), ...(n.actionUrls?.focus ? { urlTapTrung: n.actionUrls.focus } : {}) },
   });
   return true;
 }

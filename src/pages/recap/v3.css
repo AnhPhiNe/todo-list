@@ -249,7 +249,7 @@
   .pg-stats .vCols>div+div{margin-top:20px;padding:20px 0 0;border-left:0;border-top:1px solid var(--ds-ke)}
 }
 .pg-stats .vSecHd:has(.r3So){flex-wrap:wrap;gap:2px 12px}.pg-stats .vSecHd:has(.r3So) h2{white-space:nowrap}.r3So{flex-wrap:nowrap;white-space:nowrap}
-/* Thời gian đi đâu: mỗi nhãn một dòng, thanh không nền (nền dễ bị hiểu là "tổng"). Viền đứt là đã xếp mà chưa làm */
+/* Thời gian đi đâu: mỗi nhãn một dòng, thanh không nền (nền dễ bị hiểu là "tổng"). Thanh san hô là đã xếp mà chưa làm */
 .pg-stats .r3Viec{list-style:none;margin:6px 0 0;padding:0}
 .pg-stats .r3Viec>li{position:relative;padding:4px 0}
 .pg-stats .r3Viec>li:last-child{padding-bottom:0}
@@ -261,9 +261,12 @@
 .r3Viec .hg .num{grid-column:3}
 .r3Viec .hg i{grid-column:1/-1;display:block;height:10px}
 .r3Viec .hg u{display:block;box-sizing:border-box;height:100%;min-width:8px;border-radius:5px;background:var(--c)}
-.r3Viec .lo .hg u{border:1.5px dashed #ffb3a3;background:#ffb3a326}
-.r3Viec .lo .hg .num{color:#ffb3a3}
-.v2pg .r3Viec .sua{min-height:44px;margin:-6px 0 -8px;padding:0;border:0;background:none;color:var(--acc);font:600 15px var(--sans);cursor:pointer}
+.r3Viec .lo .hg u{background:#ff9d8a;opacity:.75}
+.r3Viec .chan{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;padding-bottom:2px}
+.r3Viec .chan p{flex:1;min-width:0;margin:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:14.5px;line-height:1.4;color:var(--soft)}
+.v2pg .r3Viec .sua{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#ffffff17;color:#fff;font:600 15px var(--sans);cursor:pointer}
+.v2pg .r3Viec .sua:hover{background:#ffffff26}
+.v2pg .r3Viec .sua:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 .pg-stats .r3Viec.r3Lo{margin-top:16px}
 .pg-stats .r3Week+.r3Legend{margin-top:14px}
 .pg-stats .r3Viec .hop{list-style:none;margin:0;padding:8px 14px;border-radius:12px;background:#2b3266;box-shadow:inset 0 0 0 1px var(--panelEdge)}

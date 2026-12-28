@@ -122,7 +122,7 @@ describe('Bản nháp hiện dần trong lúc chờ Trợ lý', () => {
     vi.useFakeTimers();
     useAssistant.setState({ msgs: [{ id: 1, role: 'assistant', text: '', steps: [{ tool: 'get_calendar', done: true, ok: true }], streaming: true }], busy: true });
     render(<MemoryRouter><AgentChat variant="mobile" /></MemoryRouter>);
-    expect(screen.getByText('Đã xem lịch, đang suy nghĩ…')).toBeInTheDocument();
+    expect(screen.getByText('Đã xem lịch của bạn')).toBeInTheDocument();
     expect(screen.queryByText(/gần một phút/)).toBeNull();
     act(() => void vi.advanceTimersByTime(LAU_MS + 10));
     expect(screen.getByText(/gần một phút/)).toBeInTheDocument();

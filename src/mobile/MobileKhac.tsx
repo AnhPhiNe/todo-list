@@ -15,14 +15,15 @@ import { useGopYHasNews } from '../lib/useFeedbackBoot';
 import { MIcon, type MIconName } from './MobileIcons';
 import { Duck } from '../components/duck/Duck';
 import { Icon } from '../components/Icon';
+import { useCanh } from '../lib/useCanh';
 import { useCoBang } from '../store/daMo';
 import { useSoBanHoc } from '../store/useSoBanHoc';
 import { useXepHang } from '../store/xepHang';
 import './khac.css';
 
 /**
- * Tab "Tất cả" trên điện thoại (làm gọn 23/12): Trợ lý đứng đầu; Tập trung, Học cùng bạn và Xếp hạng chung một khối;
- * bốn trang của mỗi ngày là bốn ô nhỏ có hình cho thấy đang tới đâu. Việc hôm nay chưa làm thì dòng chữ đổi màu nhấn để khỏi quên.
+ * Tab "Tất cả" trên điện thoại (28/12): Tập trung trên nền cảnh hồ, Học cùng bạn và Xếp hạng là hai thẻ có hình;
+ * Trợ lý và bốn trang của mỗi ngày là một danh sách, bên phải có hình cho thấy đang tới đâu. Việc hôm nay chưa làm thì dòng chữ đổi màu nhấn để khỏi quên.
  */
 export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () => void; onUrgentBug: () => void; extra?: React.ReactNode }) {
   const navigate = useNavigate();
@@ -51,6 +52,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
     ? `${run.phase === 'break' ? 'Đang nghỉ' : isPaused(run) ? 'Đang tạm dừng' : 'Đang tập trung'} · ${run.overtime ? 'đếm thêm' : `còn ${Math.max(1, Math.ceil(leftSeconds(run, Date.now()) / 60))} phút`}`
     : `Hôm nay ${stats.total}/${goal} phút`;
 
+  const canh = useCanh();
   const phong = useSoBanHoc();
   const bang = useXepHang();
   const coBang = useCoBang();
@@ -59,7 +61,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const habits = data.habits;
   const doneN = habits.filter((h) => h.log[td]).length;
   const nextH = [...habits].filter((h) => !h.log[td]).sort((a, b) => soMoc(a.at ?? '99', b.at ?? '99'))[0];
-  const habitSub = !habits.length ? 'Gieo thói quen đầu tiên' : nextH ? `Còn ${habits.length - doneN} hôm nay` : 'Hôm nay xong cả';
+  const habitSub = !habits.length ? 'Chưa có thói quen nào' : nextH ? `Còn ${habits.length - doneN} hôm nay` : 'Hôm nay xong cả';
 
   /* Nhật ký */
   const jd = journalDay(td, now);
@@ -74,7 +76,7 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const idx = useMemo(() => indexTasks(data.tasks), [data.tasks]);
   const active = data.goals.filter((g) => !g.done);
   const g0 = [...active].sort((a, b) => soMoc(a.due ?? '9999', b.due ?? '9999'))[0];
-  const goalSub = g0 ? g0.title : 'Đặt mục tiêu đầu tiên';
+  const goalSub = g0 ? g0.title : 'Chưa có mục tiêu nào';
 
   /* Nhìn lại: phút tập trung tuần này */
   const week = useMemo(() => {
@@ -87,19 +89,21 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
   const weekMin = week.reduce((s, m) => s + m, 0);
   const reviewSub = weekMin ? `Tuần này ${fmtDuration(weekMin)}` : 'Xem lại tuần qua';
 
-  /** ô của một trang: biểu tượng, tên, hình nhỏ cho thấy đang tới đâu, một dòng nói rõ */
-  const o = (path: string, icon: MIconName, hue: string, name: string, sub: string, hinh?: React.ReactNode, nho = false) => (
+  /** dòng của một trang: biểu tượng, tên, một câu nói rõ đang tới đâu; bên phải là hình nhỏ, hoặc chữ mời khi chưa có gì */
+  const o = (path: string, icon: MIconName, hue: string, name: string, sub: string, hinh?: React.ReactNode, nho = false, moi?: string) => (
     <li className="kh-o" style={{ ['--hue' as string]: hue }}>
       <button type="button" onPointerDown={() => prefetchRoute(path)} onClick={() => go(path)}>
-        <b>
-          <MIcon name={icon} size={20} />
-          {name}
-        </b>
-        <small className={nho ? 'nho' : undefined}>{sub}</small>
-        {hinh && (
+        <MIcon name={icon} size={22} />
+        <span className="t">
+          <b>{name}</b>
+          <small className={nho ? 'nho' : undefined}>{sub}</small>
+        </span>
+        {hinh ? (
           <span className="kh-hinh" aria-hidden="true">
             {hinh}
           </span>
+        ) : (
+          moi && <span className="kh-moi">{moi}</span>
         )}
       </button>
     </li>
@@ -116,27 +120,9 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
       <h1 className="kh-title">Tất cả</h1>
 
       <ul className="kh-luoi" aria-label="Các trang">
-        <li className="kh-tl">
-          <button type="button" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
-            <Duck size={46} className="kh-vit" />
-            <span className="t">
-              <b>Trợ lý Nhịp</b>
-              <small>Nhắn để xếp lịch</small>
-            </span>
-            {!metered && <Icon name="chevR" />}
-          </button>
-          {metered && (
-            <button type="button" className="kh-luot" aria-label={`Còn ${remainingCredits(profile)} lượt Trợ lý. Xem chi tiết`} onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
-              Còn {remainingCredits(profile)} lượt
-            </button>
-          )}
-        </li>
-        <li className="kh-tt">
+        <li className="kh-tt" style={{ backgroundImage: `linear-gradient(90deg,#0b1030e6,#0b103094 58%,#0b103040),url(/ho/${canh}-900.webp)` }}>
           <button type="button" className="kh-tt-chinh" onPointerDown={() => prefetchRoute('/tap-trung')} onClick={() => go('/tap-trung')}>
-            <b>
-              <MIcon name="timer" size={20} />
-              Tập trung
-            </b>
+            <b>Tập trung</b>
             <small>{focusSub}</small>
             {!running && vach(goal ? stats.total / goal : 0)}
           </button>
@@ -144,69 +130,96 @@ export function MobileKhac({ onSettings, onUrgentBug, extra }: { onSettings: () 
             <span className="kh-live" aria-hidden="true" />
           ) : (
             <button type="button" className="kh-start" aria-label="Bắt đầu tập trung 25 phút" onClick={() => go('/tap-trung?min=25&go=1')}>
-              <Icon name="play" />
-              25 phút
+              <span>Bắt đầu </span>25 phút
             </button>
           )}
-          {(phong.mo || coBang) && (
-            <div className="kh-cung">
-              {phong.mo && (
-                <button type="button" onPointerDown={() => prefetchRoute('/phong')} onClick={() => go('/phong')}>
-                  <b>
-                    <MIcon name="lodge" size={20} />
-                    Học cùng bạn
-                  </b>
-                  <small className={phong.n ? 'nho' : undefined}>{!phong.phong ? 'Rủ bạn vào phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học'}</small>
-                </button>
-              )}
-              {coBang && (
-                <button type="button" onPointerDown={() => prefetchRoute('/xep-hang')} onClick={() => go('/xep-hang')}>
-                  <b>
-                    <MIcon name="sail" size={20} />
-                    Xếp hạng
-                  </b>
-                  <small>{bang.toi?.joined ? 'Bạn đang có tên' : 'Ai chăm nhất tuần'}</small>
-                </button>
-              )}
-            </div>
-          )}
         </li>
-        {o(
-          '/thoi-quen',
-          'sprig',
-          '#8fd3c0',
-          'Thói quen',
-          habitSub,
-          habits.length > 0 && (
-            <span className="kh-cham">
-              {habits.slice(0, 8).map((h, i) => (
-                <i key={h.id} className={i < doneN ? 'on' : ''} />
-              ))}
-            </span>
-          ),
-          Boolean(nextH),
+        {phong.mo && (
+          <li className={'kh-the' + (coBang ? '' : ' ca')}>
+            <button type="button" onPointerDown={() => prefetchRoute('/phong')} onClick={() => go('/phong')}>
+              <img src="/phong/the-phong.webp" alt="" width={696} height={288} decoding="async" />
+              <b>Học cùng bạn</b>
+              <small className={phong.n ? 'nho' : undefined}>{!phong.phong ? 'Rủ bạn vào phòng' : phong.n ? `${phong.n} bạn đang học` : 'Chưa ai học'}</small>
+            </button>
+          </li>
         )}
-        {o('/muc-tieu', 'target', '#f3a9b9', 'Mục tiêu', goalSub, g0 && (
-          <>
-            {vach(progress(g0, idx))}
-            <em>{Math.round(progress(g0, idx) * 100)}%</em>
-          </>
-        ))}
-        {o('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub, <span className="kh-cham">{viet.map((v, i) => <i key={i} className={v ? 'on' : ''} />)}</span>, !entry)}
-        {o(
-          '/nhin-lai',
-          'review',
-          '#9cc4f0',
-          'Nhìn lại',
-          reviewSub,
-          weekMin > 0 && (
-            <span className="kh-cot">
-              {week.map((m, i) => (
-                <i key={i} className={m ? 'on' : ''} style={{ height: `${Math.max(3, (m / cao) * 20)}px` }} />
-              ))}
-            </span>
-          ),
+        {coBang && (
+          <li className={'kh-the' + (phong.mo ? '' : ' ca')}>
+            <button type="button" onPointerDown={() => prefetchRoute('/xep-hang')} onClick={() => go('/xep-hang')}>
+              <span className="kh-buc" aria-hidden="true">
+                <i>2</i>
+                <i>1</i>
+                <i>3</i>
+              </span>
+              <b>Xếp hạng</b>
+              <small>{bang.toi?.joined ? 'Bạn đang có tên' : 'Ai chăm nhất tuần'}</small>
+            </button>
+          </li>
         )}
+        <li className="kh-ds">
+          <ul>
+            <li className="kh-o kh-tl">
+              <button type="button" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => go('/tro-ly')}>
+                <Duck size={34} className="kh-vit" />
+                <span className="t">
+                  <b>Trợ lý Nhịp</b>
+                  <small>Nhắn để xếp lịch</small>
+                </span>
+              </button>
+              {metered && (
+                <button type="button" className="kh-luot" aria-label={`Còn ${remainingCredits(profile)} lượt Trợ lý. Xem chi tiết`} onPointerDown={() => prefetchRoute('/goi')} onClick={() => go('/goi')}>
+                  Còn {remainingCredits(profile)} lượt
+                </button>
+              )}
+            </li>
+            {o(
+              '/thoi-quen',
+              'sprig',
+              '#8fd3c0',
+              'Thói quen',
+              habitSub,
+              habits.length > 0 && (
+                <span className="kh-cham">
+                  {habits.slice(0, 8).map((h, i) => (
+                    <i key={h.id} className={i < doneN ? 'on' : ''} />
+                  ))}
+                </span>
+              ),
+              Boolean(nextH),
+              'Thêm',
+            )}
+            {o(
+              '/muc-tieu',
+              'target',
+              '#f3a9b9',
+              'Mục tiêu',
+              goalSub,
+              g0 && (
+                <span className="kh-pt">
+                  {vach(progress(g0, idx))}
+                  <em>{Math.round(progress(g0, idx) * 100)}%</em>
+                </span>
+              ),
+              false,
+              'Thêm',
+            )}
+            {o('/nhat-ky', 'journal', '#c3b0ec', 'Nhật ký', journalSub, viet.some(Boolean) && <span className="kh-cham">{viet.map((v, i) => <i key={i} className={v ? 'on' : ''} />)}</span>, !entry, 'Viết')}
+            {o(
+              '/nhin-lai',
+              'review',
+              '#9cc4f0',
+              'Nhìn lại',
+              reviewSub,
+              weekMin > 0 && (
+                <span className="kh-cot">
+                  {week.map((m, i) => (
+                    <i key={i} className={m ? 'on' : ''} style={{ height: `${Math.max(3, (m / cao) * 20)}px` }} />
+                  ))}
+                </span>
+              ),
+            )}
+          </ul>
+        </li>
       </ul>
 
       <div className="kh-phu" role="group" aria-label="Cài đặt và hỗ trợ">

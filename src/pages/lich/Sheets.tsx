@@ -18,7 +18,7 @@ import { useStore } from '../../store/store';
 import { NewLabelSheet } from '../../components/NewLabelSheet';
 import { MOBILE_Q, tenKhiRe, useMedia } from '../../lib/useMedia';
 import { ClockPair } from '../../components/ClockPair';
-import { ChonLuc, OGio, useLuc } from '../../components/task-form/ChonLuc';
+import { ChonLuc, OGio, trongLuc, useLuc } from '../../components/task-form/ChonLuc';
 import { Button, Sheet } from '../../ui';
 import { isRealEnter } from '../../lib/keys';
 import { LichMobileAdd } from './MobileAdd';
@@ -634,43 +634,124 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
 }
 
 /* ---------- gom lại ---------- */
-/** Dời việc lỡ: cho xem mỗi việc sẽ sang giờ nào, đồng ý mới dời. */
+type ChoMoi = { date: IsoDate; start: number | null; /** người dùng đã tự chọn giờ */ tay?: boolean; /** không dời việc này */ bo?: boolean };
+
+/** Dời việc lỡ: mỗi việc một giờ gợi ý sẵn, đổi được từng việc hoặc để lại, đồng ý mới dời. Một việc thì mở luôn phần chọn ngày giờ. */
 function DoiSheet({ L }: { L: Lich }) {
   const { api, data, td, now } = L;
   // chốt lúc mở: giờ hiện trong hộp đúng là giờ sẽ dời
-  const [plan] = useState(() => rescuePlan(data.tasks, td, now));
+  const [cho, setCho] = useState<Record<string, ChoMoi>>(() => Object.fromEntries(rescuePlan(data.tasks, td, now).map((p) => [p.id, { date: p.date, start: p.start }])));
+  const [mo, setMo] = useState<string | null>(null);
   const close = () => api.setSheet(null);
-  const luc = (d: IsoDate, s: number, dai: number) => `${dayWord(d, td, wk(d))} ${fmtClock(s)}–${endClock(s + dai)}`;
+  const viec = Object.keys(cho).flatMap((id) => {
+    const t = L.tasksById.get(id);
+    return t && t.date !== undefined && t.start !== undefined ? [t as Task & { date: IsoDate; start: number }] : [];
+  });
+  const mot = viec.length === 1;
+  /** việc khác trong ngày, kể cả các việc lỡ khác đang được dời tới ngày đó */
+  const banNgay = (id: string) => (d: IsoDate): Ev[] => [
+    ...L.blockedOn(d).filter((e) => !cho[e.id] && !e.done),
+    ...viec.flatMap((t) => {
+      const c = cho[t.id]!;
+      return t.id !== id && !c.bo && c.date === d && c.start !== null ? [{ id: t.id, title: t.title, labelId: t.labelId, date: d, start: c.start, duration: t.duration, done: false }] : [];
+    }),
+  ];
+  const doi = (t: Task, l: { date: IsoDate; start: number | null }) =>
+    setCho((cu) => {
+      const c = cu[t.id]!;
+      const tay = c.tay || l.start !== c.start;
+      // đổi ngày khi chưa tự chọn giờ: lấy giờ trống đầu tiên của ngày mới
+      const start = l.date !== c.date && !tay ? (trongLuc(banNgay(t.id)(l.date), l.date, td, now, t.duration, 1)[0] ?? l.start) : l.start;
+      return { ...cu, [t.id]: { date: l.date, start, tay } };
+    });
+  const duoc = (t: Task) => {
+    const c = cho[t.id]!;
+    return c.start !== null && c.start + t.duration <= 1440 && (c.date > td || (c.date === td && c.start + t.duration > now));
+  };
+  const luc = (c: ChoMoi) => (c.start === null ? 'Chọn giờ' : `${dayWord(c.date, td, wk(c.date))} ${fmtClock(c.start)}`);
+  const hoa = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+  const di = viec.filter((t) => !cho[t.id]!.bo);
+  const ok = di.length > 0 && di.every(duoc);
+  const xong = () => ok && api.rescueGo(di.map((t) => ({ id: t.id, date: cho[t.id]!.date, start: cho[t.id]!.start as number })));
+  const chon = (t: Task) => (
+    <>
+      <ChonLuc coDinh td={td} now={now} luc={{ date: cho[t.id]!.date, start: cho[t.id]!.start, dur: t.duration }} banNgay={banNgay(t.id)} onChange={(l) => doi(t, l)} onEnter={mot ? xong : undefined} />
+      {cho[t.id]!.start !== null && !duoc(t) && cho[t.id]!.start! + t.duration <= 1440 && <p className="lc-doi-qua" role="alert">Giờ này đã qua, chọn giờ muộn hơn.</p>}
+    </>
+  );
+  const cu = (t: { date: IsoDate; start: number }) => `Lỡ ${dayWord(t.date, td, wk(t.date))} ${fmtClock(t.start)}`;
   return (
     <Sheet
       open
       onClose={close}
-      title={`Dời ${plan.length} việc lỡ`}
+      mid={460}
+      className="lc-doi-h"
+      title={mot ? 'Dời việc lỡ' : `Dời ${viec.length} việc lỡ`}
       footer={
         <div className="lc-doi-nut">
-          <Button onClick={() => api.rescueGo(plan)}>Dời sang giờ mới</Button>
+          <Button disabled={!ok} onClick={xong}>
+            {!di.length ? 'Chưa có việc nào để dời' : !ok ? 'Chọn giờ trước' : mot ? `Dời sang ${luc(cho[di[0]!.id]!)}` : `Dời ${di.length} việc`}
+          </Button>
           <Button variant="text" onClick={close}>
             Giữ nguyên
           </Button>
         </div>
       }
     >
-      <ul className="lc-doi">
-        {plan.map((p) => {
-          const t = L.tasksById.get(p.id);
-          if (!t || t.date === undefined || t.start === undefined) return null;
-          return (
-            <li key={p.id}>
-              <b>{t.title}</b>
-              <p>
-                <span>{luc(t.date, t.start, t.duration)}</span>
-                <span aria-label="dời sang">→</span>
-                <strong>{luc(p.date, p.start, t.duration)}</strong>
-              </p>
-            </li>
-          );
-        })}
-      </ul>
+      {mot ? (
+        <>
+          <p className="lc-doi-ten">
+            <b>{viec[0]!.title}</b>
+            <small>{cu(viec[0]!)}</small>
+          </p>
+          {chon(viec[0]!)}
+        </>
+      ) : (
+        <ul className="lc-doi">
+          {viec.map((t) => {
+            const c = cho[t.id]!;
+            const dang = mo === t.id;
+            return (
+              <li key={t.id}>
+                <div className="h">
+                  <span>
+                    <b title={t.title}>{t.title}</b>
+                    <small>{cu(t)}</small>
+                  </span>
+                  <button
+                    type="button"
+                    className={'g' + (c.bo ? ' bo' : '')}
+                    aria-expanded={dang}
+                    aria-label={c.bo ? `Không dời ${t.title}. Bấm để chọn giờ` : `Đổi giờ ${t.title}, đang là ${luc(c)}`}
+                    onClick={() => {
+                      if (c.bo) setCho((x) => ({ ...x, [t.id]: { ...c, bo: false } }));
+                      setMo(dang ? null : t.id);
+                    }}
+                  >
+                    {c.bo ? 'Không dời' : hoa(luc(c))}
+                    <Icon name={dang ? 'check' : 'pen'} />
+                  </button>
+                </div>
+                {dang && (
+                  <div className="lc-doi-chon">
+                    {chon(t)}
+                    <button
+                      type="button"
+                      className="khong"
+                      onClick={() => {
+                        setCho((x) => ({ ...x, [t.id]: { ...c, bo: true } }));
+                        setMo(null);
+                      }}
+                    >
+                      Không dời việc này
+                    </button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
     </Sheet>
   );
 }

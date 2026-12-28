@@ -6,9 +6,11 @@ import type { Msg } from '../../store/assistant';
 import { useStore } from '../../store/store';
 import { TenViec } from '../../ui/TenViec';
 import { Duck } from '../duck/Duck';
+import { Icon } from '../Icon';
 import { Changes } from './Changes';
 import { changedOf, foldRows, groupByDay, groupTitle, nounOf, OTHER_GROUP, rowText, SERIES_GROUP, sharedOf, startOf } from './proposalParts';
 import { RichText } from './RichText';
+import './bao.css';
 import { runningLabel, UNKNOWN_RUNNING } from './stepLabels';
 
 /** Chờ quá chừng này thì báo trước là câu nhiều việc có thể lâu. */
@@ -19,31 +21,53 @@ const DOC_LICH = new Set(['get_tasks', 'get_calendar', 'get_day_brief', 'find_fr
 /** Đang viết câu trả lời: có chữ mới sau lần gọi công cụ gần nhất. */
 export const dangViet = (m: Msg): boolean => m.text.length > (m.textAt ?? 0);
 
-/** Trợ lý đang làm gì, nói bằng chữ thường. */
-function dangLam(m: Msg): string {
-  if (m.draft?.length) return `Đã soạn ${m.draft.length} ${nounOf(m.draft)}`;
-  const running = m.steps.find((s) => !s.done);
-  if (running) return runningLabel(running.tool);
-  if (dangViet(m)) return 'Đang trả lời…';
-  if (m.steps.some((s) => s.ok !== false && DOC_LICH.has(s.tool))) return 'Đã xem lịch, đang suy nghĩ…';
-  return m.steps.length ? UNKNOWN_RUNNING : 'Đang xem lịch của bạn…';
+type Buoc = { chu: string; o: 'xong' | 'dang' | 'cho' };
+
+/** Ba bước của một lượt, nói bằng chữ thường. Chỉ đánh dấu xong điều đã có tín hiệu từ máy chủ. */
+function cacBuoc(m: Msg): Buoc[] {
+  const n = m.draft?.length ?? 0;
+  const chay = m.steps.find((s) => !s.done)?.tool;
+  const dangDoc = chay !== undefined && DOC_LICH.has(chay) && chay !== 'find_free_slots';
+  const docXong = n > 0 || m.steps.some((s) => s.done && s.ok !== false && DOC_LICH.has(s.tool)) || chay === 'find_free_slots' || Boolean(chay?.startsWith('propose_'));
+  const lam = chay ? runningLabel(chay) : UNKNOWN_RUNNING;
+  const cuoi: Buoc = n ? { chu: 'Đang kiểm lại rồi viết tóm tắt…', o: 'dang' } : { chu: 'Kiểm lại rồi trả lời bạn', o: 'cho' };
+  if (!docXong) return [{ chu: chay ? lam : 'Đang xem lịch của bạn…', o: 'dang' }, { chu: 'Tìm cách xếp hợp lý', o: 'cho' }, cuoi];
+  return [
+    { chu: 'Đã xem lịch của bạn', o: 'xong' },
+    n ? { chu: `Đã soạn ${n} ${nounOf(m.draft!)}`, o: 'xong' } : { chu: dangDoc ? 'Đang xem thêm lịch…' : lam, o: 'dang' },
+    cuoi,
+  ];
 }
 
-/** Vịt nghĩ và dòng trạng thái trong lúc chờ. */
+/** Vịt nghĩ và từng bước Trợ lý đang làm trong lúc chờ. */
 export function DangNghi({ m }: { m: Msg }) {
   const [lau, setLau] = useState(false);
   useEffect(() => {
     const id = setTimeout(() => setLau(true), LAU_MS);
     return () => clearTimeout(id);
   }, []);
-  const chinh = dangLam(m);
-  const phu = m.draft?.length ? 'Đang kiểm lại rồi viết tóm tắt…' : lau && !dangViet(m) ? 'Câu nhiều việc có thể mất gần một phút.' : '';
+  if (dangViet(m) && m.steps.every((s) => s.done))
+    return (
+      <div className="tro-say tro-think" role="status">
+        <Duck state="think" size={52} />
+        <div>
+          <span>Đang trả lời…</span>
+        </div>
+      </div>
+    );
   return (
-    <div className="tro-say tro-think" role="status">
+    <div className="tro-say tro-think buoc" role="status">
       <Duck state="think" size={52} />
       <div>
-        <span key={chinh}>{chinh}</span>
-        {phu && <small key={phu}>{phu}</small>}
+        <ul className="tro-buoc">
+          {cacBuoc(m).map((b, i) => (
+            <li key={i} className={b.o}>
+              {b.o === 'dang' ? <i className="vong" aria-hidden="true" /> : <i aria-hidden="true">{b.o === 'xong' && <Icon name="check" />}</i>}
+              <span key={b.chu}>{b.chu}</span>
+            </li>
+          ))}
+        </ul>
+        <small>{lau ? 'Câu nhiều việc có thể mất gần một phút.' : 'Thường dưới nửa phút.'} Bạn cứ sang trang khác, xong Nhịp báo.</small>
       </div>
     </div>
   );

@@ -223,7 +223,7 @@ final class ThongBao {
         boolean an = phaiAn(c);
         if (kin) kinViec(c, b, kem, an);
         if (Kho.kin(c, "an")) {
-            String chung = "digest".equals(loai) ? "Bản tin sáng của bạn" : "habit".equals(loai) ? "Đến giờ một thói quen" : AN_VIEC;
+            String chung = !t.optString("chung").isEmpty() ? t.optString("chung") : "digest".equals(loai) ? "Bản tin sáng của bạn" : "habit".equals(loai) ? "Đến giờ một thói quen" : AN_VIEC;
             if (an) {
                 b.setContentTitle(chung).setContentText("Mở khóa để xem");
                 if (!"digest".equals(loai)) b.addAction(0, "Nhắc sau 10 phút", sau);
@@ -235,7 +235,10 @@ final class ThongBao {
             b.setVisibility(NotificationCompat.VISIBILITY_SECRET);
         }
         if ("digest".equals(loai)) {
-            if (!dungNgay || !banTin(c, b)) b.setStyle(new NotificationCompat.BigTextStyle().bigText(t.optString("phu"))).addAction(0, "Mở Hôm nay", Viec.moApp(c, "/hom-nay"));
+            String nut = t.optString("nut");
+            // Trợ lý làm xong lúc app đang ở nền: nút mở thẳng chỗ duyệt
+            if (!nut.isEmpty()) b.setStyle(new NotificationCompat.BigTextStyle().bigText(t.optString("phu"))).addAction(0, nut, Viec.moApp(c, t.optString("url", "/tro-ly")));
+            else if (!dungNgay || !banTin(c, b)) b.setStyle(new NotificationCompat.BigTextStyle().bigText(t.optString("phu"))).addAction(0, "Mở Hôm nay", Viec.moApp(c, "/hom-nay"));
         } else if ("habit".equals(loai)) {
             JSONObject q = dungNgay ? Kho.tim(c, "quen", t.optString("habitId")) : null;
             if (q != null) {

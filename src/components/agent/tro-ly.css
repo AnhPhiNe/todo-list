@@ -44,6 +44,18 @@
 .tro-cho{align-self:flex-start;max-width:100%}
 .tro-think>div{display:grid;gap:1px;min-width:0}
 .tro-think>div>*{animation:troIn .35s both}
+.tro-think.buoc{align-items:flex-start;padding:12px 20px 13px 10px}
+.tro .tro-buoc{display:grid;gap:8px;margin:0;padding:2px 0 0;list-style:none}
+.tro .tro-buoc li{display:flex;align-items:center;gap:10px;padding:0;line-height:1.35}
+.tro .tro-buoc li::before{content:none}
+.tro-buoc i{flex:none;display:grid;place-items:center;width:18px;height:18px;box-sizing:border-box;border:1.5px solid #ffffff4d;border-radius:50%}
+.tro-buoc .vong{border:2px solid #ffffff3d;border-top-color:var(--acc)}
+.tro-buoc .xong{color:var(--soft);font-weight:400}
+.tro-buoc .xong i{border:0;background:#ffd2a1;color:#1c2148}
+.tro-buoc .xong .i{width:12px;height:12px;stroke-width:3.4}
+.tro-buoc .cho{color:#ffffff94;font-weight:400}
+.tro-buoc li>span{animation:troIn .35s both}
+.tro-think.buoc small{margin-top:10px}
 .tro-think small{font-size:14px;font-weight:400;line-height:1.4;color:var(--soft)}
 .tro-mark{align-self:center;font-size:14px;color:var(--soft);text-align:center}
 .tro-choices{display:grid;gap:8px;max-width:600px}

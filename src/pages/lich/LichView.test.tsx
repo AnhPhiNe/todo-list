@@ -65,13 +65,41 @@ describe('Lịch (dùng chung)', () => {
     renderLich(`/lich?v=d`);
     await user.click(screen.getByRole('button', { name: /2 việc bị lỡ/ }));
     expect(tk('l1').date).toBe(y); // mới xem, chưa dời
-    await user.click(within(screen.getByRole('dialog', { name: 'Dời 2 việc lỡ' })).getByRole('button', { name: 'Dời sang giờ mới' }));
+    await user.click(within(screen.getByRole('dialog', { name: 'Dời 2 việc lỡ' })).getByRole('button', { name: 'Dời 2 việc' }));
     expect(tk('l1').date! >= today()).toBe(true);
     expect(tk('l2').date! >= today()).toBe(true);
     expect(`${tk('l1').date}${tk('l1').start}`).not.toBe(`${tk('l2').date}${tk('l2').start}`);
     await user.click(screen.getByRole('button', { name: /Hoàn tác/ }));
     expect(tk('l1').date).toBe(y);
     expect(tk('l2').date).toBe(y);
+  });
+
+  it('việc bị lỡ: đổi giờ một việc, để lại một việc; chỉ một việc thì chọn ngày giờ ngay trong hộp', async () => {
+    const y = addDays(today(), -1);
+    load([mk('l1', { title: 'Việc một', date: y, start: 600 }), mk('l2', { title: 'Việc hai', date: y, start: 700 })]);
+    const user = userEvent.setup();
+    renderLich(`/lich?v=d`);
+    await user.click(screen.getByRole('button', { name: /2 việc bị lỡ/ }));
+    await user.click(screen.getByRole('button', { name: /^Đổi giờ Việc một/ }));
+    await user.click(screen.getByRole('button', { name: 'Ngày mai' }));
+    const o = screen.getByRole('textbox', { name: 'Giờ bắt đầu' });
+    fireEvent.change(o, { target: { value: '19:30' } });
+    expect(screen.getByRole('button', { name: 'Đổi giờ Việc một, đang là mai 19:30' })).toBeInTheDocument();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Giờ bắt đầu' }), { target: { value: '' } });
+    expect(screen.getByRole('button', { name: 'Chọn giờ trước' })).toBeDisabled();
+    fireEvent.change(screen.getByRole('textbox', { name: 'Giờ bắt đầu' }), { target: { value: '19:30' } });
+    await user.click(screen.getByRole('button', { name: /^Đổi giờ Việc hai/ }));
+    await user.click(screen.getByRole('button', { name: 'Không dời việc này' }));
+    await user.click(screen.getByRole('button', { name: 'Dời 1 việc' }));
+    expect([tk('l1').date, tk('l1').start]).toEqual([TOMORROW(), 1170]);
+    expect([tk('l2').date, tk('l2').start]).toEqual([y, 700]);
+    // còn một việc lỡ: hộp mở luôn phần chọn ngày giờ, nút nói rõ sẽ dời tới đâu
+    await user.click(screen.getByRole('button', { name: /1 việc bị lỡ/ }));
+    const hop = within(screen.getByRole('dialog', { name: 'Dời việc lỡ' }));
+    await user.click(hop.getByRole('button', { name: 'Ngày mai' }));
+    fireEvent.change(hop.getByRole('textbox', { name: 'Giờ bắt đầu' }), { target: { value: '08:00' } });
+    await user.click(hop.getByRole('button', { name: 'Dời sang mai 08:00' }));
+    expect([tk('l2').date, tk('l2').start]).toEqual([TOMORROW(), 480]);
   });
 
   it('chạm chỗ trống mở bảng với việc chưa xếp vừa khít (2 chạm: chạm chỗ trống, chọn việc); không còn ô khung trống trên lưới', async () => {

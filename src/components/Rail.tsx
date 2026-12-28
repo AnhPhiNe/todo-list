@@ -8,6 +8,7 @@ import { useStore } from '../store/store';
 import { useDuongChon } from '../lib/chuyenTrang';
 import { prefetchRoute } from '../lib/routeChunks';
 import { useAssistant } from '../store/assistant';
+import { useNhanTroLy } from '../store/baoTroLy';
 import { AccountMenu } from './AccountMenu';
 import { NutCaiRail } from './MoiCai';
 import { NhipChu } from './NhipMark';
@@ -77,7 +78,15 @@ export function Rail({ onSettings }: { onAsk?: () => void; onSettings: () => voi
   const coTieng = useCoTieng();
   const bangMo = useCoBang();
 
+  const nhanAi = useNhanTroLy();
   const extra = (key: string) => {
+    if (key === 'ai' && nhanAi.chu && !pathname.startsWith('/tro-ly'))
+      return (
+        <span className="rail-ai" aria-label={nhanAi.chu} title={nhanAi.chu}>
+          {nhanAi.dang && <i className="vong" aria-hidden="true" />}
+          {!gon && !nhanAi.dang && (nhanAi.chu === 'Chờ duyệt' ? 'Duyệt' : 'Xem')}
+        </span>
+      );
     if (key === 'room' && phong.n) return <em className="ban" aria-label={`${phong.n} bạn đang học`} title={`${phong.n} bạn đang học`}>{phong.n}</em>;
     // trang tự hiện số việc chưa xếp giờ thì thanh bên không nhắc lại con số đó
     if (key === 'inbox' && inbox && !pageShowsUnscheduledCount(pathname)) return <em aria-label={`${inbox} việc ${UNSCHEDULED}`}>{inbox}</em>;

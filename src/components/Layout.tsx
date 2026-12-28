@@ -20,6 +20,7 @@ import { useFeedbackBoot } from '../lib/useFeedbackBoot';
 import { choHo, useDuongChon } from '../lib/chuyenTrang';
 import { Toast } from './Toast';
 import { TrangTroi } from './TrangTroi';
+import { BaoTroLy } from './agent/BaoTroLy';
 import { GachSong } from './GachSong';
 import { AgentPanel } from './agent/AgentPanel';
 import { useFocusWatcher } from './useFocusWatcher';
@@ -135,6 +136,7 @@ export function Layout() {
       )}
       <Toast hidden={settings} quiet={pathname === '/lich'} />
       {!chao && !oPhong && <AgentPanel />}
+      {!chao && <BaoTroLy />}
       <SettingsModal open={settings} onClose={() => setSettings(false)} />
       <ShortcutsModal open={help} onClose={() => setHelp(false)} />
       <AuthModal />
