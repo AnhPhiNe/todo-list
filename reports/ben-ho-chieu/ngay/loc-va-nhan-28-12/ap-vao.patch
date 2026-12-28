@@ -319,7 +319,7 @@ index c0da1210..b7929f40 100644
          </div>
        </header>
 diff --git a/src/pages/lich/Sheets.tsx b/src/pages/lich/Sheets.tsx
-index 58c243f8..f7aad809 100644
+index 58c243f8..659ddda6 100644
 --- a/src/pages/lich/Sheets.tsx
 +++ b/src/pages/lich/Sheets.tsx
 @@ -11,7 +11,7 @@ import { TaskForm } from '../../components/task-form/TaskForm';
@@ -331,7 +331,16 @@ index 58c243f8..f7aad809 100644
  import { displayLinkTitle } from '../../lib/taskLinks';
  import { repeatSummary } from '../../store/repeat';
  import { useStore } from '../../store/store';
-@@ -440,10 +440,6 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -421,6 +421,8 @@ function PlaceSheet({ L, id }: { L: Lich; id: string }) {
+ /* ---------- khay chưa xếp giờ (mobile) ---------- */
+ export function TrayList({ L }: { L: Lich }) {
+   const { api, td, tray } = L;
++  // điện thoại: tên dài thì cắt một dòng, chạm vào tên để xem đủ
++  const [xemTen, setXemTen] = useState<string | null>(null);
+   // còn việc bên dưới (khung cuộn) thì mờ dần ở đáy để người dùng biết cuộn được
+   const listRef = useRef<HTMLUListElement>(null);
+   const [more, setMore] = useState(false);
+@@ -440,10 +442,6 @@ export function TrayList({ L }: { L: Lich }) {
    if (!tray.length) return <p className="emptyTray">{L.data.tasks.length ? 'Việc nào cũng đã có giờ.' : 'Chưa có việc nào.'}</p>;
    return (
      <>
@@ -342,7 +351,22 @@ index 58c243f8..f7aad809 100644
      <ul ref={listRef} className={'trayList' + (more ? ' more' : '')}>
        {tray.map((t) => (
          <li
-@@ -468,7 +464,7 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -457,7 +455,13 @@ export function TrayList({ L }: { L: Lich }) {
+           }}
+         >
+           <span className="tiBody">
+-            <b>{t.title}</b>
++            {L.mobile ? (
++              <button type="button" className="tiTen" aria-expanded={xemTen === t.id} onClick={() => setXemTen((x) => (x === t.id ? null : t.id))}>
++                {t.title}
++              </button>
++            ) : (
++              <b>{t.title}</b>
++            )}
+             <small>
+               {t.date ? `${dayWord(t.date, td, wk(t.date))} · ` : ''}
+               {fmtDuration(t.duration)}
+@@ -468,7 +472,7 @@ export function TrayList({ L }: { L: Lich }) {
              <Icon name="pen" />
            </button>
            <button type="button" className="ti-b txt" aria-label={`Xếp giờ “${t.title}”`} onClick={() => api.setSheet({ k: 'place', id: t.id })}>
@@ -351,7 +375,7 @@ index 58c243f8..f7aad809 100644
            </button>
          </li>
        ))}
-@@ -479,8 +475,7 @@ export function TrayList({ L }: { L: Lich }) {
+@@ -479,8 +483,7 @@ export function TrayList({ L }: { L: Lich }) {
  
  function TraySheet({ L }: { L: Lich }) {
    return (
@@ -361,7 +385,7 @@ index 58c243f8..f7aad809 100644
        <TrayList L={L} />
      </Sheet>
    );
-@@ -633,6 +628,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
+@@ -633,6 +636,47 @@ function LightenSheet({ L, date }: { L: Lich; date: IsoDate }) {
  }
  
  /* ---------- gom lại ---------- */
@@ -409,7 +433,7 @@ index 58c243f8..f7aad809 100644
  export function LichSheets({ L }: { L: Lich }) {
    const s = L.sheet;
    if (!s) return null;
-@@ -656,6 +692,8 @@ export function LichSheets({ L }: { L: Lich }) {
+@@ -656,6 +700,8 @@ export function LichSheets({ L }: { L: Lich }) {
        return <ClashSheet L={L} s={s} />;
      case 'scope':
        return <ScopeSheet L={L} s={s} />;
@@ -445,10 +469,10 @@ index 3813f6a1..b4b5f685 100644
          ...dd,
 diff --git a/src/styles/nhan-co-ten.css b/src/styles/nhan-co-ten.css
 new file mode 100644
-index 00000000..2b2aa1b6
+index 00000000..d13ff1da
 --- /dev/null
 +++ b/src/styles/nhan-co-ten.css
-@@ -0,0 +1,62 @@
+@@ -0,0 +1,63 @@
 +/* Chọn nhãn: chấm màu luôn đi kèm tên. Ba ô đều nhau mỗi hàng, cùng khuôn với hàng Thời lượng ngay trên;
 +   ô đang chọn cùng màu nhấn chung; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
 +:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;overflow:visible!important}
@@ -504,10 +528,11 @@ index 00000000..2b2aa1b6
 +.veNay{flex:none;margin-left:auto;min-height:44px;padding:0 4px;border:0;background:none;color:#fff;font:600 15px var(--sans);white-space:nowrap;text-shadow:0 1px 3px #0a0f2e;text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66}
 +/* Hộp Chưa xếp giờ: mỗi việc một hàng, nút Chọn giờ có nền nên nhìn là biết bấm được */
 +:root .lc-khay .trayList{gap:0}
-+:root .lc-khay .ti{align-items:center;gap:12px;min-height:68px;padding:10px 0;border:0;border-top:1px solid #ffffff1c;border-radius:0;background:none}
++:root .lc-khay .ti{flex:none;align-items:center;gap:12px;min-height:68px;padding:10px 0;border:0;border-top:1px solid #ffffff1c;border-radius:0;background:none}
 +:root .lc-khay .ti:first-child{border-top:0}
 +:root .lc-khay .ti::before{position:static;flex:none;width:12px;height:12px;border-radius:50%;background:var(--c)}
-+:root:not(#z) .lc-khay .tiBody b{display:-webkit-box!important;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden!important;font-size:16px!important;font-weight:600;line-height:1.3!important;color:#fff;white-space:normal!important;overflow-wrap:anywhere}
++:root .lc-khay .tiTen{display:block;width:100%;min-height:28px;padding:0;border:0;background:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 16px/1.35 var(--sans);color:#fff;text-align:left}
++:root .lc-khay .tiTen[aria-expanded=true]{white-space:normal;overflow-wrap:anywhere}
 +:root .lc-khay .tiBody small{display:flex;flex-wrap:wrap;align-items:center;gap:2px 8px;margin-top:3px;font-size:14px;color:var(--soft)}
 +:root .lc-khay .tiBody small .ut{margin:0}
 +:root .lc-khay .ti-b.txt{flex:none;min-height:44px;padding:0 14px;border-radius:10px;background:#ffffff24;color:#fff;font:600 15px var(--sans)}
