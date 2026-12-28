@@ -1,9 +1,16 @@
 import { Fragment } from 'react';
 
-const bold = (line: string) =>
-  line.split(/(\*\*[^*]+?\*\*)/g).map((part, i) => (/^\*\*.+\*\*$/.test(part) ? <strong key={i}>{part.slice(2, -2)}</strong> : part));
+// **đậm**; *nghiêng* chỉ khi dấu sao ôm sát chữ và đứng rời, để "2 * 3" hay "5*4*3" còn nguyên; "**" cuối dòng chưa đóng là đang viết dở
+const KIEU = /(\*\*[^*]+?\*\*|(?<![\p{L}\p{N}*])\*(?=[^\s*])[^*]*[^\s*]\*(?![\p{L}\p{N}*])|\*\*[^*]*$)/gu;
 
-/** Chữ Trợ lý viết: đoạn văn, danh sách gạch đầu dòng và **in đậm**. */
+const chu = (line: string) =>
+  line.split(KIEU).map((part, i) => {
+    if (part.startsWith('**')) return <strong key={i}>{part.replace(/^\*\*|\*\*$/g, '')}</strong>;
+    if (i % 2) return <em key={i}>{part.slice(1, -1)}</em>;
+    return part;
+  });
+
+/** Chữ Trợ lý viết: đoạn văn, danh sách gạch đầu dòng **in đậm** và *in nghiêng*. */
 export function RichText({ text }: { text: string }) {
   const blocks: Array<{ list: boolean; lines: string[] }> = [];
   let gap = true;
@@ -26,7 +33,7 @@ export function RichText({ text }: { text: string }) {
         b.list ? (
           <ul key={i}>
             {b.lines.map((l, j) => (
-              <li key={j}>{bold(l)}</li>
+              <li key={j}>{chu(l)}</li>
             ))}
           </ul>
         ) : (
@@ -34,7 +41,7 @@ export function RichText({ text }: { text: string }) {
             {b.lines.map((l, j) => (
               <Fragment key={j}>
                 {j > 0 && <br />}
-                {bold(l)}
+                {chu(l)}
               </Fragment>
             ))}
           </p>
