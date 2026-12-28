@@ -29,8 +29,8 @@ export function CanhHoc(p: CanhPhongProps) {
 }
 
 const anhNen = (canh: Canh) => `/phong/tv/nen-${GIO[canh]}.webp`;
-/** Thư viện không có ai, đặt ở đầu trang Chọn phòng. */
-export const anhBia = (canh: Canh) => `/phong/tv/bia-${GIO[canh]}.webp`;
+/** Thư viện không có ai, ở Chọn phòng trong lúc chờ cảnh 3D. Bản dọc đúng góc camera trên điện thoại lúc chỉ có phòng chung, lên hình không nhảy. */
+export const anhBia = (canh: Canh, doc = false) => `/phong/tv/bia-${GIO[canh]}${doc ? '-doc' : ''}.webp`;
 /** Phòng trống đúng góc nhìn của ô phòng ở Chọn phòng: hiện trong lúc chờ cảnh 3D, lên hình không đổi cảnh. */
 export const anhCua = (canh: Canh) => `/phong/tv/cua-${GIO[canh]}.webp`;
 

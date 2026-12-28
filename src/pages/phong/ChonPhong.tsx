@@ -122,7 +122,7 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
         <div className={'long' + (phong ? '' : ' cobia')}>
           {/* căn phòng chung thật: ai đang học thì thấy ngồi ở đây */}
           {!phong && (
-            <div className="phg-bia" style={{ backgroundImage: `url(${anhBia(canh)})` }} aria-hidden="true">
+            <div className="phg-bia" style={{ ['--ngang' as string]: `url(${anhBia(canh)})`, ['--doc' as string]: `url(${anhBia(canh, true)})` }} aria-hidden="true">
               <OPhong nguoi={co.chung} canh={canh} son={sonCua()} />
             </div>
           )}

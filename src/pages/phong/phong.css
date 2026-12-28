@@ -569,12 +569,13 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
 .phg-chonp .cobia>:not(.phg-bia){position:relative;z-index:1;flex:none}
 .phg-chonp .cobia header{align-items:flex-end;margin-bottom:18px}
 .phg-chonp .cobia header p{color:#fff3e0;white-space:nowrap}
-.phg-bia{position:relative;flex:1 0 max(300px,38vh);width:100vw;margin:0 calc(50% - 50vw) -62px;background:50% 40%/cover no-repeat;-webkit-mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px));mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px))}
+.phg-bia{position:relative;flex:1 0 max(300px,38vh);width:100vw;margin:0 calc(50% - 50vw) -62px;background:var(--ngang) 50% 40%/cover no-repeat;-webkit-mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px));mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px))}
 .phg-bia canvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .25s}
 .phg-bia canvas.co{opacity:1}
-.phg-bia::after{content:'';position:absolute;inset:0;background:linear-gradient(#1c0f0a8c,#1c0f0a00 70px)}
+.phg-bia::after{content:'';position:absolute;inset:0;background:linear-gradient(#1c0f0aa8,#1c0f0a00 72px)}
 @media (min-width:761px){.phg-chonp:has(.cobia){overflow-x:hidden}}
 @media (max-width:760px){
   .phg-chonp .cobia{padding-top:0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
   .phg-chonp .cobia header{align-items:flex-start;margin-bottom:14px}
+  .cobia:not(:has(.phg-the+.phg-the)) .phg-bia{background-image:var(--doc);background-position:50%}
 }
