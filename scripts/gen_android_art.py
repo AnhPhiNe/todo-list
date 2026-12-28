@@ -86,7 +86,8 @@ def main() -> None:
     # vật nhỏ: biểu tượng lớn cạnh chữ và thuyền chạy trên thanh tiến độ
     for ten, v in (("vat_thuyen", vat("form-thuyen", 5, 150)), ("vat_den", vat("form-den", 5, 150))):
         o = Image.new("RGBA", (168, 168), (0, 0, 0, 0))
-        o.paste(v, ((168 - v.width) // 2, 14), v)
+        v.thumbnail((164, 150), Image.LANCZOS)  # hạc và thuyền Vân Du rộng hơn cao
+        o.paste(v, ((168 - v.width) // 2, 164 - v.height), v)
         o.save(RA / f"{ten}.webp", quality=90)
 
 
