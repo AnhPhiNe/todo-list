@@ -547,6 +547,14 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
   .phg-the .ai .phg-mnv{--c:30px!important}
   .phg-the .ai .phg-mnv:nth-child(n+4){display:none}
 }
+/* máy hẹp: bớt khuôn mặt để số chỗ trống không chui xuống dưới nút Vào học */
+@media (max-width:400px){
+  .phg-chonp .luoi .loi>div{min-width:0}
+  .phg-the .ai{gap:8px}
+  .phg-the .ai .phg-mnv{--c:26px!important}
+  .phg-the .ai .phg-mnv:nth-child(n+3){display:none}
+  .phg-the .ai p{min-width:0;overflow:hidden;text-overflow:ellipsis}
+}
 @media (max-width:350px){.phg-the .ai>span{display:none}}
 .phg-ket{display:grid;justify-items:center;gap:8px;width:min(440px,100%);padding:20px 20px 18px;border-radius:22px;background:var(--go);box-shadow:0 14px 36px #0006}
 .phg-ket h2{max-width:100%;font:400 25px/1.25 var(--serif);text-wrap:balance;overflow-wrap:anywhere}
@@ -579,6 +587,7 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
 /* Căn phòng chung lấp hết khoảng trên, danh sách nằm sát dưới cho vừa tay; nhiều phòng thì căn phòng thu lại */
 .phg-chonp header :is(h1,p){text-shadow:0 1px 10px #1c0f0a}
 .phg-chonp .luoi .u-btn{min-width:104px}
+@media (max-width:400px){.phg-chonp .luoi .u-btn{min-width:88px;padding-inline:12px}}
 .phg-chonp .cobia{position:relative;display:flex;flex-direction:column;box-sizing:border-box;min-height:100%;padding-top:0}
 .phg-chonp .cobia>:not(.phg-bia){position:relative;z-index:1;flex:none}
 .phg-chonp .cobia header{align-items:flex-end;margin-bottom:18px}
