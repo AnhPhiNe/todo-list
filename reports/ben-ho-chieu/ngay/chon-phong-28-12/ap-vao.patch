@@ -7649,7 +7649,7 @@ index 46ba31d8..5054320f 100644
  export const anhCua = (canh: Canh) => `/phong/tv/cua-${GIO[canh]}.webp`;
  
 diff --git a/src/pages/phong/ChonPhong.tsx b/src/pages/phong/ChonPhong.tsx
-index b2cb8050..d7a032b4 100644
+index b2cb8050..d1a68394 100644
 --- a/src/pages/phong/ChonPhong.tsx
 +++ b/src/pages/phong/ChonPhong.tsx
 @@ -7,7 +7,7 @@ import { nhanVatToi, useDo } from '../../store/phong';
@@ -7670,6 +7670,15 @@ index b2cb8050..d7a032b4 100644
    const [thu, setThu] = useState(false);
    const cua = useRef<HTMLDivElement>(null);
    const het = conCho(nguoi) <= 0;
+@@ -36,7 +36,7 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, children }: { ten: string
+   const Ten = lon ? 'h2' : 'h3';
+   const vao = () => {
+     if (het) return;
+-    buocVao(cua.current, onVao);
++    buocVao(cua.current ?? (chinh ? document.querySelector('.phg-bia') : null), onVao);
+   };
+   // cả thẻ nhận bấm; bấm trúng nút thì cũng nổi lên đây, nên chỉ xử lý một chỗ
+   return (
 @@ -62,7 +62,7 @@ function ThePhong({ ten, nguoi, canh, lon, nut, onVao, children }: { ten: string
              <p>{children}</p>
            )}
@@ -7679,7 +7688,7 @@ index b2cb8050..d7a032b4 100644
            {het ? 'Đủ người' : nut}
          </Button>
        </div>
-@@ -115,23 +115,16 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
+@@ -115,23 +115,21 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
    const co = ds === 'loi' ? { dangHoc: 0, chung: [], phong: [], coChuDe: false } : ds;
    const now = Date.now();
    const ban = phong?.members.filter((m) => !m.me).map((m) => ({ nv: m.nv, hoc: dangHoc(m, now) }));
@@ -7696,8 +7705,13 @@ index b2cb8050..d7a032b4 100644
        <Nen canh={canh} />
        <div className="phg-chonp">
 -        <div className="long">
-+        {!phong && <div className="phg-bia" style={{ backgroundImage: `url(${anhBia(canh)})` }} aria-hidden="true" />}
 +        <div className={'long' + (phong ? '' : ' cobia')}>
++          {/* căn phòng chung thật: ai đang học thì thấy ngồi ở đây */}
++          {!phong && (
++            <div className="phg-bia" style={{ backgroundImage: `url(${anhBia(canh)})` }} aria-hidden="true">
++              <OPhong nguoi={co.chung} canh={canh} son={sonCua()} />
++            </div>
++          )}
            <header>
              <div>
                <h1>Chọn phòng</h1>
@@ -7706,7 +7720,7 @@ index b2cb8050..d7a032b4 100644
              </div>
              <Button variant="quiet" className="o-tren" onClick={() => setHop('ma')}>
                Nhập mã phòng
-@@ -143,25 +136,24 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
+@@ -143,25 +141,24 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
                Ra ngoài
              </Button>
            </header>
@@ -7741,7 +7755,7 @@ index b2cb8050..d7a032b4 100644
              <div className="phg-the trong">
                <div>
                  <h3>Chưa tải được danh sách phòng</h3>
-@@ -171,30 +163,17 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
+@@ -171,30 +168,17 @@ export function ChonPhong({ canh, phong, onVe }: { canh: Canh; phong: Phong | nu
                  Thử lại
                </Button>
              </div>
@@ -7781,10 +7795,10 @@ index b2cb8050..d7a032b4 100644
          <Hop title="Nhập mã phòng" onClose={() => setHop(null)}>
            <NhapMa focus />
 diff --git a/src/pages/phong/phong.css b/src/pages/phong/phong.css
-index c1a3136b..8547f672 100644
+index c1a3136b..bedfc98e 100644
 --- a/src/pages/phong/phong.css
 +++ b/src/pages/phong/phong.css
-@@ -552,3 +552,29 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
+@@ -552,3 +552,33 @@ body.nhip-phong :is(.rail,.m-nav,.m-head,.m-topfade,.agent-panel){transition:vis
  .phg-ket p:has(.suag){display:flex;align-items:center;margin-block:-8px}
  .phg-ket .bot{display:grid;grid-template-columns:52px 1fr 52px;align-items:center;width:min(260px,100%)}
  .phg-ket .bot b{color:var(--chu);font:400 34px var(--serif)}
@@ -7802,17 +7816,21 @@ index c1a3136b..8547f672 100644
 +  .phg-chonp .muc{margin:34px 0 12px}
 +  .phg-the.lon .loi{gap:18px;padding:20px 20px 20px}
 +}
-+/* Ảnh thư viện mở đầu trang, tan dần xuống danh sách phòng; phòng chung là hàng đầu của danh sách */
-+.phg-bia{position:absolute;inset:0 0 auto;height:min(56vh,560px);background:50% 40%/cover no-repeat;-webkit-mask:linear-gradient(#000 52%,#0000);mask:linear-gradient(#000 52%,#0000)}
-+.phg-bia::after{content:'';position:absolute;inset:0;background:linear-gradient(#1c0f0ac7,#1c0f0a00 46%)}
-+.phg-chonp .long{position:relative}
-+.phg-chonp .cobia header{min-height:min(36vh,340px)}
++/* Căn phòng chung lấp hết khoảng trên, danh sách nằm sát dưới cho vừa tay; nhiều phòng thì căn phòng thu lại */
 +.phg-chonp header :is(h1,p){text-shadow:0 1px 10px #1c0f0a}
-+.phg-chonp .cobia header p{color:#fff3e0;white-space:nowrap}
 +.phg-chonp .luoi .u-btn{min-width:104px}
++.phg-chonp .cobia{position:relative;display:flex;flex-direction:column;box-sizing:border-box;min-height:100%;padding-top:0}
++.phg-chonp .cobia>:not(.phg-bia){position:relative;z-index:1;flex:none}
++.phg-chonp .cobia header{align-items:flex-end;margin-bottom:18px}
++.phg-chonp .cobia header p{color:#fff3e0;white-space:nowrap}
++.phg-bia{position:relative;flex:1 0 max(300px,38vh);width:100vw;margin:0 calc(50% - 50vw) -62px;background:50% 40%/cover no-repeat;-webkit-mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px));mask:linear-gradient(#000 calc(100% - 130px),#0000 calc(100% - 12px))}
++.phg-bia canvas{position:absolute;inset:0;display:block;width:100%;height:100%;opacity:0;transition:opacity .25s}
++.phg-bia canvas.co{opacity:1}
++.phg-bia::after{content:'';position:absolute;inset:0;background:linear-gradient(#1c0f0a8c,#1c0f0a00 70px)}
++@media (min-width:761px){.phg-chonp:has(.cobia){overflow-x:hidden}}
 +@media (max-width:760px){
-+  .phg-bia{height:52vh}
-+  .phg-chonp .cobia header{align-items:flex-start;min-height:min(33vh,300px)}
++  .phg-chonp .cobia{padding-top:0;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
++  .phg-chonp .cobia header{align-items:flex-start;margin-bottom:14px}
 +}
 diff --git a/src/store/phongMo.ts b/src/store/phongMo.ts
 index 663c1307..2c1adac2 100644
