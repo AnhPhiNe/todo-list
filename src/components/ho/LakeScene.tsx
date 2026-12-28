@@ -6,7 +6,7 @@ import { useClock } from '../../lib/useClock';
 import { useStore } from '../../store/store';
 import { useAnyDialogOpen } from '../useDialogFocus';
 import { hoSan } from '../../lib/moMan';
-import { dangMo, hoDungSau, khiMoXong, nhoCanh } from '../../lib/moCanh';
+import { dangMo, doiVitToiNoi, hoDungSau, nhoCanh, nhuongVit } from '../../lib/moCanh';
 import type { Ho } from './engine';
 import { hoBus, useHoFeed } from './feed';
 import './ho.css';
@@ -63,10 +63,8 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
     }
     let bo = false;
     const sau = hoDungSau();
-    let huy = () => {};
-    const cho = sau ? new Promise<void>((r) => (huy = khiMoXong(r))) : null;
-    void Promise.all([import('./engine'), cho])
-      .then(([{ taoHo }]) => {
+    void import('./engine')
+      .then(({ taoHo }) => {
         if (bo || !cv.current || !fx.current) return;
         const v = moi.current;
         const e = taoHo(cv.current, fx.current, {
@@ -83,6 +81,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
             return tren && duoi > tren ? { tren, duoi } : null;
           },
           pha: trang(today).pha,
+          ...(sau ? { nhuong: nhuongVit, doiNang: doiVitToiNoi } : {}),
           onFrame: (hits, more, xong) => hoBus.onFrame?.(hits, more, xong),
           kem: useMay.getState().bac > 0 || matchMedia('(pointer: coarse)').matches,
           nho: matchMedia('(pointer: coarse)').matches,
@@ -119,7 +118,6 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
       .catch(() => setHong(true));
     return () => {
       bo = true;
-      huy();
       hoBus.poke = null;
       hoBus.ho = null;
       ho.current?.destroy();

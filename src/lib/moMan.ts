@@ -28,8 +28,11 @@ export function khiDeu(mo: () => void): void {
   requestAnimationFrame(buoc);
 }
 
+/** Hồ đã vẽ xong chưa. */
+export const daHoSan = (): boolean => san;
+
 /** Gọi `mo` một lần khi hồ sẵn sàng, quá lâu thì mở luôn. Trang không có hồ thì mở ngay khi máy rảnh tay. */
-export function khiHoSan(mo: () => void): void {
+export function khiHoSan(mo: () => void, toiDa = CHO_TOI_DA): () => void {
   let xong = false;
   const f = () => {
     if (xong) return;
@@ -38,9 +41,10 @@ export function khiHoSan(mo: () => void): void {
     clearTimeout(hen);
     khiDeu(mo);
   };
-  const hen = setTimeout(f, CHO_TOI_DA);
+  const hen = setTimeout(f, toiDa);
   doi.add(f);
   requestAnimationFrame(() => {
     if (san || !document.querySelector('.ho .ho-gl')) f();
   });
+  return f; // gọi để khỏi đợi nữa
 }

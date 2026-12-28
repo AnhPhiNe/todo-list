@@ -180,6 +180,54 @@ describe('cảnh mở không bị cụt', () => {
     delete window.NhipMo;
     delete goc().dataset.mo;
   });
+  describe('điện thoại: hồ dựng rải theo cảnh mở', () => {
+    const dung = async () => {
+      vi.resetModules();
+      vi.stubGlobal('matchMedia', () => ({ matches: true }));
+      document.body.innerHTML = '<div id="mo"></div><div class="ho" data-trang="nay"><img class="ho-tranh"><canvas class="ho-gl"></canvas></div>';
+      goc().dataset.mo = 'du';
+      const gia = { LO_TAY: 0.8, trang: 'hien', khi: null, khiBen: null as null | ((t: 'noi' | 'voi') => void), phimQua: () => true, san: vi.fn(), gon: vi.fn(), dung: vi.fn() };
+      window.NhipMo = gia as never;
+      const mo = await import('./moCanh');
+      const { hoSan } = await import('./moMan');
+      mo.moMan();
+      await vi.waitFor(() => expect(gia.khiBen).toBeTruthy());
+      return { gia, mo, hoSan };
+    };
+    afterEach(() => {
+      delete window.NhipMo;
+      delete goc().dataset.mo;
+    });
+    const cho = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+    it('vịt đang bơi thì chưa làm phần nặng, tới nơi mới làm; hồ xong vịt mới đi tiếp', async () => {
+      const { gia, mo, hoSan } = await dung();
+      const nang = vi.fn();
+      void mo.doiVitToiNoi().then(nang);
+      await mo.nhuongVit();
+      await cho(60);
+      expect(nang).not.toHaveBeenCalled();
+      gia.khiBen!('noi');
+      await cho(20);
+      expect(nang).toHaveBeenCalled();
+      expect(gia.san).not.toHaveBeenCalled();
+      hoSan();
+      await vi.waitFor(() => expect(gia.san).toHaveBeenCalled(), { timeout: 1200 });
+    });
+
+    it('hồ mãi không xong thì vịt vẫn đi tiếp, và hồ ngừng động vào card hình', async () => {
+      const { gia, mo } = await dung();
+      gia.khiBen!('voi');
+      await vi.waitFor(() => expect(gia.san).toHaveBeenCalled(), { timeout: 2500 });
+      const nap = vi.fn();
+      void mo.nhuongVit().then(nap);
+      await cho(60);
+      expect(nap).not.toHaveBeenCalled();
+      mo.boMan();
+      await cho(20);
+      expect(nap).toHaveBeenCalled();
+    });
+  });
   it('trang và service worker gọi cùng một bản mã cảnh mở', () => {
     const sw = readFileSync('public/sw.js', 'utf8');
     for (const t of ['mo-canh', 'boot-sky']) {

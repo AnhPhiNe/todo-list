@@ -284,7 +284,7 @@
     }
 
     /* ---------- chạy ---------- */
-    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0, daXong = false;
+    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0, daXong = false, daNoi = false;
     var ke = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     function khung(n) {
       if (het) return;
@@ -298,7 +298,7 @@
       // chạm lúc trang đã sẵn: tua nhanh phần còn lại trong 0,35 giây rồi bay, không nhảy cóc
       if (san && boQua && !bay && t < BAY) buoc *= nhanh = nhanh || Math.max(1, (BAY - t) / 0.35);
       if (thay || dau) T += buoc; // màn khởi động của Android còn che thì vịt đứng đợi, kẻo bơi mất một đoạn mà không ai thấy
-      if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
+      if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; if (!daNoi) { daNoi = true; bao({ k: 'noi' }); } }
       // bản ngắn: báo trang tan màn, vịt còn nhấp nhô tới lúc đó
       if (dat.ngan && T - cho >= XONG) { cho = T - XONG; if (!daXong) { daXong = true; bao({ k: 'xong' }); } }
       t = T - cho;
@@ -317,7 +317,7 @@
     return function (m) {
       if (m.k === 'san') san = true;
       else if (m.k === 'thay') thay = true;
-      else if (m.k === 'cham') boQua = boQua || T >= LO_TAY;
+      else if (m.k === 'cham') { if (!boQua && T >= LO_TAY) { boQua = true; bao({ k: 'voi' }); } }
       else if (m.k === 'gon') { if (!bay) dat.ngan = true; }
       else if (m.k === 'co' && !bay) co(m.W, m.H, m.d);
       else if (m.k === 'dung') het = true;
@@ -347,8 +347,9 @@
   /** App Android gọi khi màn khởi động đã tan hẳn (MainActivity.java). */
   M.thay = function () { gui({ k: 'thay' }); };
   function doiCo() { gui({ k: 'co', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1 }); }
-  /** tin từ bộ vẽ: hien (đã có hình), bay, het, hong */
+  /** tin từ bộ vẽ: hien (đã có hình), bay, het, hong. Hai tin bên lề không đổi trạng thái: noi (vịt đã tới dưới chữ ị, đang nhấp nhô đợi), voi (người dùng chạm muốn vào ngay) */
   function nghe(m) {
+    if (m.k === 'noi' || m.k === 'voi') { M[m.k] = true; if (M.khiBen) M.khiBen(m.k); return; }
     if (m.k === 'bay') { clearTimeout(henCham); if (mo) mo.classList.add('bay'); }
     M.trang = m.k;
     if (M.khi) M.khi(m.k, m.luc);

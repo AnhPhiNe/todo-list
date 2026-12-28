@@ -257,6 +257,8 @@ html[data-ngam] .agent-fab-wrap{display:none}
 /* hành trình một ngày: đường chấm, nút trong suốt trên từng chiếc, giờ và tên việc bên dưới (HoHits) */
 .hn-hits{position:fixed;inset:0;z-index:1;pointer-events:none}
 .hn-hits button{position:absolute;left:0;top:0;pointer-events:auto}
+/* hồ động chưa lên thì chưa có hạc: giấu giờ và vòng sóng, kẻo thấy vòng trắng lẻ loi trên mặt nước */
+body:not(:has(.ho[data-san])) .hn-hits>*{opacity:0}
 .hn-hits button:not(.hn-hon,[data-dat])>span,.hn-hits button:not([data-dat])::before,.hn-hits button:not([data-dat])::after{display:none}
 /* vài khung đầu thuyền còn đang vào chỗ: chữ hiện sau để không nháy sai vị trí */
 .hn-hits button>*{animation:hnNhan .22s .32s backwards}

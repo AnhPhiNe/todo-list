@@ -1,7 +1,7 @@
 import { hoBus } from '../components/ho/feed';
 import type { Canh } from './canh';
 import { useMay } from './mayYeu';
-import { khiDeu, khiHoSan } from './moMan';
+import { daHoSan, khiHoSan } from './moMan';
 
 /*
  * Cảnh mở app (mẫu mo-app-25-12-v8.html, duyệt 25/12/2026). Vịt và mặt hồ do public/mo-canh.js vẽ ở luồng riêng từ lúc trang còn đang tải.
@@ -27,6 +27,11 @@ interface MoVe {
   trang: 'cho' | 'hien' | 'bay' | 'xong' | 'het' | 'hong';
   /** `luc`: lúc bộ vẽ bắt đầu bay, tính theo giờ chung của máy (chỉ có ở tin 'bay') */
   khi: ((tin: MoVe['trang'], luc?: number) => void) | null;
+  /** vịt đã tới dưới chữ ị, đang nhấp nhô đợi */
+  noi?: boolean;
+  /** người dùng chạm muốn vào ngay */
+  voi?: boolean;
+  khiBen?: ((tin: 'noi' | 'voi') => void) | null;
   /** phím này có nghĩa là muốn vào ngay không */
   phimQua: (e: KeyboardEvent) => boolean;
   san: () => void;
@@ -79,8 +84,9 @@ export function vaoThang(): void {
 }
 
 /**
- * Điện thoại: hồ động chỉ bắt đầu dựng khi cảnh mở đã xong hẳn. Android vẽ mọi thứ trên một luồng đồ họa, dựng hồ lúc vịt đang bơi
- * là vịt đứng hình. Bay qua mặt trời thì thấy tranh hồ, một lát sau hồ động hiện dần lên trên.
+ * Điện thoại: Android vẽ mọi thứ trên một luồng đồ họa, dựng hồ dồn một lúc là vịt đứng hình. Nên hồ dựng rải theo cảnh mở:
+ * vịt đang bơi thì chỉ nạp tranh, mỗi lần một dải nhỏ; vịt tới nơi, nhấp nhô đợi thì làm phần nặng (dịch mã, vẽ thử).
+ * Hồ xong vịt mới tung mặt trời, bay vào là thấy đủ cảnh. Quá `CHO_HO_MS` hoặc người dùng chạm thì vào luôn với tranh tĩnh, phần còn lại đợi cảnh mở xong.
  */
 export const hoDungSau = (): boolean => dangMo() && coVit() && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const doiXong = new Set<() => void>();
@@ -95,6 +101,70 @@ function baoXong(): void {
   const ds = [...doiXong];
   doiXong.clear();
   for (const f of ds) f();
+}
+
+/** Vịt nhấp nhô đợi hồ lâu nhất chừng này (ms); người dùng đã chạm muốn vào thì chỉ thêm một chút. */
+const CHO_HO_MS = 1500;
+const CHO_HO_VOI_MS = 500;
+/** Hai dải tranh nạp cách nhau ít nhất chừng này (ms) khi vịt đang bơi. */
+const NAP_CACH_MS = 24;
+/** boi: chỉ nạp dải nhỏ. noi: làm được mọi việc. dong: vịt đang tung mặt trời hoặc đang bay, đừng động vào card hình. */
+let nhipHo: 'boi' | 'noi' | 'dong' = 'boi';
+const doiNoi = new Set<() => void>();
+const doiMo = new Set<() => void>();
+let napTruoc = 0;
+function chuyenNhip(v: typeof nhipHo): void {
+  nhipHo = v;
+  if (v === 'dong') return;
+  const ds = [...doiMo, ...(v === 'noi' ? doiNoi : [])];
+  doiMo.clear();
+  if (v === 'noi') doiNoi.clear();
+  for (const f of ds) f();
+}
+const ranh = () => !dangMo() && !dangBay;
+/** Bộ vẽ hồ gọi trước mỗi việc nhỏ (nạp một dải, vẽ một khung). */
+export async function nhuongVit(): Promise<void> {
+  if (ranh()) return;
+  if (nhipHo === 'dong')
+    return new Promise((r) => {
+      doiMo.add(r);
+      khiMoXong(r);
+    });
+  if (nhipHo === 'noi') return;
+  const con = napTruoc + NAP_CACH_MS - performance.now();
+  if (con > 0) await new Promise((r) => setTimeout(r, con));
+  napTruoc = performance.now();
+}
+/** Bộ vẽ hồ gọi trước phần nặng: đợi vịt tới nơi, hoặc cảnh mở xong. */
+export function doiVitToiNoi(): Promise<void> {
+  if (ranh() || nhipHo === 'noi') return Promise.resolve();
+  return new Promise((r) => {
+    doiNoi.add(r);
+    khiMoXong(r);
+  });
+}
+/** Điện thoại: đợi hồ dựng xong lúc vịt nhấp nhô. */
+function khiHoSanNho(mo: () => void): void {
+  let hen = 0;
+  const thoi = khiHoSan(() => {
+    clearTimeout(hen);
+    const ve = window.NhipMo;
+    if (ve) ve.khiBen = null;
+    chuyenNhip('dong');
+    mo();
+  }, TREO_MS + CHO_HO_MS);
+  choVe(() => {
+    const ve = window.NhipMo;
+    if (!ve || ve.trang === 'hong') return thoi();
+    const nghe = (tin: 'noi' | 'voi') => {
+      if (nhipHo === 'boi') chuyenNhip('noi');
+      clearTimeout(hen);
+      hen = window.setTimeout(thoi, tin === 'voi' ? CHO_HO_VOI_MS : CHO_HO_MS);
+    };
+    ve.khiBen = nghe;
+    if (ve.voi) nghe('voi');
+    else if (ve.noi) nghe('noi');
+  });
 }
 
 /** Bỏ màn mở app ngay lập tức. */
@@ -115,7 +185,7 @@ function tan(mo: HTMLElement): void {
 function choTranh(xong: () => void): void {
   const anh = document.querySelector<HTMLImageElement>('.ho[data-trang=nay]:not([data-san]) .ho-tranh');
   const giai = () => void (typeof anh?.decode === 'function' ? anh.decode() : Promise.resolve()).then(xong, xong); // giải nén trước, kẻo khựng đúng lúc bay
-  if (anh?.complete && hoDungSau()) return giai();
+  if (anh?.complete && hoDungSau() && !daHoSan()) return giai();
   if (!anh || anh.complete || document.documentElement.dataset.mo !== 'du') return xong();
   let roi = false;
   const f = () => {
@@ -223,7 +293,7 @@ function ketGon(mo: HTMLElement): void {
 
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
 function moCanh(): void {
-  (hoDungSau() ? khiDeu : khiHoSan)(() => choTranh(() => choVe(() => {
+  (hoDungSau() ? khiHoSanNho : khiHoSan)(() => choTranh(() => choVe(() => {
     const mo = man();
     if (!mo) return;
     const ho = document.querySelector<HTMLElement>('.ho');
@@ -235,7 +305,7 @@ function moCanh(): void {
     // trang khác, máy yếu, chưa có hồ để bay vào: vịt vẫn làm xong phần của nó rồi màn mới tan
     if (!ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return ketGon(mo);
     // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
-    hoBus.ho?.moDau(true);
+    hoBus.ho?.moDau(true, false, hoDungSau()); // điện thoại: ô cửa mở ra là đã thấy đủ hạc, không đợi chúng hiện dần
     const nghi = setTimeout(() => hoBus.ho?.pause(true), 120);
     const thoi = () => {
       clearTimeout(nghi);
@@ -293,6 +363,7 @@ function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe, luc?: number): void {
   const hoChay = () => {
     if (chay) return;
     chay = true;
+    if (nhipHo === 'dong') chuyenNhip('boi'); // hồ còn dở thì nạp tiếp từng dải nhỏ
     hoBus.ho?.pause(false);
   };
   let het = false;

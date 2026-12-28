@@ -143,6 +143,10 @@ export interface HoOpts {
   /** máy không theo kịp: 1 là nên chạy nhẹ, 2 là nên đứng yên */
   onCham: (bac: 1 | 2) => void;
   onReady: () => void;
+  /** đợi tới lượt trước mỗi việc nhỏ đụng tới card hình; lúc mở app thì nhường cho cảnh vịt */
+  nhuong?: () => Promise<void>;
+  /** đợi trước phần nặng (dịch mã) */
+  doiNang?: () => Promise<void>;
   onLost: () => void;
 }
 
@@ -159,7 +163,8 @@ export interface Ho {
   poke: (x: number, y: number, move: boolean) => void;
   /** màn mở đầu: sương tan, cảnh lùi ra, từng chiếc trôi vào rồi căng buồm (đèn thì sáng dần). `nhe`: bản ngắn cho các lần mở sau.
    * `anTroi`: tạm giấu trăng, mặt trời vì màn mở app đang vẽ hộ; gọi hienTroi() khi trả lại. */
-  moDau: (nhe?: boolean, anTroi?: boolean) => void;
+  /** `coSan`: hạc, thuyền đã nằm sẵn trên hồ, không hiện ra từng chiếc nữa */
+  moDau: (nhe?: boolean, anTroi?: boolean, coSan?: boolean) => void;
   hienTroi: () => void;
   /** chỗ (px) và bán kính của trăng hay mặt trời đang vẽ trên hồ; không có thì null */
   troi: () => { x: number; y: number; r: number } | null;
@@ -918,7 +923,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   /** Việc nặng xếp hàng, mỗi khung hình một việc, để lúc mở app không dồn thành một nhịp đứng hình. */
   let hangDoi: Promise<unknown> = Promise.resolve();
   const luot = () => {
-    const nay = hangDoi.then(
+    const nay = hangDoi.then(() => opts.nhuong?.()).then(
       () =>
         new Promise<void>((xong) => {
           const hen = setTimeout(xong, 60); // tab ẩn không có khung hình
@@ -1515,10 +1520,12 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   cv.addEventListener('webglcontextlost', onLost);
 
   const batDau = async () => {
-    const ma = { canh: giaoMa(FULL, CANH), net: giaoMa(FULL, NET), man: giaoMa(FULL, MAN), vat: giaoMa(VAT_V, VAT_F), hoa: giaoMa(HOA_V, HOA_F) };
     const [a, b] = capTranh(dich.h);
     const choTranh = Promise.all(['mat-na-3', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
     choTranh.catch(() => undefined); // lỗi được báo ở chỗ chờ bên dưới
+    await opts.doiNang?.();
+    if (huy) return;
+    const ma = { canh: giaoMa(FULL, CANH), net: giaoMa(FULL, NET), man: giaoMa(FULL, MAN), vat: giaoMa(VAT_V, VAT_F), hoa: giaoMa(HOA_V, HOA_F) };
     const song = gl.getExtension('KHR_parallel_shader_compile');
     for (const k of Object.keys(ma) as Array<keyof typeof ma>) {
       const het = performance.now() + 3000;
@@ -1629,7 +1636,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         hoaRoi(x, y, 22);
       }
     },
-    moDau(nhe = false, anTroi = false) {
+    moDau(nhe = false, anTroi = false, coSan = false) {
       if (tinh()) return;
       S.zoom = nhe ? 1.07 : 1.22;
       S.mist = nhe ? 0.35 : 1;
@@ -1645,7 +1652,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
           o[k] = o.tw[k]!.b;
           delete o.tw[k];
         }
-      if (!tt) noRa(nhe ? 0.05 : 0.3, nhe ? 0.05 : 0.14, nhe ? 0.03 : 0.1);
+      if (!tt && !coSan) noRa(nhe ? 0.05 : 0.3, nhe ? 0.05 : 0.14, nhe ? 0.03 : 0.1);
     },
     hienTroi() {
       troiDich = 1;
