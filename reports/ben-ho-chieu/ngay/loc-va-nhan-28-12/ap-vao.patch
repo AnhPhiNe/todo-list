@@ -100,7 +100,7 @@ index 2db1446b..7b1da15d 100644
          </Nhom>
  
 diff --git a/src/pages/hop-viec/Head.tsx b/src/pages/hop-viec/Head.tsx
-index 742ff910..20623d20 100644
+index 742ff910..35fa4212 100644
 --- a/src/pages/hop-viec/Head.tsx
 +++ b/src/pages/hop-viec/Head.tsx
 @@ -1,4 +1,5 @@
@@ -109,11 +109,7 @@ index 742ff910..20623d20 100644
  import { Tabs } from '../../ui/Tabs';
  import { AVAIL_STEPS } from '../../lib/hopViec';
  import { fmtDuration } from '../../lib/time';
-@@ -15,9 +16,12 @@ const RANH: Record<number, string> = { 15: '15 phút', 30: '30 phút', 60: '1 gi
- /** Bộ lọc gọn sau nút "Lọc": đang rảnh bao lâu (chỉ Đang chờ) và nhãn. Bấm lại mục đang bật, hoặc Esc, để bỏ lọc. */
- function Loc({ h }: { h: Hop }) {
-   const { filter, patchFilter, xem } = h;
-+  const nhan = h.data.labels.filter((l) => xem !== 'cho' || filter.label === l.id || h.pending.some((t) => t.labelId === l.id));
+@@ -18,6 +19,8 @@ function Loc({ h }: { h: Hop }) {
    return (
      <div className="hv-loc" id="hv-loc">
        {xem === 'cho' && (
@@ -122,31 +118,38 @@ index 742ff910..20623d20 100644
          <div className="tf-opts hv-ranh" role="group" aria-label="Lọc theo thời gian đang rảnh">
            <button type="button" aria-pressed={filter.avail === null} onClick={() => patchFilter({ avail: null })}>Tất cả</button>
            {AVAIL_STEPS.map((m) => {
-@@ -29,15 +33,22 @@ function Loc({ h }: { h: Hop }) {
+@@ -29,14 +32,24 @@ function Loc({ h }: { h: Hop }) {
              );
            })}
          </div>
 +        </div>
        )}
-+      {nhan.length > 0 && (
-+      <div className="hv-lo">
-+      <h2>Chỉ xem nhãn</h2>
-       <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
+-      <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
 -        {h.data.labels.map((l) => (
-+        {nhan.map((l) => (
-           <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
-             <i aria-hidden="true" />
-             <span aria-hidden="true">{l.name}</span>
-+            {xem === 'cho' && <small aria-hidden="true">{h.pending.filter((t) => t.labelId === l.id).length}</small>}
+-          <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
+-            <i aria-hidden="true" />
+-            <span aria-hidden="true">{l.name}</span>
++      <div className="hv-lo">
++        <h2>Nhãn nào?</h2>
++        <div className="hv-nhan" role="group" aria-label="Lọc theo nhãn">
++          <button type="button" aria-pressed={filter.label === null} onClick={() => patchFilter({ label: null })}>
++            <span>Tất cả</span>
            </button>
-         ))}
+-        ))}
++          {h.data.labels.map((l) => {
++            const trong = xem === 'cho' && filter.label !== l.id && !h.pending.some((t) => t.labelId === l.id);
++            return (
++              <button key={l.id} type="button" title={l.name} aria-label={l.name} aria-pressed={filter.label === l.id} disabled={trong} style={{ ['--c' as string]: l.color }} onClick={() => patchFilter({ label: filter.label === l.id ? null : l.id })}>
++                <i aria-hidden="true" />
++                <span aria-hidden="true">{l.name}</span>
++              </button>
++            );
++          })}
++        </div>
        </div>
-+      </div>
-+      )}
      </div>
    );
- }
-@@ -53,6 +64,23 @@ export function Head({ h, onManage }: Props) {
+@@ -53,6 +66,23 @@ export function Head({ h, onManage }: Props) {
    const undo = useStore((s) => s.undo);
    const canUndo = useStore((s) => s.history.length > 0);
    const [locMo, setLocMo] = useState(false);
@@ -170,7 +173,7 @@ index 742ff910..20623d20 100644
    useEffect(() => {
      if (h.qOpen) searchRef.current?.focus();
    }, [h.qOpen]);
-@@ -67,6 +95,11 @@ export function Head({ h, onManage }: Props) {
+@@ -67,6 +97,11 @@ export function Head({ h, onManage }: Props) {
    if (mobile) items.push({ label: 'Hoàn tác', icon: 'undo', onClick: undo, disabled: !canUndo });
  
    const dangLoc = [h.filter.avail ? RANH[h.filter.avail] : '', h.data.labels.find((l) => l.id === h.filter.label)?.name ?? ''].filter(Boolean).join(', ');
@@ -182,7 +185,7 @@ index 742ff910..20623d20 100644
    const coLoc = xem === 'cho' ? h.pending.length > 0 : true;
  
    return (
-@@ -125,13 +158,19 @@ export function Head({ h, onManage }: Props) {
+@@ -125,13 +160,19 @@ export function Head({ h, onManage }: Props) {
              )}
            </div>
          )}
@@ -203,7 +206,7 @@ index 742ff910..20623d20 100644
          {xem === 'cho' && (
          <MoreMenu
            items={items}
-@@ -140,7 +179,21 @@ export function Head({ h, onManage }: Props) {
+@@ -140,7 +181,21 @@ export function Head({ h, onManage }: Props) {
          )}
        </div>
        </div>
@@ -323,20 +326,20 @@ index 3813f6a1..b4b5f685 100644
          ...dd,
 diff --git a/src/styles/nhan-co-ten.css b/src/styles/nhan-co-ten.css
 new file mode 100644
-index 00000000..bfc36737
+index 00000000..81f21aab
 --- /dev/null
 +++ b/src/styles/nhan-co-ten.css
-@@ -0,0 +1,45 @@
-+/* Chọn nhãn: chấm màu luôn đi kèm tên, không bắt người dùng đoán theo màu. Xếp sát nhau như một dòng chữ,
-+   chỉ nhãn đang chọn có nền; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
-+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:flex!important;flex-wrap:wrap!important;gap:2px 4px!important;margin:0 -10px!important;padding:0!important;overflow:visible!important}
+@@ -0,0 +1,50 @@
++/* Chọn nhãn: chấm màu luôn đi kèm tên. Ba ô đều nhau mỗi hàng, cùng khuôn với hàng Thời lượng ngay trên;
++   ô đang chọn cùng màu nhấn chung; tên dài thì cắt "…" (rê hoặc giữ để xem đủ). */
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px!important;margin:0!important;padding:0!important;overflow:visible!important}
 +:root:not(#z) [data-ten]::after{content:none!important}
-+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg){position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:flex-start!important;gap:8px!important;flex:none!important;width:auto!important;min-width:0!important;max-width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 10px!important;border:0!important;border-radius:10px!important;background:none!important;box-shadow:none!important;color:#f4eef8!important;font:500 15px/1.25 var(--sans)!important}
-+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg)>:is(span,.nm,.lname):not(.tf-sw,.cd,.ts-dot,.tmDot){position:static!important;width:auto!important;height:auto!important;min-width:0;max-width:15ch!important;overflow:hidden!important;clip:auto!important;text-overflow:ellipsis;white-space:nowrap!important;font:inherit!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg){position:relative!important;display:inline-flex!important;align-items:center!important;justify-content:center!important;gap:7px!important;flex:none!important;width:auto!important;min-width:0!important;max-width:100%!important;height:44px!important;min-height:44px!important;margin:0!important;padding:0 8px!important;border:0!important;border-radius:10px!important;background:#ffffff14!important;box-shadow:none!important;color:#f4eef8!important;font:500 15px/1.25 var(--sans)!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg)>:is(span,.nm,.lname):not(.tf-sw,.cd,.ts-dot,.tmDot){position:static!important;width:auto!important;height:auto!important;min-width:0;max-width:none!important;overflow:hidden!important;clip:auto!important;text-overflow:ellipsis;white-space:nowrap!important;font:inherit!important}
 +:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:not(.urg):not(.tf-newlab-btn,.newlab,.plus,.acc,.tm-newlab)>:is(i,.tf-sw,.cd,.ts-dot,.tmDot){flex:none!important;width:12px!important;height:12px!important;margin:0!important;border-radius:50%!important;outline:0!important;box-shadow:none!important;background:var(--lab,var(--lc,var(--c)))!important}
-+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on):not(.urg){background:color-mix(in srgb,var(--lab,var(--lc,var(--c))) 30%,transparent)!important;color:#fff!important;font-weight:600!important}
-+:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){position:static!important;flex:none;width:15px!important;height:15px!important;stroke:#fff!important;color:#fff!important}
-+:root:not(#z) .lc-labs>button[role=radio][aria-checked=true]::after{content:'✓'!important;display:block;color:#fff!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on):not(.urg){background:color-mix(in srgb,var(--acc) 20%,transparent)!important;box-shadow:inset 0 0 0 1.5px var(--acc)!important;color:var(--acc)!important;font-weight:600!important}
++:root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips)>button:is([aria-checked=true],[aria-pressed=true],.on)>:is(svg,.tf-tick,.tm-tick,.lc-tick,.tmTick){display:none!important}
++:root:not(#z) .lc-labs>button[role=radio][aria-checked=true]::after{content:none!important}
 +:root:not(#z) :is(.tf-cols .tf-newlab-btn,.s3 .dtl .newlab,.lc-labs .plus,.tmLabs .acc)::before{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important;line-height:1!important}
 +:root:not(#z) .tm-exp--labels .tm-newlab>b{width:12px!important;height:auto!important;box-shadow:none!important;font-size:20px!important}
 +
@@ -344,17 +347,17 @@ index 00000000..bfc36737
 +:root .hv-loc{display:block;margin:0;animation:none}
 +.hv-lo+.hv-lo{margin-top:18px}
 +.hv-lo h2{margin:0 0 6px!important;font:600 14.5px/1.3 var(--sans)!important;color:#fff!important}
-+:root .hv-nhan{gap:2px 4px;margin:0 -10px}
-+:root .hv-nhan button{gap:8px;min-width:0;min-height:44px;padding:0 10px!important;border-radius:10px;font:500 15px/1.25 var(--sans);box-shadow:none!important}
++:root .hv-nhan{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:0}
++:root .hv-nhan button{justify-content:center;gap:7px;min-width:0;min-height:44px;padding:0 8px!important;border-radius:10px;background:#ffffff14;font:500 15px/1.25 var(--sans);color:#f4eef8;box-shadow:none}
 +:root .hv-nhan button i{width:12px;height:12px;margin:0!important;transform:none!important}
-+:root .hv-nhan button span{max-width:15ch!important;margin:0!important;text-overflow:ellipsis;font:inherit;transition:none}
-+.hv-nhan small{font-size:14px;color:var(--soft);font-variant-numeric:tabular-nums}
-+:root .hv-nhan button[aria-pressed=true]{background:color-mix(in srgb,var(--c) 30%,transparent);font-weight:600}
++:root .hv-nhan button span{max-width:none!important;min-width:0;margin:0!important;text-overflow:ellipsis;font:inherit;transition:none}
++:root .hv-nhan button[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 20%,transparent);box-shadow:inset 0 0 0 1.5px var(--acc);color:var(--acc);font-weight:600}
++:root .hv-nhan button:disabled{opacity:.45}
 +.hv-locnut{display:flex;align-items:center;gap:8px;width:100%}
 +.hv-locnut>:first-child{flex:1}
 +.hv-locmo>.u-btn{margin:8px 0 0 -10px}
 +.hv-tools{position:relative}
-+.hv-locmo{position:absolute;z-index:30;top:calc(100% + 6px);right:0;width:360px;padding:16px 18px 12px;border-radius:16px;background:#22366b;box-shadow:0 0 0 1px #ffffff24,0 18px 40px -12px #000a}
++.hv-locmo{position:absolute;z-index:30;top:calc(100% + 6px);right:0;width:400px;padding:16px 18px 12px;border-radius:16px;background:#22366b;box-shadow:0 0 0 1px #ffffff24,0 18px 40px -12px #000a}
 +:root .hv .hv-locbtn span{white-space:nowrap}
 +
 +/* Dời việc lỡ: xem trước từng việc sẽ sang giờ nào rồi mới bấm */
@@ -372,3 +375,8 @@ index 00000000..bfc36737
 +.tf-hoi b{font:600 14.5px/1.3 var(--sans);color:#fff}
 +.tf-hoi span{font-size:14.5px;color:var(--soft)}
 +.tf-hoi button{min-height:44px;margin:-4px -10px -4px 0;padding:0 10px;border:0;border-radius:10px;background:none;color:#fff;font:600 14.5px var(--sans);text-decoration:underline;text-underline-offset:4px;text-decoration-color:#ffffff66;cursor:pointer}
++
++@media (max-width:360px){
++  :root:not(#z) :is(.tf-cols,.lc-labs,.s3 .dtl,.tmOpts.tmLabs,.tm-exp--labels,.lc-chips){grid-template-columns:repeat(2,minmax(0,1fr))!important}
++  :root .hv-nhan{grid-template-columns:repeat(2,minmax(0,1fr))}
++}
