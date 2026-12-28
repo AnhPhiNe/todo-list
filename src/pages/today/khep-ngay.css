@@ -49,6 +49,12 @@ html[data-khep] .toast{top:20px;bottom:auto}
   .hn[data-khep]{padding-bottom:0}
   .kn{padding:calc(62px + env(safe-area-inset-top)) 5vw max(16px,env(safe-area-inset-bottom))}
   .hn[data-khep]{position:fixed;inset:0;z-index:5}
+  /* đang gõ: màn dừng ngay trên bàn phím, bớt phần đầu cho ô nhập luôn thấy được (--kb kế thừa từ .m-layer) */
+  html[data-phim='trang'] .m-layer .hn[data-khep]{bottom:var(--kb,0px)}
+  html[data-phim='trang'] .kn{padding-top:calc(16px + env(safe-area-inset-top));padding-bottom:10px;overflow-y:auto}
+  html[data-phim='trang'] .kn-the{flex:none;max-height:none}
+  html[data-phim='trang'] .kn-dau{padding-right:96px}
+  html[data-phim='trang'] .kn-dau p{display:none}
   .kn-thoat{top:calc(14px + env(safe-area-inset-top));right:calc(5vw - 10px);padding:0 10px}
   .kn h2{font-size:clamp(28px,8.6vw,36px);line-height:1.14}
   .kn-dau p{margin-top:6px;font-size:15.5px}

@@ -13,6 +13,7 @@ import { registerServiceWorker } from './lib/pwa';
 import { ganAnMung } from './ui/anMung';
 import { ganHieuUng } from './ui/hieuUng';
 import { ganMayYeu } from './lib/mayYeu';
+import { ganChuTo } from './lib/chuTo';
 import { applyResetParam } from './store/store';
 import './styles/khung.css';
 import './styles/canh.css';
@@ -25,6 +26,7 @@ import './styles/chuan-danh-sach.css';
 import './styles/hieu-ung.css';
 import './styles/nhan-co-ten.css';
 import './styles/bot-lap.css';
+import './styles/chu-to.css';
 
 applyResetParam();
 preventIosInputZoom();
@@ -34,6 +36,7 @@ initInstallPrompt();
 ganHieuUng();
 ganMayYeu();
 ganAnMung();
+ganChuTo();
 
 const chay = () =>
   createRoot(document.getElementById('root')!).render(

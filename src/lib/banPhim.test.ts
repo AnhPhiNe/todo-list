@@ -28,7 +28,7 @@ describe('banPhim: bàn phím phủ lên trang, không co trang', () => {
 
   it('chỗ nào trong CSS đọc --kb cũng nằm trong danh sách được đặt', () => {
     const tep = readdirSync('src', { recursive: true }).filter((f) => f.endsWith('.css'));
-    const lop = ['.m-sheet-surface', '.m-feedback-scrim', "html[data-phim='trang'] .m-layer", "html[data-phim='trang'] .s3 .det.open"];
+    const lop = ['.m-sheet-surface', '.m-feedback-scrim', '.chao', "html[data-phim='trang'] .m-layer", "html[data-phim='trang'] .s3 .det.open"];
     expect(CHO_KB.split(',')).toEqual(lop);
     let dem = 0;
     for (const f of tep)

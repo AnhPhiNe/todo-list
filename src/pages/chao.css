@@ -6,6 +6,9 @@
 .chaoCard :is(h1,p,label){margin:0}
 .chaoCard button{font:inherit}
 
+/* đang gõ tên hay việc đầu tiên: thẻ dừng ngay trên bàn phím */
+html[data-phim] .chao{bottom:var(--kb,0px)}
+
 /* vịt dẫn đường: đậu trên mép nước của thẻ, thân dưới khuất sau thẻ */
 .chaoGoi{position:relative;width:100%;max-width:460px;margin:auto;padding-top:96px;transition:opacity .4s ease,transform .45s ease}
 .chaoVit{position:absolute;z-index:1;left:20px;top:0;width:128px;height:128px}

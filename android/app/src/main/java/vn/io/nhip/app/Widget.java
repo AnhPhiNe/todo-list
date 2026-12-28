@@ -189,7 +189,7 @@ public abstract class Widget extends AppWidgetProvider {
             RemoteViews v = new RemoteViews(c.getPackageName(), R.layout.w_hoc_gon);
             v.setImageViewBitmap(R.id.tranh, TranhHo.nenMo(c, w, h, h * 0.58f, 0.7f, 0.42f, -1));
             String so = muc > 0 ? phut + "/" + muc : "";
-            SpannableString s = new SpannableString(so.isEmpty() ? "Tập trung" : so + " phút" + (w >= 150 ? " hôm nay" : ""));
+            SpannableString s = new SpannableString(so.isEmpty() ? "Tập trung" : so + " phút" + (w >= 150 * Math.max(1f, c.getResources().getConfiguration().fontScale) ? " hôm nay" : ""));
             if (!so.isEmpty()) s.setSpan(new ForegroundColorSpan(0xFFFFD2A1), 0, so.length(), 0);
             v.setTextViewText(R.id.con, s);
             v.setOnClickPendingIntent(R.id.nut, Viec.moApp(c, "/tap-trung?min=25&go=1"));

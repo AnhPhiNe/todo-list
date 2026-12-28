@@ -1,0 +1,9 @@
+/* máy để cỡ chữ lớn (lib/chuTo.ts đặt lớp chu-to): nới những chỗ chữ sát mép, chữ vẫn to theo ý người dùng */
+@media (max-width:900px){
+  html.chu-to .fcv .fcv-clock{font-size:calc(clamp(92px,31vw,128px)/var(--chu))}
+  html.chu-to .fcv.over .fcv-clock{font-size:calc(clamp(76px,25vw,104px)/var(--chu))}
+  html.chu-to .pg-stats .vNum small{white-space:normal}
+  html.chu-to .pg-stats .vNum small .i{display:none}
+  html.chu-to .pg-lich.mob .trayTog{margin-left:8px;gap:4px;padding-inline:4px;font-size:calc(14px/var(--chu)*1.08)}
+  html.chu-to .pg-lich.mob .calTools .u-tab{font-size:calc(14px/var(--chu)*1.08)}
+}
