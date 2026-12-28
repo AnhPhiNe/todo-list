@@ -52,7 +52,7 @@
       #mo.bay{background:none}
       #mo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
       .mo-chu{position:absolute;left:var(--mo-lx,10vw);top:var(--mo-ly,38vh);width:var(--mo-lw,80vw);overflow:visible;opacity:.055}
-      /* mở hay tải lại ở trang khác Hôm nay: không chạy cảnh bơi, chỉ một hình đứng yên. Chữ và vịt cùng hiện khi hình vịt đã tải (boot-sky.js gắn .mo-du), kẻo thấy nửa vời */
+      /* máy giảm chuyển động hay mở từ thông báo: không chạy cảnh bơi, chỉ một hình đứng yên. Chữ và vịt cùng hiện khi hình vịt đã tải (boot-sky.js gắn .mo-du), kẻo thấy nửa vời */
       [data-mo=thang] #mo{background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) calc(var(--mo-hz,62vh) + 5px),var(--boot-day,#040717))}
       [data-mo=thang] .mo-chu,.mo-vit{opacity:0;transition:opacity .16s ease-out}
       [data-mo=thang].mo-du :is(.mo-chu,.mo-vit){opacity:1}
@@ -68,7 +68,7 @@
       .mo-cham{position:absolute;left:16px;right:16px;bottom:max(3.4vh,env(safe-area-inset-bottom));margin:0;text-align:center;font:500 16px/1.4 "DM Sans",system-ui,sans-serif;color:#fff3e0;opacity:0;transition:opacity .4s}
       #mo.cham .mo-cham{opacity:.88}
     </style>
-    <script src="/boot-sky.js?v=e6"></script>
+    <script src="/boot-sky.js?v=e7"></script>
   </head>
   <body>
     <div id="root"><span class="boot-sr" role="status">Đang mở Nhịp…</span></div>
@@ -79,7 +79,7 @@
       <canvas></canvas><canvas></canvas>
       <p class="mo-cham">Mạng hơi chậm, Nhịp đang mở</p>
     </div>
-    <script src="/mo-canh.js?v=e6" async></script>
+    <script src="/mo-canh.js?v=e7" async></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

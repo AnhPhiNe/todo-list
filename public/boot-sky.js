@@ -30,10 +30,10 @@
       r.style.setProperty('--mo-vx', (W / 2 + 43.5 * F + z * (0.045 - 27.5 / 64)).toFixed(1) + 'px');
       r.style.setProperty('--mo-vy', (y - z * 47 / 64).toFixed(1) + 'px');
     }
-    // vào thẳng: máy bật giảm chuyển động, mở tới trang khác Hôm nay (link, lối tắt), hoặc mở từ thông báo (sw.js gắn #vao)
-    var thang = !/^\/(hom-nay\/?)?$/.test(location.pathname) || location.hash === '#vao' || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches;
+    // vào thẳng: máy bật giảm chuyển động, hoặc mở từ thông báo (sw.js gắn #vao). Trang khác Hôm nay: bản ngắn, vịt bơi vào, tung mặt trời rồi tan
+    var ngan = !/^\/(hom-nay\/?)?$/.test(location.pathname), thang = location.hash === '#vao' || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (location.hash === '#vao') history.replaceState(history.state, '', location.pathname + location.search);
-    r.setAttribute('data-mo', thang ? 'thang' : 'du');
+    r.setAttribute('data-mo', thang ? 'thang' : ngan ? 'ngan' : 'du');
     if (thang) {
       var hv = new Image(), du = function () { r.classList.add('mo-du'); };
       hv.fetchPriority = 'high';
@@ -42,6 +42,7 @@
       hv.src = '/mo/vit-' + c + '.webp';
     } else {
       // tải sớm tranh hồ mà vịt sẽ bay vào; cùng srcset với LakeScene.tsx để không tải hai lần
+      if (!ngan) {
       var t = document.createElement('link');
       t.rel = 'preload';
       t.as = 'image';
@@ -49,6 +50,7 @@
       t.setAttribute('imagesrcset', '/ho/' + c + '-900.webp 900w, /ho/' + c + '.webp 1600w');
       t.setAttribute('imagesizes', '(max-width: 900px) 140vh, 102vw');
       document.head.appendChild(t);
+      }
       // hình vịt: luồng vẽ dậy là có ngay, không phải đợi tải nối đuôi; cùng tên với mo-canh.js
       var v = document.createElement('link');
       v.rel = 'preload';

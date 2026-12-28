@@ -20,7 +20,7 @@ interface MoVe {
   boCuc: (w: number, h: number) => unknown;
   oCua: (b: unknown, t: number) => { X: number; Y: number; s: number };
   /** tin mới nhất từ bộ vẽ */
-  trang: 'cho' | 'hien' | 'bay' | 'het' | 'hong';
+  trang: 'cho' | 'hien' | 'bay' | 'xong' | 'het' | 'hong';
   /** `luc`: lúc bộ vẽ bắt đầu bay, tính theo giờ chung của máy (chỉ có ở tin 'bay') */
   khi: ((tin: MoVe['trang'], luc?: number) => void) | null;
   /** phím này có nghĩa là muốn vào ngay không */
@@ -66,6 +66,9 @@ export function nhoCanh(canh: Canh | null): void {
   }
 }
 
+/** Có vịt bơi: cảnh đủ ở Hôm nay, bản ngắn ở trang khác. */
+const coVit = (): boolean => /^(du|ngan)$/.test(document.documentElement.dataset.mo ?? '');
+
 /** Mở từ widget hay thông báo của app Android: vào thẳng, không chạy cảnh. */
 export function vaoThang(): void {
   document.documentElement.dataset.mo = 'thang';
@@ -75,7 +78,7 @@ export function vaoThang(): void {
  * Điện thoại: hồ động chỉ bắt đầu dựng khi cảnh mở đã xong hẳn. Android vẽ mọi thứ trên một luồng đồ họa, dựng hồ lúc vịt đang bơi
  * là vịt đứng hình. Bay qua mặt trời thì thấy tranh hồ, một lát sau hồ động hiện dần lên trên.
  */
-export const hoDungSau = (): boolean => dangMo() && document.documentElement.dataset.mo === 'du' && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const hoDungSau = (): boolean => dangMo() && coVit() && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 const doiXong = new Set<() => void>();
 let dangBay = false;
 /** Gọi `f` một lần khi cảnh mở đã xong và giao diện đã đứng yên. Trả về hàm hủy. */
@@ -152,6 +155,7 @@ export function moMan(): void {
   goi = true;
   khiTrangDu(() => {
     // vào thẳng (link, thông báo, máy giảm chuyển động): nội dung có rồi thì cho thấy ngay, hồ hiện dần phía sau
+    if (document.documentElement.dataset.mo === 'ngan') return moNgan();
     if (document.documentElement.dataset.mo !== 'du') return void requestAnimationFrame(() => requestAnimationFrame(() => {
       const mo = man();
       if (mo) tan(mo);
@@ -165,10 +169,43 @@ const CHO_VE_MS = 2500;
 function choVe(xong: () => void): void {
   const dau = performance.now();
   const xem = () => {
-    if (window.NhipMo || document.documentElement.dataset.mo !== 'du' || performance.now() - dau > CHO_VE_MS) xong();
+    if (window.NhipMo || !coVit() || performance.now() - dau > CHO_VE_MS) xong();
     else setTimeout(xem, 30);
   };
   xem();
+}
+
+/** Trang khác Hôm nay: vịt bơi vào, tung mặt trời lên chữ ị rồi màn tan vào trang (khoảng một giây rưỡi, tính từ lúc bắt đầu tải). */
+const NGAN_TREO_MS = 4500;
+function moNgan(): void {
+  choVe(() => {
+    const mo = man();
+    if (!mo) return;
+    const ve = window.NhipMo;
+    let roi = false;
+    const xong = () => {
+      if (roi) return;
+      roi = true;
+      clearTimeout(hen);
+      if (ve) ve.khi = null;
+      window.removeEventListener('keydown', phim);
+      tan(mo);
+    };
+    const phim = (e: KeyboardEvent) => ve?.phimQua(e) && xong();
+    let hen = setTimeout(xong, NGAN_TREO_MS);
+    if (!ve || ve.trang === 'hong' || document.documentElement.dataset.mo !== 'ngan') return xong();
+    ve.khi = (tin) => {
+      if (tin === 'xong' || tin === 'hong') xong();
+      else if (tin === 'hien') {
+        clearTimeout(hen);
+        hen = setTimeout(xong, NGAN_TREO_MS);
+      }
+    };
+    // chạm hay bấm phím thì vào ngay
+    mo.addEventListener('pointerdown', xong, { once: true });
+    window.addEventListener('keydown', phim);
+    ve.san();
+  });
 }
 
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */

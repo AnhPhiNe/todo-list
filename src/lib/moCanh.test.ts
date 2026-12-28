@@ -59,8 +59,9 @@ describe('màn mở app', () => {
     };
     expect(kieu('/')).toBe('du');
     expect(kieu('/hom-nay')).toBe('du');
-    expect(kieu('/lich')).toBe('thang');
-    expect(kieu('/hop-viec?n=1')).toBe('thang');
+    expect(kieu('/lich')).toBe('ngan');
+    expect(kieu('/hop-viec?n=1')).toBe('ngan');
+    expect(kieu('/lich#vao')).toBe('thang');
     expect(kieu('/hom-nay#vao')).toBe('thang');
     expect(location.hash).toBe('');
     dungYen(true);
@@ -134,7 +135,7 @@ describe('cảnh mở không bị cụt', () => {
     expect(html.indexOf('class="mo-chu"')).toBeLessThan(html.indexOf('<canvas></canvas><canvas></canvas>'));
     expect(ve).toMatch(/m\.k === 'bay'\) \{[^}]*classList\.add\('bay'\)/);
   });
-  it('mở thẳng trang khác: chữ và vịt cùng hiện khi hình vịt đã có, hụt hình thì vẫn hiện chữ', () => {
+  it('vào thẳng (mở từ thông báo): chữ và vịt cùng hiện khi hình vịt đã có, hụt hình thì vẫn hiện chữ', () => {
     const anh: { src: string; onload?: () => void; onerror?: () => void }[] = [];
     vi.stubGlobal('Image', class { src = ''; constructor() { anh.push(this as never); } });
     vi.stubGlobal('matchMedia', () => ({ matches: false }));
@@ -142,7 +143,7 @@ describe('cảnh mở không bị cụt', () => {
     localStorage.setItem('nhip-welcomed', '1');
     for (const tin of ['onload', 'onerror'] as const) {
       goc().classList.remove('mo-du');
-      moTrang('/lich');
+      moTrang('/lich#vao');
       chayBoot();
       expect(goc()).not.toHaveClass('mo-du');
       expect(anh.at(-1)!.src).toBe('/mo/vit-rain.webp');

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Canh } from '../../../lib/canh';
 import { ghiNhanVat, type NhanVat } from '../../../lib/nhanVat';
 import { PHONG_TOI_DA, type KhuonMat } from '../../../lib/phong';
-import { nhoToan } from '../moCua';
+import { dangVao, nhoToan } from '../moCua';
 import type { Ngoi, ThuVien } from './canh';
 import { GHE_TOI, giuGhe } from './ghe';
 import { GIO, muon, xepHang } from './kho';
@@ -108,6 +108,28 @@ export function OPhong3D({ nguoi, canh, son, toi }: { nguoi: KhuonMat[]; canh: C
     let tra: (() => void) | undefined;
     let bo = false;
     let ngoi: Ngoi[] = [];
+    /* phòng sống: chụp xong thì vẽ tiếp 30 khung mỗi giây; khuất màn, có hộp che hay đang bước vào phòng thì nghỉ, máy không kịp thì đứng yên ở khung cuối */
+    let khung = 0;
+    let truoc = 0;
+    let t = 0;
+    let tb = 33;
+    let dem = 0;
+    let thay = true;
+    const dungYen = matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const vong = (luc: number) => {
+      khung = requestAnimationFrame(vong);
+      const cach = luc - truoc;
+      if (cach < 31) return;
+      truoc = luc;
+      if (!c || c.T.bo || !thay || cach > 400 || dangVao() || document.querySelector('[role=dialog]')) return;
+      tb += (cach - tb) * 0.05;
+      if (++dem > 90 && tb > 58) return cancelAnimationFrame(khung);
+      const dt = Math.min(0.05, cach / 1000);
+      t += dt;
+      c.vePhong(cv, ngoi, dt, t);
+    };
+    const xem = new IntersectionObserver((e) => (thay = e.at(-1)!.isIntersecting));
+    xem.observe(cv);
     ve.current = (k) => {
       const x = c;
       if (!x) return;
@@ -122,7 +144,12 @@ export function OPhong3D({ nguoi, canh, son, toi }: { nguoi: KhuonMat[]; canh: C
         const [w, h] = [Math.round(cv.clientWidth * netMay()), Math.round(cv.clientHeight * netMay())];
         if (!w || !h) return;
         if (cv.width !== w || cv.height !== h) [cv.width, cv.height] = [w, h];
-        if (x.chupPhong(cv, ngoi, GIO[moi.current.canh], moi.current.son)) cv.classList.add('co');
+        if (x.chupPhong(cv, ngoi, GIO[moi.current.canh], moi.current.son)) {
+          cv.classList.add('co');
+          if (!khung && !dungYen) khung = requestAnimationFrame(vong);
+          // đang cử động mà đổi người hay đổi cỡ thì vẽ đè ngay đúng dáng đang có, kẻo giật về hình đầu
+          else if (t) x.vePhong(cv, ngoi, 0, t);
+        }
         for (const [kn, n] of co)
           if (!ngoi.includes(n) && !n.toi) {
             x.bo(n);
@@ -157,6 +184,8 @@ export function OPhong3D({ nguoi, canh, son, toi }: { nguoi: KhuonMat[]; canh: C
     ro.observe(cv);
     return () => {
       bo = true;
+      cancelAnimationFrame(khung);
+      xem.disconnect();
       window.clearTimeout(hen);
       io.disconnect();
       ro.disconnect();

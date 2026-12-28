@@ -219,7 +219,15 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const mPhong = new THREE.ShaderMaterial({
     uniforms: U,
     vertexColors: true,
-    vertexShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;void main(){vec4 w=modelMatrix*vec4(position.xyz,1.);vP=w.xyz;vN=mat3(modelMatrix)*normal;vC=color;vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}`,
+    // lá cây đung đưa, quả địa cầu xoay chậm: cả phòng là một khối nên nhận ra theo chỗ và màu của đỉnh
+    vertexShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;uniform float t;
+    vec3 la(vec3 p,vec3 goc,float tam,float cao,float manh){vec3 d=p-goc;float m=step(length(d.xz),tam)*step(d.y,cao*1.2)*smoothstep(0.,cao,d.y);float f=t*.95+d.x*2.6+d.z*1.9;
+      return vec3(sin(f)+.45*sin(f*2.3+d.y*3.),-.35*abs(sin(f*.5)),.7*cos(f*.8+1.))*m*m*manh;}
+    vec3 xoay(vec3 v,float g){vec3 k=vec3(.39,.921,0.);return v*cos(g)+cross(k,v)*sin(g)+k*dot(k,v)*(1.-cos(g));}
+    void main(){vec4 w=modelMatrix*vec4(position.xyz,1.);vN=mat3(modelMatrix)*normal;
+    if(color.g>color.r+.05&&color.g>color.b+.05&&distance(color.rgb,vec3(.478,.612,.384))>.012)w.xyz+=la(w.xyz,vec3(2.63,.38,-4.05),1.4,1.3,.05)+la(w.xyz,vec3(-2.71,.31,3.9),1.1,.85,.035)+la(w.xyz,vec3(0.,.82,0.),.32,.24,.012);
+    vec3 cau0=vec3(-2.62,.86,-4.),q=w.xyz-cau0;if(length(q)<.335){w.xyz=cau0+xoay(q,t*.22);vN=xoay(vN,t*.22);}
+    vP=w.xyz;vC=color;vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}`,
     fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;uniform sampler2D L[4];uniform vec3 anh,nang,son,chan;uniform float k[8],den,hai,sao,cam2;
     void main(){if(cam2>.5&&vP.y>6.9&&vP.z>-4.5)discard;
     vec3 a=texture2D(L[0],vU).rgb,b=texture2D(L[1],vU).rgb,c=texture2D(L[2],vU).rgb,d=texture2D(L[3],vU).rgb;a*=a*2.;b*=b*2.;c*=c*2.;d*=d*2.;
@@ -253,6 +261,16 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   );
   hoi.position.set(-0.68, 1.24, DAY - 0.02);
   gocBan.add(hoi);
+  // hơi nóng trên mấy cốc ở bàn dài, mỗi cốc lệch nhịp
+  for (const [x, z] of [[-0.49, 2.72], [0.49, 2.72], [-0.49, 1.22], [0.49, -0.28], [-0.49, -1.78], [0.49, -1.78]] as const) {
+    const m = hoi.material.clone();
+    m.uniforms = { T0: U.t!, pha: { value: x * 7 + z * 5 } };
+    m.fragmentShader = m.fragmentShader.replace('uniform float t;', 'uniform float T0,pha;\n#define t (T0+pha)\n');
+    const e = new THREE.Mesh(hoi.geometry, m);
+    e.position.set(x, 1.12, z);
+    e.scale.set(1.1, 1, 1);
+    s.add(e);
+  }
 
   /* bạn học: đất nặn mềm, sáng bằng đèn bàn của chính họ */
   const mThu = () =>
@@ -482,7 +500,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     );
   const dom = hat(
     nhe ? 22 : 46,
-        'void main(){k=h;vec3 p=vec3((h.x-.5)*6.,.9+h.y*4.4,(h.z-.5)*8.)+vec3(sin(t*.11+h.w*30.),sin(t*.09+h.x*20.)*.7,cos(t*.1+h.z*30.))*.5;a=.5*pow(.5+.5*sin(t*(.3+h.y*.3)+h.w*30.),2.);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*.045/-m.z;}',
+        'void main(){k=h;vec3 p=vec3((h.x-.5)*6.,.9+h.y*4.4,(h.z-.5)*8.)+vec3(sin(t*.11+h.w*30.),sin(t*.09+h.x*20.)*.7,cos(t*.1+h.z*30.))*.5;a=.85*pow(.5+.5*sin(t*(.3+h.y*.3)+h.w*30.),2.);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*.045/-m.z;}',
     'void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(vec3(1.,.86,.45)*a*smoothstep(.5,0.,r)*smoothstep(.5,0.,r)*1.4,1.);}',
     { blending: THREE.AdditiveBlending },
   );
@@ -589,7 +607,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const cur = Object.fromEntries(MAUG.map((m) => [m, C(GIO[gio][m])])) as Record<(typeof MAUG)[number], THREE.Color>;
   const so = { ...GIO[gio], tam: [...GIO[gio].tam] as [number, number] };
   let xong: { t: number } | null = null,
-    net = 1;
+    net = 1,
+    luon = 0;
   const datMinh = (n: Ngoi) =>
     n.g.matrix.compose(
       new THREE.Vector3(-1.44, 0.6 - DAY, 0.668),
@@ -620,7 +639,11 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     } else {
       ngam();
       cho(dt);
-      datMay(cam, V);
+      // máy quay lượn rất chậm cho căn phòng có chiều sâu; vào từ vị trí của tranh nên bắt đầu từ 0
+      if (!giam) luon += dt;
+      const l = Math.min(1, luon / 7),
+        m = l * l * (3 - 2 * l);
+      datMay(cam, { ...V, y: V.y + 0.04 * m * Math.sin(luon * 0.24), p: V.p + 0.012 * m * Math.sin(luon * 0.17), d: V.d * (1 - 0.02 * m * (0.5 - 0.5 * Math.cos(luon * 0.2))) });
     }
     for (const e of ngoai) e.visible = !trongGoc;
     const co = new Array<number>(8).fill(0),
@@ -785,6 +808,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const xemCo = new ResizeObserver(doi);
   xemCo.observe(cv);
   const nhay = (xa = 1) => {
+    luon = 0;
     ngam();
     V.c.copy(dich.c);
     for (const k of ['p', 'y', 'sx', 'sy'] as const) V[k] = dich[k];
@@ -871,6 +895,23 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     const v = man ? V : tinh({ c: [0, rong > 3 ? 1.3 : 1.2, 0], r: 3.7, h: rong > 3 ? 2.5 : 3.2, p: 0.27, y: 0.05 }, ra.width, ra.height, KHONG, V3);
     cam3.aspect = rong;
     datMay(cam3, v);
+    U.cam2!.value = cam3.position.y > 6.6 ? 1 : 0;
+    coHat(ra.height);
+    vung(ra, s, cam3);
+    for (const n of ds) n.g.visible = false;
+    NHOM.length = 0;
+    return true;
+  };
+  /** Vẽ tiếp một khung của căn phòng vừa chụp: cảnh vật và người cử động, máy quay lượn chậm. `t` tính bằng giây từ lúc chụp. */
+  const vePhong = (ra: HTMLCanvasElement, ds: readonly Ngoi[], dt: number, t: number) => {
+    if (coCho() || !ra.width) return false;
+    NHOM.splice(0, NHOM.length, ...ds);
+    buoc(dt, 22 + t);
+    const rong = ra.width / ra.height,
+      m = Math.min(1, t / 5) ** 2 * (3 - 2 * Math.min(1, t / 5));
+    tinh({ c: [0, rong > 3 ? 1.3 : 1.2, 0], r: 3.7, h: rong > 3 ? 2.5 : 3.2, p: 0.27 + 0.014 * m * Math.sin(t * 0.21), y: 0.05 + 0.06 * m * Math.sin(t * 0.27) }, ra.width, ra.height, KHONG, V3);
+    cam3.aspect = rong;
+    datMay(cam3, V3);
     U.cam2!.value = cam3.position.y > 6.6 ? 1 : 0;
     coHat(ra.height);
     vung(ra, s, cam3);
@@ -980,6 +1021,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     goRa,
     chupGhe,
     chupPhong,
+    vePhong,
     chanDung,
     bo,
     datCho: (n: Ngoi, goc: number) => (trongGoc && n.toi ? void (n.goc = goc) : datCho(n, goc)),

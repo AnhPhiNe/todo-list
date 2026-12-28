@@ -14,6 +14,8 @@
   function ng(i) { var x = Math.sin(i * 127.1 + 11.7) * 43758.5453; return x - Math.floor(x); }
   /* mốc (giây): vịt tới nơi, nhún, mặt trời đáp, bắt đầu bay, qua khỏi mặt trời */
   var TOI_NOI = 1.75, TUNG = 1.97, THAP = 2.32, BAY = 2.6, QUA = 3.4;
+  /* bản ngắn (tải lại ở trang khác Hôm nay): cùng cảnh, bơi nhanh hơn, mặt trời đáp xuống chữ ị là xong */
+  var MAU_LE = 1.6, XONG = THAP + 0.16;
 
   /** Bố cục theo cỡ màn hình: chữ, mặt nước, vịt. */
   function boCuc(W, H) {
@@ -280,7 +282,7 @@
     }
 
     /* ---------- chạy ---------- */
-    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0;
+    var T = 0, cho = 0, truoc = 0, tre = 0, nhanh = 0, san = false, thay = !dat.giu, boQua = false, bay = false, het = false, dau = true, hen = 0, daXong = false, doiLau = false;
     var ke = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : function (f) { return setTimeout(function () { f(performance.now()); }, 16); };
     function khung(n) {
       if (het) return;
@@ -293,8 +295,12 @@
       var buoc = Math.min(ms, dat.nho ? 50 : 34) / 1000, t = T - cho, doi = false;
       // chạm lúc trang đã sẵn: tua nhanh phần còn lại trong 0,35 giây rồi bay, không nhảy cóc
       if (san && boQua && !bay && t < BAY) buoc *= nhanh = nhanh || Math.max(1, (BAY - t) / 0.35);
+      if (dat.ngan && t < XONG && !doiLau) buoc *= MAU_LE;
       if (thay || dau) T += buoc; // màn khởi động của Android còn che thì vịt đứng đợi, kẻo bơi mất một đoạn mà không ai thấy
       if (!san && T - cho >= TOI_NOI) { cho = T - TOI_NOI; doi = true; }
+      doiLau = doi;
+      // bản ngắn: báo trang tan màn, vịt còn nhấp nhô tới lúc đó
+      if (dat.ngan && T - cho >= XONG) { cho = T - XONG; if (!daXong) { daXong = true; bao({ k: 'xong' }); } }
       t = T - cho;
       if (!bay && t >= BAY) {
         bay = true; bao({ k: 'bay', luc: performance.timeOrigin + performance.now() - (t - BAY) * 1000 });
@@ -346,9 +352,9 @@
     M.trang = m.k;
     if (M.khi) M.khi(m.k, m.luc);
   }
-  if (!mo || goc.getAttribute('data-mo') !== 'du') { M.trang = 'hong'; return; }
+  if (!mo || !/^(du|ngan)$/.test(goc.getAttribute('data-mo'))) { M.trang = 'hong'; return; }
   try {
-    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe, nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
+    var c = mo.querySelectorAll('canvas'), dat = { k: 'mo', W: innerWidth, H: innerHeight, d: devicePixelRatio || 1, mau: window.NhipMau, vit: new URL('/mo/vit-' + (window.NhipLe ? 'day' : goc.getAttribute('data-mo-canh')) + '.webp', location.href).href, le: window.NhipLe, ngan: goc.getAttribute('data-mo') === 'ngan', nho: !!(window.matchMedia && matchMedia('(pointer: coarse)').matches), giu: /NhipMo\//.test(navigator.userAgent) && !window.__nhipThay };
     if (dat.giu) setTimeout(M.thay, 2600); // phòng khi app Android không gọi
     var veTaiCho = function () { c = mo.querySelectorAll('canvas'); layVit(dat.vit).then(function (v) { taiCho = taoVe(c[0], c[1], dat, v, nghe) || function () {}; doiGui.forEach(taiCho); }).catch(function () { nghe({ k: 'hong' }); }); };
     if (typeof Worker === 'function' && c[0].transferControlToOffscreen && typeof OffscreenCanvas !== 'undefined') {
