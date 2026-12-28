@@ -11,7 +11,7 @@ index 375619fd..cafae462 100644
    arrow: "<path d=\"M5 12h14M13 6l6 6-6 6\"/>",
    chevL: "<path d=\"M15 6l-6 6 6 6\"/>",
 diff --git a/src/pages/focus/CustomRow.tsx b/src/pages/focus/CustomRow.tsx
-index 6e11b600..26f0b31b 100644
+index 6e11b600..0c03a5a8 100644
 --- a/src/pages/focus/CustomRow.tsx
 +++ b/src/pages/focus/CustomRow.tsx
 @@ -1,4 +1,5 @@
@@ -25,7 +25,7 @@ index 6e11b600..26f0b31b 100644
    max,
    label,
 -  autoFocus,
-+  viec,
++  ten,
    onValid,
    onBad,
  }: {
@@ -34,11 +34,11 @@ index 6e11b600..26f0b31b 100644
    max: number;
    label: string;
 -  autoFocus?: boolean;
-+  viec: string;
++  ten: string;
    onValid: (n: number) => void;
    onBad: (bad: boolean) => void;
  }) {
-@@ -43,7 +44,18 @@ function Field({
+@@ -43,70 +44,66 @@ function Field({
      if (n !== value) onValid(n);
    };
  
@@ -49,32 +49,76 @@ index 6e11b600..26f0b31b 100644
 +  };
 +
    return (
-+    <span className="fcv-so">
-+    <button type="button" aria-label={`Bớt 5 phút ${viec}`} disabled={value <= min} onClick={() => buoc(-1)}>
-+      <Icon name="minus" />
-+    </button>
-+    <label>
-     <input
-       type="text"
-       inputMode="numeric"
-@@ -52,7 +64,6 @@ function Field({
-       value={txt}
-       aria-label={label}
-       aria-invalid={bad}
+-    <input
+-      type="text"
+-      inputMode="numeric"
+-      autoComplete="off"
+-      maxLength={3}
+-      value={txt}
+-      aria-label={label}
+-      aria-invalid={bad}
 -      autoFocus={autoFocus}
-       onFocus={(e) => e.currentTarget.select()}
-       onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 3))}
-       onBlur={() => {
-@@ -72,41 +83,29 @@ function Field({
-         if (n !== value) onValid(n);
-       }}
-     />
-+    phút
-+    </label>
-+    <button type="button" aria-label={`Thêm 5 phút ${viec}`} disabled={value >= max} onClick={() => buoc(1)}>
-+      <Icon name="plus" />
-+    </button>
-+    </span>
+-      onFocus={(e) => e.currentTarget.select()}
+-      onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 3))}
+-      onBlur={() => {
+-        // bỏ giá trị vô lý: quay về giá trị hợp lệ gần nhất
+-        setTxt(String(value));
+-        setBad(false);
+-        onBad(false);
+-      }}
+-      onKeyDown={(e) => {
+-        if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
+-        e.preventDefault();
+-        const cur = parseMinutes(txt, min, max) ?? value;
+-        const n = Math.min(max, Math.max(min, cur + (e.key === 'ArrowUp' ? 1 : -1)));
+-        setTxt(String(n));
+-        setBad(false);
+-        onBad(false);
+-        if (n !== value) onValid(n);
+-      }}
+-    />
++    <div className="cot">
++      <span className="ten" aria-hidden="true">
++        {ten}
++      </span>
++      <span className="so">
++        <button type="button" aria-label={`Bớt 5 phút ${ten.toLowerCase()}`} disabled={value <= min} onClick={() => buoc(-1)}>
++          <Icon name="minus" />
++        </button>
++        <label>
++          <input
++            type="text"
++            inputMode="numeric"
++            enterKeyHint="done"
++            autoComplete="off"
++            maxLength={3}
++            value={txt}
++            style={{ width: `${Math.max(1, txt.length) + 0.1}ch` }}
++            aria-label={label}
++            aria-invalid={bad}
++            onFocus={(e) => e.currentTarget.select()}
++            onChange={(e) => set(e.target.value.replace(/\D/g, '').slice(0, 3))}
++            onBlur={() => {
++              // bỏ giá trị vô lý: quay về giá trị hợp lệ gần nhất
++              setTxt(String(value));
++              setBad(false);
++              onBad(false);
++            }}
++            onKeyDown={(e) => {
++              if (e.key === 'Enter') e.currentTarget.blur();
++              if (e.key !== 'ArrowUp' && e.key !== 'ArrowDown') return;
++              e.preventDefault();
++              const n = Math.min(max, Math.max(min, (parseMinutes(txt, min, max) ?? value) + (e.key === 'ArrowUp' ? 1 : -1)));
++              if (n !== value) onValid(n);
++            }}
++          />
++          phút
++        </label>
++        <button type="button" aria-label={`Thêm 5 phút ${ten.toLowerCase()}`} disabled={value >= max} onClick={() => buoc(1)}>
++          <Icon name="plus" />
++        </button>
++      </span>
++    </div>
    );
  }
  
@@ -112,14 +156,8 @@ index 6e11b600..26f0b31b 100644
 -          phút
 -        </span>
 -      </label>
-+      <div className="hg">
-+        <span className="ten">Tập trung</span>
-+        <Field value={work} min={WORK_MIN} max={WORK_MAX} label="Số phút tập trung" viec="tập trung" onValid={onWork} onBad={setBadW} />
-+      </div>
-+      <div className="hg">
-+        <span className="ten">Nghỉ</span>
-+        <Field value={brk} min={BREAK_MIN} max={BREAK_MAX} label="Số phút nghỉ" viec="nghỉ" onValid={onBrk} onBad={setBadB} />
-+      </div>
++      <Field ten="Tập trung" value={work} min={WORK_MIN} max={WORK_MAX} label="Số phút tập trung" onValid={onWork} onBad={setBadW} />
++      <Field ten="Nghỉ" value={brk} min={BREAK_MIN} max={BREAK_MAX} label="Số phút nghỉ" onValid={onBrk} onBad={setBadB} />
        {(badW || badB) && (
          <span className="hint" role="status">
            {badW ? `Tập trung từ ${WORK_MIN} đến ${WORK_MAX} phút` : `Nghỉ từ ${BREAK_MIN} đến ${BREAK_MAX} phút (0 là không nghỉ)`}
@@ -168,10 +206,10 @@ index fbbab837..97c91596 100644
            )}
  
 diff --git a/src/pages/focus/focus.css b/src/pages/focus/focus.css
-index e224b8e6..db42896c 100644
+index e224b8e6..bc3fbbbe 100644
 --- a/src/pages/focus/focus.css
 +++ b/src/pages/focus/focus.css
-@@ -32,15 +32,23 @@
+@@ -32,15 +32,24 @@
  .fcv-seg button[aria-pressed=true]::after{content:'';position:absolute;left:14px;right:14px;bottom:5px;height:2px;background:var(--acc)}
  :is(.fcv-seg button,.fcv-trow,.fcv-pk,.fcv-info .ln,.fcv-cap input,.fcv-tiles .t,.fcv-snd button,.fcv-am-t):focus-visible{outline:2px solid var(--acc);outline-offset:2px;border-radius:8px}
  
@@ -184,23 +222,24 @@ index e224b8e6..db42896c 100644
 -.fcv-cus input:focus{box-shadow:inset 0 0 0 2px var(--acc)}
 -.fcv-cus input[aria-invalid=true]{box-shadow:inset 0 0 0 2px #ffb3a3}
 -.fcv-cus .hint{grid-column:1/-1;margin-top:8px;font-size:13px;color:#ffb3a3}
-+/* Khác: hai hàng cộng trừ nối liền dưới hàng mức, chung một nền nên đọc được trên mọi cảnh */
-+.fcv-dur[data-rieng]{gap:0;border-radius:14px;background:color-mix(in srgb,var(--scrim) 68%,transparent)}
++/* Khác: hai cột Tập trung, Nghỉ nối liền dưới hàng mức, chung một nền tối nên đọc được trên mọi cảnh */
++.fcv-dur[data-rieng]{gap:0;border-radius:12px;background:color-mix(in srgb,var(--scrim) 74%,transparent)}
 +.fcv-dur[data-rieng] .fcv-seg{background:none}
-+.fcv-cus{align-self:stretch;margin:0 14px;padding:4px 0 6px;border-top:1px solid #ffffff26;color:#fff;text-align:left}
-+.fcv-cus .hg{display:flex;align-items:center;justify-content:space-between;gap:10px}
-+.fcv-cus .ten{font:500 16px/1 var(--sans)}
-+.fcv-so{display:flex;align-items:center;margin-right:-10px}
-+.fcv-so button{display:grid;place-items:center;width:44px;height:46px;padding:0;border:0;border-radius:10px;background:none;color:#fff;cursor:pointer}
-+.fcv-so button:hover{color:var(--acc)}
-+.fcv-so button:disabled{opacity:.35;cursor:default}
-+.fcv-so .i{width:19px;height:19px;stroke-width:2.2}
-+.fcv-so label{display:flex;align-items:baseline;justify-content:center;gap:4px;width:86px;font:15px var(--sans);cursor:text}
-+.fcv-so input{width:42px;height:34px;padding:0;border:0;border-bottom:1.5px solid #ffffff80;border-radius:0;background:none;color:#fff;text-align:right;font:500 25px/34px var(--serif);font-variant-numeric:lining-nums tabular-nums;outline:none}
-+.fcv-so input:focus{border-bottom-color:var(--acc);color:var(--acc)}
-+.fcv-so input[aria-invalid=true]{border-bottom-color:#ffb3a3;color:#ffb3a3}
-+.fcv-so button:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
-+.fcv-cus .hint{display:block;padding:2px 0 6px;font-size:14px;color:#ffc2b5}
++.fcv-cus{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));align-self:stretch;margin:0 6px;padding:8px 0 3px;border-top:1px solid #ffffff2e;color:#fff}
++.fcv-cus .cot{text-align:center}
++.fcv-cus .cot+.cot{border-left:1px solid #ffffff2e}
++.fcv-cus .ten{display:block;font:500 14px/1 var(--sans);color:#ffffffd9}
++.fcv-cus .so{display:flex;align-items:center;justify-content:space-between}
++.fcv-cus button{display:grid;place-items:center;flex:none;width:37px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:#fff;cursor:pointer}
++.fcv-cus button:hover{color:var(--acc)}
++.fcv-cus button:disabled{opacity:.35;cursor:default}
++.fcv-cus .i{width:17px;height:17px;stroke-width:2.3}
++.fcv-cus label{display:flex;align-items:baseline;justify-content:center;gap:2px;font:600 16px/1 var(--sans);white-space:nowrap;cursor:text}
++.fcv-cus input{min-width:0;height:32px;padding:0;border:0;background:none;color:inherit;font:inherit;font-variant-numeric:tabular-nums;text-align:center;outline:none}
++.fcv-cus label:focus-within{color:var(--acc)}
++.fcv-cus input[aria-invalid=true]{color:#ffb3a3}
++.fcv-cus button:focus-visible{outline:2px solid var(--acc);outline-offset:-3px}
++.fcv-cus .hint{grid-column:1/-1;padding:2px 0 7px;text-align:center;font-size:14px;color:#ffc2b5}
  
  /* một nút chính; việc phụ là chữ */
  .fcv-ctl{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:4px 8px;width:100%}
