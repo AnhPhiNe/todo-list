@@ -12,6 +12,10 @@ export interface AppUpdate {
 }
 
 export const UPDATES: AppUpdate[] = [
+  { id: '2026-12-28-phong', date: '28/12', title: 'Phòng học và bàn học mới', body: 'Ngồi chung thư viện bên hồ với bạn bè, hoặc về bàn riêng để tập trung.' },
+  { id: '2026-12-28-nhac', date: '28/12', title: 'Nhắc kín màn hình trên Android', body: 'Tới giờ là màn hình tự sáng, kể cả khi máy khóa. Bật ở dòng Nhắc khi sửa việc. Cần app 2.7.' },
+  { id: '2026-12-28-khep', date: '28/12', title: 'Khép ngày', body: 'Cuối ngày nhìn lại việc đã xong, dời việc còn dở sang hôm khác.' },
+  { id: '2026-12-28-logo', date: '28/12', title: 'Logo, hạc giấy và thuyền mới', body: 'Hồ có hạc giấy và thuyền mới, logo là chú vịt nhìn thẳng vào bạn.' },
   { id: '2026-12-26-nhan-vat', date: '26/12', title: 'Thêm thỏ và cáo', body: 'Vào Học cùng bạn, bấm Đổi nhân vật để thử. Cả sáu con đều thon gọn hơn, có thêm quả quýt đội đầu.' },
   { id: '2026-12-25-gon', date: '25/12', title: 'Cài đặt và Âm thanh gọn hơn', body: 'Cài đặt còn bốn mục. Hộp Âm thanh nằm giữa màn hình, chọn bài nhanh hơn.', thanks: true },
   { id: '2026-12-25-nhan', date: '25/12', title: 'Nhìn lại theo nhãn', body: 'Mỗi nhãn một thanh, thấy ngay giờ của bạn dành cho việc gì.', thanks: true },
