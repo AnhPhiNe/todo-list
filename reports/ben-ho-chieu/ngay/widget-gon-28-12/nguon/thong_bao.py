@@ -54,11 +54,21 @@ def phien(c="day"):
     return tb("Nhịp · Hết phiên", the(c, 90, s, 58, giua=.66, phai=.38), "Nghỉ 5 phút", "Làm tiếp 25 phút")
 
 
-def nho():
-    o = ""
-    for t, x, a in (("Học tiếng Anh", "09:15 đến 10:00", "vat_thuyen"), ("Đọc sách", "2 ngày liền, làm tiếp nhé", "vat_den"), ("Xong 25 phút", "Hôm nay 70/120 phút", "vat_thuyen")):
-        o += f'<div class=tb style="margin-bottom:9px;align-items:center"><img src="{ICON}"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">{t}</div><div class=s>{x}</div></div><img src="{D}/{a}.webp" style="border-radius:0;width:44px;height:44px"></div>'
-    return o
+def o_so(c, so, don):
+    """Ô nhỏ bên phải: một con số có nghĩa trên nền cảnh hồ."""
+    return f'<div style="position:relative;overflow:hidden;width:48px;height:48px;border-radius:14px;flex:none;color:#fff;text-align:center;background:linear-gradient(rgba({NEN[c]},.5),rgba({NEN[c]},.82)),url({D}/canh_{c}.webp) 96% 60%/190px"><div style="font:24px/29px N;padding-top:2px">{so}</div><div style="font:500 12px/12px Roboto,\'Segoe UI\';color:#FFD2A1">{don}</div></div>'
+
+
+def vong(phan, toi):
+    k = 2 * 3.14159 * 20
+    return f'<svg width=48 height=48 viewBox="0 0 48 48" fill=none style="flex:none"><circle cx=24 cy=24 r=20 stroke="{"#ffffff2e" if toi else "#1c235024"}" stroke-width=5 /><circle cx=24 cy=24 r=20 stroke="#F0994A" stroke-width=5 stroke-linecap=round stroke-dasharray="{k * phan:.1f} {k:.1f}" transform="rotate(-90 24 24)"/><text x=24 y=28.5 text-anchor=middle fill="{"#fff" if toi else "#1c2350"}" style="font:600 12.5px Roboto,\'Segoe UI\'">{phan * 100:.0f}%</text></svg>'
+
+
+def nho(toi=False):
+    n = "night" if toi else ""
+    hac = f'<img src="{D}/vat_den.webp" style="border-radius:0;width:46px;height:46px">'
+    return "".join(f'<div class=tb style="margin-bottom:9px;align-items:center"><img src="{ICON}"><div style="flex:1;min-width:0"><div style="font-weight:600;font-size:15px">{t}</div><div class=s>{x}</div></div>{a}</div>' for t, x, a in (
+        ("Học tiếng Anh", "09:15 đến 10:00", o_so(n or "day", 45, "phút")), ("Đọc sách", "Làm tiếp để giữ chuỗi 12 ngày", o_so(n or "sunset", 12, "ngày")), ("Thể dục", "Bắt đầu lại từ hôm nay nhé", hac), ("Xong 25 phút", "Hôm nay 70/120 phút", vong(.58, toi))))
 
 
 def vui(c="night"):
@@ -69,7 +79,7 @@ def vui(c="night"):
 if __name__ == "__main__":
     g = lambda t, s: f"<h5>{t}</h5>{s}"
     than = (
-            f'<div class=cot>{g("Nhắc việc", viec())}{g("Thói quen", quen())}</div><div class=cot>{g("Buổi sáng", sang())}{g("Hết phiên", phien())}</div><div class=cot>{g("Dịp vui", vui())}{g("Lúc chưa kéo mở", nho())}</div><div class="cot toi">{g("Máy để nền tối", viec("night"))}{quen("night")}</div>')
+            f'<div class=cot>{g("Nhắc việc", viec())}{g("Thói quen", quen())}</div><div class=cot>{g("Buổi sáng", sang())}{g("Hết phiên", phien())}</div><div class=cot>{g("Dịp vui", vui())}{g("Lúc chưa kéo mở", nho())}</div><div class="cot toi">{g("Máy để nền tối", viec("night"))}{nho(True)}</div>')
     with tempfile.TemporaryDirectory() as t, sync_playwright() as p:
         f = Path(t) / "x.html"; f.write_text(f"<!doctype html><meta charset=utf-8><style>{CSS}</style><div class=hg>{than}</div>", encoding="utf-8")
         b = p.chromium.launch(channel="chrome"); q = b.new_page(viewport={"width": 1630, "height": 300}, device_scale_factor=1.5)
