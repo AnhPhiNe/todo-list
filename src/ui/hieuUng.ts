@@ -130,19 +130,24 @@ function cuonToi(nut: HTMLElement) {
 
 /** Nút lún nhẹ theo ngón tay rồi nở lại. Bắt đầu trễ một nhịp để lúc cuộn trang nút không nhấp nháy. */
 const LUN = 'button,[role=button],[role=menuitem],a[href]';
-const KHONG_LUN = `${TRO_LY},.ev,.hc,.m-nav,[data-no-swipe],:disabled,[aria-disabled=true]`;
+// dòng giờ dưới hạc, thuyền là nút trong suốt: lún chỉ làm chữ nhúc nhích nên đứng yên
+const KHONG_LUN = `${TRO_LY},.hn-hits button:not(.hn-hon),.ev,.hc,.m-nav,[data-no-swipe],:disabled,[aria-disabled=true]`;
 function lun(nut: HTMLElement) {
   const r = nut.getBoundingClientRect();
   if (typeof nut.animate !== 'function' || !r.width) return;
   // nút càng rộng thì lún càng ít, để mép dịch chừng 4px như nhau
   const nho = Math.max(0.93, 1 - 8 / r.width);
-  const a = nut.animate([{ scale: 1 }, { scale: nho }], { duration: 110, delay: 40, easing: 'ease-out', fill: 'forwards' });
+  // nút được đặt chỗ bằng transform (tên trong phòng học, số việc trên hồ): co quanh đúng chỗ đang đứng, không thì cả vị trí cũng bị co và nút nảy đi
+  const dat = getComputedStyle(nut).transform;
+  const m = dat && dat !== 'none' ? new DOMMatrix(dat) : null;
+  const tam = m && (m.e || m.f) ? { transformOrigin: `calc(50% + ${m.e}px) calc(50% + ${m.f}px)` } : {};
+  const a = nut.animate([{ scale: 1, ...tam }, { scale: nho, ...tam }], { duration: 110, delay: 40, easing: 'ease-out', fill: 'forwards' });
   const tha = () => {
     removeEventListener('pointerup', tha, true);
     removeEventListener('pointercancel', tha, true);
     const dang = getComputedStyle(nut).scale;
     a.cancel();
-    if (dang !== 'none' && dang !== '1') nut.animate([{ scale: dang }, { scale: 1 }], { duration: 260, easing: EM });
+    if (dang !== 'none' && dang !== '1') nut.animate([{ scale: dang, ...tam }, { scale: 1, ...tam }], { duration: 260, easing: EM });
   };
   addEventListener('pointerup', tha, true);
   addEventListener('pointercancel', tha, true);
