@@ -338,6 +338,11 @@ body.nhip-phong .fcv-ket{--the:#fbeed8}
 }
 
 /* lời báo phải nằm trên căn phòng; điện thoại đặt dưới đầu trang để không che nút */
+/* hộp mở từ khung app (Đăng nhập, Âm thanh, Cài đặt) phải nằm trên phòng (70) và nút loa (90); thấp hơn thì hộp mở mà không ai thấy, phòng lại ngừng vẽ vì tưởng đang có hộp che */
+:root body.nhip-phong .m-sheet-backdrop{z-index:94}
+:root body.nhip-phong .m-sheet-surface{z-index:95}
+/* màn Chọn phòng: chữ và danh sách nằm nửa dưới, nút loa lên góc trên */
+body:has(.phg-chonp) .at-noi{top:calc(12px + env(safe-area-inset-top,0px))}
 body.nhip-phong :is(.toast,.m-toast){z-index:400}
 :root body.nhip-phong :is(.toast,.m-toast){background:#fbeed8!important;box-shadow:0 10px 30px #0008!important;color:#34200f}
 body.nhip-phong :is(.toast,.m-toast) button{color:#a34a17}

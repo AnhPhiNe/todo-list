@@ -7,7 +7,8 @@
 .tv-mo.co{opacity:1}
 .tv-tai{position:absolute;inset:0;display:grid;place-items:center;color:var(--phu)}
 .tv:not(.san) .phg-ten{visibility:hidden}
-.tv-ng{pointer-events:auto;position:absolute;left:0;top:0;display:grid;justify-items:start;padding:3px 9px 4px;border:0;border-radius:9px;background:#fdf3e1ee;color:#34200f;font:500 13px/1.2 var(--sans);white-space:nowrap;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
+/* chưa vẽ khung nào thì chưa biết chỗ ngồi: để nhãn ngoài màn, kẻo chớp ở góc trái */
+.tv-ng{transform:translate(-9999px,0);pointer-events:auto;position:absolute;left:0;top:0;display:grid;justify-items:start;padding:3px 9px 4px;border:0;border-radius:9px;background:#fdf3e1ee;color:#34200f;font:500 13px/1.2 var(--sans);white-space:nowrap;text-align:left;cursor:pointer;-webkit-tap-highlight-color:transparent}
 .tv-ng::after{content:'';position:absolute;inset:-6px -4px}
 .tv-ng b{max-width:150px;overflow:hidden;text-overflow:ellipsis;font-size:14.5px;font-weight:600;line-height:1.25}
 .tv-ng span{color:#6b4d36}

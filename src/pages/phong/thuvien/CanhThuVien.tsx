@@ -200,13 +200,16 @@ export default function CanhThuVien({ canh, members, now, goc = 'phong', hoc = f
     let muc = 0;
     let tb = 0;
     let dem = 0;
+    let daVe = 0;
     const vong = (luc: number) => {
       id = requestAnimationFrame(vong);
       const cach = luc - truoc;
       const cham = muc > 0 || luc - doiLuc.current > LANG_MS;
       if (cach < (cham ? 1000 / 30 : 0) - 2) return;
       truoc = luc;
-      if (nghiVe.current || document.hidden || cach > 400) return;
+      // đang có hộp che thì nghỉ, nhưng vài khung đầu vẫn phải vẽ, kẻo cả phòng là một màn đen
+      if ((nghiVe.current && daVe > 8) || document.hidden || cach > 400) return;
+      daVe++;
       // trung bình khung hình so với nhịp đang đặt; đổi nhịp thì đo lại từ đầu
       tb += (cach - tb) * (dem < 20 ? 0.2 : 0.03);
       if (++dem > 120) {

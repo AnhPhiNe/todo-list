@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { laApp } from '../lib/laApp';
 import { isInAppBrowser } from '../lib/supabase';
 import { useAuth } from '../store/auth';
@@ -62,7 +63,8 @@ export function AuthModal() {
     }
   };
 
-  return (
+  // đặt thẳng vào trang chứ không nằm trong khung app: phòng học phủ trên cả khung app, để ở trong thì hộp mở mà bị che
+  return createPortal(
     <Sheet
       open
       onClose={close}
@@ -105,6 +107,7 @@ export function AuthModal() {
         {' · '}
         <a href="/dieu-khoan">Điều khoản</a>
       </p>
-    </Sheet>
+    </Sheet>,
+    document.body,
   );
 }

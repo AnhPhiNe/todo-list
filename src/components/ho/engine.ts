@@ -1542,6 +1542,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     S.tap = tt ? 1 : 0;
     canTai();
     chay();
+    // đang có bảng che thì hồ dừng, chưa vẽ khung nào: đợi chạy lại đã, kẻo đóng bảng là lộ khung đen
+    while (dung && !tinh() && !huy) await luot();
     // vài khung đầu là nặng nhất: vẽ xong dưới màn chờ rồi mới báo sẵn sàng
     for (let i = 0; i < 3; i++) await luot();
     if (!huy) opts.onReady();
