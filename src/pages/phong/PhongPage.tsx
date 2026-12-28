@@ -42,6 +42,13 @@ export function PhongPage() {
   useEffect(() => {
     if (vao) void taiPhong();
   }, [vao]);
+  // có mạng lại thì tự mở phòng, không bắt bấm Thử lại
+  useEffect(() => {
+    if (!vao || tai !== 'loi') return;
+    const noi = () => void taiPhong();
+    window.addEventListener('online', noi);
+    return () => window.removeEventListener('online', noi);
+  }, [vao, tai]);
 
   const trong = phong && !code;
   const mo = code === MA_MO;

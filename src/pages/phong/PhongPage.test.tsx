@@ -36,6 +36,18 @@ describe('trang phòng học', () => {
     expect(layLinkCho()).toBe(MA);
   });
 
+  it('mất mạng thì báo lỗi, có mạng lại thì tự mở, không bắt bấm Thử lại', async () => {
+    const may = phongGia(4);
+    may.mang = false;
+    datMayPhong(may);
+    mo('/phong');
+    expect(await screen.findByText('Chưa mở được phòng')).toBeInTheDocument();
+    may.mang = true;
+    act(() => void window.dispatchEvent(new Event('online')));
+    expect((await screen.findAllByRole('button', { name: 'Tạo phòng' }))[0]).toBeInTheDocument();
+    expect(screen.queryByText('Chưa mở được phòng')).toBeNull();
+  });
+
   it('tạo phòng, một mình, bắt đầu học rồi dừng', async () => {
     datMayPhong(phongGia(4));
     mo('/phong');
