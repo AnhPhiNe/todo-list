@@ -284,7 +284,8 @@ export function MobileShell() {
               <NhipChu />
             </div>
             <div className="m-head-acts">
-              {sceneBtns ? <NutCanh onClick={() => setScenePanel(true)} /> : <NutLoa className="m-head-btn" size={23} chiKhiCo />}
+              {sceneBtns && <NutCanh onClick={() => setScenePanel(true)} />}
+              <NutLoa className="m-head-btn" size={23} />
               <button type="button" className={'m-head-btn' + (quenAi ? '' : ' m-head-ai')} aria-label="Trợ lý Nhịp" onPointerDown={() => prefetchRoute('/tro-ly')} onClick={() => navigate('/tro-ly')}>
                 <MIcon name="spark" size={quenAi ? 23 : 20} />
                 {!quenAi && <span>Trợ lý</span>}

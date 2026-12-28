@@ -1,6 +1,6 @@
 /* Nhịp · "Bắt đầu" ở Hôm nay: một dòng chữ nhỏ không khung dưới "N/M việc đã xong", chạm mở bảng 4 bước. Giá trị theo mockup bat-dau-a / bat-dau-bang. */
 .bdLine{display:flex;align-items:center;flex-wrap:wrap;gap:0 2px;align-self:flex-start;max-width:100%;min-height:44px;margin:0 0 0 -8px;font-size:14.5px;color:#e6dcee;text-shadow:var(--hn-shadow,none)}
-.bdLine>button{font:inherit;color:inherit;background:none;border:0;box-shadow:none;text-shadow:none;cursor:pointer}
+.bdLine>button{font:inherit;color:inherit;background:none;border:0;box-shadow:none;text-shadow:inherit;cursor:pointer}
 .bdOpen{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 8px;border-radius:8px;white-space:nowrap}
 .bdOpen i{font-style:normal;color:#ffffff66}
 .bdOpen b{font-weight:650;color:var(--acc)}

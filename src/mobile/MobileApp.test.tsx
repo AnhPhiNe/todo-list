@@ -224,14 +224,14 @@ describe('Mobile-Native UI (src/mobile/)', () => {
     await renderMobile('/hom-nay');
     const nav = screen.getByRole('navigation', { name: 'Điều hướng chính' });
     expect(within(nav).getByRole('button', { name: /Hôm nay/ })).toHaveAttribute('aria-current', 'page');
-    for (const n of ['Cảnh và âm thanh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
+    for (const n of ['Đổi cảnh', 'Âm thanh', 'Trợ lý Nhịp', 'Tài khoản và cài đặt']) expect(screen.getByRole('button', { name: n })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Thói quen: \d trên \d đã xong/ })).toBeInTheDocument();
   });
 
   it('Ngắm cảnh trong bảng Đổi cảnh ẩn thanh dưới và đầu trang, Hiện lại đưa mọi thứ về', async () => {
     await renderMobile('/hom-nay');
     expect(screen.queryByRole('button', { name: /^Ngắm cảnh/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Cảnh và âm thanh' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Đổi cảnh' }));
     fireEvent.click(await screen.findByRole('button', { name: /^Ngắm cảnh/ }));
     expect(document.documentElement.dataset.ngam).toBe('1');
     fireEvent.click(screen.getByRole('button', { name: 'Hiện lại' }));
