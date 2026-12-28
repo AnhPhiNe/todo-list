@@ -60,7 +60,7 @@ describe('ô ghi nhanh Hộp việc: placeholder xoay và nút "?"', () => {
     await user.click(q);
     expect(q).toHaveAttribute('aria-expanded', 'true');
     const items = Array.from(screen.getByRole('group', { name: 'Cách gõ nhanh' }).querySelectorAll('button')).map((b) => b.textContent);
-    expect(items).toEqual(['15 phútthời lượng', '#việcnhãn', 'mai · thứ sáungày', 'gấpđánh dấu gấp']);
+    expect(items).toEqual(['15 phútthời lượng', '#việcnhãn', 'mai · thứ sáungày', '9h · 8h tốigiờ làm', 'gấpđánh dấu gấp']);
     // đầu thẻ: tiêu đề và đúng ví dụ đang hiện ở placeholder, mỗi phần nhận ra được tô theo thứ tự
     expect(screen.getByText('Gõ một câu, Nhịp tự hiểu')).toBeInTheDocument();
     const ex = document.querySelector('.hv-tips-ex')!;

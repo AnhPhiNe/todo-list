@@ -326,11 +326,11 @@ describe('giờ', () => {
     expect(r3.duration).toBeUndefined();
 
     const r4 = p('Họp lúc 3h30p');
-    expect(r4).toMatchObject({ title: 'Họp', date: '2026-12-01', start: 210 });
+    expect(r4).toMatchObject({ title: 'Họp', date: '2026-12-01', start: 930 });
     expect(r4.duration).toBeUndefined();
 
     const r5 = p('Thức 1h30p đêm');
-    expect(r5).toMatchObject({ title: 'Thức', date: '2026-12-01', start: 90 });
+    expect(r5).toMatchObject({ title: 'Thức', date: '2026-12-02', start: 90 });
     expect(r5.duration).toBeUndefined();
 
     expect(p('Họp 11h đêm')).toMatchObject({ title: 'Họp', date: '2026-12-01', start: 1380 });
@@ -548,7 +548,9 @@ describe('lặp lại', () => {
     expect(p('mới ngày đầu tuần').repeat).toBeUndefined();
     expect(p('họp thứ 6').repeat).toBeUndefined();
     expect(p('họp thứ 3 và thứ 5').repeat).toBeUndefined();
-    expect(p('họp thứ 2, 4, 6').repeat).toBeUndefined();
+    // ba thứ trở lên thì không thể là một ngày: hiểu là lặp dù không có chữ "mỗi"
+    expect(p('họp thứ 2, 4, 6')).toMatchObject({ title: 'Họp', repeat: { cadence: 'weekly', weekdays: [0, 2, 4] } });
+    expect(p('chạy bộ t2 t4 t6 6h')).toMatchObject({ title: 'Chạy bộ', start: 360, repeat: { cadence: 'weekly', weekdays: [0, 2, 4] } });
   });
 });
 
@@ -582,6 +584,70 @@ describe('không dấu và nhập nhằng', () => {
     expect(p('gọi cho Mai chiều')).toMatchObject({ title: 'Gọi cho Mai chiều' });
   });
 
+  it.each([
+    // viết hoa hết hoặc hoa đầu mọi chữ thì chữ hoa không nói lên tên riêng
+    ['HỌP NHÓM MAI 8H', 'HỌP NHÓM', '2026-12-02', 480],
+    ['Họp Nhóm Mai 8h', 'Họp Nhóm', '2026-12-02', 480],
+    ['HỌP VỚI CHỊ MAI 9H', 'HỌP VỚI CHỊ MAI', '2026-12-01', 540],
+    ['xem phim Tối Mai 8h', 'Xem phim', '2026-12-02', 1200],
+    ['Sáng Mốt họp 9h', 'Họp', '2026-12-03', 540],
+    ['Họp 9 Giờ Sáng', 'Họp', '2026-12-01', 540],
+    // cách nói miền Nam, nói khuya, nói áng chừng
+    ['bữa mốt 9h nộp bài', 'Nộp bài', '2026-12-03', 540],
+    ['bữa nay 9h họp', 'Họp', '2026-12-01', 540],
+    ['chúa nhật 9h đi lễ', 'Đi lễ', '2026-12-06', 540],
+    ['sáng sớm mai chạy bộ 5h', 'Chạy bộ', '2026-12-02', 300],
+    ['đêm nay 11h xem bóng đá', 'Xem bóng đá', '2026-12-01', 1380],
+    ['khuya nay 1h xem bóng đá', 'Xem bóng đá', '2026-12-02', 60],
+    ['ngủ 11h khuya', 'Ngủ', '2026-12-01', 1380],
+    ['họp khoảng 9h', 'Họp', '2026-12-01', 540],
+    // cách ghi giờ khác
+    ['họp 9g sáng', 'Họp', '2026-12-01', 540],
+    ['họp 9g30 sáng mai', 'Họp', '2026-12-02', 570],
+    ['họp 20g', 'Họp', '2026-12-01', 1200],
+    ['họp 9 giờ', 'Họp', '2026-12-01', 540],
+    ['họp tám giờ sáng', 'Họp', '2026-12-01', 480],
+    ['họp bảy giờ rưỡi tối mai', 'Họp', '2026-12-02', 1170],
+    ['họp 3pm', 'Họp', '2026-12-01', 900],
+    ['họp 9:30 AM mai', 'Họp', '2026-12-02', 570],
+    // 1 tới 4 giờ không nói buổi là buổi chiều; nói rõ sáng hoặc gõ 03:00 thì giữ
+    ['đón con 4h rưỡi', 'Đón con', '2026-12-01', 990],
+    ['dậy 4h', 'Dậy', '2026-12-01', 240],
+    ['tối nay 12h ngủ', 'Ngủ', '2026-12-02', 0],
+    ['họp mai!', 'Họp', '2026-12-02', undefined],
+    ['nộp hồ sơ ngày 31.12', 'Nộp hồ sơ', '2026-12-31', undefined],
+    ['về quê thứ 7 và chủ nhật', 'Về quê thứ 7 và chủ nhật', '2026-12-05', undefined],
+    ['họp 3h sáng', 'Họp', '2026-12-01', 180],
+    ['họp 03:00', 'Họp', '2026-12-01', 180],
+    // ngày
+    ['cuối tuần sau dọn nhà', 'Dọn nhà', '2026-12-12', undefined],
+    ['nộp bài đầu tuần sau', 'Nộp bài', '2026-12-07', undefined],
+    ['nộp bài 30-12', 'Nộp bài', '2026-12-30', undefined],
+    ['nộp bài 30.12.2026', 'Nộp bài', '2026-12-30', undefined],
+    ['về quê mồng 2 tết', 'Về quê mồng 2 tết', undefined, undefined],
+  ])('nhiều cách gõ: %s', (cau, title, date, start) => {
+    const r = p(cau);
+    expect([r.title, r.date, r.start]).toEqual([title, date, start]);
+  });
+
+  it('chữ dễ nhầm thì không cắt mất', () => {
+    expect(p('mua 20g trà')).toMatchObject({ title: 'Mua 20g trà' });
+    expect(p('mua trà 20g').start).toBeUndefined();
+    expect(p('ngủ 8 giờ')).toMatchObject({ title: 'Ngủ', duration: 480 });
+    expect(p('đọc trang 20-12').date).toBeUndefined();
+    expect(p('tạo một tiếng vang').duration).toBeUndefined();
+    expect(p('nghe bài Năm Anh Em').date).toBeUndefined();
+    expect(p('học 8-10h')).toMatchObject({ title: 'Học', start: 480, duration: 120 });
+    expect(p('học từ 8 đến 10h tối')).toMatchObject({ title: 'Học', start: 1200, duration: 120 });
+    expect(p('đi bơi 17g-18g')).toMatchObject({ title: 'Đi bơi', start: 1020, duration: 60 });
+    expect(p('họp 3h-5h')).toMatchObject({ start: 900, duration: 120 });
+    expect(p("học 30'")).toMatchObject({ title: 'Học', duration: 30 });
+    expect(p('học trong 2 tiếng')).toMatchObject({ title: 'Học', duration: 120 });
+    expect(p('đá bóng #Thể thao mai')).toMatchObject({ title: 'Đá bóng', labelId: 'sk', date: '2026-12-02' });
+    expect(p('gọi mẹ #Sức khỏe mai')).toMatchObject({ title: 'Gọi mẹ', labelId: 'sk', date: '2026-12-02' });
+    expect(p('Mỗi Sáng 6h chạy bộ')).toMatchObject({ title: 'Chạy bộ', start: 360, repeat: { cadence: 'daily' } });
+  });
+
   it('"tối" không dấu có thể là "tôi", "tới" có thể là "tối": không đoán', () => {
     expect(p('toi di hoc').date).toBeUndefined();
     expect(p('toi di hoc').title).toBe('Toi di hoc');
@@ -601,7 +667,7 @@ describe('không dấu và nhập nhằng', () => {
     expect(p('xếp thu tu ưu tiên').date).toBeUndefined();
     expect(p('Thu 5 triệu tiền nhà').date).toBeUndefined();
     expect(p('mua 1/2 kg gạo').date).toBeUndefined();
-    expect(p('Đi chợ với Chiều 3h')).toMatchObject({ title: 'Đi chợ với Chiều', start: 180 });
+    expect(p('Đi chợ với Chiều 3h')).toMatchObject({ title: 'Đi chợ với Chiều', start: 900 });
     expect(p('ôn bài v5/12').date).toBeUndefined();
     expect(p('họp thứ tư').date).toBe('2026-12-02');
   });
