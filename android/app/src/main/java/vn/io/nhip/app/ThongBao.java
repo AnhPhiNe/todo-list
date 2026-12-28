@@ -10,6 +10,8 @@ import android.content.pm.PackageManager;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.media.AudioAttributes;
+import android.media.Ringtone;
+import android.media.RingtoneManager;
 import android.net.Uri;
 import android.view.View;
 import android.widget.RemoteViews;
@@ -175,10 +177,26 @@ final class ThongBao {
     private static final String AN_VIEC = "Bạn có một việc lúc này";
 
     /** Một lần nhắc do app hẹn sẵn: việc, thói quen hoặc bản tin sáng. */
-    static void nhac(Context c, JSONObject t) {
+    /** Kêu một tiếng theo đúng chuông người dùng đặt cho kênh; máy im lặng hay kênh bị tắt thì thôi. */
+    private static void keu(Context c, String kenh) {
+        taoKenh(c);
+        NotificationChannel k = c.getSystemService(NotificationManager.class).getNotificationChannel(kenh);
+        if (!coQuyen(c) || k == null || k.getImportance() < NotificationManager.IMPORTANCE_DEFAULT || k.getSound() == null) return;
+        Ringtone r = RingtoneManager.getRingtone(c.getApplicationContext(), k.getSound());
+        if (r == null) return;
+        r.setAudioAttributes(AM);
+        r.play();
+        tieng = r;
+    }
+
+    /** Giữ lại để tiếng không bị dọn giữa chừng. */
+    private static Ringtone tieng;
+
+    /** @param trongApp app đang mở trước mặt: thẻ trong app đã nhắc, thông báo chỉ nằm trong khay, không trượt xuống đè lên thẻ. */
+    static void nhac(Context c, JSONObject t, boolean trongApp) {
         String loai = t.optString("loai", "task");
         String ten = t.optString("ten"), phu = t.optString("phu").replace('\n', ' ');
-        boolean kin = t.optBoolean("kin") && "task".equals(loai);
+        boolean kin = !trongApp && t.optBoolean("kin") && "task".equals(loai);
         NotificationCompat.Builder b = khung(c, kin ? KENH_NHAC_KIN : KENH_NHAC, t.optString("url", "/hom-nay"))
             .setContentTitle(ten)
             .setContentText(phu)
@@ -186,6 +204,10 @@ final class ThongBao {
             .setWhen(t.optLong("luc", System.currentTimeMillis()))
             .setShowWhen(true)
             .setCategory(NotificationCompat.CATEGORY_REMINDER);
+        if (trongApp) {
+            b.setSilent(true);
+            keu(c, KENH_NHAC);
+        }
         int ma = maCua(t.optString("ma"));
         JSONObject kem = t;
         try {

@@ -57,7 +57,7 @@ final class LichNhac {
             if (t == null) continue;
             long tre = now - t.optLong("luc");
             if (tre < 0) con.put(t);
-            else if (tre <= ("digest".equals(t.optString("loai")) ? TRE_BAN_TIN : TRE_TOI_DA)) ThongBao.nhac(c, t);
+            else if (tre <= ("digest".equals(t.optString("loai")) ? TRE_BAN_TIN : TRE_TOI_DA)) ThongBao.nhac(c, t, MainActivity.dangMo);
         }
         return con;
     }

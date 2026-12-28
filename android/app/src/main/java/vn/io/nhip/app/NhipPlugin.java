@@ -105,7 +105,7 @@ public class NhipPlugin extends Plugin {
     @PluginMethod
     public void hienNgay(PluginCall call) {
         JSObject t = call.getObject("tin");
-        if (t != null) ThongBao.nhac(getContext(), t);
+        if (t != null) ThongBao.nhac(getContext(), t, false);
         call.resolve();
     }
 
