@@ -24,12 +24,23 @@
       r.style.setProperty('--mo-ly', (y - 189 * F).toFixed(1) + 'px');
       r.style.setProperty('--mo-lx', (W / 2 - 121.5 * F).toFixed(1) + 'px');
       r.style.setProperty('--mo-lw', (240 * F).toFixed(1) + 'px');
+      // vịt đứng dưới chữ ị, đúng chỗ nó dừng bơi trong cảnh đầy đủ
+      var z = 110 * F;
+      r.style.setProperty('--mo-z', z.toFixed(1) + 'px');
+      r.style.setProperty('--mo-vx', (W / 2 + 43.5 * F + z * (0.045 - 27.5 / 64)).toFixed(1) + 'px');
+      r.style.setProperty('--mo-vy', (y - z * 47 / 64).toFixed(1) + 'px');
     }
     // vào thẳng: máy bật giảm chuyển động, mở tới trang khác Hôm nay (link, lối tắt), hoặc mở từ thông báo (sw.js gắn #vao)
     var thang = !/^\/(hom-nay\/?)?$/.test(location.pathname) || location.hash === '#vao' || !window.matchMedia || matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (location.hash === '#vao') history.replaceState(history.state, '', location.pathname + location.search);
     r.setAttribute('data-mo', thang ? 'thang' : 'du');
-    if (!thang) {
+    if (thang) {
+      var hv = new Image(), du = function () { r.classList.add('mo-du'); };
+      hv.fetchPriority = 'high';
+      hv.onload = function () { r.style.setProperty('--mo-vit', 'url("' + hv.src + '")'); if (hv.decode) hv.decode().then(du, du); else du(); };
+      hv.onerror = du; // hụt mạng thì vẫn có chữ Nhịp
+      hv.src = '/mo/vit-' + c + '.webp';
+    } else {
       // tải sớm tranh hồ mà vịt sẽ bay vào; cùng srcset với LakeScene.tsx để không tải hai lần
       var t = document.createElement('link');
       t.rel = 'preload';

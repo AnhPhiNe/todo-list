@@ -80,6 +80,10 @@ describe('màn mở app', () => {
       expect(px('--mo-hz')).toBeCloseTo(b.HZ, 0);
       expect(px('--mo-ly')).toBeCloseTo(b.LY - 47 * b.F, 0);
       expect(px('--mo-lx')).toBeCloseTo(b.LX - 8 * b.F, 0);
+      // hình đứng yên của trang khác Hôm nay: vịt ở đúng chỗ nó dừng bơi
+      expect(px('--mo-z')).toBeCloseTo(b.z, 0);
+      expect(px('--mo-vx')).toBeCloseTo(b.X1 - (27.5 / 64) * b.z, 0);
+      expect(px('--mo-vy')).toBeCloseTo(b.NY - (47 / 64) * b.z, 0);
       // logo và vịt nằm trọn trong màn hình
       expect(b.LX).toBeGreaterThan(4);
       expect(b.LX + 227 * b.F).toBeLessThan(w);
@@ -129,6 +133,26 @@ describe('cảnh mở không bị cụt', () => {
     expect(html).not.toContain('#mo.ve');
     expect(html.indexOf('class="mo-chu"')).toBeLessThan(html.indexOf('<canvas></canvas><canvas></canvas>'));
     expect(ve).toMatch(/m\.k === 'bay'\) \{[^}]*classList\.add\('bay'\)/);
+  });
+  it('mở thẳng trang khác: chữ và vịt cùng hiện khi hình vịt đã có, hụt hình thì vẫn hiện chữ', () => {
+    const anh: { src: string; onload?: () => void; onerror?: () => void }[] = [];
+    vi.stubGlobal('Image', class { src = ''; constructor() { anh.push(this as never); } });
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    localStorage.setItem('nhip-canh', 'rain');
+    localStorage.setItem('nhip-welcomed', '1');
+    for (const tin of ['onload', 'onerror'] as const) {
+      goc().classList.remove('mo-du');
+      moTrang('/lich');
+      chayBoot();
+      expect(goc()).not.toHaveClass('mo-du');
+      expect(anh.at(-1)!.src).toBe('/mo/vit-rain.webp');
+      anh.at(-1)![tin]!();
+      expect(goc()).toHaveClass('mo-du');
+    }
+    vi.unstubAllGlobals();
+    localStorage.clear();
+    goc().classList.remove('mo-du');
+    expect(html).toContain('[data-mo=thang].mo-du :is(.mo-chu,.mo-vit){opacity:1}');
   });
   it('trang và service worker gọi cùng một bản mã cảnh mở', () => {
     const sw = readFileSync('public/sw.js', 'utf8');

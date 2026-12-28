@@ -52,22 +52,34 @@
       #mo.bay{background:none}
       #mo canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
       .mo-chu{position:absolute;left:var(--mo-lx,10vw);top:var(--mo-ly,38vh);width:var(--mo-lw,80vw);overflow:visible;opacity:.055}
-      [data-mo=thang] .mo-chu{opacity:1}
+      /* mở hay tải lại ở trang khác Hôm nay: không chạy cảnh bơi, chỉ một hình đứng yên. Chữ và vịt cùng hiện khi hình vịt đã tải (boot-sky.js gắn .mo-du), kẻo thấy nửa vời */
+      [data-mo=thang] #mo{background:linear-gradient(var(--boot-top,#050920),var(--boot-hor,#1e2a66) var(--mo-hz,62vh),var(--boot-nuoc,#101a48) calc(var(--mo-hz,62vh) + 5px),var(--boot-day,#040717))}
+      [data-mo=thang] .mo-chu,.mo-vit{opacity:0;transition:opacity .16s ease-out}
+      [data-mo=thang].mo-du :is(.mo-chu,.mo-vit){opacity:1}
+      .mo-vit{position:absolute;left:var(--mo-vx,50vw);top:var(--mo-vy,50vh);width:var(--mo-z,150px);height:var(--mo-z,150px)}
+      .mo-vit::before{content:"";position:absolute;inset:-70% -90% -50%;background:radial-gradient(closest-side,rgba(255,196,120,.13),transparent)}
+      .mo-vit::after{content:"";position:absolute;left:14%;top:70.6%;width:58%;height:7%;border-radius:50%;box-shadow:0 1.5px 0 rgba(255,241,214,.5)}
+      .mo-vit b{position:absolute;inset:0;clip-path:inset(-20% -20% 25.8% -20%)}
+      .mo-vit b:first-child{transform:scaleY(-1);transform-origin:50% 73.4%;opacity:.3;filter:blur(1.5px);-webkit-mask:linear-gradient(transparent 12%,#000 74%);mask:linear-gradient(transparent 12%,#000 74%)}
+      .mo-vit i{position:absolute;inset:0;background:var(--mo-vit) 0 0/400% 100% no-repeat}
+      .mo-vit i:nth-child(2){background-position-x:33.333%}
+      .mo-vit i:nth-child(3){background-position-x:100%;transform:rotate(-5deg);transform-origin:56% 52%}
       #mo.bay .mo-chu{display:none}
       .mo-cham{position:absolute;left:16px;right:16px;bottom:max(3.4vh,env(safe-area-inset-bottom));margin:0;text-align:center;font:500 16px/1.4 "DM Sans",system-ui,sans-serif;color:#fff3e0;opacity:0;transition:opacity .4s}
       #mo.cham .mo-cham{opacity:.88}
     </style>
-    <script src="/boot-sky.js?v=e5"></script>
+    <script src="/boot-sky.js?v=e6"></script>
   </head>
   <body>
     <div id="root"><span class="boot-sr" role="status">Đang mở Nhịp…</span></div>
     <!-- Cảnh mở app. Logo vẽ sẵn mờ để có hình ngay; mo-canh.js vẽ hiện dần đè lên trên. -->
     <div id="mo" aria-hidden="true">
       <svg class="mo-chu" viewBox="0 0 240 112"><g fill="none" stroke="#fff3e0" stroke-width="12.5" stroke-linecap="round" stroke-linejoin="round"><path d="M17 77V44C17 19 37 17 44.5 38L53 62C60 82 83 80 83 55V25M109 17V77M109 57C109 35 141 35 141 57V77M165 45V77M189 43V101M189 60C189 37 226 37 226 60C226 83 189 83 189 60"/><path stroke="#ffc685" stroke-width="5.5" d="M156 95H174"/><path stroke="#ffc685" stroke-width="4.5" opacity=".65" d="M160.5 104.5H169.5"/></g><circle cx="165" cy="20" r="10" fill="#ffc685"/></svg>
+      <div class="mo-vit"><b><i></i><i></i><i></i></b><b><i></i><i></i><i></i></b></div>
       <canvas></canvas><canvas></canvas>
       <p class="mo-cham">Mạng hơi chậm, Nhịp đang mở</p>
     </div>
-    <script src="/mo-canh.js?v=e5" async></script>
+    <script src="/mo-canh.js?v=e6" async></script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
