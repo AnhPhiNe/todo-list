@@ -10,7 +10,9 @@ import { dueReminders, noticePayloadForReminder, notificationText, notifyOf, typ
 import { focusUrl } from '../lib/focus';
 import { giuNhac } from '../lib/nhacDaBao';
 import { phongTuMoi } from '../lib/henPhong';
+import { dongThe } from '../lib/theNhac';
 import { today } from '../lib/time';
+import { useClock } from '../lib/useClock';
 import { MOBILE_Q, useMedia } from '../lib/useMedia';
 import { useAuth } from '../store/auth';
 import { khoaHen, moiNhac, usePhong } from '../store/phong';
@@ -102,7 +104,9 @@ function LiveReminderItem({ item }: { item: Reminder }) {
   const cardRef = useRef<HTMLElement>(null);
 
   const kind = item.kind ?? (item.key.startsWith('digest:') ? 'digest' : item.key.startsWith('habit:') ? 'habit' : 'task');
-  const accent = item.labelColor ?? (kind === 'habit' ? '#7CE3B0' : kind === 'digest' || kind === 'phong' ? '#FFD2A1' : '#FFB45C');
+  const habit = useStore((s) => (item.habitId ? s.data.habits.find((h) => h.id === item.habitId) : undefined));
+  const { today: homNay, now } = useClock();
+  const dong = dongThe({ ...item, kind }, habit, homNay, now);
 
   useEffect(() => {
     if (paused) return;
@@ -137,7 +141,6 @@ function LiveReminderItem({ item }: { item: Reminder }) {
     <article
       ref={cardRef}
       className={`lrem-card lrem-card--${kind}`}
-      style={{ ['--rem-c' as string]: accent }}
       aria-label={`Nhắc việc: ${item.title}`}
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
@@ -147,26 +150,27 @@ function LiveReminderItem({ item }: { item: Reminder }) {
       }}
     >
       <div className="lrem-top">
+        <div className={`lrem-o${dong.so ? '' : ' vat'}`} aria-hidden="true">
+          {dong.so && (
+            <>
+              <b>{dong.so}</b>
+              <small>{dong.donVi}</small>
+            </>
+          )}
+        </div>
         <div className="lrem-main">
-          <div className="lrem-title-row">
-            <strong className="lrem-title">{item.title}</strong>
-            <button type="button" className="lrem-close" aria-label={`Đóng nhắc “${item.title}”`} onClick={() => dismiss(item.key)}>
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M18 6L6 18M6 6l12 12" />
-              </svg>
-            </button>
-          </div>
+          <strong className="lrem-title">{item.title}</strong>
           <p className={`lrem-body${kind === 'digest' ? ' lrem-body--digest' : ''}`}>
-            {kind !== 'digest' && <span className="lrem-dot" style={{ background: accent }} aria-hidden="true" />}
-            {item.labelName && kind !== 'digest' && !item.body.includes(item.labelName) && (
-              <>
-                <span className="lrem-lbl">{item.labelName}</span>
-                <span aria-hidden="true"> · </span>
-              </>
-            )}
-            <span>{item.body}</span>
+            {dong.dau && <b>{dong.dau}</b>}
+            {dong.phu}
+            {dong.cuoi && <b>{dong.cuoi}</b>}
           </p>
         </div>
+        <button type="button" className="lrem-close" aria-label={`Đóng nhắc “${item.title}”`} onClick={() => dismiss(item.key)}>
+          <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
+            <path d="M18 6L6 18M6 6l12 12" />
+          </svg>
+        </button>
       </div>
 
       <div className="lrem-acts">
@@ -180,8 +184,8 @@ function LiveReminderItem({ item }: { item: Reminder }) {
                 Xong
               </button>
             )}
-            <button type="button" className="lrem-btn lrem-btn--ghost" onClick={() => snoozeLiveReminder(item, 10)}>
-              Nhắc lại sau 10 phút
+            <button type="button" className="lrem-btn" onClick={() => snoozeLiveReminder(item, 10)}>
+              Nhắc sau 10 phút
             </button>
           </>
         )}
@@ -191,8 +195,8 @@ function LiveReminderItem({ item }: { item: Reminder }) {
             <button type="button" className="lrem-btn lrem-btn--primary" onClick={onDoneHabit}>
               Đã làm
             </button>
-            <button type="button" className="lrem-btn lrem-btn--ghost" onClick={() => snoozeLiveReminder(item, 15)}>
-              Nhắc lại sau 15 phút
+            <button type="button" className="lrem-btn" onClick={() => snoozeLiveReminder(item, 10)}>
+              Nhắc sau 10 phút
             </button>
           </>
         )}
@@ -224,7 +228,7 @@ function LiveReminderItem({ item }: { item: Reminder }) {
             </button>
             <button
               type="button"
-              className="lrem-btn lrem-btn--ghost"
+              className="lrem-btn"
               onClick={() => {
                 dismiss(item.key);
                 navigate('/lich');
