@@ -17,9 +17,7 @@ CSS="""
 .moi>li>.num{font-size:16px;font-weight:600;color:#fff;text-align:right}
 .moi>.lo{margin-top:6px;padding-top:8px;border-top:1px solid var(--ds-ke)}
 .moi>.lo .th u{background:none;border:1.5px dashed #b9b4d6}
-.chua{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:2px}
-.chua p{margin:0;font-size:14.5px;line-height:1.4;color:#c9c4e2}
-.chua button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#ffffff1c;color:#fff;font:600 15px var(--sans)}
+.chua{margin:0;padding-bottom:2px;font-size:14.5px;line-height:1.45;color:#c9c4e2;overflow-wrap:anywhere}
 """
 SUA="""([css,mo])=>{const st=document.createElement('style');st.textContent=css;document.head.append(st);const ul=document.querySelector('.r3Viec');const g=m=>m<60?m+'p':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 const R=[...ul.children].map(li=>({lo:li.classList.contains('lo'),ten:li.querySelector('.hg>b').textContent,ph:li.querySelector('.hg>.num').textContent,c:li.style.getPropertyValue('--c'),v:[...li.querySelectorAll('.hop li')].map(x=>[...x.children].map(y=>y.textContent))}));
@@ -27,7 +25,7 @@ const m=s=>{const a=s.match(/^(?:(\\d+)h)?(?:(\\d+)p?)?$/);return (+(a?.[1]||0))
 const D=R.filter(r=>!r.lo),mx=Math.max(60,...R.map(r=>m(r.ph)));
 const L=R.find(r=>r.lo);const hang=(t,r)=>`<li class="${r.lo?'lo':''}" style="--c:${r.c}"><b>${t}</b><span class="th"><u style="width:${m(r.ph)/mx*100}%"></u></span><span class="num">${r.ph}</span></li>`;
 let h='<ul class="moi">'+D.map(r=>hang(r.ten,r)).join('')+(L?hang('Bỏ lỡ',L):'')+'</ul>';
-if(L)h+=`<div class="chua"><p>${L.v.length} việc chưa làm</p><button>Dời vào giờ trống</button></div>`;
+if(L){const n=L.v.map(v=>v[0]);h+=`<p class="chua">${n.length>3?n.slice(0,2).join(', ')+` và ${n.length-2} việc nữa`:n.join(', ')}</p>`}
 const w=document.createElement('div');w.innerHTML=h;ul.replaceWith(w)}"""
 f=ImageFont.truetype('C:/Windows/Fonts/segoeui.ttf',22)
 with sync_playwright() as p:
