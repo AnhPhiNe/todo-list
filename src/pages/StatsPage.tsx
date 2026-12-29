@@ -31,7 +31,6 @@ import {
   type Period,
   type RecapKind,
 } from '../lib/recap';
-import { MISSED_DAYS, rescuePlan } from '../lib/lichModel';
 import { doneKey } from '../lib/hopViec';
 import { longestStreak, streak, worstDay } from '../lib/habits';
 import { buildSeries, minutesByDay } from '../lib/stats';
@@ -44,7 +43,7 @@ import type { AppData } from '../store/types';
 import { Bars, Dot, IC, SecHead, readOf } from './recap/parts';
 import { HabitWeekdays } from './StatsHabits';
 import { WL as WEEKDAY_LONG } from './habits/parts';
-import { ChuaLam, Habits3, LabelSplit, MonthHeat, NhanNgay, Notes, WeekStack, type Note } from './recap/v3';
+import { Habits3, LabelSplit, MonthHeat, Notes, ThongKeNhan, WeekStack, type BoLo, type Note } from './recap/v3';
 import './recap/base.css';
 import './stats.css';
 import './recap/v3.css';
@@ -335,20 +334,8 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
   /* ----- đã xếp mà chưa làm ----- */
   const loIds = new Set(missed.flatMap((m) => m.ids));
   const loPhut = data.tasks.reduce((a, t) => (loIds.has(t.id) ? a + t.duration : a), 0);
-  const loViec = missed.map((m) => ({ key: m.key, title: m.title, minutes: data.tasks.reduce((a, t) => (m.ids.includes(t.id) ? a + t.duration : a), 0) }));
-  const doiHet = () => {
-    const by = new Map(rescuePlan(data.tasks, today, now, loIds).map((x) => [x.id, x]));
-    if (!by.size) {
-      useStore.getState().say('7 ngày tới đã kín giờ, chưa dời được');
-      return;
-    }
-    useStore.getState().change(`Đã dời ${by.size} việc vào giờ trống`, (d) => ({
-      ...d,
-      tasks: d.tasks.map((t) => (by.has(t.id) ? { ...t, date: by.get(t.id)!.date, start: by.get(t.id)!.start } : t)),
-    }));
-  };
-  const chuaLam = (max: number, action?: { label: string; onClick: () => void }) =>
-    missed.length > 0 && <ChuaLam count={loIds.size} minutes={loPhut} max={max} viec={loViec} action={action} />;
+  const boLo = (action?: BoLo['action']): BoLo | undefined =>
+    missed.length ? { minutes: loPhut, viec: missed.map((m) => m.title), to: `/lich?v=${p.kind === 'ngay' ? 'd' : 'w'}&date=${p.start}`, action } : undefined;
 
   const habits = <Habits3 stats={stats} p={p} today={today} colorOf={colorOf} labelOf={(h) => h.labelId} />;
 
@@ -400,9 +387,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
           <section className="vSec">
             {timeHead(tot.minutes ? '' : 'chưa có phiên')}
             {sess.length || missed.length ? (
-              <NhanNgay key={p.start} focus={sess} alloc={alloc} lo={loPhut} colorOf={colorOf} nameOf={nameOf}>
-                {chuaLam(Math.max(loPhut, ...alloc.map((x) => x.minutes)), p.off > -MISSED_DAYS ? { label: 'Dời vào giờ trống', onClick: doiHet } : undefined)}
-              </NhanNgay>
+              <ThongKeNhan alloc={alloc} lo={boLo()} colorOf={colorOf} nameOf={nameOf} />
             ) : (
               <p className="r3Trong">
                 {p.isCurrent ? 'Bắt đầu một phiên, việc bạn học sẽ hiện ở đây.' : 'Ngày này không có phiên tập trung nào.'}
@@ -440,7 +425,7 @@ function Content({ p, data, today, now, open, setOpen, setSp }: ContentProps) {
           </>
         )}
         <LabelSplit gon={p.kind === 'tuan'} alloc={alloc} colorOf={colorOf} nameOf={nameOf} />
-        {p.kind === 'tuan' && missed.length > 0 && <ul className="r3Viec r3Lo">{chuaLam(Math.max(tot.minutes, loPhut), p.isCurrent ? { label: 'Xếp sang tuần tới', onClick: planAll } : undefined)}</ul>}
+        {p.kind === 'tuan' && missed.length > 0 && <ThongKeNhan alloc={[]} tong={tot.minutes} lo={boLo(p.isCurrent ? { label: 'Xếp sang tuần tới', onClick: planAll } : undefined)} colorOf={colorOf} nameOf={nameOf} />}
       </section>
     </div>
   );

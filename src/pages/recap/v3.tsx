@@ -1,11 +1,10 @@
-import { useId, useState, type CSSProperties, type ReactNode } from 'react';
+import { type CSSProperties, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
-import { fmtG, theoViec, type HabitStat, type LabelSlice, type Period } from '../../lib/recap';
+import { fmtG, type HabitStat, type LabelSlice, type Period } from '../../lib/recap';
 import { addDays, fromIso, WEEKDAY_SHORT } from '../../lib/time';
 import { mondayOf, streak, weekStates } from '../../lib/habits';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
-import type { FocusSession } from '../../store/types';
 import { Icon } from '../../components/Icon';
 import type { IconName } from '../../components/icons';
 
@@ -16,80 +15,54 @@ const total = (s: LabelSlice[]) => s.reduce((a, x) => a + x.minutes, 0);
 /** khúc lớn nhất nằm dưới cùng; khúc trên cùng bo tròn */
 const ordered = (s: LabelSlice[], order: string[]) => [...s].sort((a, b) => order.indexOf(a.labelId) - order.indexOf(b.labelId));
 
-export interface ViecCon {
-  key: string;
-  title: string;
+/** Một hàng thống kê: tên, thanh dài ngắn, số phút. */
+const Hang = ({ ten, minutes, max, mau, lo }: { ten: string; minutes: number; max: number; mau?: string; lo?: boolean }) => (
+  <li className={lo ? 'lo' : undefined} style={mau ? css({ '--c': mau }) : undefined}>
+    <b>{ten}</b>
+    <i aria-hidden="true">
+      <u style={{ width: `${Math.min(100, (minutes / Math.max(1, max)) * 100)}%` }} />
+    </i>
+    <b className="num">{fmtG(minutes)}</b>
+  </li>
+);
+
+/** Ngày ít giờ thì thanh vẫn ngắn: thước dài ít nhất một tiếng. */
+const THUOC_IT_NHAT = 60;
+
+export interface BoLo {
   minutes: number;
+  /** tên việc đã xếp lịch mà chưa làm */
+  viec: string[];
+  /** Lịch của khoảng ngày đó, để xem và dời */
+  to: string;
+  action?: { label: string; onClick: () => void };
 }
 
-/**
- * Một dòng thời gian: tên, số phút, thanh dài ngắn. Việc cụ thể nằm trong hộp nhỏ: rê chuột, chạm hoặc Enter thì hiện.
- * Điện thoại không có rê chuột nên hộp bung ngay dưới dòng (CSS).
- */
-function Dong({ ten, minutes, max, mau, viec, lo, children }: { ten: string; minutes: number; max: number; mau?: string; viec: ViecCon[]; lo?: boolean; children?: ReactNode }) {
-  const [mo, setMo] = useState<'' | 're' | 'ghim'>('');
-  const id = useId();
-  const them = viec.length - 8;
+/** Giờ đã tập trung cho từng nhãn, nhiều nhất ở trên; hàng cuối là giờ đã xếp mà chưa làm, cùng một thước. Chỉ nói điều app biết chắc nên ghi "Bỏ lỡ", không gọi là lãng phí. */
+export function ThongKeNhan({ alloc, tong = 0, lo, colorOf, nameOf }: { alloc: LabelSlice[]; /** phút đã tập trung khi không liệt kê nhãn (Tuần) */ tong?: number; lo?: BoLo; colorOf: ColorOf; nameOf: NameOf }) {
+  const max = Math.max(THUOC_IT_NHAT, tong, lo?.minutes ?? 0, ...alloc.map((x) => x.minutes));
+  const ten = lo ? (lo.viec.length > 3 ? `${lo.viec.slice(0, 2).join(', ')} và\u00a0${lo.viec.length - 2}\u00a0việc\u00a0nữa` : lo.viec.join(', ')) : '';
   return (
-    <li
-      className={(lo ? 'lo' : '') + (mo ? ' mo' : '')}
-      style={mau ? css({ '--c': mau }) : undefined}
-      onPointerLeave={(e) => e.pointerType === 'mouse' && setMo((x) => (x === 're' ? '' : x))}
-      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setMo('')}
-      onKeyDown={(e) => {
-        if (e.key !== 'Escape' || !mo) return;
-        e.stopPropagation();
-        setMo('');
-      }}
-    >
-      <button type="button" className="hg" aria-expanded={!!mo} aria-controls={id} onPointerEnter={(e) => e.pointerType === 'mouse' && setMo((x) => x || 're')} onClick={() => setMo((x) => (x === 'ghim' ? '' : 'ghim'))}>
-        <b>{ten}</b>
-        {!lo && <small>{viec.length} việc</small>}
-        <b className="num">{fmtG(minutes)}</b>
-        <i aria-hidden="true">
-          <u style={{ width: `${Math.min(100, (minutes / Math.max(1, max)) * 100)}%` }} />
-        </i>
-      </button>
-      <ul id={id} className="hop" hidden={!mo}>
-        {viec.slice(0, 8).map((v) => (
-          <li key={v.key}>
-            <span>{v.title || 'Tập trung tự do'}</span>
-            <span className="num">{fmtG(v.minutes)}</span>
-          </li>
+    <div className={'r3Viec' + (alloc.length ? '' : ' r3Lo')}>
+      <ul>
+        {alloc.map((x) => (
+          <Hang key={x.labelId} ten={nameOf(x.labelId)} minutes={x.minutes} max={max} mau={colorOf(x.labelId)} />
         ))}
-        {them > 0 && <li>và {them} việc nữa</li>}
+        {lo && <Hang lo ten="Bỏ lỡ" minutes={lo.minutes} max={max} />}
       </ul>
-      {children}
-    </li>
-  );
-}
-
-/** Ngày: giờ thật sự đã tập trung cho từng nhãn, nhiều nhất ở trên. `lo` là số phút đã xếp mà chưa làm, để hai loại chung một thước. */
-export function NhanNgay({ focus, alloc, lo, colorOf, nameOf, children }: { focus: FocusSession[]; alloc: LabelSlice[]; lo: number; colorOf: ColorOf; nameOf: NameOf; children?: ReactNode }) {
-  const max = Math.max(1, lo, ...alloc.map((x) => x.minutes));
-  return (
-    <ul className="r3Viec">
-      {alloc.map((x) => (
-        <Dong key={x.labelId} ten={nameOf(x.labelId)} minutes={x.minutes} max={max} mau={colorOf(x.labelId)} viec={theoViec(focus.filter((f) => f.labelId === x.labelId))} />
-      ))}
-      {children}
-    </ul>
-  );
-}
-
-/** Việc đã tự xếp lịch mà chưa làm: thanh cùng thước với giờ đã tập trung, tên việc ngay dưới, kèm nút sửa. Chỉ nói điều app biết chắc, không gọi là lãng phí. */
-export function ChuaLam({ count, minutes, max, viec, action }: { count: number; minutes: number; max: number; viec: ViecCon[]; action?: { label: string; onClick: () => void } }) {
-  return (
-    <Dong lo ten={`${count} việc đã xếp mà chưa làm`} minutes={minutes} max={max} viec={viec}>
-      <div className="chan">
-        <p aria-hidden="true">{viec.slice(0, 3).map((v) => v.title).join(', ')}</p>
-        {action && (
-          <button type="button" className="sua" onClick={action.onClick}>
-            {action.label}
-          </button>
-        )}
-      </div>
-    </Dong>
+      {lo && (
+        <div className="chan">
+          <Link to={lo.to} title="Mở Lịch để xem hoặc dời">
+            {ten}
+          </Link>
+          {lo.action && (
+            <button type="button" className="sua" onClick={lo.action.onClick}>
+              {lo.action.label}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }
 
