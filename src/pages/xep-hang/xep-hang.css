@@ -64,6 +64,8 @@
 @media (max-width:900px){
   /* không có thuyền nào để xem thì khỏi chừa mặt hồ, nút đăng nhập lên ngay tầm mắt */
   .xh:has(.xh-moi) .xh-ho{display:none}
+  /* không có thuyền thì hồ khỏi kéo lên, mép dưới của hồ không lộ sau tấm chữ */
+  body:has(.xh-moi) .ho[data-trang=bang]{translate:none}
   .xh:has(.xh-moi) .xh-ds{flex:none;margin:6px 10px calc(92px + env(safe-area-inset-bottom));padding:8px 4px 12px;border-radius:20px}
   .xh-moi ol{gap:10px 2px;margin:10px 0 14px}
   .xh-moi li{font-size:14.5px}
