@@ -176,6 +176,7 @@ body.calDragging .pg-lich .col{background-color:#ffd2a114}
 .mSumList time{flex:none;width:42px;font-size:13px;color:var(--dim);font-variant-numeric:tabular-nums}
 .mSumList li>i{flex:none;width:8px;height:8px;border-radius:50%;background:var(--c)}
 .mSumList li>span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mSumList .gap{flex:none;margin-left:auto;font-style:normal;font-size:13px;font-weight:600;color:#ffb4a0}
 .mSumList li.done>span{color:#8f86a3;text-decoration:line-through}
 .mSumList li.miss>span{color:#ffc6b8}
 .mSumList li.more{padding-left:51px;color:var(--dim)}

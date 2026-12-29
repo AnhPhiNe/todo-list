@@ -1,5 +1,6 @@
 import { memo, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
+import { CoGap } from '../../components/UuTien';
 import { EvTip } from './EvTip';
 import { layoutLanesMin } from './lanes';
 import { CAP, type Ev } from '../../lib/calendar';
@@ -226,6 +227,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   const clashing = !ev.done && L.blockedOn(d).some((o) => o.id !== ev.id && !o.done && o.start < ev.start + ev.duration && ev.start < o.start + o.duration);
                   const missed = L.isMissedEv(ev);
                   const liveNow = L.isLive(ev);
+                  const gap = !ev.done && Boolean(task?.urgent);
                   const top = (Math.max(ev.start, a) - a) * k;
                   const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
                   const cls =
@@ -238,7 +240,7 @@ function TimeGridBase({ L, liftId }: Props) {
                       tabIndex={0}
                       role="button"
                       data-id={ev.id}
-                      aria-label={`${ev.title}, ${fmtClock(ev.start)} đến ${endClock(ev.start + ev.duration)}${clashing ? ', trùng giờ' : ''}${missed ? ', bị lỡ' : ''}. Mũi tên để dời, Enter để mở`}
+                      aria-label={`${ev.title}, ${fmtClock(ev.start)} đến ${endClock(ev.start + ev.duration)}${gap ? ', gấp' : ''}${clashing ? ', trùng giờ' : ''}${missed ? ', bị lỡ' : ''}. Mũi tên để dời, Enter để mở`}
                       style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: hep ? 'calc(62% - 6px)' : `calc(${100 / lanes}% - 6px)` }}
                       onPointerDown={(e) => onEvDown(e, ev)}
                       onClick={() => {
@@ -257,6 +259,7 @@ function TimeGridBase({ L, liftId }: Props) {
                     >
                       <b>
                         {ev.done && <Icon name="check" />}
+                        {gap && <CoGap />}
                         {ev.title}
                       </b>
                       <small>
@@ -265,6 +268,7 @@ function TimeGridBase({ L, liftId }: Props) {
                           <span className="te">–{endClock(ev.start + ev.duration)}</span>
                         </span>
                         {task?.repeatSeriesId && <Icon name="repeat" />}
+                        {gap && <em className="flag">Gấp</em>}
                         {clashing ? <em className="flag">Trùng giờ</em> : missed ? <em className="flag miss">Bị lỡ</em> : null}
                       </small>
                       {lanes > 1 && <span className="plus" aria-hidden="true">+{lanes - 1}</span>}

@@ -1,4 +1,5 @@
 import { memo, useEffect, useRef, useState } from 'react';
+import { CoGap } from '../../components/UuTien';
 import { CAP } from '../../lib/calendar';
 import { dayLoad } from '../../lib/lichModel';
 import { fmtClock, fromIso, WEEKDAY_LONG, weekday, type IsoDate } from '../../lib/time';
@@ -91,6 +92,7 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
                         begin(ev, { k: 'mo', id: e.id });
                       }}
                     >
+                      {!e.done && t?.urgent && <CoGap />}
                       {fmtClock(e.start)} {e.title}
                     </i>
                   );
@@ -125,6 +127,8 @@ function MonthGridBase({ L }: { L: Lich; liftId: string | null; over: IsoDate | 
                   <time>{fmtClock(e.start)}</time>
                   <i style={{ ['--c' as string]: labelOf(e.labelId).color }} aria-hidden="true" />
                   <span>{e.title}</span>
+                  {/* chấm bên trái đã là màu nhãn, thêm cờ nữa là rối: chỉ ghi chữ */}
+                  {!e.done && tasksById.get(e.id)?.urgent && <em className="gap">Gấp</em>}
                 </li>
               ))}
               {selList.length > SHOW && <li className="more">+ {selList.length - SHOW} việc nữa</li>}

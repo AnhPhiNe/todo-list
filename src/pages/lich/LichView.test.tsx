@@ -47,6 +47,19 @@ describe('Lịch (dùng chung)', () => {
     expect(await screen.findByText('Đã hoàn tác')).toBeInTheDocument();
   });
 
+  it('việc gấp có cờ và chữ Gấp trên khối; làm xong thì thôi', () => {
+    load([mk('a', { title: 'Nộp hồ sơ', urgent: true }), mk('b', { title: 'Đi chợ', start: 720 }), mk('c', { title: 'Gọi khách', start: 840, urgent: true, status: 'done' })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    const a = screen.getByRole('button', { name: /Nộp hồ sơ.*, gấp/ });
+    expect(within(a).getByText('Gấp')).toBeInTheDocument();
+    expect(a.querySelector('.coGap')).toBeTruthy();
+    for (const ten of [/Đi chợ/, /Gọi khách/]) {
+      const o = screen.getByRole('button', { name: ten });
+      expect(o.querySelector('.coGap')).toBeNull();
+      expect(within(o).queryByText('Gấp')).toBeNull();
+    }
+  });
+
   it('dời sang giờ đã có việc: thanh Hoàn tác báo trùng giờ và có nút Đẩy việc sau', async () => {
     load([mk('a', { title: 'Việc A', start: 600, duration: 60 }), mk('b', { title: 'Việc B', start: 660, duration: 30 })]);
     const user = userEvent.setup();
