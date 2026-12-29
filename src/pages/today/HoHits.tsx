@@ -9,6 +9,14 @@ export const sapToi = <T extends Pick<Task, 'status' | 'start'>>(tasks: readonly
   tasks.filter((t) => t.status !== 'done' && t.start !== undefined && t.start > now && t.start - now <= 60).sort((a, b) => a.start! - b.start!)[0];
 
 /**
+ * Có nên cất chữ dưới thuyền không; `ho` là khoảng trống (px) tới khối việc, âm là chạm.
+ * Mới vào trang, thuyền còn nổi lên khoảng 6px trong vài giây, và mỗi chiếc nhấp nhô một chút:
+ * sát mức thì giữ nguyên như đang có, kẻo chữ hiện, tắt rồi hiện lại.
+ */
+export const nenCat = (ho: number, dangCat: boolean, moiVao: boolean): boolean => ho < (dangCat ? 0 : moiVao ? -8 : -4);
+const MOI_VAO_MS = 4000;
+
+/**
  * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ (việc lỡ ghi "Lỡ 14:00", việc trong một tiếng tới ghi "10 phút nữa").
  * Máy tính có thêm tên việc. Điện thoại chật nên chỉ việc sắp tới có tên, và chỉ khi nó chưa nằm ở khối chính.
  * Nút trong suốt đặt đúng lên từng chiếc thuyền, cánh hạc (bộ vẽ hồ báo vị trí mỗi khung hình, ghi thẳng vào style).
@@ -26,6 +34,7 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
   useEffect(() => {
     if (off) return;
     let dem = 0;
+    let tu = 0; // lúc thuyền đầu tiên hiện ra
     const chuaCho = (hits: HoHit[]) => {
       const box = boxRef.current;
       if (!box) return;
@@ -50,8 +59,11 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
           const d = r.getBoundingClientRect?.();
           if (d && ten[0].x + ten[0].w / 2 - 58 > d.right) them = d.height;
         }
-        box.classList.toggle('che-ten', Math.max(0, ...ten.map((h) => h.y + h.h)) + 42 > tren + them);
-        box.classList.toggle('che', day + 24 > tren);
+        if (!tu && hien.length && document.querySelector('.ho[data-san]')) tu = performance.now();
+        const moiVao = !tu || performance.now() - tu < MOI_VAO_MS;
+        const cat = (ten: string, ho: number) => box.classList.toggle(ten, nenCat(ho, box.classList.contains(ten), moiVao));
+        cat('che-ten', tren + them - Math.max(0, ...ten.map((h) => h.y + h.h)) - 42);
+        cat('che', tren - day - 24);
       }
     };
     type Cum = { n: number; x: number; y: number } | null | undefined;

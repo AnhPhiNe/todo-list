@@ -4,6 +4,7 @@ import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { emptyData } from '../../store/seed';
 import { useStore } from '../../store/store';
 import type { Habit, Task } from '../../store/types';
+import { nenCat } from './HoHits';
 import { TodayView } from './TodayView';
 
 const DAY = '2026-12-13';
@@ -223,6 +224,18 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     expect(luc(14, 20, true)).toEqual([undefined, 'Đến 14:45, còn 25 phút']);
     expect(luc(12, 26, false)).toEqual([undefined, '14:00, còn 1 giờ 34 phút']);
     vi.useRealTimers();
+  });
+
+  it('chữ dưới thuyền không chớp khi khoảng trống dao động quanh mức chạm', () => {
+    // số đo thật lúc mới vào: thuyền nổi dần từ -5 lên 2
+    let cat = false;
+    const ra = [-5, -4.6, -3, -1, 0.3, 2].map((ho) => (cat = nenCat(ho, cat, true)));
+    expect(ra).toEqual([false, false, false, false, false, false]);
+    expect(nenCat(-16, false, true)).toBe(true);
+    expect(nenCat(-5, false, false)).toBe(true);
+    // đã cất thì phải thật sự hết chạm mới hiện lại
+    expect(nenCat(-1, true, false)).toBe(true);
+    expect(nenCat(1, true, false)).toBe(false);
   });
 
   it('thanh Hoàn tác tự tắt sau 6 giây', () => {
