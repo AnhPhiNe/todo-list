@@ -124,9 +124,9 @@ export function PrivacyPolicyPage() {
           </p>
         </Muc>
 
-        <Muc hoi="Nghe nhạc thì có gửi gì đi không?" dap="Nhạc phát từ SoundCloud. Bạn chưa bật nhạc thì Nhịp chưa kết nối tới đó.">
+        <Muc hoi="Nghe nhạc thì có gửi gì đi không?" dap="Nhạc phát từ SoundCloud. Nhạc tự phát ở Hôm nay; bấm dừng ở nút loa thì những lần sau không tự phát nữa.">
           <p>
-            Khi bạn bật nhạc, trình phát của <b>SoundCloud</b> được mở trong Nhịp. SoundCloud nhận địa chỉ mạng, loại trình duyệt và có thể lưu cookie của họ theo chính sách riêng của họ. Nhịp không gửi cho SoundCloud tên, email, việc hay Nhật ký của bạn. Bài đang nghe và chỗ nghe dở chỉ lưu trên máy này.
+            Khi có nhạc, kể cả lúc tự phát, trình phát của <b>SoundCloud</b> được mở trong Nhịp. Khi đó SoundCloud nhận địa chỉ mạng, loại trình duyệt và có thể lưu cookie của họ theo chính sách riêng của họ. Nhịp không gửi cho SoundCloud tên, email, việc hay Nhật ký của bạn. Bài đang nghe và chỗ nghe dở chỉ lưu trên máy này.
           </p>
         </Muc>
 

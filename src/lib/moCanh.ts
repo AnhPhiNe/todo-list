@@ -71,8 +71,7 @@ export const dangMo = (): boolean => typeof document !== 'undefined' && Boolean(
 /** Nhớ cảnh người dùng chọn tay, để lần mở sau màn mở app lên đúng màu trời ngay từ đầu (public/boot-sky.js đọc). */
 export function nhoCanh(canh: Canh | null): void {
   try {
-    if (canh) localStorage.setItem(KEY_CANH, canh);
-    else localStorage.removeItem(KEY_CANH);
+    localStorage.setItem(KEY_CANH, canh ?? 'auto');
   } catch {
     /* không nhớ được thì lần sau theo giờ */
   }

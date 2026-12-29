@@ -244,7 +244,7 @@ export function LoiMoiNhac({ onXong }: { onXong: () => void }) {
         {!daBat && (
           <div className="nut">
             <button type="button" className="chinh" onClick={() => { ghiDaHoi(); setDaBat(true); phatNhac({ dan: true }); }}>Bật nhạc</button>
-            <button type="button" onClick={() => { ghiDaHoi(); onXong(); }}>Không, cảm ơn</button>
+            <button type="button" onClick={() => { ghiDaHoi(); dungNhac(); onXong(); }}>Không, cảm ơn</button>
           </div>
         )}
       </div>

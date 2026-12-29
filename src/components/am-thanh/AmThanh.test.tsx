@@ -19,7 +19,7 @@ describe('Âm thanh', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Âm thanh' }));
     expect(screen.getByRole('dialog', { name: 'Âm thanh' })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: /Mùa hè của Peppa/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /Sao Mình Chưa Nắm Tay Nhau/ })).toBeInTheDocument();
     expect(screen.getByText('Phát từ SoundCloud')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Xem bài gốc' })).toHaveAttribute('href', expect.stringMatching(/^https:\/\/soundcloud\.com\//));
     expect(document.querySelector('.nhac-khung')).toBeNull();

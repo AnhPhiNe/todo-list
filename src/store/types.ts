@@ -283,7 +283,7 @@ const settingsShape = {
   focusGoalMinutes: z.number().int().positive(),
   displayName: z.string().trim().optional(),
   notify: notifySchema.optional(),
-  /** cảnh nền: 'auto' (hoặc không có) là theo giờ; chọn tay thì giữ nguyên cảnh đó. Dữ liệu cũ không có trường này. */
+  /** cảnh nền: 'auto' là theo giờ, không có là cảnh mặc định (lib/canh.ts); chọn tay thì giữ nguyên cảnh đó. Dữ liệu cũ không có trường này. */
   canh: z.enum(['auto', 'dawn', 'day', 'sunset', 'rain', 'night']).optional(),
   /** cảnh Mùa đông là canh 'rain' cộng cờ này: bản app cũ không đọc được giá trị lạ trong enum trên, nên nó chỉ thấy Chiều mưa (lib/canh.ts) */
   canhDong: z.boolean().optional(),

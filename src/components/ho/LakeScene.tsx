@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { canhGhiDe, isCanh, type Canh } from '../../lib/canh';
+import { canhDaChon, canhGhiDe, isCanh, type Canh } from '../../lib/canh';
 import { gioCanh, trang } from '../../lib/ho';
 import { chonTay, haBac, useHieuUng, useMay } from '../../lib/mayYeu';
 import { useClock } from '../../lib/useClock';
@@ -50,7 +50,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
   if (!an && !can) setCan(true);
   const [san, setSan] = useState(false);
   const [hong, setHong] = useState(false);
-  const tuDong = !canhGhiDe() && !isCanh(settings.canh);
+  const tuDong = !canhGhiDe() && !isCanh(canhDaChon(settings));
   const { h, rain, tuyet } = gioCanh(canh, tuDong, now);
   // giá trị mới nhất cho lúc bộ vẽ tải xong
   const moi = useRef({ h, rain, tuyet, level, feed, dialog, noi });

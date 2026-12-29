@@ -329,7 +329,7 @@ describe('Hôm nay · mặt hồ', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Chọn việc Đọc sách' }));
     expect(screen.getByRole('button', { name: 'Sửa việc Đọc sách' })).toBeInTheDocument();
     expect(useHoFeed.getState().feed!.sel).toBe('b');
-    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Còn hai chiếc thuyền. Cứ thong thả.');
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Tuyết trên hồ. Còn hai chiếc thuyền.');
     fireEvent.click(screen.getByRole('button', { name: 'Xong' }));
     expect(data().tasks.find((t) => t.id === 'b')?.status).toBe('done');
     expect(screen.getByRole('button', { name: 'Sửa việc Báo cáo' })).toBeInTheDocument();

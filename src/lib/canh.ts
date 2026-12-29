@@ -18,8 +18,10 @@ const CANH_KEYS = CANH_LIST.map((c) => c.key) as string[];
 export const isCanh = (v: unknown): v is Canh => typeof v === 'string' && CANH_KEYS.includes(v);
 
 type CaiCanh = Pick<Settings, 'canh' | 'canhDong'>;
+/** Cảnh của người chưa từng chọn cảnh nào. Hết mùa thì đổi lại thành 'auto' (theo giờ), và đổi cả chữ 'snow' ở dòng đọc nhip-canh trong public/boot-sky.js. */
+export const CANH_MAC_DINH: CanhChon = 'snow';
 /** Cảnh người dùng đã chọn. Mùa đông được lưu là Chiều mưa cộng một cờ, để bản app cũ vẫn đọc được dữ liệu. */
-export const canhDaChon = (s: CaiCanh | undefined): CanhChon => (s?.canh === 'rain' && s.canhDong ? 'snow' : (s?.canh ?? 'auto'));
+export const canhDaChon = (s: CaiCanh | undefined): CanhChon => (s?.canh === 'rain' && s.canhDong ? 'snow' : (s?.canh ?? CANH_MAC_DINH));
 /** Phần cài đặt cần ghi khi chọn cảnh `v`. */
 export const ghiCanh = (v: CanhChon): CaiCanh => (v === 'snow' ? { canh: 'rain', canhDong: true } : { canh: v, canhDong: false });
 
@@ -32,7 +34,7 @@ export function canhTheoGio(phut: number): Canh {
   return 'night';
 }
 
-/** Cảnh đang dùng: `canh` là 'auto' hoặc chưa có thì theo giờ, ngược lại giữ cảnh người dùng đã chọn. */
+/** Cảnh đang dùng: `canh` là 'auto' thì theo giờ, chưa có thì theo CANH_MAC_DINH, ngược lại giữ cảnh người dùng đã chọn. */
 export function canhHienTai(settings: CaiCanh | undefined, phut: number): Canh {
   const chon = canhDaChon(settings);
   return isCanh(chon) ? chon : canhTheoGio(phut);

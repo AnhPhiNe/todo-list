@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, type KeyboardEvent, type RefObject } from 'react';
 import type { Doan } from '../../lib/docCau';
 import { monthGrid, addMonths } from '../../lib/calendar';
-import { canhGhiDe, isCanh } from '../../lib/canh';
+import { canhDaChon, canhGhiDe, isCanh } from '../../lib/canh';
 import { gioCanh, vatCua } from '../../lib/ho';
 import { addDays, fmtDateShort, WEEKDAY_SHORT, weekday, type IsoDate } from '../../lib/time';
 import { useCanh } from '../../lib/useCanh';
@@ -94,7 +94,7 @@ export function VatForm({ qua, vatRef, yen }: {
   yen?: boolean;
 }) {
   const canh = useCanh();
-  const daChon = useStore((s) => isCanh(s.data.settings.canh));
+  const daChon = useStore((s) => isCanh(canhDaChon(s.data.settings)));
   const { now } = useClock();
   const g = gioCanh(canh, !canhGhiDe() && !daChon, now);
   const den = vatCua(g.h, g.rain) === 'cánh hạc';

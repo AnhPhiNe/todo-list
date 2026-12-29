@@ -39,7 +39,7 @@ import { HANG, conBaoNhieu, hangBat, hangCua } from '../../lib/hang';
 import { isRealEnter } from '../../lib/keys';
 import { addDays, fmtClock, fmtDuration, startOfWeek } from '../../lib/time';
 import { AM_LIST, playAm, releaseAm, resumeAm, setAmAudible, setAmFade, setAmVolume, stopAm, useAmNen, type AmKey } from '../../lib/amNen';
-import { canhGhiDe, isCanh } from '../../lib/canh';
+import { canhDaChon, canhGhiDe, isCanh } from '../../lib/canh';
 import { gioCanh, hoaDau, vatCua } from '../../lib/ho';
 import { useCanh } from '../../lib/useCanh';
 import { useClock } from '../../lib/useClock';
@@ -311,7 +311,7 @@ export function FocusView() {
 
   /* chiếc thuyền (tối là đèn) giữa hồ */
   const canh = useCanh();
-  const cho = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), nowMin);
+  const cho = gioCanh(canh, !canhGhiDe() && !isCanh(canhDaChon(data.settings)), nowMin);
   const vat = vatCua(cho.h, cho.rain);
   const setFeed = useHoFeed((s) => s.setFeed);
   const running = active && !ended && !paused && !inGrace && !isBrk;

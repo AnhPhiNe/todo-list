@@ -153,7 +153,7 @@ describe('Chào lần đầu (ChaoPage)', () => {
     expect(document.querySelector('.nhac-khung iframe')).not.toBeNull();
     expect(daHoiNhac()).toBe(true);
     act(() => useNhac.setState({ phat: true, cho: false }));
-    expect(screen.getByText(/^Đang phát Mùa hè của Peppa/)).toBeInTheDocument();
+    expect(screen.getByText(/^Đang phát Sao Mình Chưa Nắm Tay Nhau/)).toBeInTheDocument();
     go('Tắt nhạc');
     expect(useNhac.getState().phat).toBe(false);
   });

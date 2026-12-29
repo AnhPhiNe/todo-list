@@ -292,7 +292,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     </button>
   );
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
-  const { h: gio, rain, tuyet } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
+  const { h: gio, rain, tuyet } = gioCanh(canh, !canhGhiDe() && !isCanh(canhDaChon(data.settings)), m.now);
   const openN = day.total - day.doneCount;
   const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, toi: day.open.filter((t) => (t.start as number) > m.now).length, h: gio, rain, tuyet, name, hour: Math.floor(m.now / 60) });
 

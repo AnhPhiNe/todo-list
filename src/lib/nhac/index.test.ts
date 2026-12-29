@@ -34,7 +34,7 @@ afterEach(() => {
 });
 
 describe('nhạc SoundCloud', () => {
-  it('chưa bấm phát thì không mở gì tới SoundCloud; bài đầu là Mùa hè của Peppa', () => {
+  it('chưa bấm phát thì không mở gì tới SoundCloud; bài đầu là Sao Mình Chưa Nắm Tay Nhau', () => {
     expect(khung()).toBeNull();
     expect(g().bai[g().i].id).toBe(BAI_DAU);
   });
@@ -80,7 +80,7 @@ describe('nhạc SoundCloud', () => {
   });
 
   it('nghe tiếp đúng chỗ đang dở', () => {
-    localStorage.setItem(NHAC_KEY, JSON.stringify({ id: DS_BAI[4].id, vt: 60000 }));
+    localStorage.setItem(NHAC_KEY, JSON.stringify({ v: 2, id: DS_BAI[4].id, vt: 60000 }));
     __datLaiNhac();
     phatNhac();
     nghe();
@@ -168,6 +168,67 @@ describe('nhạc SoundCloud', () => {
     document.dispatchEvent(new Event('pointerup'));
     expect(khung()).toBeNull();
     go();
+  });
+
+  describe('tự phát ở Hôm nay', () => {
+    const o = (duong: string, daChao = true) => {
+      history.replaceState(null, '', duong);
+      if (daChao) localStorage.setItem('nhip-welcomed', '1');
+    };
+    const cham = () => document.dispatchEvent(new Event('pointerup'));
+    afterEach(() => history.replaceState(null, '', '/'));
+
+    it('trình duyệt: cú chạm đầu tiên ở Hôm nay thì phát, trang khác thì đợi', () => {
+      o('/lich');
+      const go = ngheTiep();
+      cham();
+      expect(khung()).toBeNull();
+      o('/hom-nay');
+      expect(khung()).toBeNull();
+      cham();
+      expect(khung()).not.toBeNull();
+      go();
+    });
+
+    it('trong app: cảnh mở xong là phát, không cần chạm', () => {
+      o('/hom-nay');
+      let xong = () => {};
+      const go = ngheTiep((f) => ((xong = f), () => {}));
+      expect(khung()).toBeNull();
+      xong();
+      expect(khung()).not.toBeNull();
+      go();
+    });
+
+    it('đang ở màn Chào thì chưa phát', () => {
+      o('/', false);
+      const go = ngheTiep((f) => (f(), () => {}));
+      cham();
+      expect(khung()).toBeNull();
+      go();
+    });
+
+    it('đã bấm dừng thì những lần sau không tự phát', () => {
+      o('/hom-nay');
+      dungNhac();
+      __datLaiNhac();
+      const go = ngheTiep((f) => (f(), () => {}));
+      cham();
+      expect(khung()).toBeNull();
+      go();
+    });
+
+    it('bản ghi từ trước khi có tự phát: giữ âm lượng, bắt đầu từ bài mở đầu', () => {
+      o('/hom-nay');
+      localStorage.setItem(NHAC_KEY, JSON.stringify({ id: DS_BAI[0].id, vt: 9000, vol: 25, bat: false }));
+      __datLaiNhac();
+      expect(g().bai[g().i].id).toBe(BAI_DAU);
+      expect(g().vol).toBe(25);
+      const go = ngheTiep();
+      cham();
+      expect(khung()).not.toBeNull();
+      go();
+    });
   });
 
   it('chọn bài khác, bài sau; bấm lại bài đang phát là dừng', () => {

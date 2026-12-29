@@ -5,7 +5,7 @@ import { AM_EVENT, NHAC_EVENT } from './suKien';
 /**
  * Nhạc nền phát từ SoundCloud. Khung phát là một iframe ẩn gắn ngoài React nên đổi trang nhạc vẫn chạy.
  * Nói chuyện với khung bằng postMessage theo đúng giao thức của SoundCloud Widget, không nạp mã của họ vào Nhịp.
- * Chưa ai bấm phát thì chưa gọi gì tới SoundCloud. Lựa chọn lưu trên máy này (localStorage), không thuộc dữ liệu đồng bộ.
+ * Mặc định nhạc tự phát ở Hôm nay (ngheTiep); đã bấm dừng thì lần sau không tự phát và không gọi gì tới SoundCloud. Lựa chọn lưu trên máy này (localStorage), không thuộc dữ liệu đồng bộ.
  */
 const GOC = 'https://w.soundcloud.com';
 export const NHAC_KEY = 'nhip-nhac';
@@ -34,11 +34,13 @@ interface TrangThai {
   hong: readonly number[];
 }
 
-interface Luu { id?: number; vt?: number; tron?: boolean; lap?: boolean; vol?: number; /** lần trước còn đang nghe */ bat?: boolean }
+interface Luu { id?: number; vt?: number; tron?: boolean; lap?: boolean; vol?: number; /** lần trước còn đang nghe */ bat?: boolean; /** 2: ghi từ khi nhạc tự phát ở Hôm nay; bản ghi cũ hơn chỉ giữ âm lượng, trộn, lặp */ v?: number }
 function doc(): Luu {
   try {
     const o: unknown = JSON.parse(localStorage.getItem(NHAC_KEY) ?? 'null');
-    return o && typeof o === 'object' ? (o as Luu) : {};
+    if (!o || typeof o !== 'object') return {};
+    const l = o as Luu;
+    return l.v === 2 ? l : { tron: l.tron, lap: l.lap, vol: l.vol };
   } catch {
     return {};
   }
@@ -72,7 +74,7 @@ let tu = 0;
 let toDan = false;
 let keo = false;
 let hongLien = 0;
-let bat = doc().bat === true;
+let bat = doc().bat !== false;
 let daNghe: number[] = [];
 let luuLuc = 0;
 let ghiTen: (() => void) | null = null;
@@ -86,7 +88,7 @@ let lang = false;
 function luu() {
   const s = g();
   try {
-    localStorage.setItem(NHAC_KEY, JSON.stringify({ id: s.bai[s.i].id, vt: Math.round(s.vt), tron: s.tron, lap: s.lap, vol: s.vol, bat } satisfies Luu));
+    localStorage.setItem(NHAC_KEY, JSON.stringify({ id: s.bai[s.i].id, vt: Math.round(s.vt), tron: s.tron, lap: s.lap, vol: s.vol, bat, v: 2 } satisfies Luu));
   } catch {
     /* bộ nhớ bị chặn: bỏ qua */
   }
@@ -447,11 +449,27 @@ export function ghiDaHoi(): void {
   }
 }
 
+/** Đang ở trang Hôm nay và đã qua màn Chào. */
+function oHomNay(): boolean {
+  try {
+    return /^\/(hom-nay\/?)?$/.test(location.pathname) && localStorage.getItem('nhip-welcomed') === '1';
+  } catch {
+    return false;
+  }
+}
+
 /**
- * Lần trước đang nghe mà đóng Nhịp thì lần này nghe tiếp ở cú chạm đầu tiên (trình duyệt không cho tự phát trước đó).
+ * Nhạc tự phát ở Hôm nay. Trong app Android phát được ngay khi mở (`moXong` gọi lại lúc cảnh mở xong); trình duyệt thì chặn tiếng
+ * tới khi người dùng chạm, nên phát ở cú chạm hoặc phím đầu tiên. Đang nghe dở từ lần trước thì trang nào cũng nghe tiếp.
  * Lần trước đã bấm dừng thì thôi. Trả về hàm gỡ.
  */
-export function ngheTiep(): () => void {
+export function ngheTiep(moXong?: (f: () => void) => () => void): () => void {
+  const dangDo = doc().bat === true;
+  const duoc = () => bat && !khung && (dangDo || oHomNay());
+  const tuPhat = () => {
+    ghiDaHoi(); // đã có nhạc thì không mời nữa
+    phatNhac({ im: true, dan: true });
+  };
   const am = () => ngung();
   window.addEventListener(AM_EVENT, am);
   const cat = () => khung && luu();
@@ -461,12 +479,17 @@ export function ngheTiep(): () => void {
   const cham = (e: Event) => {
     if ((e.target as Element | null)?.closest?.('[data-am-thanh]')) return go();
     if (e instanceof KeyboardEvent && ['Escape', 'Tab', 'Shift', 'Control', 'Alt', 'Meta'].includes(e.key)) return;
+    if (bat && !khung && !duoc()) return; // chưa tới Hôm nay: đợi cú chạm sau
     go();
-    if (bat && !khung) phatNhac({ im: true, dan: true });
+    if (duoc()) tuPhat();
   };
+  const thoi = moXong?.(() => {
+    if (document.visibilityState === 'visible' && duoc()) tuPhat();
+  });
   if (bat) loai.forEach((t) => document.addEventListener(t, cham, true));
   return () => {
     go();
+    thoi?.();
     window.removeEventListener(AM_EVENT, am);
     window.removeEventListener('pagehide', cat);
   };
@@ -478,6 +501,6 @@ export function __datLaiNhac(): void {
   im = keo = false;
   tu = hongLien = luuLuc = 0;
   daNghe = [];
-  bat = doc().bat === true;
+  bat = doc().bat !== false;
   dat(banDau(), true);
 }

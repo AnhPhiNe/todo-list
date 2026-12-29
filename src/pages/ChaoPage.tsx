@@ -192,13 +192,13 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
     setCoNhac(nhac);
     // bật ngay trong cú chạm này thì trình duyệt mới cho phát tiếng; không mở được thì thôi, không chặn đường vào app
     if (nhac) phatNhac({ im: true, dan: true });
-    else if (phat || cho) dungNhac();
+    else dungNhac(); // ghi lại lựa chọn, để vào Hôm nay không tự phát
     go(2);
   };
   const goiTen = name.trim();
   const loi = step === 1 ? (goiTen ? `Chào ${goiTen}!` : 'Chào bạn, mình là Nhịp!') : step === 2 ? (phat ? 'Có nhạc rồi, đi tiếp nhé!' : cho ? 'Mình mở nhạc nhé…' : 'Mình đi tiếp nhé!') : 'Mình đưa ra hồ cho nhé!';
   const dangVay = step === 1 && !phat && (vay || goiTen !== '');
-  const vat = ['dawn', 'day', 'rain'].includes(canh) ? 'thuyen' : 'den';
+  const vat = ['dawn', 'day', 'rain', 'snow'].includes(canh) ? 'thuyen' : 'den';
 
   /** việc đang thả, để chạm một cái là vào app luôn */
   const xongTha = (v: string) => {

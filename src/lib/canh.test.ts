@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsSchema } from '../store/types';
-import { canhDaChon, canhGhiDe, canhHienTai, canhTheoGio, duongTranh, ghiCanh, hieuUngCuaSettings } from './canh';
+import { CANH_MAC_DINH, canhDaChon, canhGhiDe, canhHienTai, canhTheoGio, duongTranh, ghiCanh, hieuUngCuaSettings } from './canh';
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
@@ -26,10 +26,11 @@ describe('canhTheoGio', () => {
 });
 
 describe('canhHienTai', () => {
-  it("'auto' hoặc không có thì theo giờ", () => {
+  it("'auto' thì theo giờ, chưa từng chọn thì Mùa đông", () => {
     expect(canhHienTai({ canh: 'auto' }, h(9))).toBe('day');
-    expect(canhHienTai({}, h(20))).toBe('night');
-    expect(canhHienTai(undefined, h(6))).toBe('dawn');
+    expect(canhHienTai({ canh: 'auto' }, h(20))).toBe('night');
+    expect(canhHienTai({}, h(20))).toBe(CANH_MAC_DINH);
+    expect(canhHienTai(undefined, h(6))).toBe('snow');
   });
 
   it('chọn tay thì giữ nguyên, kể cả khi qua mốc giờ', () => {
@@ -44,11 +45,11 @@ describe('canhHienTai', () => {
 });
 
 describe('dữ liệu cũ không có canh và hieuUng', () => {
-  it('mở bình thường, mặc định là auto (theo giờ) và full', () => {
+  it('mở bình thường, mặc định là Mùa đông và full', () => {
     const cu = settingsSchema.parse({ glass: 'canbang', focusGoalMinutes: 120 });
     expect(cu.canh).toBeUndefined();
     expect(cu.hieuUng).toBeUndefined();
-    expect(canhHienTai(cu, h(13))).toBe('day');
+    expect(canhHienTai(cu, h(13))).toBe('snow');
     expect(hieuUngCuaSettings(cu)).toBe('full');
   });
 

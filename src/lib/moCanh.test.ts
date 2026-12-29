@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { canhTheoGio } from './canh';
+import { CANH_MAC_DINH, canhTheoGio } from './canh';
 
 const BOOT = readFileSync('public/boot-sky.js', 'utf8');
 /** chạy boot-sky.js như trình duyệt lúc mở trang */
@@ -23,6 +23,9 @@ describe('màn mở app', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('màu trời lúc mở khớp cảnh theo giờ của app', () => {
+    chayBoot();
+    expect(goc().dataset.moCanh).toBe(CANH_MAC_DINH); // chưa từng chọn cảnh
+    localStorage.setItem('nhip-canh', 'auto');
     vi.useFakeTimers();
     for (let h = 0; h < 24; h++) {
       vi.setSystemTime(new Date(2026, 11, 24, h, 30));

@@ -4,8 +4,8 @@ export interface Bai { id: number; ten: string; ai: string; /** mili giây, 0 l�
 
 export const DS_API = 'https://api.soundcloud.com/playlists/2350748613';
 export const DS_TRANG = 'https://soundcloud.com/fee-a-130073255/sets/nhip';
-/** Mùa hè của Peppa: bài mở đầu */
-export const BAI_DAU = 1553907808;
+/** Sao Mình Chưa Nắm Tay Nhau: bài mở đầu */
+export const BAI_DAU = 2402152398;
 
 export const DS_BAI: readonly Bai[] = [
   { id: 2247179324, ten: 'nơi này có anh piano', ai: 'phuc hoang', dai: 278746, link: 'https://soundcloud.com/phuc-hoang-390591692/n-i-n-y-c-anh-piano-mp3' },

@@ -47,7 +47,7 @@ export function App() {
   useEffect(() => {
     initAuthAndSync();
   }, []);
-  useEffect(() => ngheTiep(), []);
+  useEffect(() => ngheTiep(laApp() ? (f) => sauCanhMo(400, f) : undefined), []);
   const isMobile = useMedia(MOBILE_Q);
   const [params] = useSearchParams();
   const ready = useAuth((s) => s.ready);
