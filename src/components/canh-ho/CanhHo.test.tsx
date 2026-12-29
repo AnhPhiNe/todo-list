@@ -1,9 +1,7 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
-import { __datLaiNhac, daHoiNhac, useNhac } from '../../lib/nhac';
+import { fireEvent, render, screen } from '@testing-library/react';
 import { emptyData } from '../../store/seed';
 import type { FocusSession } from '../../store/types';
 import { HopKet } from '../../pages/focus/HopKet';
-import { DOI_MOI_MS, LoiMoiNhac } from '../am-thanh/AmThanh';
 
 const phien = { id: 'p1', date: '2026-12-25', start: 540, minutes: 25, title: 'Viết báo cáo' } as unknown as FocusSession;
 const ve = (tong: number, dich: number) =>
@@ -32,22 +30,4 @@ describe('hộp hết phiên', () => {
     expect(screen.getByText('Đủ mục tiêu hôm nay rồi!')).toBeInTheDocument();
     expect(document.querySelector<HTMLElement>('.song-td')!.style.getPropertyValue('--b')).toBe('1');
   });
-});
-
-it('lời mời nhạc: bấm Bật nhạc thì nán lại báo có nhạc rồi mới lui', () => {
-  vi.useFakeTimers();
-  localStorage.clear();
-  __datLaiNhac();
-  const xong = vi.fn();
-  render(<LoiMoiNhac onXong={xong} />);
-  act(() => void vi.advanceTimersByTime(DOI_MOI_MS));
-  fireEvent.click(screen.getByRole('button', { name: 'Bật nhạc' }));
-  expect(daHoiNhac()).toBe(true);
-  expect(xong).not.toHaveBeenCalled();
-  act(() => useNhac.setState({ phat: true, cho: false }));
-  expect(screen.getByText('Có nhạc rồi!')).toBeInTheDocument();
-  act(() => void vi.advanceTimersByTime(3100));
-  expect(xong).toHaveBeenCalledTimes(1);
-  __datLaiNhac();
-  vi.useRealTimers();
 });

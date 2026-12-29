@@ -85,12 +85,10 @@ function useDuocHien(muon: boolean, cho: number, truoc: string): boolean {
   const [hien, setHien] = useState(false);
   useEffect(() => {
     if (!muon) return setHien(false);
-    let da = false;
     let roi = false;
     const xem = () => {
       if (!roi) return;
-      const chan = document.querySelector(da ? truoc : `${truoc},.at-moi`) !== null;
-      if (!chan) da = true;
+      const chan = document.querySelector(truoc) !== null;
       setHien(!chan);
     };
     const id = window.setTimeout(() => {

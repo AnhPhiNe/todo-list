@@ -4,7 +4,7 @@ import { emptyData, seedData } from '../store/seed';
 import { useStore } from '../store/store';
 import { today } from '../lib/time';
 import { GUIDE_KEY } from '../lib/onboarding';
-import { __datLaiNhac, daHoiNhac, useNhac } from '../lib/nhac';
+import { __datLaiNhac, useNhac } from '../lib/nhac';
 import { ChaoPage, isWelcomed, THA_MS, THA_MS_REDUCED, WELCOMED_KEY } from './ChaoPage';
 
 const MEMORY = { id: 'm1', text: 'Không làm việc sau 22:00', kind: 'rule' as const, createdAt: '2026-12-01' };
@@ -151,20 +151,18 @@ describe('Chào lần đầu (ChaoPage)', () => {
     expect(screen.getByText('Chào An!')).toBeInTheDocument();
     go('Bắt đầu, có nhạc');
     expect(document.querySelector('.nhac-khung iframe')).not.toBeNull();
-    expect(daHoiNhac()).toBe(true);
     act(() => useNhac.setState({ phat: true, cho: false }));
     expect(screen.getByText(/^Đang phát Sao Mình Chưa Nắm Tay Nhau/)).toBeInTheDocument();
     go('Tắt nhạc');
     expect(useNhac.getState().phat).toBe(false);
   });
 
-  it('chọn không nhạc hoặc Bỏ qua: không mở gì tới SoundCloud và không hỏi lại', () => {
+  it('chọn không nhạc hoặc Bỏ qua: không mở gì tới SoundCloud', () => {
     render(<ChaoPage onDone={() => {}} />);
     go('Bắt đầu, không nhạc');
     expect(screen.getByRole('heading', { name: 'Bắt đầu thế nào?' })).toBeInTheDocument();
     go('Bỏ qua');
     expect(document.querySelector('.nhac-khung')).toBeNull();
-    expect(daHoiNhac()).toBe(true);
   });
 
   it('chạm vào cảnh thả thì vào app luôn, việc chỉ thêm một lần', () => {

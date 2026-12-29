@@ -1,4 +1,5 @@
 import { create } from 'zustand';
+import { MOBILE_Q } from '../useMedia';
 import { BAI_DAU, DS_API, DS_BAI, type Bai } from './danhSach';
 import { AM_EVENT, NHAC_EVENT } from './suKien';
 
@@ -9,8 +10,6 @@ import { AM_EVENT, NHAC_EVENT } from './suKien';
  */
 const GOC = 'https://w.soundcloud.com';
 export const NHAC_KEY = 'nhip-nhac';
-/** đã hỏi "nghe nhạc không" trên máy này (màn Chào hoặc lời mời ở Hôm nay) */
-export const HOI_KEY = 'nhip-nhac-hoi';
 
 const MO_MS = 12_000;
 const KET_MS = 7_000;
@@ -40,11 +39,14 @@ function doc(): Luu {
     const o: unknown = JSON.parse(localStorage.getItem(NHAC_KEY) ?? 'null');
     if (!o || typeof o !== 'object') return {};
     const l = o as Luu;
-    return l.v === 2 ? l : { tron: l.tron, lap: l.lap, vol: l.vol };
+    // 40 là mức mặc định cũ, nghe quá nhỏ
+    return l.v === 2 ? l : { tron: l.tron, lap: l.lap, vol: l.vol === 40 ? undefined : l.vol };
   } catch {
     return {};
   }
 }
+/** Điện thoại không có thanh âm lượng trong hộp Âm thanh: để to hết mức, người dùng chỉnh bằng nút trên máy. */
+const volDau = (cu: unknown): number => (typeof matchMedia === 'function' && matchMedia(MOBILE_Q).matches ? 100 : so(cu, 0, 100, 75));
 const so = (v: unknown, tu: number, den: number, macDinh: number) => (typeof v === 'number' && v >= tu && v <= den ? v : macDinh);
 
 function banDau(): TrangThai {
@@ -56,7 +58,7 @@ function banDau(): TrangThai {
   return {
     bai: DS_BAI, i, phat: false, cho: false, san: false,
     vt: dai ? Math.min(vt, Math.max(0, dai - 15_000)) : 0,
-    tron: l.tron === true, lap: l.lap === true, vol: so(l.vol, 0, 100, 40), loi: '', hong: [],
+    tron: l.tron === true, lap: l.lap === true, vol: volDau(l.vol), loi: '', hong: [],
   };
 }
 
@@ -235,7 +237,7 @@ function tienDo(v: { soundId?: number; currentPosition?: number }) {
     dat((x) => ({ cho: false, phat: true, loi: '', hong: x.hong.filter((h) => h !== id) }));
     if (toDan) {
       toDan = false;
-      volDan(0, () => g().vol, 5000);
+      volDan(0, () => g().vol, 2500);
     }
   }
   if (!keo) dat({ vt: v.currentPosition });
@@ -434,21 +436,6 @@ export function langNhac(yen: boolean): void {
 
 export { AM_EVENT, NHAC_EVENT };
 
-export function daHoiNhac(): boolean {
-  try {
-    return localStorage.getItem(HOI_KEY) === '1';
-  } catch {
-    return true;
-  }
-}
-export function ghiDaHoi(): void {
-  try {
-    localStorage.setItem(HOI_KEY, '1');
-  } catch {
-    /* bỏ qua */
-  }
-}
-
 /** Đang ở trang Hôm nay và đã qua màn Chào. */
 function oHomNay(): boolean {
   try {
@@ -466,10 +453,7 @@ function oHomNay(): boolean {
 export function ngheTiep(moXong?: (f: () => void) => () => void): () => void {
   const dangDo = doc().bat === true;
   const duoc = () => bat && !khung && (dangDo || oHomNay());
-  const tuPhat = () => {
-    ghiDaHoi(); // đã có nhạc thì không mời nữa
-    phatNhac({ im: true, dan: true });
-  };
+  const tuPhat = () => phatNhac({ im: true, dan: true });
   const am = () => ngung();
   window.addEventListener(AM_EVENT, am);
   const cat = () => khung && luu();

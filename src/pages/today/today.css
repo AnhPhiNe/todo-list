@@ -111,9 +111,7 @@ html[data-ngam] .m-nav,html[data-ngam] .m-head{visibility:hidden}
 @media (prefers-reduced-motion:reduce){.hn *{animation:none!important;transition:none!important}}
 
 /* lời mời cài (điện thoại): nổi sát trên thanh dưới, chỉ khi không còn dải Bắt đầu */
-.hn-inst{position:relative;align-self:stretch;width:100%;height:0;z-index:20}
 /* màn quá thấp: không đủ chỗ mà không che thuyền, đã có ô cài ở Tất cả */
-@media (max-height:600px){.hn-inst{display:none}}
 html[data-ngam] .agent-fab-wrap{display:none}
 
 /* bảng thói quen (mockup .routine): hoa 32px, tên, "Đã xong" nhỏ; hàng đã tưới lên màu nhấn */

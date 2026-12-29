@@ -1,14 +1,11 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { useLayoutEffect, useRef, type CSSProperties } from 'react';
 import { useLocation } from 'react-router-dom';
 import { create } from 'zustand';
 import { DS_TRANG } from '../../lib/nhac/danhSach';
-import { baiSau, baiTruoc, chonBai, datVol, doiLap, doiTron, dungNhac, ghiDaHoi, phatNhac, tuaNhac, useNhac } from '../../lib/nhac';
+import { baiSau, baiTruoc, chonBai, datVol, doiLap, doiTron, dungNhac, phatNhac, tuaNhac, useNhac } from '../../lib/nhac';
 import { useCanh } from '../../lib/useCanh';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
-import { sauCanhMo } from '../../lib/moCanh';
-import { useStore } from '../../store/store';
 import { Sheet } from '../../ui/Sheet';
-import { MepNuoc } from '../canh-ho/CanhHo';
 import { Duck } from '../duck/Duck';
 import { Icon } from '../Icon';
 import './am-thanh.css';
@@ -150,7 +147,7 @@ export function NoiDung({ mobile }: { mobile: boolean }) {
         <div className="at-dk">
           <button type="button" className="phu" aria-pressed={tron} aria-label="Trộn bài" title="Trộn bài" onClick={doiTron}><Icon name="tron" /></button>
           <button type="button" aria-label="Bài trước" title="Bài trước" onClick={baiTruoc}><Icon name="baiTruoc" /></button>
-          <button type="button" className="chinh" disabled={cho} aria-label={phat ? 'Dừng nhạc' : 'Phát nhạc'} onClick={() => (phat ? dungNhac() : (ghiDaHoi(), phatNhac()))}>
+          <button type="button" className="chinh" disabled={cho} aria-label={phat ? 'Dừng nhạc' : 'Phát nhạc'} onClick={() => (phat ? dungNhac() : phatNhac())}>
             <Icon name={phat ? 'pause' : 'play'} />
           </button>
           <button type="button" aria-label="Bài sau" title="Bài sau" onClick={baiSau}><Icon name="baiSau" /></button>
@@ -186,68 +183,4 @@ export function HopAmThanh() {
 export function LoaTrongPhong() {
   const { pathname } = useLocation();
   return pathname.startsWith('/phong') ? <NutLoa className="at-noi" size={21} chiKhiCo /> : null;
-}
-
-/** Các hộp nhắc khác có thể đang mở ở Hôm nay: mẹo nhỏ, mời cài app, nhắc việc, có bản mới, lỗi lưu, nhập dữ liệu. */
-const HOP_KHAC = '.meo-nho,.mc,.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
-/** Cảnh mở xong, đợi hồ yên thêm chừng này rồi mới mời, để thấy được các hộp khác đã hiện hay chưa */
-export const DOI_MOI_MS = 3500;
-
-/**
- * Lời mời một lần cho người đã dùng Nhịp từ trước khi có nhạc. Trả lời gì cũng không hỏi lại.
- * Mỗi lần mở chỉ hiện một hộp: đã có hộp khác thì thôi, để lần mở sau.
- */
-export function LoiMoiNhac({ onXong }: { onXong: () => void }) {
-  const [an, setAn] = useState(true);
-  const toast = useStore((s) => Boolean(s.toast));
-  useEffect(
-    () =>
-      sauCanhMo(DOI_MOI_MS, () => {
-        if (!useStore.getState().toast && !document.querySelector(HOP_KHAC)) setAn(false);
-      }),
-    [],
-  );
-  const phat = useNhac((s) => s.phat);
-  const cho = useNhac((s) => s.cho);
-  /** vừa bấm Bật nhạc ở đây: nán lại báo có nhạc rồi mới lui */
-  const [daBat, setDaBat] = useState(false);
-  const xong = useRef(onXong);
-  xong.current = onXong;
-  useEffect(() => {
-    if (!daBat || cho) return;
-    const id = window.setTimeout(() => xong.current(), phat ? 3000 : 0);
-    return () => window.clearTimeout(id);
-  }, [daBat, cho, phat]);
-  /** hộp khác hiện ra sau thì lời mời nhường chỗ */
-  const [nhuong, setNhuong] = useState(false);
-  useEffect(() => {
-    if (an) return;
-    const xem = () => setNhuong(Boolean(document.querySelector(HOP_KHAC)));
-    const o = new MutationObserver(xem);
-    o.observe(document.body, { childList: true, subtree: true });
-    return () => o.disconnect();
-  }, [an]);
-  const bai = useNhac((s) => s.bai[s.i].ten);
-  const soBai = useNhac((s) => s.bai.length);
-  if (nhuong || (!daBat && (an || phat || cho || toast))) return null;
-  return (
-    <section className={'at-moi' + (daBat && phat ? ' co-nhac' : '')} aria-label="Mời nghe nhạc" data-am-thanh="">
-      <span className="not" aria-hidden="true">♪</span>
-      <span className="not" aria-hidden="true">♫</span>
-      <div className="vit" aria-hidden="true"><Duck canh="day" state={daBat ? 'idle' : 'done'} className={daBat && phat ? 'nghe' : undefined} size={98} /></div>
-      <div className="the">
-        <MepNuoc />
-        <div aria-live="polite">
-          <b>{!daBat ? 'Bật nhạc nhẹ nhé?' : phat ? 'Có nhạc rồi!' : 'Mình mở nhạc nhé…'}</b>
-          <span>{!daBat ? `${soBai} bài để nghe lúc làm việc. Tắt lúc nào cũng được ở nút loa.` : phat ? `Đang phát ${bai}.` : 'Chờ một chút thôi.'}</span>
-        </div>
-        {!daBat && (
-          <div className="nut">
-            <button type="button" className="chinh" onClick={() => { ghiDaHoi(); setDaBat(true); phatNhac({ dan: true }); }}>Bật nhạc</button>
-            <button type="button" onClick={() => { ghiDaHoi(); dungNhac(); onXong(); }}>Không, cảm ơn</button>
-          </div>
-        )}
-      </div>
-    </section>
-  );
 }

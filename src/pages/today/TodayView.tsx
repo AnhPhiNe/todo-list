@@ -18,8 +18,7 @@ import { unscheduledTasks } from '../../lib/agentViews';
 import { parseQuickAdd } from '../../lib/quickadd';
 import { fmtHm, isLate, isLive } from '../../lib/todayState';
 import { haptic } from '../../lib/useDragMove';
-import { daHoiNhac } from '../../lib/nhac';
-import { LoiMoiNhac, NutLoa } from '../../components/am-thanh/AmThanh';
+import { NutLoa } from '../../components/am-thanh/AmThanh';
 import { useAuth } from '../../store/auth';
 import { toggleHabitDay } from '../../store/habits';
 import { useStore } from '../../store/store';
@@ -77,7 +76,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
   const setNgam = useTodayUi((s) => s.setNgam);
   const scenePanel = useTodayUi((s) => s.scenePanel);
   const setScenePanel = useTodayUi((s) => s.setScenePanel);
-  const [hoiNhac, setHoiNhac] = useState(() => !daHoiNhac());
   const [listOpen, setListOpen] = useState(false);
   /** mở từ thẻ trên hồ: chỉ hiện đúng nhóm việc của thẻ đó */
   const [nhom, setNhom] = useState<NhomViec | null>(null);
@@ -329,9 +327,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
 
   const editing = editId ? <TaskForm taskId={editId} onClose={() => setEditId(null)} /> : null;
 
-  // người đã dùng Nhịp từ trước khi có nhạc: mời một lần, khi hồ đang yên
-  const moiNhac = hoiNhac && !guide.visible && !m.session && !ngam;
-
   // chạm mặt nước thì gợn sóng, chạm cành hoa thì rụng cánh (bấm trúng nút thì thôi)
   const trong = (e: { target: EventTarget }) => !(e.target as Element).closest('button,a,input,form,[role=dialog]');
   const cham = (e: MouseEvent<HTMLElement>) => {
@@ -425,12 +420,6 @@ export function TodayView({ mobile }: { mobile: boolean }) {
           {mobile && theBar && <div className="hn-bao">{theBar}</div>}
           <div className={'hn-moi' + (mobile && bar ? ' nhuong' : '')}>
           <BatDauStrip />
-          {/* neo ngay dưới dòng ngày: lời chào dài mấy dòng cũng không bị thẻ đè */}
-          {moiNhac && (
-            <div className="hn-inst">
-              <LoiMoiNhac onXong={() => setHoiNhac(false)} />
-            </div>
-          )}
           </div>
           <div className={'hn-work' + (workIn ? ' is-in' : '')} id="work" ref={workRef}>
             <WorkBlock m={m} a={actions} doneRef={doneRef} mobile={mobile} closed={closed} inboxN={inboxN} />

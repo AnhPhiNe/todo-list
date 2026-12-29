@@ -231,6 +231,17 @@ describe('nhạc SoundCloud', () => {
     });
   });
 
+  it('âm lượng: máy tính 75, mức mặc định cũ 40 được nâng lên; điện thoại to hết mức vì không có thanh chỉnh', () => {
+    expect(g().vol).toBe(75);
+    localStorage.setItem(NHAC_KEY, JSON.stringify({ vol: 40, bat: false }));
+    __datLaiNhac();
+    expect(g().vol).toBe(75);
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    __datLaiNhac();
+    expect(g().vol).toBe(100);
+    vi.unstubAllGlobals();
+  });
+
   it('chọn bài khác, bài sau; bấm lại bài đang phát là dừng', () => {
     moVaPhat();
     chonBai(7);

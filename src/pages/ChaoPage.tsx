@@ -6,7 +6,7 @@ import { Duck } from '../components/duck/Duck';
 import { hoBus, useHoFeed } from '../components/ho/feed';
 import { Icon } from '../components/Icon';
 import { canhGhiDe, canhHienTai, type Canh } from '../lib/canh';
-import { dungNhac, ghiDaHoi, phatNhac, useNhac } from '../lib/nhac';
+import { dungNhac, phatNhac, useNhac } from '../lib/nhac';
 import { closeGuide, startGuide } from '../lib/onboarding';
 import { parseQuickAdd } from '../lib/quickadd';
 import { nowMinutes, today } from '../lib/time';
@@ -142,7 +142,6 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
 
   const skip = useCallback(() => {
     if (tha !== null) return;
-    ghiDaHoi();
     finish('blank', name.trim().slice(0, CHAO_NAME_MAX));
   }, [finish, name, tha]);
 
@@ -188,7 +187,6 @@ export function ChaoPage({ onDone }: { onDone: () => void }) {
 
   const go = (n: Step) => setStep(n);
   const batDau = (nhac: boolean) => {
-    ghiDaHoi();
     setCoNhac(nhac);
     // bật ngay trong cú chạm này thì trình duyệt mới cho phát tiếng; không mở được thì thôi, không chặn đường vào app
     if (nhac) phatNhac({ im: true, dan: true });

@@ -79,7 +79,7 @@ describe('MoiCai', () => {
 
   it('đang có hộp khác thì chờ, hộp đó đóng mới hiện', async () => {
     may(IPHONE, true);
-    const khac = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'at-moi' }));
+    const khac = document.body.appendChild(Object.assign(document.createElement('div'), { className: 'meo-nho' }));
     render(<MoiCai noi="nay" />);
     await cho(CHO_MO_MS + 100);
     expect(hop()).toBeNull();
