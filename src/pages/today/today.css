@@ -273,6 +273,10 @@ body:not(:has(.ho[data-san])) .hn-hits>*{opacity:0}
 .hn-hits .sap b{color:var(--acc)}
 .hn-hits.che span,.hn-hits .dang-di span{opacity:0}
 .hn-hits.che-ten span i{display:none}
+/* điện thoại: thuyền đang chọn đã ghi giờ thì dòng giờ ở khối việc khỏi lặp lại */
+.hn-when .gon{display:none}
+body:has(.ho[data-san]) .hn:has(.hn-hits:not(.che) [aria-pressed=true][data-dat]) .hn-when .gon{display:inline}
+body:has(.ho[data-san]) .hn:has(.hn-hits:not(.che) [aria-pressed=true][data-dat]) .hn-when .du{display:none}
 @media (hover:hover){.hn-hits button:hover span b{color:var(--acc)}}
 @media (max-width:900px){.hn-hits span{margin-top:2px}.hn-hits span b{font-size:18px;font-weight:500}.hn-hits span i{display:none}.hn-hits .sap[aria-pressed=false] span i{display:block}.hn-hits [aria-pressed=true] span b{text-decoration:underline;text-decoration-color:var(--acc);text-decoration-thickness:2px;text-underline-offset:5px}.hn-hits.che-ten .sap span i{display:none}}
 /* thẻ của cụm chiếc nhỏ: vùng bấm 44px, thẻ nhìn thấy thấp hơn để không che cảnh */

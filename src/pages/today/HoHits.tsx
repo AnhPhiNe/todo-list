@@ -4,6 +4,10 @@ import { hoBus, type HoHit } from '../../components/ho/feed';
 import { fmtClock } from '../../lib/time';
 import type { Task } from '../../store/types';
 
+/** Việc sắp tới gần nhất trong một tiếng: dưới thuyền ghi "10 phút nữa" thay cho giờ. */
+export const sapToi = <T extends Pick<Task, 'status' | 'start'>>(tasks: readonly T[], now: number): T | undefined =>
+  tasks.filter((t) => t.status !== 'done' && t.start !== undefined && t.start > now && t.start - now <= 60).sort((a, b) => a.start! - b.start!)[0];
+
 /**
  * Các chiếc xếp trái sang phải theo giờ; dưới mỗi chiếc là giờ (việc lỡ ghi "Lỡ 14:00", việc trong một tiếng tới ghi "10 phút nữa").
  * Máy tính có thêm tên việc. Điện thoại chật nên chỉ việc sắp tới có tên, và chỉ khi nó chưa nằm ở khối chính.
@@ -94,6 +98,7 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
         con.delete(h.id);
         if (!h.show) {
           el.style.visibility = 'hidden';
+          delete el.dataset.dat; // chữ dưới thuyền không còn, dòng giờ ở khối việc ghi lại đủ
           continue;
         }
         el.classList.toggle('dang-di', Boolean(h.di));
@@ -112,7 +117,7 @@ export function HoHits({ tasks, sel, now, off, goi, onPick, onMore, onDone }: { 
     };
   }, [off]);
   if (off) return null;
-  const sap = tasks.filter((t) => t.status !== 'done' && t.start !== undefined && t.start > now && t.start - now <= 60).sort((a, b) => a.start! - b.start!)[0]?.id;
+  const sap = sapToi(tasks, now)?.id;
   const daLo = (t: Task) => t.start !== undefined && t.start + (t.duration || 0) <= now;
   // gợn nước quanh một chiếc chưa chọn, chỉ cho người mới thấy chỗ chạm
   const chiGoi = goi ? tasks.find((t) => t.status !== 'done' && t.id !== sel)?.id : undefined;

@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router-dom';
 import { hoBus, useHoFeed } from '../../components/ho/feed';
 import { emptyData } from '../../store/seed';
@@ -205,6 +205,23 @@ describe('Hôm nay · Đợt D: Xong, hồ đáp lại, màn trống', () => {
     const chu = [...container.querySelectorAll('.hn-hits button:not(.hn-hon)')].map((b) => `${b.className} ${b.querySelector('b')?.textContent}`.trim());
     expect(chu).toEqual(['lo Lỡ 14:00', 'sap 10 phút nữa', '20:30']);
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Một việc đã lỡ, hai việc sắp tới.');
+    vi.useRealTimers();
+  });
+
+  it('dòng giờ ở điện thoại chỉ nói điều thuyền chưa nói; máy tính và việc đang diễn ra ghi đủ', () => {
+    vi.useFakeTimers();
+    const luc = (gio: number, phut: number, mobile: boolean) => {
+      cleanup();
+      vi.setSystemTime(new Date(2026, 11, 13, gio, phut));
+      load({ tasks: [task({ id: 'a', title: 'Gọi điện', start: 840, duration: 45 })] });
+      const { container } = mount(mobile);
+      return [container.querySelector('.hn-when .gon')?.textContent, (container.querySelector('.hn-when .du') ?? container.querySelector('.hn-when'))?.textContent];
+    };
+    expect(luc(12, 26, true)).toEqual(['1 giờ 34 phút nữa', '14:00, còn 1 giờ 34 phút']);
+    expect(luc(13, 40, true)).toEqual(['Bắt đầu lúc 14:00', '14:00, còn 20 phút']);
+    expect(luc(14, 50, true)).toEqual(['Đã lỡ 50 phút', 'Đã lỡ lúc 14:00']);
+    expect(luc(14, 20, true)).toEqual([undefined, 'Đến 14:45, còn 25 phút']);
+    expect(luc(12, 26, false)).toEqual([undefined, '14:00, còn 1 giờ 34 phút']);
     vi.useRealTimers();
   });
 

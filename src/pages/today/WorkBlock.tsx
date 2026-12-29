@@ -8,6 +8,7 @@ import { soChu } from '../../lib/ho';
 import { useStore } from '../../store/store';
 import type { TodayModel } from './useToday';
 import type { DayFilter } from './TodaySheets';
+import { sapToi } from './HoHits';
 
 export interface WorkActions {
   focus: (t: { id: string; title: string } | null) => void;
@@ -44,6 +45,25 @@ function whenOf(t: DayTask, m: TodayModel): string {
   if (isLive(t, m.now)) return `Đến ${fmtClock(t.start + t.duration)}, còn ${fmtHm(t.start + t.duration - m.now)}`;
   if (t.start > m.now) return `${fmtClock(t.start)}, còn ${fmtHm(t.start - m.now)}`;
   return `Đã lỡ lúc ${fmtClock(t.start)}`;
+}
+
+/** Điện thoại: chữ dưới thuyền nằm ngay trên dòng này, nên chỉ nói điều thuyền chưa nói. Trống là không bị lặp. */
+function whenGon(t: DayTask, m: TodayModel): string | null {
+  if (m.session || t.start === undefined || isLive(t, m.now)) return null;
+  if (t.start <= m.now) return `Đã lỡ ${fmtHm(m.now - t.start)}`;
+  return sapToi(m.tasks, m.now)?.id === t.id ? `Bắt đầu lúc ${fmtClock(t.start)}` : `${fmtHm(t.start - m.now)} nữa`;
+}
+
+/** Bản gọn chỉ hiện khi thuyền của việc này đang có chữ (today.css); máy không vẽ được hồ thì vẫn thấy đủ giờ. */
+function Luc({ t, m, mobile }: { t: DayTask; m: TodayModel; mobile: boolean }) {
+  const gon = mobile ? whenGon(t, m) : null;
+  if (!gon) return <>{whenOf(t, m)}</>;
+  return (
+    <>
+      <span className="du">{whenOf(t, m)}</span>
+      <span className="gon">{gon}</span>
+    </>
+  );
 }
 
 /** Màn trống: viết một việc rồi thả xuống hồ; bên dưới là vài gợi ý, chạm là thêm ngay. */
@@ -223,7 +243,9 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
     case 'tre':
       return c ? (
         <>
-          <div className="hn-when late">Đã lỡ lúc {fmtClock(c.start as number)}</div>
+          <div className="hn-when late">
+            <Luc t={c} m={m} mobile={mobile} />
+          </div>
           <h3 className="hn-title">
             <button type="button" className="hn-title-b" onClick={() => a.edit(c.id)} aria-label={`Sửa việc ${c.title}`}>
               {c.title}
@@ -314,7 +336,9 @@ export function WorkBlock({ m, a, doneRef, mobile = false, closed = false, inbox
       );
       return (
         <>
-          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : isLive(c, m.now) || m.session ? ' live' : '')}>{whenOf(c, m)}</div>
+          <div className={'hn-when' + (isLate(c, m.now) ? ' late' : isLive(c, m.now) || m.session ? ' live' : '')}>
+            <Luc t={c} m={m} mobile={mobile} />
+          </div>
           {title(c)}
           <div className="hn-actions">
             {vao ? [focus, done] : [done, focus]}
