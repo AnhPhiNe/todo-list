@@ -6,16 +6,17 @@ from playwright.sync_api import sync_playwright
 O=Path(__file__).parent
 CSS='''
 @media (max-width:900px){
- .xh.it .xh-ho{flex:1 1 auto;height:auto;min-height:250px;position:relative;top:auto}
+ .xh.it .xh-ho{flex:1 1 auto;height:auto;min-height:150px;position:relative;top:auto}
  .xh.it .xh-th.rong{display:none}
  .xh.it .xh-ds{flex:none;padding:22px 20px calc(92px + env(safe-area-inset-bottom))}
  .xh.it .xh-ds>ol,.xh.it .xh-it{display:none}
- .xh.it[data-n="1"] .xh-th.t1{--w:min(190px,50cqw);bottom:16cqh}
+ .xh.it[data-n="1"] .xh-th.t1{--w:min(190px,50cqw,calc((100cqh - 64px)*.6));bottom:5cqh}
  .xh.it[data-n="1"] .xh-th .ten b{font-size:20px}.xh.it[data-n="1"] .xh-th .ten{font-size:17px}
- .xh.it[data-n="2"] .xh-th.t1{--w:min(150px,40cqw);left:32%;bottom:12cqh}.xh.it[data-n="2"] .xh-th.t2{--w:min(118px,31cqw);left:76%;bottom:26cqh}
- .xh.it[data-n="3"] .xh-th.t1{--w:min(140px,36cqw);bottom:9cqh}.xh.it[data-n="3"] .xh-th.t2{--w:min(108px,28cqw);bottom:34cqh}.xh.it[data-n="3"] .xh-th.t3{--w:min(104px,27cqw);bottom:28cqh}
+ .xh.it[data-n="2"] .xh-th.t1{--w:min(150px,40cqw,calc((100cqh - 64px)*.54));left:32%;bottom:4cqh}.xh.it[data-n="2"] .xh-th.t2{--w:min(118px,31cqw,calc((100cqh - 64px)*.42));left:76%;bottom:17cqh}
+ .xh.it[data-n="3"] .xh-th.t1{--w:min(140px,36cqw,calc((100cqh - 64px)*.52));bottom:3cqh}.xh.it[data-n="3"] .xh-th.t2{--w:min(108px,28cqw,calc((100cqh - 64px)*.38));bottom:22cqh}.xh.it[data-n="3"] .xh-th.t3{--w:min(104px,27cqw,calc((100cqh - 64px)*.36));bottom:17cqh}
  .xh-loi{display:grid;gap:4px;text-align:center}
  .xh-loi b{font:400 27px/1.2 var(--serif);text-wrap:balance}
+ @media (max-width:374px),(max-height:700px){.xh.it .xh-ds{padding-top:14px}.xh-loi b{font-size:22px}.xh-loi div{margin-top:10px}.xh.it .xh-th .ten b{font-size:15px!important}.xh.it .xh-th .ten{font-size:13.5px!important}}
  .xh-loi p{font-size:16px;color:#e6e6f6;text-wrap:balance}
  .xh-loi div{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
  .xh-loi button{min-height:50px;border-radius:12px;font:600 16px var(--sans)}
