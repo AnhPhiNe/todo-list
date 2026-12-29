@@ -157,7 +157,8 @@ export interface Ho {
   /** `sach`: chạy lại sau khi bị trang khác che kín, thuyền đang tan dở thì bỏ và vẽ lại cả cảnh ngay. */
   pause: (v: boolean, sach?: boolean) => void;
   /** Vẽ lại đúng khung đang dừng. Khung vẽ lúc hồ còn bị che kín có thể bị trình duyệt bỏ, hiện ra chỉ thấy đen. */
-  veLai: () => void;
+  /** `du`: vẽ lại cả vệt sáng quanh hạc, thuyền trên mặt nước (bình thường phần đó rải qua nhiều khung) */
+  veLai: (du?: boolean) => void;
   /** nền trang làm việc: lặng dần rồi đứng yên */
   yen: (v: boolean) => void;
   poke: (x: number, y: number, move: boolean) => void;
@@ -1599,8 +1600,8 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       doTre.n = doTre.ms = doTre.lien = 0;
       chay();
     },
-    veLai() {
-      if (ready && !huy) ve(1e-4);
+    veLai(du = false) {
+      if (ready && !huy) ve(du ? 0 : 1e-4);
     },
     pause(v, sach = false) {
       if (v === dung) return;

@@ -350,7 +350,7 @@
   /** tin từ bộ vẽ: hien (đã có hình), bay, het, hong. Hai tin bên lề không đổi trạng thái: noi (vịt đã tới dưới chữ ị, đang nhấp nhô đợi), voi (người dùng chạm muốn vào ngay) */
   function nghe(m) {
     if (m.k === 'noi' || m.k === 'voi') { M[m.k] = true; if (M.khiBen) M.khiBen(m.k); return; }
-    if (m.k === 'bay') { clearTimeout(henCham); if (mo) mo.classList.add('bay'); }
+    if (m.k === 'bay') { clearTimeout(henCham); if (mo) { mo.classList.remove('cham'); mo.classList.add('bay'); } }
     M.trang = m.k;
     if (M.khi) M.khi(m.k, m.luc);
   }
@@ -378,6 +378,6 @@
     var cham = function () { if (M.trang === 'hien') gui({ k: 'cham' }); };
     mo.addEventListener('pointerdown', cham);
     addEventListener('keydown', function (e) { if (M.phimQua(e)) cham(); });
-    henCham = setTimeout(function () { mo.classList.add('cham'); }, 3800);
+    henCham = setTimeout(function () { mo.classList.add('cham'); }, 5500);
   } catch (e) { nghe({ k: 'hong' }); }
 })();

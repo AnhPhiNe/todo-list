@@ -322,6 +322,33 @@ function ketGon(mo: HTMLElement): void {
   ve.san();
 }
 
+/**
+ * Điện thoại: phóng hồ lên phải ghép năm lớp cỡ toàn màn hình (tranh, lớp dịu, hai khung vẽ, lớp phủ), WebView trên máy A25 khựng 250-400 ms.
+ * Hồ đang dừng nên chụp lại thành một tấm, bay với tấm đó rồi trả hồ động về. Kiểu dáng ở `.ho-anh` trong ho.css.
+ */
+function chupHo(ho: HTMLElement): void {
+  const [gl, fx] = ho.querySelectorAll<HTMLCanvasElement>('.ho-gl, .ho-fx');
+  if (!manCham() || !ho.dataset.san || !gl?.width || !fx?.width || !hoBus.ho) return;
+  const anh = document.createElement('canvas');
+  anh.className = 'ho-anh';
+  anh.width = gl.width;
+  anh.height = gl.height;
+  const x = anh.getContext('2d', { alpha: false });
+  if (!x) return;
+  hoBus.ho.veLai(true); // khung WebGL chỉ đọc được ngay sau khi vẽ
+  for (const lop of [gl, fx]) x.drawImage(lop, 0, 0, anh.width, anh.height);
+  ho.insertBefore(anh, ho.querySelector('.ho-man'));
+  ho.dataset.anh = '1';
+}
+/** Hồ động đã chạy lại bên dưới thì bỏ tấm chụp. */
+function boAnhHo(): void {
+  const ho = document.querySelector<HTMLElement>('.ho[data-anh]');
+  if (!ho) return;
+  delete ho.dataset.anh;
+  const anh = ho.querySelector('.ho-anh');
+  setTimeout(() => anh?.remove(), 120);
+}
+
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
 function moCanh(): void {
   (hoDungSau() ? khiVitDoiHo : khiHoSan)(() => choTranh(() => choVe(() => {
@@ -337,7 +364,10 @@ function moCanh(): void {
     if (!ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return ketGon(mo);
     // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
     hoBus.ho?.moDau(true, false, manCham()); // điện thoại: ô cửa mở ra là đã thấy đủ hạc, không đợi chúng hiện dần
-    const nghi = setTimeout(() => hoBus.ho?.pause(true), HO_VE_THU_MS);
+    const nghi = setTimeout(() => {
+      hoBus.ho?.pause(true);
+      chupHo(ho);
+    }, HO_VE_THU_MS);
     // điện thoại: đợi mấy khung đó vẽ xong hẳn rồi vịt mới tung mặt trời
     const tung = setTimeout(() => ve.san(), manCham() ? HO_VE_THU_MS + CARD_NGHI_MS : 0);
     const thoi = () => {
@@ -345,6 +375,7 @@ function moCanh(): void {
       clearTimeout(tung);
       ve.khi = null;
       hoBus.ho?.pause(false);
+      boAnhHo();
       tan(mo);
     };
     let hen = 0;
@@ -362,7 +393,7 @@ function moCanh(): void {
         hoBus.ho?.pause(true);
         bay(mo, ho, ve, luc);
         // ô cửa vừa hé: vẽ lại vài khung khi hồ đã lộ ra, không thì có máy chỉ thấy một khoảng đen cho tới lúc hồ chạy lại
-        for (const ms of [0, 60, 160]) setTimeout(() => dangMo() && hoBus.ho?.veLai(), ms);
+        if (!ho.dataset.anh) for (const ms of [0, 60, 160]) setTimeout(() => dangMo() && hoBus.ho?.veLai(), ms);
       }
     };
   })));
@@ -398,6 +429,7 @@ function bay(mo: HTMLElement, ho: HTMLElement, ve: MoVe, luc?: number): void {
     chay = true;
     if (nhipHo === 'dong') chuyenNhip('boi'); // hồ còn dở thì nạp tiếp từng dải nhỏ
     hoBus.ho?.pause(false);
+    boAnhHo();
   };
   let het = false;
   const xong = () => {

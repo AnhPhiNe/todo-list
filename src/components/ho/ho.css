@@ -27,3 +27,8 @@ html[data-ngam] .ho[data-trang] .ho-man{opacity:0}
 
 /* điện thoại đang xem vịt bơi: trang bên dưới chưa cần vẽ (lib/moCanh.ts) */
 html.mo-giau:has(#mo) #root{visibility:hidden}
+/* lúc bay vào hồ: một tấm chụp thay cho bốn lớp bên dưới */
+.ho-anh{position:absolute;inset:0;width:100%;height:100%;display:block}
+.ho[data-anh] :is(.ho-tranh,.ho-diu,.ho-gl,.ho-fx){visibility:hidden}
+/* điện thoại: hồ động đã phủ kín thì hai lớp khuất bên dưới chỉ tốn công ghép hình */
+@media (pointer:coarse){.ho[data-san] :is(.ho-tranh,.ho-diu){visibility:hidden;transition:visibility 0s 1s}}

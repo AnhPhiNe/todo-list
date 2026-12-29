@@ -126,6 +126,14 @@ describe('màn mở app', () => {
   });
 });
 
+it('bay với tấm chụp thì hồ và tấm chụp không cùng ẩn', () => {
+  const css = readFileSync('src/components/ho/ho.css', 'utf8');
+  expect(css).toMatch(/\.ho\[data-anh\] :is\(([^)]*)\)\{visibility:hidden\}/);
+  expect(css.match(/\.ho\[data-anh\] :is\(([^)]*)\)/)![1]).not.toContain('ho-anh');
+  // tranh tĩnh chỉ ẩn khi hồ động đã sẵn, mất card hình thì data-san cũng mất và tranh hiện lại
+  expect(css).not.toMatch(/\.ho :is\(\.ho-tranh[^{]*\{visibility:hidden/);
+});
+
 describe('giấu trang lúc vịt bơi', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
