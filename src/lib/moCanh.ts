@@ -13,6 +13,9 @@ const KEY_CANH = 'nhip-canh';
 const TREO_MS = 7000;
 /** Bay xong, hồ đợi thêm chừng này (ms) mới chạy lại, để chữ và nút hiện ra không tranh máy với nó. */
 const HO_NGHI_THEM = 420;
+/** Trước khi vịt tung mặt trời, hồ vẽ thử chừng này (ms) rồi dừng; card hình cần thêm một chút để vẽ xong. */
+const HO_VE_THU_MS = 120;
+const CARD_NGHI_MS = 160;
 
 interface MoVe {
   BAY: number;
@@ -91,6 +94,16 @@ export const manCham = (): boolean => typeof matchMedia === 'function' && matchM
  * Hồ xong vịt mới tung mặt trời, bay vào là thấy đủ cảnh. Quá `CHO_HO_MS` hoặc người dùng chạm thì vào luôn với tranh tĩnh, phần còn lại đợi cảnh mở xong.
  */
 export const hoDungSau = (): boolean => dangMo() && coVit();
+/**
+ * Điện thoại: lần vẽ đầu tiên của cả trang (tranh, chữ, nút) chiếm card hình vài trăm mili giây, dù màn mở app còn che kín.
+ * Giấu trang tới khi vịt bơi xong, để phần đó rơi vào lúc vịt nhấp nhô đợi. Luật nằm ở `html.mo-giau` trong ho.css.
+ */
+function giauTrang(): void {
+  if (document.documentElement.dataset.mo === 'du' && dangMo() && manCham()) document.documentElement.classList.add('mo-giau');
+}
+const hienTrang = (): void => document.documentElement.classList.remove('mo-giau');
+if (typeof document !== 'undefined') giauTrang();
+
 const doiXong = new Set<() => void>();
 let dangBay = false;
 /** Gọi `f` một lần khi cảnh mở đã xong và giao diện đã đứng yên. Trả về hàm hủy. */
@@ -126,6 +139,7 @@ const doiMo = new Set<() => void>();
 let napTruoc = 0;
 function chuyenNhip(v: typeof nhipHo): void {
   nhipHo = v;
+  hienTrang();
   if (v === 'dong') return;
   const ds = [...doiMo, ...(v === 'noi' ? doiNoi : [])];
   doiMo.clear();
@@ -186,10 +200,12 @@ function khiVitDoiHo(mo: () => void): void {
 export function boMan(): void {
   window.NhipMo?.dung();
   man()?.remove();
+  hienTrang();
   if (!dangBay) baoXong();
 }
 
 function tan(mo: HTMLElement): void {
+  hienTrang();
   if (typeof mo.animate !== 'function') return boMan();
   mo.style.pointerEvents = 'none';
   mo.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 420, easing: 'ease-out', fill: 'forwards' });
@@ -321,9 +337,12 @@ function moCanh(): void {
     if (!ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return ketGon(mo);
     // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
     hoBus.ho?.moDau(true, false, manCham()); // điện thoại: ô cửa mở ra là đã thấy đủ hạc, không đợi chúng hiện dần
-    const nghi = setTimeout(() => hoBus.ho?.pause(true), 120);
+    const nghi = setTimeout(() => hoBus.ho?.pause(true), HO_VE_THU_MS);
+    // điện thoại: đợi mấy khung đó vẽ xong hẳn rồi vịt mới tung mặt trời
+    const tung = setTimeout(() => ve.san(), manCham() ? HO_VE_THU_MS + CARD_NGHI_MS : 0);
     const thoi = () => {
       clearTimeout(nghi);
+      clearTimeout(tung);
       ve.khi = null;
       hoBus.ho?.pause(false);
       tan(mo);
@@ -346,7 +365,6 @@ function moCanh(): void {
         for (const ms of [0, 60, 160]) setTimeout(() => dangMo() && hoBus.ho?.veLai(), ms);
       }
     };
-    ve.san();
   })));
 }
 

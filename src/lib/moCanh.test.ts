@@ -126,6 +126,37 @@ describe('màn mở app', () => {
   });
 });
 
+describe('giấu trang lúc vịt bơi', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    goc().className = '';
+    document.body.innerHTML = '';
+  });
+  const mo = async (cham: boolean, kieu: string) => {
+    vi.resetModules();
+    goc().className = '';
+    document.body.innerHTML = '<div id="mo"></div>';
+    goc().dataset.mo = kieu;
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: cham && q.includes('coarse') }));
+    return import('./moCanh');
+  };
+
+  it('điện thoại ở Hôm nay thì giấu, bỏ màn mở app là hiện lại', async () => {
+    const { boMan } = await mo(true, 'du');
+    expect(goc().classList.contains('mo-giau')).toBe(true);
+    boMan();
+    expect(goc().classList.contains('mo-giau')).toBe(false);
+  });
+
+  it('máy tính và trang khác thì không giấu; màn mở app mất kiểu gì thì trang cũng hiện', async () => {
+    await mo(false, 'du');
+    expect(goc().classList.contains('mo-giau')).toBe(false);
+    await mo(true, 'ngan');
+    expect(goc().classList.contains('mo-giau')).toBe(false);
+    expect(readFileSync('src/components/ho/ho.css', 'utf8')).toContain('html.mo-giau:has(#mo) #root');
+  });
+});
+
 describe('cảnh mở không bị cụt', () => {
   const html = readFileSync('index.html', 'utf8');
   const ve = readFileSync('public/mo-canh.js', 'utf8');

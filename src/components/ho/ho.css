@@ -24,3 +24,6 @@ html[data-ngam] .ho[data-trang] .ho-man{opacity:0}
 /* Xếp hạng: hồ sáng vì ba thuyền dẫn đầu đậu trên đó; điện thoại kéo cảnh lên cho mặt nước nằm trên danh sách */
 .ho[data-trang=bang] .ho-man{background:linear-gradient(#0b1130a6,#0b113000 200px)}
 @media (max-width:900px){.ho[data-trang=bang]{translate:0 -25vh}.ho[data-trang=bang] .ho-man{background:linear-gradient(#0b1130a6 25%,#0b113026 52%)}}
+
+/* điện thoại đang xem vịt bơi: trang bên dưới chưa cần vẽ (lib/moCanh.ts) */
+html.mo-giau:has(#mo) #root{visibility:hidden}
