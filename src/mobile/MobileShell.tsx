@@ -1,3 +1,4 @@
+import { canhDaChon } from '../lib/canh';
 import { batBanPhim } from '../lib/banPhim';
 import { Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { createPortal } from 'react-dom';
@@ -196,7 +197,7 @@ export function MobileShell() {
   const setNgam = useTodayUi((s) => s.setNgam);
   const ngam = useTodayUi((s) => s.ngam);
   const scenePanel = useTodayUi((s) => s.scenePanel);
-  const canhChon = useStore((s) => s.data.settings.canh) ?? 'auto';
+  const canhChon = useStore((s) => canhDaChon(s.data.settings));
 
   // Ngắm cảnh ở Hộp việc, Lịch: ẩn đầu trang, nội dung và thanh dưới; chạm bất kỳ đâu hoặc Esc để hiện lại
   useEffect(() => {

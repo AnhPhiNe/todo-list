@@ -85,6 +85,7 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
     const count = (n: number, min = 2) => Math.max(min, Math.round(n * frac));
     const n1 = count(POINTS, 6);
     const pts = ALL_POINTS;
+    const uAm = canh === 'rain' || canh === 'snow';
 
     const size = () => {
       w = window.innerWidth;
@@ -146,7 +147,7 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
         const dx = (u - 0.5) * (width * (portrait ? 0.12 : 0.06) + water * v * 0.56);
         const x = sun + dx + sin(time * 1.2 + q * 17) * 5;
         const y = horizon + water * v + sin(time + z * 14) * 1.3;
-        if (canh !== 'rain' && (v > 0.19 || dx < 0)) {
+        if (!uAm && (v > 0.19 || dx < 0)) {
           g.globalAlpha = a * 0.64;
           dot(x, y, (1.6 + z * 11) * (0.6 + s * 0.45), 0.4 + q * 0.52, '#fff4c0', sin(z + time) * 0.023);
         }
@@ -160,6 +161,14 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
         return;
       }
 
+      if (canh === 'snow') {
+        for (const [u, v, z, q] of pts.slice(0, n1)) {
+          const y = ((v + time * (0.022 + q * 0.035)) % 1) * h;
+          const x = ((u + sin(time * 0.5 + v * 40) * 0.012 - (y / h) * 0.05 + 1) % 1) * w;
+          g.globalAlpha = 0.35 + z * 0.4;
+          dot(x, y, 0.8 + q * 1.7, 0.8 + q * 1.7, '#f4f8ff');
+        }
+      }
       if (canh === 'rain') {
         for (const [u, v, z, q] of pts.slice(0, n1)) {
           const y = ((v + time * (0.21 + q * 0.23)) % 1) * h;
@@ -190,7 +199,7 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
           dot(x, y, 1 + z * 0.8, 1 + z * 0.8, '#fff6a5');
         }
       }
-      if (canh !== 'rain' && canh !== 'night') {
+      if (!uAm && canh !== 'night') {
         for (const [u, v, z, k] of pts.slice(0, count(24, 3))) {
           const p = (v + time * (0.022 + u * 0.012)) % 1;
           const x = X(0.77 + z * 0.21) - w * p * (0.14 + 0.15 * u) + sin(p * 13 + u * 6) * 17;
@@ -212,7 +221,7 @@ export function SceneFx({ canh, variant }: { canh: Canh; variant: FxVariant }) {
           glow(X(0.86), Y(0.62), s * 62, '#ffb14583');
         }
       }
-      if (birds && canh !== 'rain' && canh !== 'night') {
+      if (birds && !uAm && canh !== 'night') {
         const flight = ((time + 14) % 66) / 36;
         if (flight < 1) {
           for (let j = 0; j < 6; j++) {

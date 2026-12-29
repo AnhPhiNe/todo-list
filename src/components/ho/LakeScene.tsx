@@ -51,10 +51,10 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
   const [san, setSan] = useState(false);
   const [hong, setHong] = useState(false);
   const tuDong = !canhGhiDe() && !isCanh(settings.canh);
-  const { h, rain } = gioCanh(canh, tuDong, now);
+  const { h, rain, tuyet } = gioCanh(canh, tuDong, now);
   // giá trị mới nhất cho lúc bộ vẽ tải xong
-  const moi = useRef({ h, rain, level, feed, dialog, noi });
-  moi.current = { h, rain, level, feed, dialog, noi };
+  const moi = useRef({ h, rain, tuyet, level, feed, dialog, noi });
+  moi.current = { h, rain, tuyet, level, feed, dialog, noi };
 
   useEffect(() => {
     if (!can || !coWebgl() || hong) {
@@ -111,7 +111,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
         }
         else if (v.noi === 'nay' && lanDauTrongNgay(today) && !dangMo()) e.moDau();
         e.yen(v.noi === 'lam');
-        e.canh(v.h, v.rain);
+        e.canh(v.h, v.rain, v.tuyet);
         e.feed(v.feed);
         e.pause(v.dialog);
       })
@@ -131,7 +131,7 @@ export function LakeScene({ canh, trang: noi = 'nay', an = false, dat }: { canh:
     if (noi === 'nay' && ho.current && lanDauTrongNgay(today)) ho.current.moDau();
     ho.current?.yen(noi === 'lam');
   }, [noi, today]);
-  useEffect(() => ho.current?.canh(h, rain), [h, rain]);
+  useEffect(() => ho.current?.canh(h, rain, tuyet), [h, rain, tuyet]);
   useEffect(() => nhoCanh(tuDong ? null : canh), [tuDong, canh]);
   useEffect(() => ho.current?.level(level), [level]);
   useEffect(() => ho.current?.feed(feed), [feed]);

@@ -7,9 +7,10 @@ import type { TodayKey } from './todayState';
  */
 
 /** Giờ của cảnh (0..24) cho bộ vẽ hồ. Tự động thì trời trôi theo giờ thật; người dùng chọn tay một cảnh thì đứng ở giờ của cảnh đó. */
-export function gioCanh(canh: Canh, tuDong: boolean, phut: number): { h: number; rain: boolean } {
+export function gioCanh(canh: Canh, tuDong: boolean, phut: number): { h: number; rain: boolean; /** mùa đông: đứng ở cảnh mưa nhưng là tuyết */ tuyet?: boolean } {
   if (tuDong) return { h: phut / 60, rain: false };
-  const h: Record<Canh, number> = { dawn: 6.2, day: 11, sunset: 18.4, night: 21.6, rain: 14 };
+  const h: Record<Canh, number> = { dawn: 6.2, day: 11, sunset: 18.4, night: 21.6, rain: 14, snow: 14 };
+  if (canh === 'snow') return { h: h.snow, rain: true, tuyet: true };
   return { h: h[canh], rain: canh === 'rain' };
 }
 
@@ -29,7 +30,7 @@ export const hoaDau = (s: string): string => s.charAt(0).toUpperCase() + s.slice
 /** Câu lớn ở đầu trang: [phần thường, phần nhấn (nghiêng, màu mơ)]. */
 export type Cau = readonly [string, string];
 
-export function cauHo(o: { key: TodayKey; open: number; done: number; late: number; /** việc còn chưa tới giờ hôm nay */ toi?: number; h: number; rain: boolean; name: string; hour: number }): Cau {
+export function cauHo(o: { key: TodayKey; open: number; done: number; late: number; /** việc còn chưa tới giờ hôm nay */ toi?: number; h: number; rain: boolean; tuyet?: boolean; name: string; hour: number }): Cau {
   const v = vatCua(o.h, o.rain);
   const n = `${soChu(o.open)} ${v}`;
   const N = hoaDau(n);
@@ -56,7 +57,7 @@ export function cauHo(o: { key: TodayKey; open: number; done: number; late: numb
     case 'dang-lam':
       return ['Tới giờ rồi.', v === 'cánh hạc' ? 'Nến đang sáng.' : o.rain ? 'Thuyền ra khơi.' : 'Buồm đã căng.'];
     default:
-      if (o.rain) return ['Mưa trên hồ.', `Còn ${n}.`];
+      if (o.rain) return [o.tuyet ? 'Tuyết trên hồ.' : 'Mưa trên hồ.', `Còn ${n}.`];
       if (v === 'cánh hạc') return [o.h >= 19.4 || o.h < 4.3 ? 'Đêm xuống rồi.' : 'Chiều buông rồi.', `Còn ${n}.`];
       if (o.h < 8 && !o.done) return ['Chào buổi sớm.', `${hoaDau(soChu(o.open))} chiếc thuyền đang chờ ra khơi.`];
       return o.open > 7 ? [`${N}.`, 'Cứ từng chiếc một.'] : [`Còn ${n}.`, 'Cứ thong thả.'];

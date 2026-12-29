@@ -25,7 +25,7 @@ export function useCoBa(dong = false): boolean {
   return dau.duoc && den === dau.den;
 }
 
-export const GIO: Record<Canh, Gio> = { dawn: 'sang', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua' };
+export const GIO: Record<Canh, Gio> = { dawn: 'sang', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua', snow: 'tuyet' };
 /** Màu tường: phòng bạn bè và phòng chung dùng màu đầu, sau đó theo thứ tự CHU_DE. */
 const SON = ['#7fa394', '#c98268', '#8f7fb0', '#7f93b8', '#6f9fa8', '#d3a55c', '#b58a6a'] as const;
 export const sonCua = (chuDe?: number): string => SON[chuDe ?? 0] ?? SON[0];

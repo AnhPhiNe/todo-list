@@ -291,6 +291,7 @@
 :root[data-canh=day] .lrem-o{--tranh:url(/ho/day-900.webp)}
 :root[data-canh=night] .lrem-o{--tranh:url(/ho/night-900.webp)}
 :root[data-canh=rain] .lrem-o{--tranh:url(/ho/rain-900.webp)}
+:root[data-canh=snow] .lrem-o{--tranh:url(/ho/snow-900.webp)}
 .lrem-o.vat{background:linear-gradient(#0a143000,#0a143040),var(--tranh) 78% 58%/330px auto}
 .lrem-o b{font:500 27px/1 'Newsreader',serif;font-variant-numeric:lining-nums}
 .lrem-o small{font:600 12.5px/1.25 var(--fb,inherit);color:#ffd2a1}

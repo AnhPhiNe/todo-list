@@ -44,7 +44,7 @@ export function anMung(so: number, { sau = false } = {}) {
     troi.style.cssText = `height:${bo}px;--cao:${bo}px`;
     lop.append(troi);
     for (let i = 0; i < n; i++) el('am-den', troi, `left:${CHO_DEN[i]}%;--w:${24 + (i % 3) * 7}px;--lech:${(i % 2 ? 1 : -1) * (14 + i * 7)}px;animation-delay:${0.1 + i * 0.55}s`);
-  } else if (canh === 'rain') {
+  } else if (canh === 'rain' || canh === 'snow') {
     for (let i = 0; i < n + 4; i++) el('am-gon', lop, `left:${8 + ((i * 37) % 84)}%;top:${56 + ((i * 23) % 36)}%;--w:${90 + (i % 4) * 50}px;animation-delay:${i * 0.22}s`);
   } else {
     const dan = document.createElement('div');

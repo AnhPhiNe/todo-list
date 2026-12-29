@@ -4,7 +4,7 @@ import { useStore } from '../../store/store';
 import { useCanh } from '../../lib/useCanh';
 import type { Canh } from '../../lib/canh';
 
-const CHAO: Record<Canh, string> = { dawn: 'Chào buổi sáng', day: '', sunset: 'Chào buổi chiều', night: 'Chào buổi tối', rain: 'Chào ngày mưa' };
+const CHAO: Record<Canh, string> = { dawn: 'Chào buổi sáng', day: '', sunset: 'Chào buổi chiều', night: 'Chào buổi tối', rain: 'Chào ngày mưa', snow: 'Chào ngày đông' };
 /** Cảnh ngày kéo dài từ sáng tới chiều nên phải xem giờ, không thì 9 giờ sáng cũng chào buổi trưa. */
 const chao = (canh: Canh, h = new Date().getHours()) => CHAO[canh] || (h < 11 ? 'Chào buổi sáng' : h < 14 ? 'Chào buổi trưa' : 'Chào buổi chiều');
 export const CAU_XEP = 'Xếp giúp mình các việc chưa có giờ';

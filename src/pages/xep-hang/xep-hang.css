@@ -3,6 +3,7 @@
 :root:is([data-canh=day]) .xh{--tam:#1f3054;--tam2:#34497a}
 :root:is([data-canh=sunset],[data-canh=dawn]) .xh{--tam:#2b2350;--tam2:#453a72}
 :root[data-canh=rain] .xh{--tam:#232e40;--tam2:#3a485f}
+:root[data-canh=snow] .xh{--tam:#232c52;--tam2:#38457a}
 /* :where để không đè kiểu nút và danh sách trong các hộp (trên điện thoại hộp nằm trong trang) */
 :where(.xh) :where(h1,p,ol,ul){margin:0;padding:0}
 :where(.xh) :where(ol,ul){list-style:none}

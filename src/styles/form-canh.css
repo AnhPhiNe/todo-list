@@ -12,6 +12,7 @@
 :root[data-canh=day]{--glass:linear-gradient(160deg,#2b4068,#1f2f52);--glass-solid:#243758;--glass-edge:#d8e8ff33;--g-mute:#bccbe2}
 :root[data-canh=night]{--glass:linear-gradient(160deg,#232c5c,#1a2148);--glass-solid:#1f2753;--glass-edge:#b9c6ff2e;--g-mute:#c3cae6}
 :root[data-canh=rain]{--glass:linear-gradient(160deg,#283446,#1c2636);--glass-solid:#222d3e;--glass-edge:#dcebff2b;--g-mute:#b3c0cf}
+:root[data-canh=snow]{--glass:linear-gradient(160deg,#2c3868,#1d264c);--glass-solid:#26315c;--glass-edge:#dbe6ff38;--g-mute:#c5cfea}
 
 /* ---------- khung ---------- */
 :root .u-scrim{background:color-mix(in srgb,var(--scrim) 42%,transparent)}
@@ -224,6 +225,7 @@
 :root[data-canh=dawn]{--ket-anh:url(/canh/dawn-900.webp)}
 :root[data-canh=day]{--ket-anh:url(/canh/day-900.webp)}
 :root[data-canh=rain]{--ket-anh:url(/canh/rain-900.webp)}
+:root[data-canh=snow]{--ket-anh:url(/ho/snow-900.webp)}
 :root[data-canh=night]{--ket-anh:url(/canh/night-900.webp)}
 /* phím tắt: hai cột trên máy tính, phím nằm gần tên, không còn một cột dài hết màn */
 @media (min-width:901px){

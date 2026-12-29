@@ -84,9 +84,11 @@ interface Mau extends Record<(typeof MAUG)[number], string> {
   den: number;
   sao: number;
   mua: number;
+  /** 1: tuyết thay cho mưa, trời vẫn nhiều mây như lúc mưa */
+  tuyet?: number;
   tam: [number, number];
 }
-export type Gio = 'sang' | 'ngay' | 'chieu' | 'dem' | 'mua';
+export type Gio = 'sang' | 'ngay' | 'chieu' | 'dem' | 'mua' | 'tuyet';
 const GIO: Record<Gio, Mau> = {
   sang: {
     dinh: '#6fa3d6',
@@ -158,6 +160,21 @@ const GIO: Record<Gio, Mau> = {
     cau: '#93a3aa',
     mua: 1,
   },
+  tuyet: {
+    dinh: '#33406e',
+    giua: '#6b7cb0',
+    chan: '#c3c2dc',
+    nuiXa: '#93a3cc',
+    nuiGan: '#56668f',
+    anh: '#a4aed0',
+    nang: '#a3b1da',
+    den: 1.2,
+    sao: 0,
+    tam: [0, -0.5],
+    cau: '#c9c6e0',
+    mua: 1,
+    tuyet: 1,
+  },
 };
 const NHIEU = `float bam(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
 float nh(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bam(i),bam(i+vec2(1,0)),f.x),mix(bam(i+vec2(0,1)),bam(i+vec2(1,1)),f.x),f.y);}
@@ -177,6 +194,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     den: { value: 1 },
     sao: { value: 1 },
     mua: { value: 0 },
+    tuyet: { value: 0 },
     tam: { value: new THREE.Vector2() },
     hai: { value: 0.25 },
     goc: { value: 0 },
@@ -228,7 +246,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     if(color.g>color.r+.05&&color.g>color.b+.05&&distance(color.rgb,vec3(.478,.612,.384))>.012)w.xyz+=la(w.xyz,vec3(2.63,.38,-4.05),1.4,1.3,.05)+la(w.xyz,vec3(-2.71,.31,3.9),1.1,.85,.035)+la(w.xyz,vec3(0.,.82,0.),.32,.24,.012);
     vec3 cau0=vec3(-2.62,.86,-4.),q=w.xyz-cau0;if(length(q)<.335){w.xyz=cau0+xoay(q,t*.22);vN=xoay(vN,t*.22);}
     vP=w.xyz;vC=color;vU=uv;gl_Position=projectionMatrix*viewMatrix*w;}`,
-    fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;uniform sampler2D L[4];uniform vec3 anh,nang,son,chan;uniform float k[8],den,hai,sao,cam2;
+    fragmentShader: `varying vec3 vP,vN;varying vec4 vC;varying vec2 vU;uniform sampler2D L[4];uniform vec3 anh,nang,son,chan;uniform float k[8],den,hai,sao,cam2,tuyet;
     void main(){if(cam2>.5&&vP.y>6.9&&vP.z>-4.5)discard;
     vec3 a=texture2D(L[0],vU).rgb,b=texture2D(L[1],vU).rgb,c=texture2D(L[2],vU).rgb,d=texture2D(L[3],vU).rgb;a*=a*2.;b*=b*2.;c*=c*2.;d*=d*2.;
     vec3 al=pow(vC.a<.3?son:vC.rgb,vec3(2.2));float q=b.r*k[0]+b.g*k[1]+b.b*k[2]+c.r*k[3]+c.g*k[4]+c.b*k[5]+d.r*k[6]+d.g*k[7];
@@ -236,7 +254,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     vec3 o=al*S;
     if(vC.a>.55&&vC.a<.65)o=vec3(1.,.58,.22)*(.30+1.7*hai);
     if(vC.a>.65&&vC.a<.75){int j=int(floor((2.25-(-vP.z)*-1.)/1.5+.5));int i=(3-j)*0;float g=0.;for(int n=0;n<8;n++){float z=2.25-floor(float(n)*.5)*1.5-.3;float x=mod(float(n),2.)*2.-1.;if(abs(vP.z-z)<.45&&vP.x*x>0.)g=k[n];}o=al*(S*.6+.12)+vec3(1.,.56,.20)*g*(.85+.55*smoothstep(1.17,1.0,vP.y));}
-    if(vP.z<-5.6)o=al*(anh*.75+nang*.35);
+    // cành hoa ngoài cửa sổ: mùa đông là hoa mận trắng
+    if(vP.z<-5.6){float h=smoothstep(.03,.12,vC.r-vC.g)*smoothstep(.45,.62,vC.r);o=mix(al,vec3(dot(al,vec3(.33))*.9+1.05)*vec3(.97,.98,1.),h*tuyet)*(anh*.75+nang*.35);}
     gl_FragColor=vec4(o,1.);${CUOI}}`,
   });
   const phong = dat(new THREE.Mesh(A.khoi.phong.g, mPhong), A.khoi.phong);
@@ -498,6 +517,11 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
             'void main(){k=h;float q=fract(h.x+t*(.018+.014*h.y));vec3 p=vec3(-3.+q*7.+sin(t*.5+h.z*20.)*.4,5.6+h.y-q*(6.+h.w*2.),-6.4-h.z*2.);a=smoothstep(0.,.06,q)*smoothstep(1.,.85,q);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*.11/-m.z;}',
       `uniform vec3 anh;uniform float t;void main(){float r=t*(1.+k.y)+k.x*30.;vec2 p=(gl_PointCoord-.5)*mat2(cos(r),-sin(r),sin(r),cos(r));p.y/=.35+.6*abs(sin(r*.7+k.z*9.));if(length(p)>.45||a<.02)discard;gl_FragColor=vec4(vec3(.96,.55,.66)*(anh*.9+.25),a);${CUOI}}`,
     );
+  const bong = hat(
+    nhe ? 150 : 320,
+    'void main(){k=h;float q=fract(h.x+t*(.030+.022*h.y));vec3 p=vec3((h.z-.5)*9.+sin(t*.5+h.w*30.)*.35,6.8-q*9.,-5.7-h.w*7.);a=smoothstep(0.,.05,q);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=max(2.,px*(.034+.050*h.y)/-m.z);}',
+    'uniform float tuyet;void main(){float r=length(gl_PointCoord-.5);gl_FragColor=vec4(.95,.97,1.,a*tuyet*.85*smoothstep(.5,.25,r));}',
+  );
   const dom = hat(
     nhe ? 22 : 46,
         'void main(){k=h;vec3 p=vec3((h.x-.5)*6.,.9+h.y*4.4,(h.z-.5)*8.)+vec3(sin(t*.11+h.w*30.),sin(t*.09+h.x*20.)*.7,cos(t*.1+h.z*30.))*.5;a=.85*pow(.5+.5*sin(t*(.3+h.y*.3)+h.w*30.),2.);vec4 m=viewMatrix*vec4(p,1.);gl_Position=projectionMatrix*m;gl_PointSize=px*.045/-m.z;}',
@@ -520,7 +544,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       transparent: true,
       depthWrite: false,
       vertexShader: 'uniform float t;void main(){vec3 p=position;p.y=mod(p.y-t*9.,16.)-6.;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}',
-      fragmentShader: 'uniform float mua;void main(){gl_FragColor=vec4(.75,.84,.9,.20*mua);}',
+      fragmentShader: 'uniform float mua,tuyet;void main(){gl_FragColor=vec4(.75,.84,.9,.20*mua*(1.-tuyet));}',
     }),
   );
   muaV.frustumCulled = false;
@@ -605,7 +629,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     tay.scale.setScalar(1 + (to - 1) * m);
   };
   const cur = Object.fromEntries(MAUG.map((m) => [m, C(GIO[gio][m])])) as Record<(typeof MAUG)[number], THREE.Color>;
-  const so = { ...GIO[gio], tam: [...GIO[gio].tam] as [number, number] };
+  const so = { ...GIO[gio], tuyet: GIO[gio].tuyet ?? 0, tam: [...GIO[gio].tam] as [number, number] };
   let xong: { t: number } | null = null,
     net = 1,
     luon = 0;
@@ -624,8 +648,8 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       cur[m].lerp(C(g[m]), e);
       U[m]!.value.copy(cur[m]);
     }
-    for (const k of ['den', 'sao', 'mua'] as const) {
-      so[k] += (g[k] - so[k]) * e;
+    for (const k of ['den', 'sao', 'mua', 'tuyet'] as const) {
+      so[k] += ((g[k] ?? 0) - so[k]) * e;
       U[k]!.value = so[k];
     }
     so.tam[0] += (g.tam[0] - so.tam[0]) * e;
@@ -786,11 +810,12 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       }
     } else if (T.quet > 0.12) T.quet = Math.max(0.12, T.quet - dt * 0.055);
     hoa.visible = dom.visible = so.mua < 0.5 && !trongGoc;
-    muaV.visible = so.mua > 0.02 && !trongGoc;
+    muaV.visible = so.mua > 0.02 && so.tuyet < 0.98 && !trongGoc;
+    bong.visible = so.tuyet > 0.02 && !trongGoc;
   };
   const coHat = (h: number) => {
     const px = h / (2 * Math.tan((cam.fov * Math.PI) / 360));
-    for (const e of [hoa, dom]) e.material.uniforms.px!.value = px;
+    for (const e of [hoa, dom, bong]) e.material.uniforms.px!.value = px;
   };
   /** khung vẽ đang nằm trên trang (trong phòng) hay chỉ dùng để chụp */
   const coCho = () => cv.isConnected && cv.clientWidth > 0;
@@ -818,7 +843,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
   const apGio = (g: Gio) => {
     T.gio = g;
     for (const m of MAUG) cur[m].set(GIO[g][m]);
-    Object.assign(so, GIO[g], { tam: [...GIO[g].tam] });
+    Object.assign(so, GIO[g], { tuyet: GIO[g].tuyet ?? 0, tam: [...GIO[g].tam] });
   };
   const veChinh = () => {
     if (coCho()) ve.render(s, cam);
@@ -859,7 +884,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
     if (gio) {
       apGio(gio);
       for (const m of MAUG) U[m]!.value.copy(cur[m]);
-      for (const k of ['den', 'sao', 'mua'] as const) U[k]!.value = so[k];
+      for (const k of ['den', 'sao', 'mua', 'tuyet'] as const) U[k]!.value = so[k];
       U.tam!.value.set(...so.tam);
     }
     // bàn hẹp nên người bên cạnh hay che mất: chỉ để lại người đang xem
@@ -874,7 +899,7 @@ export async function dungCanh(cv: HTMLCanvasElement, { nhe = false, giam = fals
       MAUG.forEach((m, i) => cur[m].copy(cu[1][i]!));
       Object.assign(so, cu[2]);
       for (const m of MAUG) U[m]!.value.copy(cur[m]);
-      for (const k of ['den', 'sao', 'mua'] as const) U[k]!.value = so[k];
+      for (const k of ['den', 'sao', 'mua', 'tuyet'] as const) U[k]!.value = so[k];
       U.tam!.value.set(...so.tam);
     }
     if (coCho()) coHat(cv.height);

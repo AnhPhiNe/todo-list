@@ -20,7 +20,7 @@ const VAT = {
   rong: { coc: [0.6027, 0.6485], den: [0.3966, 0.5543], vit: [29.33, 70.64], rx: 5.72, ry: 12.33, thuyen: [15, 83, 39.4, 5.6], u: 0.42 },
   cao: { coc: [0.6883, 0.6376], den: [0.3677, 0.5439], vit: [18.85, 70.28], rx: 16.37, ry: 11.69, thuyen: [7, 90, 44.9, 13], u: 0.74 },
 } as const;
-export const BUOI: Record<Canh, CanhVe['buoi']> = { dawn: 'ngay', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua' };
+export const BUOI: Record<Canh, CanhVe['buoi']> = { dawn: 'ngay', day: 'ngay', sunset: 'chieu', night: 'dem', rain: 'mua', snow: 'mua' };
 
 /** Góc bàn phủ kín màn, canh sao cho mặt bàn nằm trên cụm nút ở đáy. */
 function khungBan(W: number, H: number) {

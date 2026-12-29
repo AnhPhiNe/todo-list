@@ -12,6 +12,7 @@
 :root[data-canh=dawn]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#33264bf0;--panelEdge:#ffd9e21f;--scrim:#24183a}
 :root[data-canh=day]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1f3054f0;--panelEdge:#ffffff26;--scrim:#16243f}
 :root[data-canh=rain]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#232e40f0;--panelEdge:#dcebff1f;--scrim:#141c28}
+:root[data-canh=snow]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#232c52f0;--panelEdge:#dfe6ff2b;--scrim:#141a38}
 :root[data-canh=night]{--acc:#ffd2a1;--accInk:#2a1b22;--panel:#1b2250f2;--panelEdge:#dfe6ff2b;--scrim:#070a1f}
 
 /* chữ và đường kẻ (đo trên hop-viec-moi.html và muc-tieu-moi.html) */

@@ -18,6 +18,7 @@ describe('câu chữ của hồ', () => {
     expect(cau({ h: 18.2, open: 4 })).toBe('Chiều buông rồi. Còn bốn cánh hạc.');
     expect(cau({ h: 21 })).toBe('Đêm xuống rồi. Còn ba cánh hạc.');
     expect(cau({ rain: true })).toBe('Mưa trên hồ. Còn ba chiếc thuyền.');
+    expect(cau({ rain: true, tuyet: true })).toBe('Tuyết trên hồ. Còn ba chiếc thuyền.');
     expect(cau({ key: 'tre', late: 2, open: 4, toi: 2 })).toBe('Hai việc đã lỡ, hai việc sắp tới.');
     expect(cau({ key: 'tre', late: 2, open: 3 })).toBe('Hai việc đã lỡ, còn một việc nữa.');
     expect(cau({ key: 'tre', late: 1, open: 1, h: 21 })).toBe('Một việc đã lỡ, xếp lại nhé.');
@@ -30,6 +31,7 @@ describe('giờ, tranh và trăng', () => {
     expect(gioCanh('day', true, 990)).toEqual({ h: 16.5, rain: false });
     expect(gioCanh('night', false, 990)).toEqual({ h: 21.6, rain: false });
     expect(gioCanh('rain', false, 990).rain).toBe(true);
+    expect(gioCanh('snow', false, 990)).toEqual({ h: 14, rain: true, tuyet: true });
   });
   it('hòa hai tranh liền nhau theo giờ', () => {
     expect(capTranh(12)).toEqual(['day', 'day', 0]);

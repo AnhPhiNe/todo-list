@@ -6,7 +6,7 @@
     // người mới được chào bằng cảnh ban ngày (ChaoPage), nên vịt cũng bay vào từ ban ngày
     try { c = localStorage.getItem('nhip-welcomed') === '1' ? localStorage.getItem('nhip-canh') : 'day'; } catch (e) {}
     // trên cùng, chân trời, mép nước, đáy nước
-    var mau = { dawn: ['#141335', '#4a3a66', '#262450', '#0e0f2b'], day: ['#071d42', '#1f5a86', '#0f3a63', '#061a38'], sunset: ['#1b1036', '#6b3350', '#36204c', '#140c2a'], night: ['#050920', '#1e2a66', '#101a48', '#040717'], rain: ['#0c1b22', '#33545a', '#1a363e', '#08151b'] };
+    var mau = { dawn: ['#141335', '#4a3a66', '#262450', '#0e0f2b'], day: ['#071d42', '#1f5a86', '#0f3a63', '#061a38'], sunset: ['#1b1036', '#6b3350', '#36204c', '#140c2a'], night: ['#050920', '#1e2a66', '#101a48', '#040717'], rain: ['#0c1b22', '#33545a', '#1a363e', '#08151b'], snow: ['#0f1734', '#4d5d92', '#28356a', '#0c1230'] };
     if (!Object.prototype.hasOwnProperty.call(mau, c)) c = h >= 5 && h < 8 ? 'dawn' : h >= 8 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'sunset' : 'night';
     ['top', 'hor', 'nuoc', 'day'].forEach(function (t, i) { r.style.setProperty('--boot-' + t, mau[c][i]); });
     r.setAttribute('data-mo-canh', c);

@@ -1,6 +1,6 @@
 import { Sheet } from '../ui';
 import { Icon } from './Icon';
-import { CANH_LIST, type Canh, type CanhChon, type HieuUng } from '../lib/canh';
+import { CANH_LIST, ghiCanh, type Canh, type CanhChon, type HieuUng } from '../lib/canh';
 import { chonTay, useHieuUng, useMay } from '../lib/mayYeu';
 import { useStore } from '../store/store';
 import './scene-panel.css';
@@ -23,7 +23,7 @@ export function NutCanh({ onClick }: { onClick: () => void }) {
   );
 }
 
-/** Bảng chọn cảnh: 5 cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. Điện thoại có thêm nút Ngắm cảnh (`onNgam`). */
+/** Bảng chọn cảnh: sáu cảnh có ảnh nhỏ, và "Tự động theo giờ". Chọn xong đóng ngay. Điện thoại có thêm nút Ngắm cảnh (`onNgam`). */
 export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: boolean; onClose: () => void; current: Canh; chosen: CanhChon; onNgam?: () => void }) {
   const change = useStore((s) => s.change);
   const muc = useHieuUng();
@@ -36,7 +36,7 @@ export function ScenePanel({ open, onClose, current, chosen, onNgam }: { open: b
   };
   const pick = (v: CanhChon) => {
     if (v !== chosen) {
-      change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
+      change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, ...ghiCanh(v) } }));
       // cả màn hình vừa đổi là đủ thấy; thông báo sẽ che hàng nút đầu trang. Ctrl+Z vẫn hoàn tác được
       useStore.getState().dismissToast();
     }

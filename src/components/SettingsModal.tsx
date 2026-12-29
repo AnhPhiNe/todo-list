@@ -3,7 +3,7 @@ import { hangBat } from '../lib/hang';
 import { batHang } from '../store/focus';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react';
 import { useInRouterContext, useNavigate } from 'react-router-dom';
-import { CANH_LIST } from '../lib/canh';
+import { CANH_LIST, canhDaChon, ghiCanh } from '../lib/canh';
 import { downloadBackup } from '../lib/backup';
 import { isRealEnter } from '../lib/keys';
 import { laApp } from '../lib/laApp';
@@ -183,10 +183,10 @@ export function SettingsContent({
     setPanel(key);
   };
   const quayLai = useTrangCon(mobile && panel !== null, () => go(null));
-  const canhChon = data.settings.canh ?? 'auto';
+  const canhChon = canhDaChon(data.settings);
   const pickCanh = (v: typeof canhChon) => {
     if (v === canhChon) return;
-    change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, canh: v } }));
+    change(v === 'auto' ? 'Cảnh nền theo giờ' : `Đổi cảnh: ${CANH_LIST.find((c) => c.key === v)?.ten ?? ''}`, (d) => ({ ...d, settings: { ...d.settings, ...ghiCanh(v) } }));
   };
   const summary: Record<Panel, string> = {
     account: accountName ? `${accountName} · ${SYNC_LABEL[syncState]}` : 'Chưa đăng nhập, dữ liệu ở máy này',

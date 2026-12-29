@@ -2,7 +2,7 @@
  * Chỉ dùng cho lời chào, lời mời và khoảnh khắc vui; hộp dùng hằng ngày giữ mép phẳng. */
 :root{--the:#1c2352;--vat-anh:url(/ho/form-den.webp)}
 @supports (color:rgb(from red r g b)){:root{--the:rgb(from var(--panel) r g b / 1)}}
-:root:is([data-canh=day],[data-canh=dawn],[data-canh=rain]){--vat-anh:url(/ho/form-thuyen.webp)}
+:root:is([data-canh=day],[data-canh=dawn],[data-canh=rain],[data-canh=snow]){--vat-anh:url(/ho/form-thuyen.webp)}
 
 .mep-nuoc{position:absolute;left:0;right:0;bottom:calc(100% - 1px);width:100%;height:12px;overflow:hidden;pointer-events:none}
 .mep-nuoc .day{fill:var(--the)}

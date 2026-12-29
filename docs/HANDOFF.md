@@ -55,6 +55,7 @@ Trợ lý miễn phí 3 lượt mỗi ngày cho mỗi tài khoản, không bán 
 | `src/pages`, `src/mobile` | các trang; `src/mobile` là khung và trang riêng cho điện thoại |
 | `src/store`, `src/lib` | dữ liệu, đồng bộ (`cloudSync.ts`, `cloudMerge.ts`), phần tính toán |
 | `src/components/ho`, `public/mo-canh.js` | mặt hồ WebGL; cảnh vịt lúc mở app, vẽ ở luồng riêng |
+| `src/lib/canh.ts` | sáu cảnh nền. Mùa đông (`snow`) được lưu là `canh: 'rain'` cộng `canhDong: true` để bản app cũ vẫn đọc được; đọc bằng `canhDaChon`, ghi bằng `ghiCanh`. Widget và nhắc kín màn hình trên Android hiện Chiều mưa. Tranh dựng bằng `scripts/gen_canh_dong.py`, ảnh chờ phòng học bằng `scripts/gen_bia_phong.py` |
 | `src/pages/phong/thuvien` | thư viện 3D của Học cùng bạn |
 | `src/components/agent`, `src/lib/agent*.ts` | giao diện và phần app của Trợ lý |
 | `agent/` | máy chủ Trợ lý, xem [agent/README.md](../agent/README.md) |

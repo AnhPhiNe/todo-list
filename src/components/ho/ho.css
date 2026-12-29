@@ -34,3 +34,10 @@ html.mo-giau:has(#mo) #root{visibility:hidden}
 .ho[data-anh] :is(.ho-tranh,.ho-diu,.ho-gl,.ho-fx){visibility:hidden}
 /* điện thoại: hồ động đã phủ kín thì hai lớp khuất bên dưới chỉ tốn công ghép hình */
 @media (pointer:coarse){.ho[data-san] :is(.ho-tranh,.ho-diu){visibility:hidden;transition:visibility 0s 1s}}
+
+/* Mùa đông: băng hoa đóng ở bốn góc kính, như ngồi trong nhà nhìn ra hồ (mẫu mua-dong-29-12). Chỉ ở trang làm việc và Trợ lý; Hôm nay, Tập trung, Xếp hạng là ngoài trời */
+.ho[data-canh=snow][data-trang=lam]::before,.sa[data-canh=snow]::before{content:'';position:absolute;inset:0;z-index:3;pointer-events:none;opacity:.62;--c:clamp(230px,44vw,620px);
+  background:url(/ho/bang-tt.webp) 0 0/var(--c) auto no-repeat,url(/ho/bang-dp.webp) 100% 100%/var(--c) auto no-repeat,url(/ho/bang-dt.webp) 0 100%/calc(var(--c)*.8) auto no-repeat,url(/ho/bang-tp.webp) 100% 0/calc(var(--c)*.7) auto no-repeat}
+/* hoa mận trắng sáng hơn hoa hồng, đầu trang có chữ nên phải tối thêm */
+.ho[data-canh=snow][data-trang=lam]::after{content:'';position:absolute;inset:0 0 auto;height:260px;z-index:2;background:linear-gradient(#141a38c9 50%,#141a3800)}
+@media (max-width:900px){.ho[data-canh=snow][data-trang=nay] .ho-man{background:linear-gradient(#141a3880,#141a3800 24%),linear-gradient(#08103000 64%,#081030b3 78%,#081030e6)}}

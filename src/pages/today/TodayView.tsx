@@ -6,7 +6,7 @@ import { bietMeo, useDaBiet } from '../../ui/MeoNho';
 import { Icon } from '../../components/Icon';
 import { ReplanDialog } from '../../components/ReplanDialog';
 import { TaskForm } from '../../components/task-form/TaskForm';
-import { CANH_LIST, canhGhiDe, canhHienTai, isCanh } from '../../lib/canh';
+import { CANH_LIST, canhDaChon, canhGhiDe, canhHienTai, isCanh } from '../../lib/canh';
 import { lazyPage } from '../../lib/lazyRoute';
 import { useHieuUng } from '../../lib/mayYeu';
 import { cauHo, gioCanh, vatCua } from '../../lib/ho';
@@ -292,9 +292,9 @@ export function TodayView({ mobile }: { mobile: boolean }) {
     </button>
   );
   const sceneLabel = CANH_LIST.find((c) => c.key === canh)?.ten ?? '';
-  const { h: gio, rain } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
+  const { h: gio, rain, tuyet } = gioCanh(canh, !canhGhiDe() && !isCanh(data.settings.canh), m.now);
   const openN = day.total - day.doneCount;
-  const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, toi: day.open.filter((t) => (t.start as number) > m.now).length, h: gio, rain, name, hour: Math.floor(m.now / 60) });
+  const cau = cauHo({ key: day.key, open: openN, done: day.doneCount, late: day.late.length, toi: day.open.filter((t) => (t.start as number) > m.now).length, h: gio, rain, tuyet, name, hour: Math.floor(m.now / 60) });
 
   // hồ: mỗi việc hôm nay một chiếc; việc đầu tiên còn ở Hộp việc cũng thả sẵn một chiếc
   const setFeed = useHoFeed((s) => s.setFeed);
@@ -448,7 +448,7 @@ export function TodayView({ mobile }: { mobile: boolean }) {
         <NutLoa className="hn-glass ico hn-ngam-sound" />
       )}
 
-      <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={data.settings.canh ?? 'auto'} onNgam={mobile ? () => setNgam(true) : undefined} />
+      <ScenePanel open={scenePanel} onClose={() => setScenePanel(false)} current={canh} chosen={canhDaChon(data.settings)} onNgam={mobile ? () => setNgam(true) : undefined} />
       <HabitSheet
         open={habitOpen}
         onClose={() => setHabitOpen(false)}

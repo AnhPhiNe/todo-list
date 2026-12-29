@@ -20,7 +20,7 @@ RA = ROOT / "public" / "mo"
 O = 400  # cạnh một ô, px
 
 LAY = "require('esbuild').buildSync({entryPoints:['src/components/duck/duckSvg.ts'],bundle:true,write:false,format:'cjs'}).outputFiles[0].text"
-JS = "const m={exports:{}};new Function('module','exports'," + LAY + ")(m,m.exports);const r={};for(const c of ['dawn','day','sunset','night','rain'])r[c]=m.exports.duckSvgBody(c);process.stdout.write(JSON.stringify(r))"
+JS = "const m={exports:{}};new Function('module','exports'," + LAY + ")(m,m.exports);const r={};for(const c of ['dawn','day','sunset','night','rain','snow'])r[c]=m.exports.duckSvgBody(c);process.stdout.write(JSON.stringify(r))"
 
 VE = """async ([than, O]) => {
   const an = '.rp,.bub,.spl,.drop,.refl,.tw,.spk,.mep{display:none}';

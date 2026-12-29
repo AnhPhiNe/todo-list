@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { settingsSchema } from '../store/types';
-import { canhGhiDe, canhHienTai, canhTheoGio, duongTranh, hieuUngCuaSettings } from './canh';
+import { canhDaChon, canhGhiDe, canhHienTai, canhTheoGio, duongTranh, ghiCanh, hieuUngCuaSettings } from './canh';
 
 const h = (hh: number, mm = 0) => hh * 60 + mm;
 
@@ -72,5 +72,28 @@ describe('canhGhiDe và đường tranh', () => {
   it('đường tranh theo cảnh và độ rộng', () => {
     expect(duongTranh('night', 900)).toBe('/canh/night-900.webp');
     expect(duongTranh('dawn', 1600)).toBe('/canh/dawn-1600.webp');
+  });
+});
+
+describe('Mùa đông', () => {
+  it('lưu bằng giá trị mà bản app cũ đọc được, bản mới đọc lại đúng Mùa đông', () => {
+    const luu = settingsSchema.parse({ glass: 'x', focusGoalMinutes: 60, ...ghiCanh('snow') });
+    expect(['auto', 'dawn', 'day', 'sunset', 'rain', 'night']).toContain(luu.canh);
+    expect(canhDaChon(luu)).toBe('snow');
+    expect(canhHienTai(luu, h(22))).toBe('snow');
+  });
+
+  it('đổi sang cảnh khác thì không còn dấu Mùa đông', () => {
+    const cu = { ...ghiCanh('snow'), ...ghiCanh('rain') };
+    expect(canhDaChon(cu)).toBe('rain');
+    expect(canhDaChon({ ...ghiCanh('snow'), ...ghiCanh('auto') })).toBe('auto');
+  });
+
+  it('máy cũ đổi cảnh mà để sót dấu thì theo cảnh máy cũ chọn', () => {
+    expect(canhDaChon({ canh: 'night', canhDong: true })).toBe('night');
+  });
+
+  it('không bao giờ tự hiện theo giờ', () => {
+    for (let m = 0; m < 1440; m += 10) expect(canhTheoGio(m)).not.toBe('snow');
   });
 });

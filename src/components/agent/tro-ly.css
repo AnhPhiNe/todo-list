@@ -3,6 +3,7 @@
 :root[data-canh=dawn]{--tro-glass:#2a1f3fe6;--tro-card:#3a2c58}
 :root[data-canh=day]{--tro-glass:#1b3158e6;--tro-edge:#ffffff30;--tro-card:#294676}
 :root[data-canh=rain]{--tro-glass:#1c2533e6;--tro-card:#2a3850}
+:root[data-canh=snow]{--tro-glass:#1d2650e6;--tro-card:#2b3767}
 :root[data-canh=night]{--tro-glass:#0f1433e6;--tro-card:#1f2759}
 
 .tro{flex:1;min-width:0;min-height:0;display:flex;flex-direction:column;position:relative;font:400 16px/1.5 var(--sans);color:var(--ink)}
@@ -398,6 +399,7 @@ html[data-canh=dawn] .meo-ho{background-image:url(/ho/dawn-900.webp)}
 html[data-canh=sunset] .meo-ho{background-image:url(/ho/sunset-900.webp)}
 html[data-canh=night] .meo-ho{background-image:url(/ho/night-900.webp)}
 html[data-canh=rain] .meo-ho{background-image:url(/ho/rain-900.webp)}
+html[data-canh=snow] .meo-ho{background-image:url(/ho/snow-900.webp)}
 .meo-doan{position:absolute;bottom:4px;display:flex;align-items:flex-end;transform:translateX(calc(-100% + 32px));transition:left .9s cubic-bezier(.4,0,.2,1)}
 .meo-doan .ndk{flex:none;width:64px;height:64px;margin-left:-4px}
 .meo-doan i{flex:none;width:32px;height:32px;margin:0 -1px 9px;background:url(/ho/form-thuyen.webp) 100% 50%/600% 100%;animation:troNhap 3.8s ease-in-out infinite}

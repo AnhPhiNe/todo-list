@@ -3,8 +3,8 @@
 import * as THREE from 'three';
 import SO from './ban-so.json';
 
-type Gio = 'sang' | 'ngay' | 'chieu' | 'dem' | 'mua';
-const HO: Record<Gio, string> = { sang: 'dawn', ngay: 'day', chieu: 'sunset', dem: 'night', mua: 'rain' };
+type Gio = 'sang' | 'ngay' | 'chieu' | 'dem' | 'mua' | 'tuyet';
+const HO: Record<Gio, string> = { sang: 'dawn', ngay: 'day', chieu: 'sunset', dem: 'night', mua: 'rain', tuyet: 'snow' };
 const { nhin: N, xa: XA, doc: DOC, rong: RONG, cao: CAO } = SO.may;
 export const SACH_MAX = 8;
 
@@ -57,7 +57,7 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
       depthTest: false,
       depthWrite: false,
       vertexShader: 'varying vec2 q;void main(){q=vec2(position.x,-position.y);gl_Position=vec4(position.xy,0.,1.);}',
-      fragmentShader: `varying vec2 q;uniform sampler2D tTroi,tDen,tHat,tDay,cTroi,cDen,cHat,ho,mat;uniform vec4 khung,vung;uniform vec2 cat;uniform vec3 nang,anh;uniform float dg,den,sao,gap,mua,t,cuon,co,dich,lac;
+      fragmentShader: `varying vec2 q;uniform sampler2D tTroi,tDen,tHat,tDay,cTroi,cDen,cHat,ho,mat;uniform vec4 khung,vung;uniform vec2 cat;uniform vec3 nang,anh;uniform float dg,den,sao,gap,mua,tuyet,t,cuon,co,dich,lac;
       float bam(vec2 p){return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453);}
       float nh(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);return mix(mix(bam(i),bam(i+vec2(1,0)),f.x),mix(bam(i+vec2(0,1)),bam(i+vec2(1,1)),f.x),f.y);}
       vec3 o8(sampler2D s,vec2 p,float n){p=clamp(p,.004,.996);return texture2D(s,vec2((mod(n,4.)+p.x)*.25,(floor(n*.25+.01)+p.y)*.5)).rgb;}
@@ -77,7 +77,8 @@ export function dungBan(U: Record<string, THREE.IUniform>, Z: number, cuoi: stri
         vec2 e=h+n*lac*z*nuoc;e.y=max(e.y,.6425);H=mix(H,texture2D(ho,e).rgb,nuoc*smoothstep(.2,.7,texture2D(mat,e).g));
         float lap=nh(vec2(w2.x*24.,w2.y*70.-t*.9))*nh(vec2(w2.x*41.+3.,w2.y*52.+t*.7)),sg=dot(H,vec3(.3,.59,.11));
         H*=1.+nuoc*(n.x+n.y)*.34;H+=H*nuoc*smoothstep(.34,.66,lap)*(.22+1.15*smoothstep(.12,.55,sg));}
-      vec2 g=vec2(p.x*620.+p.y*40.,p.y*11.+t*3.4);float r=bam(floor(vec2(g.x,1.))),s=fract(g.y*(.6+r*.5)+r*17.);H+=mua*vec3(.55,.62,.68)*step(.80,r)*smoothstep(.0,.06,s)*smoothstep(.30,.06,s)*smoothstep(.5,.15,abs(fract(g.x)-.5))*.24;
+      vec2 g=vec2(p.x*620.+p.y*40.,p.y*11.+t*3.4);float r=bam(floor(vec2(g.x,1.))),s=fract(g.y*(.6+r*.5)+r*17.);H+=mua*(1.-tuyet)*vec3(.55,.62,.68)*step(.80,r)*smoothstep(.0,.06,s)*smoothstep(.30,.06,s)*smoothstep(.5,.15,abs(fract(g.x)-.5))*.24;
+      if(tuyet>.01)for(int j=0;j<3;j++){float e=float(j),m=26.+e*16.;vec2 z=vec2(p.x*m*1.6+sin(t*.5+e*2.)*.35+p.y*.8,p.y*m-t*(1.5-e*.25)),i=floor(z),f=fract(z)-.5,y=(vec2(bam(i+3.7),bam(i+8.1))-.5)*.6;H+=tuyet*vec3(.80,.86,.96)*step(.66,bam(i+e*31.))*smoothstep(.13-e*.02,.03,length(f-y))*(.75-e*.16);}
       gl_FragColor=vec4(x/max(A.a,.25)*mix(1.,.93,gap),1.);${cuoi}
       gl_FragColor.rgb=mix(H*mix(1.,.86,gap),gl_FragColor.rgb,A.a)*co;}`,
     }),

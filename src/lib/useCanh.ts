@@ -1,13 +1,13 @@
 import { useEffect } from 'react';
 import { useStore } from '../store/store';
-import { canhGhiDe, canhHienTai, type Canh } from './canh';
+import { canhDaChon, canhGhiDe, canhTheoGio, isCanh, type Canh } from './canh';
 import { useClock } from './useClock';
 
 /** Cảnh đang dùng, chỉ xem, không đặt gì lên trang. */
 export function useCanhXem(): Canh {
   const { now } = useClock();
-  const chon = useStore((s) => s.data.settings.canh);
-  return canhGhiDe() ?? canhHienTai({ canh: chon }, now);
+  const chon = useStore((s) => canhDaChon(s.data.settings));
+  return canhGhiDe() ?? (isCanh(chon) ? chon : canhTheoGio(now));
 }
 
 /**

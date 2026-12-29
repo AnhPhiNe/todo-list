@@ -18,8 +18,8 @@ const ss = (a: number, b: number, v: number) => {
 };
 const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
-type Tranh = 'dawn' | 'day' | 'sunset' | 'night' | 'rain';
-type Troi = Exclude<Tranh, 'rain'>;
+type Tranh = 'dawn' | 'day' | 'sunset' | 'night' | 'rain' | 'snow';
+type Troi = Exclude<Tranh, 'rain' | 'snow'>;
 type Trong = Record<Troi, number>;
 const STOP: ReadonlyArray<readonly [number, Troi]> = [[0, 'night'], [4.3, 'night'], [5.7, 'dawn'], [6.9, 'dawn'], [8.6, 'day'], [15.6, 'day'], [17.2, 'sunset'], [18.3, 'sunset'], [19.6, 'night'], [24, 'night']];
 
@@ -30,6 +30,8 @@ const MAU_HOA: Record<Tranh, readonly number[]> = {
   sunset: [0.714, 0.132, 0.157, 0.388, 0.626, 0.148, -0.176, -0.125, 0.207, 0.021, 0.004, 0.096],
   night: [0.594, 0.11, 0.224, 0.519, 0.686, 0.341, -0.24, -0.119, 0.246, -0.101, -0.039, 0.02],
   rain: [0.502, 0.176, 0.173, 0.228, 0.285, 0.068, 0.078, 0.213, 0.473, -0.033, 0.037, 0.015],
+  // mùa đông có cành hoa mận trắng vẽ riêng (hoa-snow.webp) nên giữ nguyên màu
+  snow: [1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0],
 };
 
 /** Hai tranh đang hòa vào nhau ở giờ `h` và tỉ lệ của tranh sau. */
@@ -58,6 +60,7 @@ const AMB: Record<Tranh, [RGB, RGB]> = {
   sunset: [[0.66, 0.44, 0.6], [1.8, 0.86, 0.48]],
   night: [[0.24, 0.27, 0.56], [0.62, 0.7, 1.05]],
   rain: [[0.7, 0.84, 0.84], [0.22, 0.26, 0.26]],
+  snow: [[0.74, 0.8, 1.02], [0.3, 0.32, 0.44]],
 };
 
 /* chỗ của từng chiếc: [ngang trong vùng nước nhìn thấy, dọc theo tranh, cỡ] */
@@ -152,7 +155,8 @@ export interface HoOpts {
 
 export interface Ho {
   feed: (f: HoFeed | null) => void;
-  canh: (h: number, rain: boolean) => void;
+  /** `tuyet`: mùa đông, đi cùng `rain` */
+  canh: (h: number, rain: boolean, tuyet?: boolean) => void;
   level: (v: HieuUng) => void;
   /** `sach`: chạy lại sau khi bị trang khác che kín, thuyền đang tan dở thì bỏ và vẽ lại cả cảnh ngay. */
   pause: (v: boolean, sach?: boolean) => void;
@@ -193,6 +197,9 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   let VH = innerHeight;
   let map = { x: 0, y: 0, w: 1, h: 1 };
   const nar = () => VW <= 900;
+  /** S.rain đang là mưa hay tuyết */
+  let uot: 'rain' | 'snow' = 'rain';
+  let uotDich: 'rain' | 'snow' = 'rain';
   const S = { h: 12, rain: 0, zoom: 1, mist: 0, gust: 0, tap: 0, px: 0, py: 0, troi: 1, khep: 0 };
   let troiDich = 1;
   let troiNay: { x: number; y: number; r: number; ro: number } | null = null;
@@ -851,7 +858,25 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         fg.drawImage(dom, X - 13, Y - 13, 26, 26);
         fg.globalAlpha = 1;
       });
-    if (S.rain > 0.02) {
+    if (S.rain > 0.02 && uot === 'snow') {
+      // tuyết: hạt gần to và mờ, hạt xa nhỏ, lượn theo gió
+      fg.fillStyle = '#f4f8ff';
+      for (const p of RN.slice(0, Math.round((nar() ? 44 : 84) * it))) {
+        p.y += dt * (0.028 + 0.05 * p.z * p.z) * (nar() ? 1 : 1.15);
+        p.x += dt * (0.012 * sin(T * 0.6 + p.z * 40) - 0.01 * p.z * gio);
+        if (p.y > 1.03) {
+          p.y = -0.03;
+          p.x = Math.random() * 1.12;
+        }
+        if (p.x < -0.05) p.x = 1.06;
+        const gan = p.z > 0.93;
+        fg.globalAlpha = (gan ? 0.22 : 0.42 + 0.42 * p.z) * S.rain;
+        fg.beginPath();
+        fg.arc(p.x * VW, p.y * VH, gan ? 3.4 : 0.8 + 1.9 * p.z * p.z, 0, 6.3);
+        fg.fill();
+      }
+      fg.globalAlpha = 1;
+    } else if (S.rain > 0.02) {
       fg.strokeStyle = `rgba(214,232,236,${0.34 * S.rain})`;
       fg.lineWidth = 1.1;
       fg.beginPath();
@@ -958,7 +983,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const tai = async (ten: string) => {
     if (TX[ten] || dangTai.has(ten)) return;
     dangTai.add(ten);
-    const nhan = ten === 'hoa';
+    const nhan = ten.startsWith('hoa');
     let anh: TexImageSource;
     let mieng: TexImageSource | null;
     try {
@@ -1027,9 +1052,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
   const uL = new Float32Array(120);
   const uP = new Float32Array(120);
   const DPR = () => mem ? min(devicePixelRatio || 1, Math.sqrt(MEM.man / (VW * VH)) * max(ha, 0.7)) : min(devicePixelRatio || 1, kem ? (nar() ? 1.75 : 1) : nar() ? 2.6 : 2);
+  /** tranh cần có cho cảnh mưa hoặc tuyết */
+  const canUot = () => (uotDich === 'snow' ? ['snow', 'hoa-snow'] : ['rain']);
   const canTai = () => {
     const [a, b] = capTranh(S.h);
-    for (const k of [a, b, ...(S.rain > 0 ? ['rain'] : [])]) void tai(k).catch(() => undefined);
+    for (const k of [a, b, ...(S.rain > 0 ? canUot() : [])]) void tai(k).catch(() => undefined);
   };
 
   const iLam = () => (iTr === iMoi ? (iMoi + 1) % 3 : 3 - iTr - iMoi);
@@ -1139,15 +1166,16 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     const rn = S.rain;
     const k = 1 - rn;
-    const co = (n: string, thay: string) => TX[n] ?? TX[thay] ?? TX.dawn ?? TX.day ?? TX.sunset ?? TX.night ?? TX.rain ?? null;
+    const co = (n: string, thay: string) => TX[n] ?? TX[thay] ?? TX.dawn ?? TX.day ?? TX.sunset ?? TX.night ?? TX.rain ?? TX.snow ?? null;
     const A = rn > 0 ? (m > 0.5 ? b : a) : a;
-    const B = rn > 0 ? 'rain' : b;
+    const B = rn > 0 ? uot : b;
+    const mua = uot === 'rain' ? rn : 0;
     const tA = co(A, B);
     const tB = co(B, A);
     bind(2, TX['mat-na-3'] ?? null);
     bind(3, TX.thuyen ?? null);
     bind(4, TX.vat ?? null);
-    const mau = (j: 0 | 1): RGB => [0, 1, 2].map((i) => lerp(o.dawn * AMB.dawn[j][i]! + o.day * AMB.day[j][i]! + o.sunset * AMB.sunset[j][i]! + o.night * AMB.night[j][i]!, AMB.rain[j][i]!, rn)) as RGB;
+    const mau = (j: 0 | 1): RGB => [0, 1, 2].map((i) => lerp(o.dawn * AMB.dawn[j][i]! + o.day * AMB.day[j][i]! + o.sunset * AMB.sunset[j][i]! + o.night * AMB.night[j][i]!, AMB[uot][j][i]!, rn)) as RGB;
     const am = mau(0);
     const su = mau(1);
 
@@ -1156,7 +1184,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     const put = (x: number, y: number, s: number, lit: number, col: number, tilt: number, al: number, dir: number, fly: number) => {
       if (al > 0.01 && s > 0.004) vis.push([x, y, s, lit, col, tilt, al, dir, fly]);
     };
-    const nhun = (ph: number, s: number) => (tinh() ? 0 : sin(T * 1.05 + ph) * 0.0014 * (s / 0.13) * (1 + rn));
+    const nhun = (ph: number, s: number) => (tinh() ? 0 : sin(T * 1.05 + ph) * 0.0014 * (s / 0.13) * (1 + mua));
     // trôi lững lờ qua lại một chút, mỗi chiếc một nhịp
     const troi = (ph: number) => (tinh() || tt ? 0 : (sin(T * 0.31 + ph) + 0.5 * sin(T * 0.19 + ph * 2.3)) * 0.0028);
     // nhịp cánh lúc bay, 1 là giương cao, -1 là hạ dưới thân: vỗ đều lúc cất cánh, lên cao thì lượn và chỉ vỗ từng đợt
@@ -1167,7 +1195,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       const manh = min(1, t * 2.5) * lerp(1, 0.12 + 0.6 * ss(0.1, 0.7, sin(T * 0.55 + q.ph)), cao);
       return cl(lerp(CANH_NGHI, Math.cos(t * lerp(6.4, 4.6, cao) * (1 + 0.05 * sin(q.ph)) + 0.83), manh), -1, 1);
     };
-    const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + rn * 1.6));
+    const lac = (ph: number) => (tinh() ? 0 : sin(T * 0.8 + ph) * 0.022 * (1 + mua * 1.6));
     
     for (const q of bongs) {
       // chập tối: thuyền lần lượt đổi thành hạc giấy, nến sáng dần khi gần tới giờ
@@ -1252,7 +1280,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
       f('uT', T0);
       f('uLod', lod);
       troiSang(u);
-      f('uRain', rn);
+      f('uRain', mua);
       f('uNight', o.night * k);
       f('uMist', (o.dawn * 0.75 + o.sunset * 0.06) * k + S.mist);
       gl.uniform1i(u.uN!, vis.length);
@@ -1333,9 +1361,11 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
     }
     {
       const { p, u } = PR.hoa;
-      const mau = (n: string) => MAU_HOA[(TX[n] ? n : 'dawn') as Tranh];
+      // hoa mận trắng thay hoa anh đào từ giữa lúc chuyển cảnh
+      const man = uot === 'snow' && rn > 0.5 ? TX['hoa-snow'] : undefined;
+      const mau = (n: string) => MAU_HOA[(man ? 'snow' : n === 'snow' ? 'rain' : TX[n] ? n : 'dawn') as Tranh];
       gl.useProgram(p);
-      bind(5, TX.hoa ?? null);
+      bind(5, man ?? TX.hoa ?? null);
       gl.uniform4f(u.uMap!, map.x, map.y, map.w, map.h);
       gl.uniform2f(u.uPar!, S.px, S.py);
       gl.uniform2f(u.uCss!, VW, VH);
@@ -1522,7 +1552,7 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
 
   const batDau = async () => {
     const [a, b] = capTranh(dich.h);
-    const choTranh = Promise.all(['mat-na-3', 'hoa', 'thuyen', 'vat', ...(dich.rain ? ['rain'] : [a, b])].map(tai));
+    const choTranh = Promise.all(['mat-na-3', 'hoa', 'thuyen', 'vat', ...(dich.rain ? canUot() : [a, b])].map(tai));
     choTranh.catch(() => undefined); // lỗi được báo ở chỗ chờ bên dưới
     await opts.doiNang?.();
     if (huy) return;
@@ -1559,8 +1589,10 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
 
   return {
     feed: nhan,
-    canh(h, rain) {
+    canh(h, rain, tuyet) {
       dich = { h, rain: rain ? 1 : 0 };
+      if (rain) uotDich = tuyet ? 'snow' : 'rain';
+      if (!coCanh || S.rain < 0.02) uot = uotDich;
       if (!coCanh) {
         coCanh = true;
         S.h = h;
@@ -1576,8 +1608,15 @@ export function taoHo(cv: HTMLCanvasElement, fc: HTMLCanvasElement, opts: HoOpts
         S.h = h;
       }
       const [a, b] = capTranh(h);
-      const can = rain ? ['rain'] : [a, b];
-      void Promise.all(can.map(tai)).catch(() => undefined);
+      const can = rain ? canUot() : [a, b];
+      void Promise.all(can.map(tai))
+        .then(() => {
+          // mưa sang tuyết hay ngược lại: đủ tranh mới đổi, kẻo nháy qua cảnh khác
+          if (uot === uotDich || !can.every((k) => TX[k])) return;
+          uot = uotDich;
+          if (!huy) veNgay();
+        })
+        .catch(() => undefined);
       if (xa && bongs.length && !tt) xep(2.4);
       if (yen) {
         yen = performance.now();
