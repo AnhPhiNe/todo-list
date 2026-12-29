@@ -5,6 +5,7 @@ import { DS_TRANG } from '../../lib/nhac/danhSach';
 import { baiSau, baiTruoc, chonBai, datVol, doiLap, doiTron, dungNhac, ghiDaHoi, phatNhac, tuaNhac, useNhac } from '../../lib/nhac';
 import { useCanh } from '../../lib/useCanh';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
+import { sauCanhMo } from '../../lib/moCanh';
 import { useStore } from '../../store/store';
 import { Sheet } from '../../ui/Sheet';
 import { MepNuoc } from '../canh-ho/CanhHo';
@@ -189,7 +190,7 @@ export function LoaTrongPhong() {
 
 /** Các hộp nhắc khác có thể đang mở ở Hôm nay: mẹo nhỏ, mời cài app, nhắc việc, có bản mới, lỗi lưu, nhập dữ liệu. */
 const HOP_KHAC = '.meo-nho,.mc,.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
-/** Đợi hồ yên rồi mới mời, để thấy được các hộp khác đã hiện hay chưa */
+/** Cảnh mở xong, đợi hồ yên thêm chừng này rồi mới mời, để thấy được các hộp khác đã hiện hay chưa */
 export const DOI_MOI_MS = 3500;
 
 /**
@@ -199,12 +200,13 @@ export const DOI_MOI_MS = 3500;
 export function LoiMoiNhac({ onXong }: { onXong: () => void }) {
   const [an, setAn] = useState(true);
   const toast = useStore((s) => Boolean(s.toast));
-  useEffect(() => {
-    const id = window.setTimeout(() => {
-      if (!useStore.getState().toast && !document.querySelector(HOP_KHAC)) setAn(false);
-    }, DOI_MOI_MS);
-    return () => window.clearTimeout(id);
-  }, []);
+  useEffect(
+    () =>
+      sauCanhMo(DOI_MOI_MS, () => {
+        if (!useStore.getState().toast && !document.querySelector(HOP_KHAC)) setAn(false);
+      }),
+    [],
+  );
   const phat = useNhac((s) => s.phat);
   const cho = useNhac((s) => s.cho);
   /** vừa bấm Bật nhạc ở đây: nán lại báo có nhạc rồi mới lui */

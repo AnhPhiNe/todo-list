@@ -12,7 +12,10 @@ export const CO_CHU: string[] = [
   ...[13, 13.5, 14.5, 15, 15.5].map((c) => `500 ${c}px ${SANS}`),
   ...[14, 14.5, 15].map((c) => `400 ${c}px ${SANS}`),
 ];
-const CHU = 'Ôn từ vựng mai 8h 30 phút Thêm vào hôm nay Thời lượng Nhãn Cá nhân Khác Giờ trống Chưa xếp Cài đặt Cảnh hồ Âm thanh Xong Hủy Lưu 0123456789:';
+/** chia đôi để mỗi nhịp đủ ngắn */
+export const CHU = ['Ôn từ vựng mai 8h 30 phút Thêm vào hôm nay Thời lượng Nhãn Cá nhân Khác', 'Giờ trống Chưa xếp Cài đặt Cảnh hồ Âm thanh Xong Hủy Lưu 0123456789:'];
+/** nghỉ giữa hai nhịp (ms), để hồ vẫn chạy mượt */
+const GIAN = 40;
 
 /** đang chạm hay gõ thì đợi: phần dựng trước này không được chen vào thao tác của người dùng */
 const YEN = 1200;
@@ -39,7 +42,8 @@ export function hamChu(): () => void {
       huy = () => window.clearTimeout(t);
       return;
     }
-    const f = CO_CHU[i++];
+    const f = CO_CHU[Math.floor(i / CHU.length)];
+    const chu = CHU[i++ % CHU.length]!;
     if (!f) {
       xong = true;
       thoi();
@@ -49,11 +53,12 @@ export function hamChu(): () => void {
     o.setAttribute('aria-hidden', 'true');
     o.style.cssText = 'position:fixed;left:0;top:0;width:320px;height:10px;visibility:hidden;pointer-events:none;contain:strict';
     o.style.font = f;
-    o.textContent = CHU;
+    o.textContent = chu;
     document.body.append(o);
     void o.offsetHeight; // buộc dựng chữ ngay trong nhịp rảnh này
     o.remove();
-    huy = whenIdle(mot);
+    const t = window.setTimeout(() => (huy = whenIdle(mot)), GIAN);
+    huy = () => window.clearTimeout(t);
   };
   void (document.fonts?.ready ?? Promise.resolve()).then(() => {
     if (!bo) huy = whenIdle(mot);

@@ -44,6 +44,7 @@ export function prefetchRoute(path: string): void {
   activeSet[path]?.preload();
 }
 
+const GIAN_MS = 150;
 let idleStarted = false;
 /** Khi trình duyệt rảnh, tải dần các chunk còn lại của nhánh đang dùng, mỗi lần một cái để không tranh băng thông. */
 export function prefetchWhenIdle(mobile: boolean): () => void {
@@ -56,7 +57,9 @@ export function prefetchWhenIdle(mobile: boolean): () => void {
     const page = queue.shift();
     if (!page) return;
     page.preload();
-    cancel = whenIdle(next);
+    // giãn ra: nạp liền nhau thì mấy chục lần tính lại kiểu dáng dồn thành một quãng khựng
+    const t = window.setTimeout(() => (cancel = whenIdle(next)), GIAN_MS);
+    cancel = () => window.clearTimeout(t);
   };
   cancel = whenIdle(next);
   return () => {

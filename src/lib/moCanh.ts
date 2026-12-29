@@ -83,12 +83,14 @@ export function vaoThang(): void {
   document.documentElement.dataset.mo = 'thang';
 }
 
+/** Điện thoại hoặc máy bảng: màn cảm ứng. */
+export const manCham = (): boolean => typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
 /**
- * Điện thoại: Android vẽ mọi thứ trên một luồng đồ họa, dựng hồ dồn một lúc là vịt đứng hình. Nên hồ dựng rải theo cảnh mở:
+ * Dựng hồ dồn một lúc là vịt đứng hình, rõ nhất trên Android vì mọi thứ vẽ chung một luồng đồ họa. Nên hồ dựng rải theo cảnh mở:
  * vịt đang bơi thì chỉ nạp tranh, mỗi lần một dải nhỏ; vịt tới nơi, nhấp nhô đợi thì làm phần nặng (dịch mã, vẽ thử).
  * Hồ xong vịt mới tung mặt trời, bay vào là thấy đủ cảnh. Quá `CHO_HO_MS` hoặc người dùng chạm thì vào luôn với tranh tĩnh, phần còn lại đợi cảnh mở xong.
  */
-export const hoDungSau = (): boolean => dangMo() && coVit() && typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+export const hoDungSau = (): boolean => dangMo() && coVit();
 const doiXong = new Set<() => void>();
 let dangBay = false;
 /** Gọi `f` một lần khi cảnh mở đã xong và giao diện đã đứng yên. Trả về hàm hủy. */
@@ -96,6 +98,15 @@ export function khiMoXong(f: () => void): () => void {
   if (!dangMo() && !dangBay) f();
   else doiXong.add(f);
   return () => void doiXong.delete(f);
+}
+/** Việc chuẩn bị ngầm (tải trước trang khác, dựng sẵn chữ): để sau khi cảnh mở xong thêm `ms`, kẻo khựng đúng lúc người dùng vừa thấy trang. */
+export function sauCanhMo(ms: number, f: () => void): () => void {
+  let hen = 0;
+  const huy = khiMoXong(() => (hen = window.setTimeout(f, ms)));
+  return () => {
+    huy();
+    clearTimeout(hen);
+  };
 }
 function baoXong(): void {
   const ds = [...doiXong];
@@ -135,16 +146,20 @@ export async function nhuongVit(): Promise<void> {
   if (con > 0) await new Promise((r) => setTimeout(r, con));
   napTruoc = performance.now();
 }
+/** Trang khác Hôm nay: hồ chỉ là nền, tranh tĩnh đã đủ đẹp; đợi trang đứng yên thêm chừng này (ms) rồi mới làm phần nặng. */
+const NEN_SAU_MS = 700;
 /** Bộ vẽ hồ gọi trước phần nặng: đợi vịt tới nơi, hoặc cảnh mở xong. */
 export function doiVitToiNoi(): Promise<void> {
   if (ranh() || nhipHo === 'noi') return Promise.resolve();
+  const nen = document.documentElement.dataset.mo === 'ngan';
+  if (!nen && !manCham()) return Promise.resolve(); // máy tính dịch mã ở luồng khác, làm song song được; đợi thì lần đầu vịt đứng chờ cả giây
   return new Promise((r) => {
     doiNoi.add(r);
-    khiMoXong(r);
+    sauCanhMo(nen ? NEN_SAU_MS : 0, r);
   });
 }
-/** Điện thoại: đợi hồ dựng xong lúc vịt nhấp nhô. */
-function khiHoSanNho(mo: () => void): void {
+/** Đợi hồ dựng xong lúc vịt nhấp nhô. */
+function khiVitDoiHo(mo: () => void): void {
   let hen = 0;
   const thoi = khiHoSan(() => {
     clearTimeout(hen);
@@ -293,7 +308,7 @@ function ketGon(mo: HTMLElement): void {
 
 /** Mở vào Hôm nay: đợi hồ vẽ xong rồi vịt mới bay qua mặt trời. */
 function moCanh(): void {
-  (hoDungSau() ? khiHoSanNho : khiHoSan)(() => choTranh(() => choVe(() => {
+  (hoDungSau() ? khiVitDoiHo : khiHoSan)(() => choTranh(() => choVe(() => {
     const mo = man();
     if (!mo) return;
     const ho = document.querySelector<HTMLElement>('.ho');
@@ -305,7 +320,7 @@ function moCanh(): void {
     // trang khác, máy yếu, chưa có hồ để bay vào: vịt vẫn làm xong phần của nó rồi màn mới tan
     if (!ho || !coHo || ho.dataset.trang !== 'nay' || ho.style.visibility === 'hidden' || useMay.getState().bac > 1) return ketGon(mo);
     // hồ đang bị che: cho thuyền về chỗ xuất phát, vẽ thêm vài khung rồi dừng, nhường máy cho cảnh mở tới khi bay xong
-    hoBus.ho?.moDau(true, false, hoDungSau()); // điện thoại: ô cửa mở ra là đã thấy đủ hạc, không đợi chúng hiện dần
+    hoBus.ho?.moDau(true, false, manCham()); // điện thoại: ô cửa mở ra là đã thấy đủ hạc, không đợi chúng hiện dần
     const nghi = setTimeout(() => hoBus.ho?.pause(true), 120);
     const thoi = () => {
       clearTimeout(nghi);

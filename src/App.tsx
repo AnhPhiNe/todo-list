@@ -2,7 +2,7 @@ import { Fragment, Suspense, lazy, useEffect } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { BootSplash, MoMan } from './components/BootSplash';
 import { BieuTuongTab } from './lib/logo';
-import { dangMo } from './lib/moCanh';
+import { sauCanhMo } from './lib/moCanh';
 import { GuestImportPrompt } from './components/GuestImportPrompt';
 import { AppBadge } from './components/AppBadge';
 import { HopAmThanh, LoaTrongPhong } from './components/am-thanh/AmThanh';
@@ -30,10 +30,9 @@ const MobileRoutes = lazy(() => import('./mobile/MobileRoutes').then((m) => ({ d
 const AppMay = lazy(() => import('./components/AppMay')); // chỉ tải trong app Android
 const LinkedTaskEditor = lazy(() => import('./components/LinkedTaskEditor'));
 
-/** Tải trước các trang khác chỉ bắt đầu khi màn mở app đã xong hẳn, để không chen vào lúc hồ đang hiện ra. */
-const SAU_KHI_MO = 4500;
-/** Tệp của các trang khác thì nhẹ, tải sớm để lần đầu chuyển trang là có ngay. */
-const TAI_TRANG_SAU = 1200;
+/** Việc ngầm chỉ bắt đầu khi cảnh mở đã xong hẳn và trang đã đứng yên chừng này (ms): mỗi tệp trang nạp vào là trình duyệt tính lại kiểu dáng cả trang. */
+const TAI_TRANG_SAU = 1500;
+const DUNG_CHU_SAU = 4000;
 
 function RepeatClock() {
   const { today } = useClock();
@@ -58,20 +57,9 @@ export function App() {
   useEffect(() => {
     if (!ready) return;
     const thoi: (() => void)[] = [];
-    const hen: number[] = [];
-    const doi = (sau: number, lam: () => () => void) => {
-      const i = hen.length;
-      const chay = () => {
-        // mạng chậm, cảnh mở app còn đang đợi tranh hồ: nhường đường truyền
-        if (dangMo()) hen[i] = window.setTimeout(chay, 300);
-        else thoi.push(lam());
-      };
-      hen[i] = window.setTimeout(chay, sau);
-    };
-    doi(TAI_TRANG_SAU, () => prefetchWhenIdle(isMobile));
-    doi(SAU_KHI_MO, namChu);
+    const huy = [sauCanhMo(TAI_TRANG_SAU, () => thoi.push(prefetchWhenIdle(isMobile))), sauCanhMo(DUNG_CHU_SAU, () => thoi.push(namChu()))];
     return () => {
-      hen.forEach((h) => window.clearTimeout(h));
+      huy.forEach((f) => f());
       thoi.forEach((f) => f());
     };
   }, [ready, isMobile]);

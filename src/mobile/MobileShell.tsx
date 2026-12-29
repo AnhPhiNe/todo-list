@@ -38,7 +38,7 @@ import { NutLoa } from '../components/am-thanh/AmThanh';
 import { MIcon, type MIconName } from './MobileIcons';
 import { hamChu } from '../lib/hamChu';
 import { lazyPage } from '../lib/lazyRoute';
-import { khiMoXong } from '../lib/moCanh';
+import { sauCanhMo } from '../lib/moCanh';
 import { prefetchRoute } from '../lib/routeChunks';
 import { foldVi } from '../lib/fold';
 import { taskLink } from '../lib/taskLink';
@@ -123,7 +123,7 @@ export function MobileShell() {
   // chữ của các form dựng sẵn sau khi cảnh mở đã xong, để lần mở đầu không khựng
   useEffect(() => {
     let dung = () => {};
-    const huy = khiMoXong(() => (dung = hamChu()));
+    const huy = sauCanhMo(900, () => (dung = hamChu()));
     return () => {
       huy();
       dung();
