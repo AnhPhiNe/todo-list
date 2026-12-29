@@ -5,6 +5,8 @@
 @media (max-aspect-ratio:4/5) and (max-height:780px){.ho-tranh{top:-8vh}}
 .ho-diu{position:absolute;inset:0;background:linear-gradient(90deg,#141433a6,#14143300 74%),linear-gradient(0deg,#0c0f26b3,#0c0f2600 24%)}
 @media (max-width:900px){.ho-diu{background:linear-gradient(#141433cc,#14143300 34%),linear-gradient(0deg,#0c0f26 12%,#0c0f2600 38%)}}
+/* máy thấp: tranh kéo lên 8vh nên hết sớm hơn, lớp tối phải phủ tới mép tranh kẻo lộ một vạch ngang */
+@media (max-aspect-ratio:4/5) and (max-height:780px){.ho-diu{background:linear-gradient(#141433cc,#14143300 34%),linear-gradient(0deg,#0c0f26 20.5%,#0c0f2600 46%)}}
 .ho-gl,.ho-fx{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .9s ease-out}
 .ho[data-san] :is(.ho-gl,.ho-fx){opacity:1}
 @media (prefers-reduced-motion:reduce){.ho-gl,.ho-fx{transition:none}}

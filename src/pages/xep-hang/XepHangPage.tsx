@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { HuyHieu, HuyHieuTen } from '../../components/hang/HuyHieu';
 import { GoogleMark } from '../../components/AuthModal';
 import { Icon } from '../../components/Icon';
+import { copyText } from '../../lib/clipboard';
 import { HANG } from '../../lib/hang';
 import { BANG, conNgay, conVuot, diem, type HangBang, type LoaiBang } from '../../lib/xepHang';
 import { useAuth } from '../../store/auth';
@@ -71,13 +72,15 @@ export function XepHangPage() {
 
   const rows = b?.rows ?? [];
   const coToi = rows.some((r) => r.me);
+  /** bảng mới có vài người: điện thoại chỉ hiện thuyền có người; có mình trong đó thì thêm một câu và hai nút */
+  const it = rows.length > 0 && rows.length < 4;
   const xem = (r: HangBang) => setHop(r.me ? { k: 'ten' } : { k: 'nguoi', r });
   const x = BANG[loai];
   const ds = useRef<HTMLDivElement>(null);
   useTruot(ds, `${loai}:${!!b}`, useHuong(LOAI.indexOf(loai)));
 
   return (
-    <div className="xh" ref={cuon}>
+    <div className={it ? 'xh it' : 'xh'} data-n={it ? rows.length : undefined} ref={cuon}>
       <section className="xh-bang">
         <header className="xh-dau">
           <h1>Xếp hạng</h1>
@@ -112,6 +115,7 @@ export function XepHangPage() {
             </button>
           </div>
           <div ref={ds} className="xh-ds" id="xh-ds" role="tabpanel" aria-labelledby={`xh-t-${loai}`}>
+            {it && coToi && <ItNguoi loai={loai} rows={rows} />}
             {!vao ? (
               <div className="xh-moi">
                 <b>Xem ai đang học chăm nhất</b>
@@ -231,6 +235,33 @@ export function XepHangPage() {
       {hop?.k === 'luat' && <HopCachTinh loai={loai} onDong={() => setHop(null)} />}
       {hop?.k === 'nguoi' && <HopNguoi r={hop.r} loai={loai} onDong={() => setHop(null)} onBao={tai1} />}
       {hop?.k === 'duyet' && <HopDuyet onDong={() => { setHop(null); tai1(); }} />}
+    </div>
+  );
+}
+
+const CAU_RU = 'Vào Nhịp học rồi đua thuyền với mình nhé';
+function ItNguoi({ loai, rows }: { loai: LoaiBang; rows: HangBang[] }) {
+  const navigate = useNavigate();
+  const say = useStore((s) => s.say);
+  const motMinh = rows.length === 1;
+  const tuan = BANG[loai].tuan;
+  const ru = async () => {
+    const url = `${location.origin}/xep-hang`;
+    if (typeof navigator.share === 'function') return void navigator.share({ text: CAU_RU, url }).catch(() => undefined); // đóng bảng chia sẻ thì thôi
+    say((await copyText(`${CAU_RU}: ${url}`)) ? 'Đã chép lời mời. Bạn dán vào tin nhắn để gửi.' : 'Chưa chép được. Bạn thử lại nhé.');
+  };
+  return (
+    <div className="xh-loi">
+      <b>{conVuot(loai, rows)}</b>
+      <p>{motMinh ? `${tuan ? 'Tuần này mới' : 'Mới'} có mình bạn trên bảng.` : `Bảng ${tuan ? 'tuần này ' : ''}mới có ${rows.length} người.`}</p>
+      <div>
+        <Button variant={motMinh ? 'quiet' : 'primary'} onClick={() => navigate('/tap-trung')}>
+          Học một phiên
+        </Button>
+        <Button variant={motMinh ? 'primary' : 'quiet'} onClick={() => void ru()}>
+          Rủ bạn bè
+        </Button>
+      </div>
     </div>
   );
 }

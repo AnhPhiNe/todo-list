@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bangGia } from '../../lib/xepHangGia';
 import { today } from '../../lib/time';
 import { emptyData } from '../../store/seed';
@@ -113,5 +113,36 @@ describe('ảnh trên bảng', () => {
     expect(container.querySelector('.hg-ten s img')).toHaveAttribute('src', 'https://lh3.googleusercontent.com/a/x=s256-c');
     rerender(<Khung r={{ name: 'Lan', rank: 3 }} co={52} />);
     expect(container.querySelector('.hg-ten')).toBeNull();
+  });
+});
+
+describe('bảng mới có vài người', () => {
+  const hang = (n: number, name: string, score: number, me = false) => ({ id: `r${n}`, n, name, rank: 1, score, minutes: score, me, reported: false });
+  const dat = (rows: ReturnType<typeof hang>[]) => {
+    datMayBang(async () => ({ data: null, error: { code: 'x' } }));
+    const b = { rows, up: 0, today: today(), luc: Date.now() };
+    useXepHang.setState({ tai: 'xong', bang: { focus: b, steady: b }, gia: true });
+    return mo();
+  };
+
+  it('một mình thì mời rủ bạn, gửi đúng link', async () => {
+    const share = vi.fn(async () => undefined);
+    Object.assign(navigator, { share });
+    const { container } = dat([hang(1, 'Tôi', 10, true)]);
+    const loi = container.querySelector('.xh-loi')!;
+    expect(loi.querySelector('b')).toHaveTextContent('Bạn đang dẫn đầu');
+    expect(loi).toHaveTextContent('Tuần này mới có mình bạn trên bảng.');
+    fireEvent.click(screen.getByText('Rủ bạn bè'));
+    expect(share).toHaveBeenCalledWith(expect.objectContaining({ url: `${location.origin}/xep-hang` }));
+    Reflect.deleteProperty(navigator, 'share');
+  });
+
+  it('hai, ba người thì nói còn bao lâu là vượt; từ bốn người hoặc mình chưa có tên thì thôi', () => {
+    const a = dat([hang(1, 'Lan', 95), hang(2, 'Tôi', 70, true)]);
+    expect(a.container.querySelector('.xh-loi b')).toHaveTextContent('Còn 26 phút nữa là vượt Lan');
+    cleanup();
+    expect(dat([hang(1, 'Lan', 95), hang(2, 'Tôi', 70, true), hang(3, 'Khoa', 30), hang(4, 'My', 20)]).container.querySelector('.xh-loi')).toBeNull();
+    cleanup();
+    expect(dat([hang(1, 'Lan', 95)]).container.querySelector('.xh-loi')).toBeNull();
   });
 });
