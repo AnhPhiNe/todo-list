@@ -10,30 +10,24 @@ DAT="""async d=>{const {useStore}=await import('/src/store/store.ts');const {tod
 useStore.setState({data:{...s.data,habits:s.data.habits.slice(0,2),focus:d.focus.map(([title,minutes,l],i)=>({id:'fth'+i,date:t,start:400+i*20,minutes,title,labelId:L[l%L.length].id})),tasks:d.lo.map(([title,duration,start],i)=>({...base,id:'l'+i,title,duration,start,date:t,status:'scheduled',goalId:undefined,labelId:L[i%L.length].id}))}})}"""
 CSS="""
 .moi{list-style:none;margin:4px 0 0;padding:0;display:grid;grid-template-columns:fit-content(42%) minmax(0,1fr) auto;column-gap:14px}
-.moi>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;row-gap:1px;padding:7px 0}
+.moi>li{display:grid;grid-column:1/-1;grid-template-columns:subgrid;align-items:center;min-height:38px}
 .moi b{font-size:16px;font-weight:600;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.moi .th{height:10px}
-.moi .th u{display:block;height:100%;min-width:8px;border-radius:5px;background:var(--c)}
+.moi .th{height:12px}
+.moi .th u{display:block;box-sizing:border-box;height:100%;min-width:8px;border-radius:5px;background:var(--c)}
 .moi>li>.num{font-size:16px;font-weight:600;color:#fff;text-align:right}
-.moi .vc{grid-column:1/-1;display:flex;align-items:center;gap:10px;margin:0;font-size:14.5px;line-height:1.45;color:#c9c4e2}
-.moi .vc span,.chua p{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.moi .vc span{flex:1}
-.moi .vc svg{flex:none;width:16px;height:16px;fill:none;stroke:#c9c4e2;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.moi .mo svg{transform:rotate(180deg)}
-.moi .ct{grid-column:1/-1;list-style:none;margin:0;padding:0;font-size:14.5px;line-height:1.45;color:#c9c4e2}
-.moi .ct li{display:flex;gap:14px;justify-content:space-between;padding:2px 0}
-.chua{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;column-gap:14px;margin-top:8px;padding-top:12px;border-top:1px solid var(--ds-ke)}
-.chua b{font-size:16px;font-weight:600;color:#fff}
-.chua p{grid-row:2;margin:0;font-size:14.5px;line-height:1.45;color:#c9c4e2}
-.chua button{grid-column:2;grid-row:1/3;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#ffffff1c;color:#fff;font:600 15px var(--sans)}
+.moi>.lo{margin-top:6px;padding-top:8px;border-top:1px solid var(--ds-ke)}
+.moi>.lo .th u{background:none;border:1.5px dashed #b9b4d6}
+.chua{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-top:2px}
+.chua p{margin:0;font-size:14.5px;line-height:1.4;color:#c9c4e2}
+.chua button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:11px;background:#ffffff1c;color:#fff;font:600 15px var(--sans)}
 """
 SUA="""([css,mo])=>{const st=document.createElement('style');st.textContent=css;document.head.append(st);const ul=document.querySelector('.r3Viec');const g=m=>m<60?m+'p':Math.floor(m/60)+'h'+(m%60?String(m%60).padStart(2,'0'):'');
 const R=[...ul.children].map(li=>({lo:li.classList.contains('lo'),ten:li.querySelector('.hg>b').textContent,ph:li.querySelector('.hg>.num').textContent,c:li.style.getPropertyValue('--c'),v:[...li.querySelectorAll('.hop li')].map(x=>[...x.children].map(y=>y.textContent))}));
 const m=s=>{const a=s.match(/^(?:(\\d+)h)?(?:(\\d+)p?)?$/);return (+(a?.[1]||0))*60+(+(a?.[2]||0))};
-const D=R.filter(r=>!r.lo),mx=Math.max(60,...D.map(r=>m(r.ph)));
-const ten=v=>v.map(x=>x[0]).join(', '),mui='<svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>';
-let h='<ul class="moi">'+D.map((r,i)=>`<li style="--c:${r.c}"><b>${r.ten}</b><span class="th"><u style="width:${m(r.ph)/mx*100}%"></u></span><span class="num">${r.ph}</span>${mo&&i===0&&r.v.length>1?`<ul class="ct">${r.v.map(v=>`<li><span>${v[0]}</span><span class="num">${v[1]}</span></li>`).join('')}</ul>`:`<p class="vc"><span>${ten(r.v)}</span>${r.v.length>1?mui:''}</p>`}</li>`).join('')+'</ul>';
-const L=R.find(r=>r.lo);if(L)h+=`<div class="chua"><b>${L.v.length} việc chưa làm</b><p>${ten(L.v)}</p><button>Dời vào giờ trống</button></div>`;
+const D=R.filter(r=>!r.lo),mx=Math.max(60,...R.map(r=>m(r.ph)));
+const L=R.find(r=>r.lo);const hang=(t,r)=>`<li class="${r.lo?'lo':''}" style="--c:${r.c}"><b>${t}</b><span class="th"><u style="width:${m(r.ph)/mx*100}%"></u></span><span class="num">${r.ph}</span></li>`;
+let h='<ul class="moi">'+D.map(r=>hang(r.ten,r)).join('')+(L?hang('Bỏ lỡ',L):'')+'</ul>';
+if(L)h+=`<div class="chua"><p>${L.v.length} việc chưa làm</p><button>Dời vào giờ trống</button></div>`;
 const w=document.createElement('div');w.innerHTML=h;ul.replaceWith(w)}"""
 f=ImageFont.truetype('C:/Windows/Fonts/segoeui.ttf',22)
 with sync_playwright() as p:
@@ -48,7 +42,7 @@ with sync_playwright() as p:
       if not mb: g.locator('.r3Viec .hg').first.hover();g.wait_for_timeout(300)
       A.append((ca+', hiện tại',Image.open(io.BytesIO(sec.screenshot())).convert('RGB')))
       cu=sec.bounding_box()['height'];g.mouse.move(5,5);g.evaluate("window.__cu=document.querySelector('.r3Viec').outerHTML")
-      for mo in ((False,True) if ca=='Nhiều việc' else (False,)):
+      for mo in (False,):
         g.evaluate("()=>{const x=document.querySelector('.moi')?.parentElement;if(x)x.outerHTML=window.__cu}");g.evaluate(SUA,[CSS,mo]);g.wait_for_timeout(300);sec=g.locator('.vSec:has(.moi)')
         print(ten,ca,'mo' if mo else '','cao',round(cu),'->',round(sec.bounding_box()['height']))
         A.append((ca+(', mẫu, bấm mở Công việc' if mo else ', mẫu'),Image.open(io.BytesIO(sec.screenshot())).convert('RGB')))
