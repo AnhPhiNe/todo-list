@@ -32,21 +32,21 @@ export function PrivacyNote({ className }: { className?: string }) {
 }
 
 /**
- * Nút "Xóa tài khoản" kèm bước xác nhận gõ chữ XÓA. Chỉ hiện khi đã đăng nhập.
+ * Bước xác nhận xóa tài khoản: phải gõ chữ XÓA. Mở ra từ hàng "Xóa tài khoản" ở Cài đặt. Chỉ hiện khi đã đăng nhập.
  * Xóa xong thì đăng xuất và dọn dữ liệu của tài khoản còn lại trên máy này.
  */
-export function DeleteAccount({ buttonClass = 'b sm', onDone }: { buttonClass?: string; onDone?: () => void }) {
+export function DeleteAccount({ onHuy, onDone }: { onHuy?: () => void; onDone?: () => void }) {
   const user = useAuth((s) => s.user);
   const say = useStore((s) => s.say);
-  const [step, setStep] = useState<'idle' | 'confirm' | 'busy'>('idle');
+  const [step, setStep] = useState<'confirm' | 'busy'>('confirm');
   const [word, setWord] = useState('');
   const [error, setError] = useState('');
   if (!user) return null;
 
   const cancel = () => {
-    setStep('idle');
     setWord('');
     setError('');
+    onHuy?.();
   };
 
   const confirmDelete = async () => {
@@ -66,30 +66,14 @@ export function DeleteAccount({ buttonClass = 'b sm', onDone }: { buttonClass?: 
     onDone?.();
   };
 
-  if (step === 'idle') {
-    return (
-      <div className="nset-row" style={{ flexWrap: 'wrap' }}>
-        <div>
-          <b>Xóa tài khoản</b>
-          <span>Xóa vĩnh viễn tài khoản và dữ liệu đồng bộ trên máy chủ.</span>
-        </div>
-        <div className="nset-acts">
-          <button type="button" className={buttonClass} style={{ color: '#FFB4A4' }} onClick={() => setStep('confirm')}>
-            Xóa tài khoản…
-          </button>
-        </div>
-      </div>
-    );
-  }
-
   return (
-    <div className="auth-warn" role="alertdialog" aria-label="Xác nhận xóa tài khoản">
+    <div className="tb-xo tk-xoa" role="alertdialog" aria-label="Xác nhận xóa tài khoản">
       <p>
         Việc, lịch, thói quen, mục tiêu và Nhật ký đã đồng bộ, cùng hồ sơ và lượt dùng Trợ lý của tài khoản này sẽ bị xóa vĩnh viễn
         và không thể khôi phục. Các câu hỏi Trợ lý đã được ghi ở LangSmith trong 14 ngày gần nhất không xóa theo, chúng tự hết hạn.
         Dữ liệu của chế độ khách trên máy này không bị ảnh hưởng. Hãy tải bản sao lưu trước nếu cần.
       </p>
-      <label style={{ display: 'grid', gap: 6, width: '100%', fontSize: 12.5 }}>
+      <label>
         <span>Gõ {DELETE_CONFIRM_WORD} để xác nhận</span>
         <input
           type="text"
@@ -100,16 +84,13 @@ export function DeleteAccount({ buttonClass = 'b sm', onDone }: { buttonClass?: 
           disabled={step === 'busy'}
           aria-label={`Gõ ${DELETE_CONFIRM_WORD} để xác nhận xóa tài khoản`}
           onChange={(e) => setWord(e.target.value)}
-          style={{ minHeight: 44, borderRadius: 12, border: '1px solid rgba(255,255,255,.2)', background: 'rgba(255,255,255,.08)', color: 'inherit', padding: '0 12px', fontFamily: 'inherit', fontSize: 16 }}
         />
       </label>
       {error && <div className="auth-err" role="alert">{error}</div>}
-      <div className="nset-acts">
-        <button type="button" className={buttonClass} style={{ color: '#FFB4A4' }} disabled={step === 'busy' || !matchesDeleteWord(word)} aria-busy={step === 'busy'} onClick={() => void confirmDelete()}>
+      <div className="tb-hoi">
+        <button type="button" className="giu" disabled={step === 'busy'} onClick={cancel}>Thôi, giữ lại</button>
+        <button type="button" className="chac" disabled={step === 'busy' || !matchesDeleteWord(word)} aria-busy={step === 'busy'} onClick={() => void confirmDelete()}>
           {step === 'busy' ? 'Đang xóa…' : 'Xóa vĩnh viễn'}
-        </button>
-        <button type="button" className={buttonClass} disabled={step === 'busy'} onClick={cancel}>
-          Hủy
         </button>
       </div>
     </div>

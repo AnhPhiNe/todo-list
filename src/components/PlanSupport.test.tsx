@@ -88,6 +88,25 @@ describe('Cài đặt thông báo', () => {
     useStore.getState().undo();
     expect(useStore.getState().data).toBe(existing);
   });
+  it('xóa hết dữ liệu phải hỏi lại, nói rõ sẽ mất gì và hoàn tác được', () => {
+    useAuth.setState({ user: null });
+    useStore.getState().addTask({ title: 'Việc đang có' });
+    const truoc = useStore.getState().data;
+    render(<SettingsModal open onClose={vi.fn()} />);
+    const hang = screen.getByRole('button', { name: /^Xóa hết dữ liệu/ });
+    fireEvent.click(hang);
+    expect(useStore.getState().data).toBe(truoc);
+    expect(screen.getByText(/^Sẽ xóa/)).toHaveTextContent(`${truoc.tasks.length} việc`);
+    fireEvent.click(screen.getByRole('button', { name: 'Thôi, giữ lại' }));
+    expect(screen.queryByText(/^Sẽ xóa/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Xóa tài khoản/ })).toBeNull();
+    fireEvent.click(hang);
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa hết' }));
+    expect(useStore.getState().data.tasks).toEqual([]);
+    useStore.getState().undo();
+    expect(useStore.getState().data).toBe(truoc);
+  });
+
   it('bật xin quyền rồi lưu cài đặt, đổi số phút và tắt nhắc thói quen', async () => {
     useAuth.setState({ user: null });
     const requestPermission = vi.fn().mockImplementation(async () => {
@@ -97,19 +116,20 @@ describe('Cài đặt thông báo', () => {
     vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'default', requestPermission }));
     render(<NotifySettings variant="desktop" />);
     expect(screen.getByText(/cần đăng nhập/)).toBeInTheDocument();
-    const notificationSwitch = screen.getByRole('switch', { name: 'Bật thông báo' });
+    const notificationSwitch = screen.getByRole('switch', { name: 'Cho phép nhắc' });
     expect(notificationSwitch).not.toBeChecked();
-    expect(screen.queryByRole('button', { name: 'Gửi thử thông báo' })).toBeNull();
-    fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+    expect(screen.queryByRole('button', { name: /Gửi thử một thông báo/ })).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
     await waitFor(() => expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 10, habits: true }));
     expect(notificationSwitch).toBeChecked();
     expect(requestPermission).toHaveBeenCalled();
 
-    fireEvent.click(await screen.findByRole('button', { name: '30 phút' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Việc có giờ/ }));
+    fireEvent.click(screen.getByRole('button', { name: '30 phút' }));
     expect(useStore.getState().data.settings.notify?.leadMinutes).toBe(30);
     fireEvent.click(screen.getByRole('switch', { name: 'Nhắc thói quen' }));
     expect(useStore.getState().data.settings.notify?.habits).toBe(false);
-    fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
     expect(useStore.getState().data.settings.notify?.enabled).toBe(false);
     vi.unstubAllGlobals();
   });
@@ -133,7 +153,7 @@ describe('Cài đặt thông báo', () => {
   it('trình duyệt chặn thông báo thì không bật được và giải thích', async () => {
     vi.stubGlobal('Notification', Object.assign(function Notification() {}, { permission: 'denied', requestPermission: vi.fn() }));
     render(<NotifySettings variant="mobile" />);
-    expect(screen.getByRole('switch', { name: 'Bật thông báo' })).toBeDisabled();
+    expect(screen.getByRole('switch', { name: 'Cho phép nhắc' })).toBeDisabled();
     expect(screen.getByText(/đang chặn thông báo/)).toBeInTheDocument();
     vi.unstubAllGlobals();
   });
@@ -153,6 +173,7 @@ describe('Cài đặt thông báo', () => {
       render(<NotifySettings variant="desktop" />);
       // Mở không ghi đè dữ liệu đã lưu
       expect(useStore.getState().data.settings.notify).toEqual(notifyWithExtra);
+      fireEvent.click(screen.getByRole('button', { name: /^Việc có giờ/ }));
       expect(screen.getByRole('button', { name: '1 giờ' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: '30 phút' })).toHaveAttribute('aria-pressed', 'false');
 
@@ -161,9 +182,9 @@ describe('Cài đặt thông báo', () => {
       expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' });
 
       // Tắt rồi bật lại Bật thông báo giữ nguyên leadMinutes=60 và trường lạ
-      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
       expect(useStore.getState().data.settings.notify).toEqual({ enabled: false, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' });
-      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
       await waitFor(() =>
         expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 60, habits: false, extraNotify: 'v2-flag' }),
       );
@@ -190,15 +211,16 @@ describe('Cài đặt thông báo', () => {
     try {
       render(<NotifySettings variant="mobile" />);
       expect(useStore.getState().data.settings.notify).toEqual(notifyWithExtra);
+      fireEvent.click(screen.getByRole('button', { name: /^Việc có giờ/ }));
       expect(screen.getByRole('button', { name: 'Đúng giờ' })).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: '30 phút' })).toHaveAttribute('aria-pressed', 'false');
 
       fireEvent.click(screen.getByRole('switch', { name: 'Nhắc thói quen' }));
       expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' });
 
-      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
       expect(useStore.getState().data.settings.notify).toEqual({ enabled: false, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' });
-      fireEvent.click(screen.getByRole('switch', { name: 'Bật thông báo' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Cho phép nhắc' }));
       await waitFor(() =>
         expect(useStore.getState().data.settings.notify).toEqual({ enabled: true, leadMinutes: 0, habits: false, extraNotify: 'v2-zero' }),
       );
@@ -223,14 +245,14 @@ describe('Cài đặt thông báo', () => {
     try {
       render(<NotifySettings variant="desktop" />);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
-      expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi thử một thông báo/ }));
+      expect(await screen.findByText(/Đã gửi, kéo thanh/)).toBeVisible();
       expect(notification).toHaveBeenLastCalledWith('09:00 · Viết báo cáo', expect.objectContaining({
         body: 'còn 10 phút',
       }));
 
       // Bật Bản tin nhịp sáng & đổi sang 07:00 giữ nguyên extraNotify
-      fireEvent.click(screen.getByRole('switch', { name: 'Bản tin nhịp sáng' }));
+      fireEvent.click(screen.getByRole('switch', { name: 'Bản tin sáng' }));
       expect(useStore.getState().data.settings.notify).toEqual({
         enabled: true,
         leadMinutes: 10,
@@ -239,6 +261,7 @@ describe('Cài đặt thông báo', () => {
         digestMinutes: 450,
         extraNotify: 'giu-nguyen',
       });
+      fireEvent.click(screen.getByRole('button', { name: /^Gửi lúc/ }));
       fireEvent.click(screen.getByRole('button', { name: '07:00' }));
       expect(useStore.getState().data.settings.notify).toMatchObject({
         morningDigest: true,
@@ -246,8 +269,8 @@ describe('Cài đặt thông báo', () => {
         extraNotify: 'giu-nguyen',
       });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Gửi thử thông báo' }));
-      expect(await screen.findByText('Đã gửi thông báo thử.')).toBeVisible();
+      fireEvent.click(screen.getByRole('button', { name: /Gửi thử một thông báo/ }));
+      expect(await screen.findByText(/Đã gửi, kéo thanh/)).toBeVisible();
       expect(notification).toHaveBeenLastCalledWith(expect.stringContaining('Hôm nay'), expect.objectContaining({
         tag: 'nhip-today-digest',
       }));
@@ -301,6 +324,7 @@ describe('Cài đặt thông báo', () => {
       // 2. Báo trước -> chọn Khác -> nhập 20 phút, giữ trường lạ
       const notifications = screen.getByRole('button', { name: 'Thông báo' });
       fireEvent.click(notifications);
+      fireEvent.click(screen.getByRole('button', { name: /^Việc có giờ/ }));
       fireEvent.click(screen.getByRole('button', { name: /nhập số phút báo trước/i }));
       fireEvent.change(screen.getByLabelText('Số phút báo trước tùy chỉnh'), { target: { value: '20' } });
       fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
@@ -308,6 +332,7 @@ describe('Cài đặt thông báo', () => {
       expect(screen.getByRole('button', { name: '20 phút' })).toHaveAttribute('aria-pressed', 'true');
 
       // 3. Giờ gửi bản tin sáng -> chọn Khác -> nhập 06:15
+      fireEvent.click(screen.getByRole('button', { name: /^Gửi lúc/ }));
       fireEvent.click(screen.getByRole('button', { name: /chọn giờ gửi bản tin sáng/i }));
       fireEvent.change(screen.getByLabelText('Giờ gửi bản tin sáng tùy chỉnh'), { target: { value: '06:15' } });
       fireEvent.click(screen.getByRole('button', { name: 'Áp dụng' }));
@@ -315,9 +340,9 @@ describe('Cài đặt thông báo', () => {
       expect(screen.getByRole('button', { name: '06:15' })).toHaveAttribute('aria-pressed', 'true');
 
       // 4. Mục Tài khoản và dữ liệu chưa mở thì chưa thấy nút phá hủy
-      expect(screen.queryByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeNull();
+      expect(screen.queryByRole('button', { name: /^Xóa hết dữ liệu/ })).toBeNull();
       fireEvent.click(screen.getByRole('button', { name: 'Tài khoản và dữ liệu' }));
-      expect(screen.getByRole('button', { name: /^Xóa hết để bắt đầu lại/ })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /^Xóa hết dữ liệu/ })).toBeInTheDocument();
     } finally {
       vi.unstubAllGlobals();
     }

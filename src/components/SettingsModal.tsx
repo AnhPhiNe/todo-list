@@ -16,6 +16,7 @@ import { appDataSchema, type AppData } from '../store/types';
 import { workspaceAccount } from '../store/workspace';
 import { DauLoi, isLoiToast } from './Toast';
 import { DeleteAccount, PrivacyNote } from './AccountPrivacy';
+import { HoiLai, Mo, Nhom, Viec } from './HangCaiDat';
 import { FocusGoalPicker, fmtGoalLong } from './FocusGoalPicker';
 import { NutTat } from '../ui/tatNhanh';
 import { useTrangCon } from '../mobile/BottomSheet';
@@ -128,6 +129,9 @@ function useCaoTrang(trong: RefObject<HTMLElement | null>, trang: string | null)
   });
 }
 
+/** Phần đang mở ở trang Tài khoản, mỗi lúc một phần. */
+type Khung = 'rieng' | 'reset' | 'clear' | 'account';
+
 interface BackupPreview {
   account: string | null;
   name: string;
@@ -156,7 +160,7 @@ export function SettingsContent({
   const inRouter = useInRouterContext();
   const openUrgentBug = useAuth((s) => s.openUrgentBug);
   const [signingOut, setSigningOut] = useState(false);
-  const [confirm, setConfirm] = useState<'clear' | 'reset' | null>(null);
+  const [confirm, setConfirm] = useState<Khung | null>(null);
   const [backup, setBackup] = useState<BackupPreview | null>(null);
   const file = useRef<HTMLInputElement>(null);
   const importRequest = useRef(0);
@@ -231,10 +235,6 @@ export function SettingsContent({
   };
 
   const reset = (mode: 'clear' | 'reset') => {
-    if (confirm !== mode) {
-      setConfirm(mode);
-      return;
-    }
     if (mode === 'clear') change('Đã xóa dữ liệu đã lưu', (d) => ({ ...emptyData(), settings: d.settings }));
     else resetDemo();
     onClose();
@@ -264,42 +264,21 @@ export function SettingsContent({
     </div>
   );
 
+  const mo = (k: Khung) => () => setConfirm((v) => (v === k ? null : k));
+  const dangCo = `${data.tasks.length} việc, ${data.habits.length} thói quen, ${data.goals.length} mục tiêu và ${data.journal.length} trang nhật ký`;
+  const lanRa = user ? ' trên mọi máy của bạn' : ' trên máy này';
+
   const duLieu = (
     <>
-      <div className="st-doi">
-      <section className="st-grp">
-      <h4>Sao lưu</h4>
-      <div className="st-tiles">
-        <button type="button" className="st-tile" onClick={exportData}><Icon name="download" size={19} /><span>Tải bản sao<small>Tệp JSON về máy</small></span></button>
-        <button type="button" className="st-tile" onClick={() => file.current?.click()}><Icon name="upload" size={19} /><span>Nhập từ tệp<small>Xem trước rồi mới thay</small></span></button>
+      <Nhom ten="Bản sao">
+        <Viec ten="Tải một bản về máy" chu="Giữ riêng một tệp, phòng khi cần" lam="Tải về" onBam={exportData} />
+        <Viec ten="Lấy lại từ bản đã tải" chu="Cho xem trước rồi mới thay" lam="Chọn tệp" onBam={() => file.current?.click()} />
         <input ref={file} type="file" accept="application/json,.json" hidden onChange={(e) => {
           const selected = e.currentTarget.files?.[0];
           e.currentTarget.value = '';
           void inspectBackup(selected);
         }} />
-      </div>
-      </section>
-      <section className="st-grp">
-        <h4>Làm mới</h4>
-        {confirm ? (
-          <div className="st-confirm">
-            <p role="status">{confirm === 'clear' ? 'Xóa dữ liệu để bắt đầu lại?' : 'Thay dữ liệu hiện tại bằng dữ liệu mẫu?'}</p>
-            <div className="st-tiles">
-              <button type="button" className="st-tile" autoFocus onClick={() => setConfirm(null)}>Hủy</button>
-              <button type="button" className="st-tile st-tile--warn" onClick={() => reset(confirm)}>
-                {confirm === 'clear' ? 'Xóa dữ liệu' : 'Thay bằng dữ liệu mẫu'}
-              </button>
-            </div>
-          </div>
-        ) : (
-          <div className="st-tiles">
-            <button type="button" className="st-tile" onClick={() => reset('clear')}><Icon name="trash" size={19} /><span>Xóa hết để bắt đầu lại<small>Việc, thói quen, mục tiêu, nhật ký</small></span></button>
-            <button type="button" className="st-tile" onClick={() => reset('reset')}><Icon name="undo" size={19} /><span>Dùng dữ liệu mẫu<small>Thay dữ liệu hiện tại bằng ví dụ</small></span></button>
-          </div>
-        )}
-        <p className="st-note">{user ? 'Thay đổi đồng bộ sang các thiết bị. Có thể hoàn tác.' : 'Có thể hoàn tác ngay sau khi làm mới.'}</p>
-      </section>
-      </div>
+      </Nhom>
       {backup && (
         <section className="settings-import-preview" aria-label="Xem trước bản sao lưu">
           <h4 tabIndex={-1} ref={backupHeading}>Xem trước bản sao lưu</h4>
@@ -330,14 +309,26 @@ export function SettingsContent({
           </div>
         </section>
       )}
-      <div className="st-grp">
-        <h4>Quyền riêng tư</h4>
-        <details className="st-more">
-          <summary>Dữ liệu của bạn được lưu thế nào</summary>
-          <PrivacyNote className="st-privacy" />
-        </details>
-        <DeleteAccount buttonClass={`${btn} st-danger`} onDone={onClose} />
-      </div>
+      <Nhom ten="Quyền riêng tư">
+        <Mo ten="Nhịp giữ dữ liệu của bạn thế nào" mo={confirm === 'rieng'} onBam={mo('rieng')} />
+        {confirm === 'rieng' && <div className="tb-xo"><PrivacyNote className="st-privacy" /></div>}
+      </Nhom>
+      <Nhom ten="Bắt đầu lại">
+        <Mo ten="Xem thử với dữ liệu mẫu" chu="Thay dữ liệu đang có bằng ví dụ" mo={confirm === 'reset'} onBam={mo('reset')} />
+        {confirm === 'reset' && (
+          <HoiLai giu="Thôi, giữ nguyên" lam="Thay" onGiu={() => setConfirm(null)} onLam={() => reset('reset')}>
+            Sẽ thay {dangCo}, cùng giờ tập trung{lanRa} bằng ví dụ. Bấm Hoàn tác ngay sau đó để lấy lại.
+          </HoiLai>
+        )}
+        <Mo ten="Xóa hết dữ liệu" chu="Việc, thói quen, mục tiêu, nhật ký" mo={confirm === 'clear'} onBam={mo('clear')} />
+        {confirm === 'clear' && (
+          <HoiLai giu="Thôi, giữ lại" lam="Xóa hết" onGiu={() => setConfirm(null)} onLam={() => reset('clear')}>
+            Sẽ xóa {dangCo}, cùng giờ tập trung và những điều Nhịp nhớ{lanRa}. Bấm Hoàn tác ngay sau đó để lấy lại.
+          </HoiLai>
+        )}
+        {user && <Mo ten="Xóa tài khoản" chu="Xóa vĩnh viễn, không lấy lại được" nguy mo={confirm === 'account'} onBam={mo('account')} />}
+        {user && confirm === 'account' && <DeleteAccount onHuy={() => setConfirm(null)} onDone={onClose} />}
+      </Nhom>
     </>
   );
 
@@ -345,56 +336,34 @@ export function SettingsContent({
     account: (
       <>
         {user ? (
-          <div className="st-me">
-            <span className="st-av" aria-hidden="true">
-              {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : (accountName || '?').trim().charAt(0).toUpperCase()}
-            </span>
-            <div className="st-t">
-              <b>{accountName}</b>
-              {user.email && user.email !== accountName && <small>{user.email}</small>}
-              <span className={`st-sync st-sync--${syncState}`}>{SYNC_LABEL[syncState]}</span>
+          <div className="tb-the">
+            <div className="tk-ng">
+              <span className="st-av" aria-hidden="true">
+                {profile?.avatarUrl ? <img src={profile.avatarUrl} alt="" referrerPolicy="no-referrer" /> : (accountName || '?').trim().charAt(0).toUpperCase()}
+              </span>
+              <div>
+                <b>{accountName}</b>
+                {user.email && user.email !== accountName && <small>{user.email}</small>}
+                <span className={`st-sync st-sync--${syncState}`}>{syncState === 'synced' ? 'Đã lưu trên mọi máy' : SYNC_LABEL[syncState]}</span>
+              </div>
             </div>
-            {!mobile && (
-              <button type="button" className="st-ra" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOutNow()}>
-                <Icon name="logout" size={18} />
-                {signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
-              </button>
-            )}
-            <p className="st-luot"><Icon name="spark" size={18} /><span>Trợ lý</span><b>{trialQuotaLabel(profile)}</b></p>
+            <ul className="tk-co" aria-label="Đang có trong tài khoản">
+              {([[data.tasks.length, 'việc'], [data.habits.length, 'thói quen'], [data.goals.length, 'mục tiêu'], [data.journal.length, 'nhật ký']] as const).map(([so, ten]) => (
+                <li key={ten}><b>{so}</b> {ten}</li>
+              ))}
+            </ul>
+            <p className="tb-h tk-luot"><span><b>Trợ lý</b></span><span className="tb-gia">{trialQuotaLabel(profile)}</span></p>
+            <Viec ten={signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'} chu="Dữ liệu vẫn còn trong tài khoản" ban={signingOut} onBam={() => void signOutNow()} />
           </div>
         ) : (
-          <div className="st-me st-me--guest">
-            <div className="st-t">
-              <b>Chưa đăng nhập</b>
-              <small>Đăng nhập để đồng bộ trên các thiết bị.</small>
-            </div>
-            <button type="button" className="u-btn u-btn--primary" onClick={() => { onClose(); openAuth(); }}>Đăng nhập Google</button>
+          <div className="tb-the tk-khach">
+            <b>Dữ liệu mới chỉ nằm trên máy này</b>
+            <p>Đăng nhập để mở máy nào cũng thấy, đổi máy không mất, và dùng Trợ lý miễn phí {FREE_DAILY_TURNS} lượt mỗi ngày.</p>
+            <button type="button" onClick={() => { onClose(); openAuth(); }}>Đăng nhập bằng Google</button>
           </div>
-        )}
-        {!user && (
-          <ul className="st-duoc" aria-label="Đăng nhập rồi bạn có">
-            {([
-              ['repeat', 'Mở máy nào cũng thấy', 'Việc, lịch, thói quen giống nhau trên điện thoại và máy tính.'],
-              ['cloud', 'Đổi máy không mất', 'Bây giờ dữ liệu chỉ nằm trong trình duyệt này.'],
-              ['spark', 'Dùng Trợ lý', `Miễn phí ${FREE_DAILY_TURNS} lượt mỗi ngày.`],
-              ['user', 'Học cùng bạn và xếp hạng', 'Vào phòng học chung, xem ai chăm nhất tuần.'],
-            ] as const).map(([icon, ten, chu]) => (
-              <li key={ten}>
-                <Icon name={icon} size={20} />
-                <span className="st-t"><b>{ten}</b><small>{chu}</small></span>
-              </li>
-            ))}
-          </ul>
         )}
         {plans}
         <SyncActions buttonClass={btn} exportData={exportData} exportRemote={(snapshot) => exportSnapshot(snapshot, '-dong-bo')} />
-        {user && mobile && (
-          <div className="st-tiles st-tiles--top">
-            <button type="button" className="st-tile" disabled={signingOut} aria-busy={signingOut} onClick={() => void signOutNow()}>
-              <Icon name="logout" size={19} /><span>{signingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}</span>
-            </button>
-          </div>
-        )}
       </>
     ),
     personal: (
@@ -437,8 +406,8 @@ export function SettingsContent({
       k === 'account' ? (
         <>
           {sections.account}
-          <div className="st-merge" aria-label="Dữ liệu" role="group">{duLieu}</div>
-          {laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
+          {duLieu}
+          {laApp() && <Suspense fallback={null}><BanApp /></Suspense>}
         <ChanTrang />
         </>
       ) : (
@@ -521,7 +490,7 @@ export function SettingsContent({
             <h3>{current.label}</h3>
             {sections[current.key]}
             {current.key === 'account' && duLieu}
-            {current.key === 'account' && laApp() && <Suspense fallback={null}><BanApp btn={btn} /></Suspense>}
+            {current.key === 'account' && laApp() && <Suspense fallback={null}><BanApp /></Suspense>}
           </section>
         )}
         <SettingsStatus />

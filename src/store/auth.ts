@@ -133,10 +133,13 @@ function creditsPhrase(profile: UserProfile | null): string {
   return `Còn ${dailyLeft(profile)}/${limit} lượt hôm nay`;
 }
 
+/** Hàng Trợ lý ở Cài đặt, trang Tài khoản. */
 export function trialQuotaLabel(profile: UserProfile | null): string {
-  if (profile?.aiTrialExempt) return 'Miễn lượt thử AI';
+  if (profile?.aiTrialExempt) return 'Không giới hạn lượt';
   if (profile?.plan === 'pro') return 'Gói Pro';
-  return `${creditsPhrase(profile)} · duyệt đề xuất không tốn lượt`;
+  const limit = dailyLimit(profile);
+  if (reserveCredits(profile) > 0 || limit === 0) return `Còn ${remainingCredits(profile)} lượt`;
+  return `Hôm nay còn ${dailyLeft(profile)} trong ${limit} lượt`;
 }
 
 /** Bản ngắn của nhãn lượt, cho chỗ hẹp như chip ở đầu khung Trợ lý. */

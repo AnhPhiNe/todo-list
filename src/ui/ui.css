@@ -30,11 +30,11 @@
 /* đang chạy: chữ vẫn rõ, sóng chạy ở đáy; hai câu chữ xếp chồng nên nút không co giãn */
 .u-hai{display:grid;justify-items:center}
 .u-hai>span{grid-area:1/1}
-:is(.u-btn,.b,.auth2-google,.st-tile)[aria-busy=true]{position:relative;overflow:hidden;opacity:1;cursor:progress}
+:is(.u-btn,.b,.auth2-google,.tb-h)[aria-busy=true]{position:relative;overflow:hidden;opacity:1;cursor:progress}
 .u-btn.u-btn--primary[aria-busy=true]:disabled,.nmod-fb .fb-foot .b.w[aria-busy=true]:disabled{background:var(--nut);color:var(--nutInk)}
-:is(.u-btn,.b,.auth2-google,.st-tile)[aria-busy=true]::after{content:'';position:absolute;left:-18px;right:0;bottom:3px;height:6px;background:currentColor;opacity:.7;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;animation:uSongNut .7s linear infinite;pointer-events:none}
+:is(.u-btn,.b,.auth2-google,.tb-h)[aria-busy=true]::after{content:'';position:absolute;left:-18px;right:0;bottom:3px;height:6px;background:currentColor;opacity:.7;-webkit-mask:var(--song) 0/18px 6px repeat-x;mask:var(--song) 0/18px 6px repeat-x;animation:uSongNut .7s linear infinite;pointer-events:none}
 @keyframes uSongNut{to{transform:translateX(18px)}}
-@media (prefers-reduced-motion:reduce){:is(.u-btn,.b,.auth2-google,.st-tile)[aria-busy=true]::after{animation:none}}
+@media (prefers-reduced-motion:reduce){:is(.u-btn,.b,.auth2-google,.tb-h)[aria-busy=true]::after{animation:none}}
 
 /* ---------- IconButton ---------- */
 .u-ibtn{display:inline-grid;place-items:center;width:40px;height:40px;padding:0;border:0;border-radius:10px;background:none;color:var(--ink);flex:none;transition:background-color .15s}

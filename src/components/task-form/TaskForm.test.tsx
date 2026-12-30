@@ -707,7 +707,7 @@ describe('TaskForm: việc mới', () => {
     expect(useStore.getState().data.tasks[0].start).toBe(807);
   });
 
-  it('nhắc kín màn hình: chỉ hiện khi máy có, lưu khi bấm nút chính, tắt lại được', async () => {
+  it('nhắc kín màn hình: chỉ hiện khi máy có, bật sẵn, lưu khi bấm nút chính, bật lại được', async () => {
     const user = userEvent.setup();
     load([base({ date: '2026-12-14', start: 480 })]);
     const { unmount } = render(<TaskForm taskId="t1" onClose={() => undefined} />);
@@ -720,16 +720,16 @@ describe('TaskForm: việc mới', () => {
     expect(screen.getByText(/Sẽ nhắc lúc 08:00 hôm trước/)).toBeInTheDocument();
     fireEvent.click(group('Nhắc').getByRole('button', { name: 'Mặc định' }));
     expect(screen.getByText(/Theo Cài đặt: nhắc lúc 07:50/)).toBeInTheDocument();
-    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình' }));
-    expect(useKin.getState().viec).toEqual([]);
+    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình', checked: true }));
+    expect(useKin.getState().tru).toEqual([]);
     await user.click(save());
-    expect(useKin.getState().viec).toEqual(['t1']);
+    expect(useKin.getState().tru).toEqual(['t1']);
     unmount();
     render(<TaskForm taskId="t1" onClose={() => undefined} />);
     moNhac();
-    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình', checked: true }));
+    await user.click(screen.getByRole('switch', { name: 'Nhắc kín màn hình', checked: false }));
     await user.click(save());
-    expect(useKin.getState().viec).toEqual([]);
+    expect(useKin.getState().tru).toEqual([]);
     useKin.setState({ co: false });
   });
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { appBadgeSupported } from '../lib/appBadge';
 import { laApp } from '../lib/laApp';
 import { datKinChung, useKin, xinKin } from '../lib/nhacKin';
@@ -14,7 +14,6 @@ import {
   DEFAULT_DIGEST_MINUTES,
   DEFAULT_NOTIFY,
   noticePayloadForReminder,
-  notificationText,
   notifyOf,
   reminderIconFor,
   taskReminderBody,
@@ -25,8 +24,9 @@ import { fmtClock, fmtDurationShort, parseClockLoose, today } from '../lib/time'
 import { useAuth } from '../store/auth';
 import { extendRepeatingTasks } from '../store/repeat';
 import { useStore } from '../store/store';
+import { Gat, Mo, Nhom } from './HangCaiDat';
 import { Icon } from './Icon';
-import { DIGEST_TIMES, NOTIFY_LEADS, type NotifySettings as NotifyValue } from '../store/types';
+import { DIGEST_TIMES, type NotifySettings as NotifyValue } from '../store/types';
 import { dismissInstall } from '../lib/install';
 import { InstallGuide, InstallGuideSheet } from './InstallPrompt';
 import { PresetBarWithCustom } from './PresetBarWithCustom';
@@ -39,7 +39,9 @@ const PREVIEW_DIGEST = { title: 'Hôm nay · 2 việc', body: '08:30 Họp nhóm
 
 const fmtLeadShort = (min: number) => (min === 0 ? 'Đúng giờ' : fmtDurationShort(min));
 
-const LEAD_OPTIONS = NOTIFY_LEADS.map((m) => ({ value: m, label: fmtLeadShort(m), ariaLabel: fmtLead(m) }));
+/** Chọn nhanh ngay trong trang này; mức khác (kể cả 15 phút) nằm ở ô Khác. */
+const LEADS: number[] = [0, 5, 10, 30];
+const LEAD_OPTIONS = LEADS.map((m) => ({ value: m, label: fmtLeadShort(m), ariaLabel: fmtLead(m) }));
 const DIGEST_OPTIONS = DIGEST_TIMES.map((m) => ({ value: m, label: fmtClock(m) }));
 
 function parseClockInput(hhmm: string): number | null {
@@ -47,7 +49,7 @@ function parseClockInput(hhmm: string): number | null {
   return parseClockLoose(hhmm);
 }
 
-/** Mục "Thông báo" trong Cài đặt (desktop và mobile): bật/tắt rõ ràng, chọn 1 hàng kèm ô "Khác" nhập tự do, Bản tin nhịp sáng và gửi thử. */
+/** Mục "Thông báo" trong Cài đặt (desktop và mobile): bật/tắt rõ ràng, chọn 1 hàng kèm ô "Khác" nhập tự do, sáng màn hình khóa, Bản tin sáng và gửi thử (mẫu xin-sang-thong-bao-30-12.html). */
 export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const data = useStore((s) => s.data);
   const change = useStore((s) => s.change);
@@ -57,12 +59,12 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
 
   const notify = notifyOf(data);
   const kin = useKin();
-  const doiHet = async () => {
-    const bat = !kin.het;
-    datKinChung({ het: bat });
+  const doiKin = async (k: 'moi' | 'het') => {
+    const bat = !kin[k];
+    datKinChung({ [k]: bat });
     if (bat && !(await xinKin())) say('Bật “Thông báo toàn màn hình” cho Nhịp ở trang vừa mở nhé.');
   };
-  const isCustomLead = !(NOTIFY_LEADS as readonly number[]).includes(notify.leadMinutes);
+  const isCustomLead = !LEADS.includes(notify.leadMinutes);
   const digestMin = validDigestMinutes(notify.digestMinutes);
   const isCustomDigest = !(DIGEST_TIMES as readonly number[]).includes(digestMin);
   const mobile = variant === 'mobile';
@@ -80,7 +82,8 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
   const [testing, setTesting] = useState(false);
   const [testStatus, setTestStatus] = useState('');
   const [guideOpen, setGuideOpen] = useState(false);
-  const preview = useRef<HTMLDetailsElement>(null);
+  const [leadOpen, setLeadOpen] = useState(false);
+  const [digestOpen, setDigestOpen] = useState(false);
 
   useEffect(() => {
     const refresh = () => setPerm(notifyPermission());
@@ -145,7 +148,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
     setDigestErr('');
     setDigestCustomOpen(false);
     if (parsed !== digestMin) {
-      patch(`Đã đặt Bản tin nhịp sáng lúc ${fmtClock(parsed)}`, { digestMinutes: parsed });
+      patch(`Đã đặt Bản tin sáng lúc ${fmtClock(parsed)}`, { digestMinutes: parsed });
     }
   };
 
@@ -169,7 +172,6 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
       labelColor: '#FFB45C',
     };
   };
-  const sampleText = notificationText(sampleTask());
   const previewSample = (): Reminder => {
     const td = today();
     if (notify.morningDigest) {
@@ -197,8 +199,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
     const mau = previewSample();
     const sent = await showLocalNotification({ ...noticePayloadForReminder(mau), nhac: mau });
     setTesting(false);
-    setTestStatus(sent ? 'Đã gửi thông báo thử.' : 'Thiết bị chưa hiện được thông báo. Bạn có thể xem mẫu ở đây.');
-    if (!sent && preview.current) preview.current.open = true;
+    setTestStatus(sent ? 'Đã gửi, kéo thanh thông báo xuống xem nhé' : 'Máy chưa hiện được thông báo. Bạn xem lại quyền thông báo của Nhịp nhé.');
   };
 
   const status =
@@ -209,7 +210,7 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
       : perm === 'denied'
         ? laApp() ? APP_CHAN : 'Trình duyệt đang chặn thông báo của Nhịp. Hãy cho phép trong cài đặt trang web.'
         : notify.enabled && perm !== 'granted'
-          ? 'Thiết bị này chưa cho phép thông báo. Bấm Cho phép để bật.'
+          ? laApp() ? 'Bấm Cho phép, rồi đồng ý ở hộp hỏi vừa hiện ra.' : 'Bấm Cho phép, rồi đồng ý ở hộp hỏi của trình duyệt.'
           : '';
 
   const contextHint = laApp()
@@ -222,43 +223,27 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
           ? 'Trên iPhone cần thêm Nhịp vào Màn hình chính trước để nhận thông báo đẩy.'
           : '';
 
-  const btn = mobile ? 'm-btn' : 'b sm';
   return (
     <section className={`notify-sec notify-sec--${variant}`} aria-label="Thông báo">
-      <div className="notify-row">
-        <div>
-          <b>Cho phép nhắc</b>
-          <span>Việc có giờ, thói quen và phiên Tập trung.</span>
-        </div>
-        <button
-          type="button"
-          role="switch"
-          aria-checked={notify.enabled}
-          aria-label="Bật thông báo"
-          className={`nsw${notify.enabled ? ' on' : ''}`}
-          disabled={!notify.enabled && (perm === 'unsupported' || perm === 'denied')}
-          onClick={toggle}
-        >
-          <i />
-        </button>
+      <div className="tb-the">
+        <Gat ten="Cho phép nhắc" chu={active ? 'Đang bật cho mọi việc có giờ' : 'Việc có giờ, thói quen và giờ tập trung'} bat={notify.enabled} khoa={!notify.enabled && (perm === 'unsupported' || perm === 'denied')} onBam={toggle} />
       </div>
 
       {status && (
-        <p className="notify-status" role="status">
-          {status}
-        </p>
-      )}
-      {notify.enabled && perm === 'default' && (
-        <button type="button" className={btn} onClick={() => void allow()}>
-          Cho phép
-        </button>
+        <div className="tb-the tb-cuoi">
+          <div className="tb-chan" role="status">
+            <b>{perm === 'default' ? 'Máy này chưa cho Nhịp nhắc' : 'Máy này chưa nhắc được'}</b>
+            <p>{status}</p>
+            {perm === 'default' && <button type="button" onClick={() => void allow()}>Cho phép</button>}
+          </div>
+        </div>
       )}
 
-      {!notify.enabled && (
-        <ul className="st-duoc" aria-label="Bật lên thì Nhịp nhắc bạn">
+      {!active && (
+        <ul className="st-duoc" aria-label="Cho phép thì Nhịp nhắc bạn">
           {([
             ['clock', 'Trước giờ mỗi việc', 'Bạn chọn báo trước bao lâu.'],
-            ['sun', 'Bản tin sáng', 'Hôm nay có việc gì, gói trong một thông báo.'],
+            ['sun', 'Bản tin sáng', 'Tóm tắt việc trong ngày.'],
             ['leaf', 'Thói quen có giờ nhắc', 'Đúng giờ bạn đã đặt.'],
             ['timer', 'Hết phiên tập trung', 'Để bạn biết lúc nào nên nghỉ.'],
           ] as const).map(([icon, ten, chu]) => (
@@ -272,207 +257,157 @@ export function NotifySettings({ variant }: { variant: 'desktop' | 'mobile' }) {
 
       {active && (
         <>
-          <div className="notify-row notify-row--stack">
-            <div>
-              <b>Nhắc trước giờ bắt đầu</b>
-            </div>
-            <PresetBarWithCustom
-              variant={variant}
-              ariaLabel="Báo trước bao nhiêu phút"
-              options={LEAD_OPTIONS}
-              value={notify.leadMinutes}
-              customValueLabel={fmtLeadShort(notify.leadMinutes)}
-              customAriaLabel={isCustomLead ? fmtLead(notify.leadMinutes) : 'Khác (nhập số phút báo trước)'}
-              customOpen={leadCustomOpen}
-              error={leadErr}
-              onSelectPreset={(m) => {
-                setLeadCustomOpen(false);
-                setLeadErr('');
-                if (notify.leadMinutes !== m) patch(`Đã đổi thời gian báo trước thành ${fmtLead(m)}`, { leadMinutes: m });
-              }}
-              onToggleCustom={() =>
-                setLeadCustomOpen((v) => {
-                  const next = !v;
-                  if (next) {
-                    setLeadInput(String(notify.leadMinutes));
+          <Nhom ten="Nhắc lúc nào">
+            <Mo ten="Việc có giờ" gia={notify.leadMinutes === 0 ? 'Đúng giờ' : `${fmtLead(notify.leadMinutes)} trước`} mo={leadOpen} onBam={() => setLeadOpen((v) => !v)} />
+            {leadOpen && (
+              <div className="tb-xo">
+                <PresetBarWithCustom
+                  variant={variant}
+                  ariaLabel="Báo trước bao nhiêu phút"
+                  options={LEAD_OPTIONS}
+                  value={notify.leadMinutes}
+                  customValueLabel={fmtLeadShort(notify.leadMinutes)}
+                  customAriaLabel={isCustomLead ? fmtLead(notify.leadMinutes) : 'Khác (nhập số phút báo trước)'}
+                  customOpen={leadCustomOpen}
+                  error={leadErr}
+                  onSelectPreset={(m) => {
+                    setLeadCustomOpen(false);
                     setLeadErr('');
-                  }
-                  return next;
-                })
-              }
-              onSubmitCustom={applyCustomLead}
-            >
-              <label>
-                <input
-                  type="number"
-                  inputMode="numeric"
-                  min={0}
-                  max={1440}
-                  className="nseg-num"
-                  aria-label="Số phút báo trước tùy chỉnh"
-                  value={leadInput}
-                  onChange={(e) => {
-                    setLeadInput(e.target.value);
-                    setLeadErr('');
+                    if (notify.leadMinutes !== m) patch(`Đã đổi thời gian báo trước thành ${fmtLead(m)}`, { leadMinutes: m });
                   }}
-                />
-                <span>phút trước (0 = đúng giờ)</span>
-              </label>
-            </PresetBarWithCustom>
-          </div>
-
-          <div className="notify-row">
-            <div>
-              <b>Nhắc thói quen</b>
-              <span>Bỏ qua khi đã đánh dấu xong.</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={notify.habits}
-              aria-label="Nhắc thói quen"
-              className={`nsw${notify.habits ? ' on' : ''}`}
-              onClick={() => patch(notify.habits ? 'Đã tắt nhắc thói quen' : 'Đã bật nhắc thói quen', { habits: !notify.habits })}
-            >
-              <i />
-            </button>
-          </div>
-
-          {kin.co && ([
-            ['het', 'Sáng màn hình khi hết phiên', 'Kể cả lúc máy đang khóa. Từng việc thì bật ở dòng Nhắc khi sửa việc.', () => void doiHet()],
-            ['an', 'Ẩn tên việc khi máy khóa', 'Chỉ hiện “Bạn có một việc lúc này”.', () => datKinChung({ an: !kin.an })],
-          ] as const).map(([k, ten, chu, bam]) => (
-            <div className="notify-row" key={k}>
-              <div>
-                <b>{ten}</b>
-                <span>{chu}</span>
+                  onToggleCustom={() =>
+                    setLeadCustomOpen((v) => {
+                      const next = !v;
+                      if (next) {
+                        setLeadInput(String(notify.leadMinutes));
+                        setLeadErr('');
+                      }
+                      return next;
+                    })
+                  }
+                  onSubmitCustom={applyCustomLead}
+                >
+                  <label>
+                    <input
+                      type="number"
+                      inputMode="numeric"
+                      min={0}
+                      max={1440}
+                      className="nseg-num"
+                      aria-label="Số phút báo trước tùy chỉnh"
+                      value={leadInput}
+                      onChange={(e) => {
+                        setLeadInput(e.target.value);
+                        setLeadErr('');
+                      }}
+                    />
+                    <span>phút trước (0 = đúng giờ)</span>
+                  </label>
+                </PresetBarWithCustom>
               </div>
-              <button type="button" role="switch" aria-checked={kin[k]} aria-label={ten} className={`nsw${kin[k] ? ' on' : ''}`} onClick={bam}>
-                <i />
-              </button>
-            </div>
-          ))}
+            )}
+            <Gat ten="Nhắc thói quen" chu="Đúng giờ bạn đã đặt" bat={notify.habits} onBam={() => patch(notify.habits ? 'Đã tắt nhắc thói quen' : 'Đã bật nhắc thói quen', { habits: !notify.habits })} />
+          </Nhom>
 
-          <div className="notify-row">
-            <div>
-              <b>Bản tin nhịp sáng</b>
-              <span>Tóm tắt lịch trình mỗi sáng.</span>
-            </div>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={Boolean(notify.morningDigest)}
-              aria-label="Bản tin nhịp sáng"
-              className={`nsw${notify.morningDigest ? ' on' : ''}`}
-              onClick={() => {
+          {kin.co && (
+            <Nhom ten="Màn hình khóa">
+              {!kin.duoc && (kin.moi || kin.het) && (
+                <div className="tb-chan">
+                  <b>Máy đang chặn sáng màn hình</b>
+                  <p>Tới giờ bạn chỉ thấy thông báo nhỏ. Bật công tắc của Nhịp ở trang sắp mở là được.</p>
+                  <button type="button" onClick={() => void xinKin()}>Cho phép</button>
+                </div>
+              )}
+              <Gat ten="Tự sáng khi nhắc việc" chu="Muốn tắt riêng một việc thì mở việc đó, vào dòng Nhắc" bat={kin.moi} onBam={() => void doiKin('moi')} />
+              <Gat ten="Tự sáng khi hết giờ tập trung" bat={kin.het} onBam={() => void doiKin('het')} />
+              <Gat ten="Ẩn tên việc" chu="Chỉ hiện “Bạn có một việc lúc này”" bat={kin.an} onBam={() => datKinChung({ an: !kin.an })} />
+            </Nhom>
+          )}
+
+          <Nhom ten="Mỗi sáng">
+            <Gat
+              ten="Bản tin sáng"
+              chu="Tóm tắt việc trong ngày"
+              bat={Boolean(notify.morningDigest)}
+              onBam={() => {
                 const nextOn = !notify.morningDigest;
                 if (!nextOn) setDigestCustomOpen(false);
                 patch(
-                  nextOn ? `Đã bật Bản tin nhịp sáng lúc ${fmtClock(digestMin)}` : 'Đã tắt Bản tin nhịp sáng',
+                  nextOn ? `Đã bật Bản tin sáng lúc ${fmtClock(digestMin)}` : 'Đã tắt Bản tin sáng',
                   nextOn
                     ? { morningDigest: true, ...(notify.digestMinutes === undefined ? { digestMinutes: DEFAULT_DIGEST_MINUTES } : {}) }
                     : { morningDigest: false },
                 );
               }}
-            >
-              <i />
-            </button>
-          </div>
-
-          {notify.morningDigest && (
-            <div className="notify-row notify-row--stack">
-              <div>
-                <b>Giờ gửi bản tin sáng</b>
-              </div>
-              <PresetBarWithCustom
-                variant={variant}
-                ariaLabel="Giờ gửi bản tin sáng"
-                options={DIGEST_OPTIONS}
-                value={digestMin}
-                customValueLabel={fmtClock(digestMin)}
-                customAriaLabel={isCustomDigest ? fmtClock(digestMin) : 'Khác (chọn giờ gửi bản tin sáng)'}
-                customOpen={digestCustomOpen}
-                error={digestErr}
-                onSelectPreset={(m) => {
-                  setDigestCustomOpen(false);
-                  setDigestErr('');
-                  if (digestMin !== m) patch(`Đã đặt Bản tin nhịp sáng lúc ${fmtClock(m)}`, { digestMinutes: m });
-                }}
-                onToggleCustom={() =>
-                  setDigestCustomOpen((v) => {
-                    const next = !v;
-                    if (next) {
-                      setDigestInput(fmtClock(digestMin));
-                      setDigestErr('');
-                    }
-                    return next;
-                  })
-                }
-                onSubmitCustom={applyCustomDigest}
-              >
-                <label>
-                  <span>Gửi lúc</span>
-                  {cham ? <NutGio label="Giờ gửi bản tin sáng" value={digestInput} onPick={(v) => {
-                    setDigestInput(v);
+            />
+            {notify.morningDigest && <Mo ten="Gửi lúc" gia={fmtClock(digestMin)} mo={digestOpen} onBam={() => setDigestOpen((v) => !v)} />}
+            {notify.morningDigest && digestOpen && (
+              <div className="tb-xo">
+                <PresetBarWithCustom
+                  variant={variant}
+                  ariaLabel="Giờ gửi bản tin sáng"
+                  options={DIGEST_OPTIONS}
+                  value={digestMin}
+                  customValueLabel={fmtClock(digestMin)}
+                  customAriaLabel={isCustomDigest ? fmtClock(digestMin) : 'Khác (chọn giờ gửi bản tin sáng)'}
+                  customOpen={digestCustomOpen}
+                  error={digestErr}
+                  onSelectPreset={(m) => {
+                    setDigestCustomOpen(false);
                     setDigestErr('');
-                  }} /> : <input
-                    type="text"
-                    inputMode="numeric"
-                    placeholder="hh:mm"
-                    maxLength={5}
-                    lang="vi"
-                    className="nseg-time"
-                    aria-label="Giờ gửi bản tin sáng tùy chỉnh"
-                    value={digestInput}
-                    onChange={(e) => {
-                      setDigestInput(e.target.value);
+                    if (digestMin !== m) patch(`Đã đặt Bản tin sáng lúc ${fmtClock(m)}`, { digestMinutes: m });
+                  }}
+                  onToggleCustom={() =>
+                    setDigestCustomOpen((v) => {
+                      const next = !v;
+                      if (next) {
+                        setDigestInput(fmtClock(digestMin));
+                        setDigestErr('');
+                      }
+                      return next;
+                    })
+                  }
+                  onSubmitCustom={applyCustomDigest}
+                >
+                  <label>
+                    <span>Gửi lúc</span>
+                    {cham ? <NutGio label="Giờ gửi bản tin sáng" value={digestInput} onPick={(v) => {
+                      setDigestInput(v);
                       setDigestErr('');
-                    }}
-                  />}
-                </label>
-              </PresetBarWithCustom>
-            </div>
-          )}
-
-          <div className="notify-demo">
-            <details ref={preview}>
-              <summary>Xem mẫu</summary>
-              <div className="notify-demo-copy">
-                <img src="/icon-192.png?v=e2" alt="" width={32} height={32} />
-                <div>
-                  <b>{notify.morningDigest ? PREVIEW_DIGEST.title : sampleText.title}</b>
-                  {(notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body) && <p>{notify.morningDigest ? PREVIEW_DIGEST.body : sampleText.body}</p>}
-                </div>
+                    }} /> : <input
+                      type="text"
+                      inputMode="numeric"
+                      placeholder="hh:mm"
+                      maxLength={5}
+                      lang="vi"
+                      className="nseg-time"
+                      aria-label="Giờ gửi bản tin sáng tùy chỉnh"
+                      value={digestInput}
+                      onChange={(e) => {
+                        setDigestInput(e.target.value);
+                        setDigestErr('');
+                      }}
+                    />}
+                  </label>
+                </PresetBarWithCustom>
               </div>
-            </details>
-            <button type="button" className={btn} disabled={testing} onClick={() => void sendTestNotice()}>
-              {testing ? 'Đang gửi thử…' : 'Gửi thử thông báo'}
-            </button>
-          </div>
-          {testStatus && <p className="notify-hint" role="status">{testStatus}</p>}
+            )}
+          </Nhom>
         </>
       )}
 
-      {appBadgeSupported() && (
-        <div className="notify-row">
-          <div>
-            <b>Số trên biểu tượng app</b>
-            <span>Hiện số việc hôm nay chưa xong.</span>
-          </div>
-          <button
-            type="button"
-            role="switch"
-            aria-checked={notify.badge !== false}
-            aria-label="Hiện số việc trên biểu tượng app"
-            className={`nsw${notify.badge !== false ? ' on' : ''}`}
-            onClick={() =>
-              patch(notify.badge !== false ? 'Đã tắt số trên biểu tượng app' : 'Đã bật số trên biểu tượng app', {
-                badge: notify.badge === false,
-              })
-            }
-          >
-            <i />
-          </button>
+      {(active || appBadgeSupported()) && (
+        <div className="tb-the tb-cuoi">
+          {appBadgeSupported() && (
+            <Gat ten="Số trên biểu tượng app" chu="Số việc hôm nay chưa xong" bat={notify.badge !== false} onBam={() =>
+              patch(notify.badge !== false ? 'Đã tắt số trên biểu tượng app' : 'Đã bật số trên biểu tượng app', { badge: notify.badge === false })} />
+          )}
+          {active && (
+            <button type="button" className="tb-h" disabled={testing} onClick={() => void sendTestNotice()}>
+              <span><b>Gửi thử một thông báo</b><small role="status">{testStatus || 'Để xem máy bạn hiện ra sao'}</small></span>
+              <span className="tb-gui">{testing ? 'Đang gửi…' : 'Gửi'}</span>
+            </button>
+          )}
         </div>
       )}
 

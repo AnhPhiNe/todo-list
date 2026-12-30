@@ -1,6 +1,6 @@
 import { registerPlugin, type PluginListenerHandle } from '@capacitor/core';
 import type { BangMay } from './bangMay';
-import { laKin, useKin } from './nhacKin';
+import { laKin } from './nhacKin';
 import { notifyPermission, type LocalNotice, type NotifyPermission } from './notify';
 import { noticePayloadForReminder, type Reminder } from './reminders';
 import type { ViecNgoai } from './viecNgoai';
@@ -123,7 +123,7 @@ function tin(r: Reminder): TinNhac {
     ...(r.taskId ? { taskId: r.taskId } : {}),
     ...(r.habitId ? { habitId: r.habitId } : {}),
     ...(r.date ? { ngay: r.date } : {}),
-    ...(laKin(useKin.getState().viec, r.taskId) ? { kin: true as const } : {}),
+    ...(laKin(r.taskId) ? { kin: true as const } : {}),
   };
 }
 

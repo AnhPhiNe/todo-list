@@ -33,3 +33,18 @@
 @keyframes mcHien{from{opacity:0;transform:translateY(16px)}}
 
 /* nút Cài app cạnh logo ở đầu trang Hôm nay: vùng chạm 44px, mặt nút 36px */
+
+/* Hộp xin sáng màn hình (app Android): nằm trên thanh dưới, có hình công tắc phải bật (duyệt 30/12) */
+.mc--sang{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.mc-gat{margin-top:14px;border-radius:14px;overflow:hidden;background:#eef0f5;color:#1a1d26}
+.mc-gat div{display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff}
+.mc-gat img{flex:none;border-radius:10px}
+.mc-gat b{flex:1;font-size:17px;font-weight:500}
+.mc-gat i{position:relative;flex:none;width:46px;height:27px;border-radius:99px;background:#3478f6;animation:mcGat 3.2s infinite}
+.mc-gat i::before{content:'';position:absolute;left:3px;top:3px;width:21px;height:21px;border-radius:50%;background:#fff;transform:translateX(19px);animation:mcNut 3.2s infinite}
+.mc .mc-gat p{display:flex;justify-content:flex-end;align-items:flex-start;gap:7px;margin:7px 30px 11px 14px;font-size:15.5px;font-weight:600;color:#1f3767}
+.mc-gat svg{flex:none;width:22px;height:24px;margin-top:-3px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (max-height:600px){.mc-gat{display:none}}
+@media (prefers-reduced-motion:reduce){.mc-gat i,.mc-gat i::before{animation:none}}
+@keyframes mcGat{0%,34%,100%{background:#a3a6b0}44%,92%{background:#3478f6}}
+@keyframes mcNut{0%,34%,100%{transform:none}44%,92%{transform:translateX(19px)}}

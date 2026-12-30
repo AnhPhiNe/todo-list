@@ -6,11 +6,11 @@ it('hiển thị và gỡ miễn lượt theo quota trả về từ máy chủ',
 
   useAuth.getState().setQuota({ plan: 'free', credits: 10, used: 10, remaining: 999, trial_exempt: true });
   expect(remainingCredits(useAuth.getState().profile)).toBeGreaterThan(0);
-  expect(trialQuotaLabel(useAuth.getState().profile)).toBe('Miễn lượt thử AI');
+  expect(trialQuotaLabel(useAuth.getState().profile)).toBe('Không giới hạn lượt');
 
   useAuth.getState().setQuota({ plan: 'free', credits: 10, used: 10, remaining: 0, trial_exempt: false });
   expect(remainingCredits(useAuth.getState().profile)).toBe(0);
-  expect(trialQuotaLabel(useAuth.getState().profile)).toBe('Còn 0 lượt · duyệt đề xuất không tốn lượt');
+  expect(trialQuotaLabel(useAuth.getState().profile)).toBe('Còn 0 lượt');
   useAuth.getState().setProfile(null);
 });
 
@@ -19,13 +19,13 @@ it('mỗi ngày 3 lượt miễn phí, nhãn nói rõ là lượt hôm nay', () 
   expect(FREE_DAILY_TURNS).toBe(3);
   const today = vnToday();
   const profile = { displayName: null, avatarUrl: null, plan: 'free' as const, aiCredits: 0, aiUsed: 0, aiDailyLimit: 3, aiDailyDay: today, aiDailyUsed: 1 };
-  expect(trialQuotaLabel(profile)).toBe('Còn 2/3 lượt hôm nay · duyệt đề xuất không tốn lượt');
+  expect(trialQuotaLabel(profile)).toBe('Hôm nay còn 2 trong 3 lượt');
   expect(trialQuotaShort(profile)).toBe('Còn 2/3 lượt hôm nay AI');
   // đầu trang Trợ lý trên điện thoại: đủ gọn để tên trang không bị bẻ dòng
   expect(trialQuotaTiny(profile)).toBe('2 lượt');
   expect(trialQuotaTiny({ ...profile, aiTrialExempt: true })).toBe('∞ lượt');
   expect(trialQuotaTiny({ ...profile, plan: 'pro' })).toBe('Pro');
-  expect(trialQuotaLabel(null)).toBe('Còn 3/3 lượt hôm nay · duyệt đề xuất không tốn lượt');
+  expect(trialQuotaLabel(null)).toBe('Hôm nay còn 3 trong 3 lượt');
   // sang ngày mới thì lượt đã dùng của hôm qua không còn tính
   expect(dailyLeft({ ...profile, aiDailyDay: '2000-01-01', aiDailyUsed: 3 })).toBe(3);
   expect(dailyLeft({ ...profile, aiDailyUsed: 3 })).toBe(0);
@@ -46,7 +46,7 @@ it('lượt đã mua cộng vào số còn lại và nhãn chỉ nói số còn 
   expect(remainingCredits({ ...base, aiPaidCredits: 60 })).toBe(62);
   expect(remainingCredits({ ...base, aiUsed: 5, aiPaidCredits: 60 })).toBe(60);
   expect(remainingCredits({ ...base, aiUsed: 99, aiPaidCredits: 10 })).toBe(0);
-  expect(trialQuotaLabel({ ...base, aiPaidCredits: 60 })).toBe('Còn 62 lượt · duyệt đề xuất không tốn lượt');
+  expect(trialQuotaLabel({ ...base, aiPaidCredits: 60 })).toBe('Còn 62 lượt');
   expect(trialQuotaShort({ ...base, aiPaidCredits: 60 })).toBe('Còn 62 lượt AI');
   expect(creditBreakdown({ ...base, aiPaidCredits: 60 })).toEqual({ daily: 0, reserve: 62, total: 62 });
   expect(creditBreakdown({ ...base, aiUsed: 20, aiPaidCredits: 60, aiDailyLimit: 3 })).toEqual({ daily: 3, reserve: 45, total: 48 });

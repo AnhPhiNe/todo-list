@@ -21,7 +21,7 @@ afterEach(() => {
   useAuth.setState({ user: null });
 });
 
-it('chỉ hiện nút Xóa tài khoản khi đã đăng nhập', () => {
+it('chỉ hiện phần xóa tài khoản khi đã đăng nhập', () => {
   useAuth.setState({ user: null });
   const { container } = render(<DeleteAccount />);
   expect(container).toBeEmptyDOMElement();
@@ -37,7 +37,6 @@ it('nhận XÓA không phân biệt hoa thường và dấu cách thừa', () =>
 it('chỉ cho xóa khi gõ đúng chữ XÓA, rồi đăng xuất và dọn dữ liệu trên máy', async () => {
   const done = vi.fn();
   render(<DeleteAccount onDone={done} />);
-  fireEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản…' }));
   const confirm = screen.getByRole('button', { name: 'Xóa vĩnh viễn' });
   expect(confirm).toBeDisabled();
   fireEvent.change(screen.getByLabelText(/Gõ XÓA để xác nhận/), { target: { value: 'XOA' } });
@@ -52,7 +51,6 @@ it('chỉ cho xóa khi gõ đúng chữ XÓA, rồi đăng xuất và dọn dữ
 it('máy chủ từ chối thì giữ nguyên tài khoản và dữ liệu, báo lỗi', async () => {
   api.deleteAccount.mockResolvedValueOnce({ ok: false, error: 'Chưa xóa được tài khoản.' });
   render(<DeleteAccount />);
-  fireEvent.click(screen.getByRole('button', { name: 'Xóa tài khoản…' }));
   fireEvent.change(screen.getByLabelText(/Gõ XÓA để xác nhận/), { target: { value: 'XÓA' } });
   fireEvent.click(screen.getByRole('button', { name: 'Xóa vĩnh viễn' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Chưa xóa được tài khoản.');

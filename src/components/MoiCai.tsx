@@ -74,14 +74,14 @@ const daDongNhung = () => {
 };
 
 /** Hộp khác đang mở thì lời mời cài nhường. Lời mời nhạc chỉ chặn lúc đầu, vì chính nó tự lui khi thấy hộp này. */
-const HOP_TRUOC = '.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
+export const HOP_TRUOC = '.lrem-card,.pwa-update,.save-fail,.gi-wrap,[aria-modal="true"]';
 /** Mẹo cho người mới: đi trước lời mời thường, nhưng vừa lưu việc xong thì mẹo tạm ẩn (moi-cai.css) nhường lời mời. */
 const MEO = '.meo-nho';
 /** Vừa lưu việc thì mời gần như ngay; mở trang thì đợi hồ yên và các hộp khác hiện trước */
 export const CHO_HEN_MS = 700;
 export const CHO_MO_MS = 4500;
 
-function useDuocHien(muon: boolean, cho: number, truoc: string): boolean {
+export function useDuocHien(muon: boolean, cho: number, truoc: string): boolean {
   const [hien, setHien] = useState(false);
   useEffect(() => {
     if (!muon) return setHien(false);

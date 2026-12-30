@@ -22,6 +22,7 @@ import { useStore } from '../store/store';
 import { workspaceKey } from '../store/workspace';
 import { BaoApkMoi } from './BanApp';
 import { useCloudLoading } from './CloudGate';
+import { XinSang } from './XinSang';
 
 /** Đổi nhiều thứ liền nhau thì gộp một lần hẹn; rời app thì hẹn ngay vì app có thể bị tắt. */
 const GOP_MS = 1500;
@@ -85,7 +86,9 @@ export default function AppMay() {
   const focus = useStore((s) => s.data.focus);
   const notify = settings.notify;
   const hen = usePhong(khoaHen);
-  const kin = useKin((s) => s.viec);
+  const kinMoi = useKin((s) => s.moi);
+  const kinViec = useKin((s) => s.viec);
+  const kinTru = useKin((s) => s.tru);
   const taiKhoan = useAuth((s) => s.user?.id ?? null);
   const dangTai = useCloudLoading();
   const sanSang = useRef(false);
@@ -128,6 +131,7 @@ export default function AppMay() {
       MayApp.addListener('backButton', ({ canGoBack }) => (canGoBack ? window.history.back() : void MayApp.minimizeApp())),
       MayApp.addListener('resume', () => {
         doc();
+        void khoiDongKin(); // vừa cho phép toàn màn hình ở Cài đặt của máy rồi quay lại
         layViec();
         void quayLai(luiLuc ? Date.now() - luiLuc : 0).catch(() => undefined);
       }),
@@ -153,7 +157,7 @@ export default function AppMay() {
       window.clearTimeout(id);
       document.removeEventListener('visibilitychange', an);
     };
-  }, [batNhac, tasks, habits, series, notify, hen, kin]);
+  }, [batNhac, tasks, habits, series, notify, hen, kinMoi, kinViec, kinTru]);
 
   // đồng hồ trên màn hình khóa luôn chạy theo phiên; hết giờ thì báo, trừ khi người dùng đã tự tắt thông báo
   const baoHet = quyen === 'granted' && notify?.enabled !== false;
@@ -199,5 +203,10 @@ export default function AppMay() {
     if (!dangTai) apDung();
   }, [dangTai, taiKhoan]);
 
-  return <BaoApkMoi />;
+  return (
+    <>
+      <BaoApkMoi />
+      <XinSang />
+    </>
+  );
 }

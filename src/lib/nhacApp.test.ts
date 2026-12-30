@@ -53,21 +53,40 @@ describe('hẹn nhắc với điện thoại', () => {
 });
 
 describe('nhắc kín màn hình', () => {
-  it('chỉ việc đã bật mới sáng màn hình, bật một buổi là cả chuỗi lặp', async () => {
-    datKinViec(['a', 'chuoi:2026-12-28'], true);
-    await henNhac([nhac('a', 5), nhac('b', 6), nhac('chuoi:2026-12-30', 7)], () => true);
-    expect(may.lich).toMatchObject([{ ma: 'a', kin: true }, { ma: 'b' }, { ma: 'chuoi:2026-12-30', kin: true }]);
+  it('bật sẵn cho mọi việc, tắt một buổi là tắt cả chuỗi lặp, thói quen không sáng', async () => {
+    datKinViec(['chuoi:2026-12-28'], false);
+    const quen: Reminder = { ...nhac('q', 8), kind: 'habit', taskId: undefined, habitId: 'q' };
+    await henNhac([nhac('a', 5), nhac('chuoi:2026-12-30', 7), quen], () => true);
+    expect(may.lich).toMatchObject([{ ma: 'a', kin: true }, { ma: 'chuoi:2026-12-30' }, { ma: 'q' }]);
     expect(may.lich[1]).not.toHaveProperty('kin');
-    datKinViec(['chuoi:2026-12-29'], false);
-    expect(useKin.getState().viec).toEqual(['a']);
-    expect(JSON.parse(localStorage.getItem('nhip-nhac-kin')!)).toEqual({ viec: ['a'], het: false, an: false });
+    expect(may.lich[2]).not.toHaveProperty('kin');
+    datKinViec(['chuoi:2026-12-29'], true);
+    expect(useKin.getState().tru).toEqual([]);
+  });
+
+  it('tắt chung thì chỉ việc bật riêng mới sáng', async () => {
+    datKinChung({ moi: false });
+    datKinViec(['a'], true);
+    await henNhac([nhac('a', 5), nhac('b', 6)], () => true);
+    expect(may.lich[0]).toMatchObject({ ma: 'a', kin: true });
+    expect(may.lich[1]).not.toHaveProperty('kin');
+    expect(JSON.parse(localStorage.getItem('nhip-nhac-kin')!)).toMatchObject({ moi: false, het: true });
+    datKinChung({ moi: true });
+  });
+
+  it('máy đang lưu lựa chọn của bản cũ thì chuyển sang bật sẵn, giữ giấu tên việc', async () => {
+    localStorage.setItem('nhip-nhac-kin', JSON.stringify({ viec: ['a'], het: false, an: true }));
+    vi.resetModules();
+    const moi = await import('./nhacKin');
+    expect(moi.useKin.getState()).toMatchObject({ moi: true, het: true, an: true, tru: [] });
+    expect(moi.laKin('b')).toBe(true);
   });
 
   it('gửi lựa chọn chung sang điện thoại', async () => {
     await khoiDongKin();
     expect(useKin.getState().co).toBe(true);
     datKinChung({ an: true });
-    await vi.waitFor(() => expect(may.kin).toEqual({ het: false, an: true }));
+    await vi.waitFor(() => expect(may.kin).toEqual({ het: true, an: true }));
   });
 });
 

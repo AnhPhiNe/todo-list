@@ -1,9 +1,10 @@
 import { boQuaApk, dungBanMoi, taiApk, timBan, useBan } from '../lib/banMoi';
+import { Nhom, Viec } from './HangCaiDat';
 
 const NGAY = new Intl.DateTimeFormat('vi-VN', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** Mục "Bản app" trong Cài đặt, chỉ có khi chạy trong app Android. */
-export default function BanApp({ btn }: { btn: string }) {
+export default function BanApp() {
   const { nay, dangTim, kq, apk } = useBan();
   const cho = nay?.cho === true;
   const noi = dangTim
@@ -18,29 +19,10 @@ export default function BanApp({ btn }: { btn: string }) {
             ? 'Bạn đang dùng bản mới nhất.'
             : 'Nhịp tự tải bản mới khi có mạng.';
   return (
-    <div className="st-grp st-ban">
-      <h4>Bản app</h4>
-      <div className="st-row">
-        <span className="st-t">
-          <b>Nhịp {nay?.ten}{nay?.so ? ` · cập nhật ${NGAY.format(nay.so)}` : ''}</b>
-          <small role="status">{noi}</small>
-        </span>
-        {cho ? (
-          <button type="button" className={btn} onClick={() => void dungBanMoi()}>Dùng ngay</button>
-        ) : (
-          <button type="button" className={btn} disabled={dangTim} onClick={() => void timBan(true)}>Kiểm tra</button>
-        )}
-      </div>
-      {apk && (
-        <div className="st-row">
-          <span className="st-t">
-            <b>Có app Nhịp {apk.ten}</b>
-            {apk.ghiChu && <small>{apk.ghiChu}</small>}
-          </span>
-          <button type="button" className={btn} onClick={() => void taiApk()}>Tải về</button>
-        </div>
-      )}
-    </div>
+    <Nhom ten="Bản app">
+      <Viec ten={`Nhịp ${nay?.ten ?? ''}`} chu={`${nay?.so ? `Cập nhật ${NGAY.format(nay.so)}. ` : ''}${noi}`} bao lam={cho ? 'Dùng ngay' : 'Kiểm tra'} ban={dangTim} onBam={() => void (cho ? dungBanMoi() : timBan(true))} />
+      {apk && <Viec ten={`Có app Nhịp ${apk.ten}`} chu={apk.ghiChu} lam="Tải về" onBam={() => void taiApk()} />}
+    </Nhom>
   );
 }
 

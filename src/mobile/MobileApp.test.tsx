@@ -258,10 +258,10 @@ describe('Mobile-Native UI (src/mobile/)', () => {
 
     // Trang con Dữ liệu: quay lại danh sách mục rồi mở, mới hiện nút Đặt lại mẫu
     fireEvent.click(within(dlg).getByRole('button', { name: 'Quay lại' }));
-    expect(within(dlg).queryByRole('button', { name: /^Dùng dữ liệu mẫu/ })).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: /^Xem thử với dữ liệu mẫu/ })).toBeNull();
     expect(within(dlg).queryByRole('button', { name: /^Hỗ trợ/ })).toBeNull();
     fireEvent.click(within(dlg).getByRole('button', { name: /Tài khoản và sao lưu/ }));
-    expect(within(dlg).getByRole('button', { name: /^Dùng dữ liệu mẫu/ })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: /^Xem thử với dữ liệu mẫu/ })).toBeInTheDocument();
   });
 
   it('render Hôm nay với một việc chính và cho phép đánh dấu xong', async () => {

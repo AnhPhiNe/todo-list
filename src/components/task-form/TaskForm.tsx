@@ -425,7 +425,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   // bản nháp: giữ khi đóng bằng chạm ra ngoài/Esc, bỏ khi Hủy, ✕ hoặc Lưu
   const discard = useRef(false);
-  const [kin, setKin] = useState(() => (edit ? laKin(useKin.getState().viec, task.id) : restored?.kin ?? false));
+  const [kin, setKin] = useState(() => (edit ? laKin(task.id) : restored?.kin ?? useKin.getState().moi));
   const snapshot = useRef<Kept>({ inbox: !slot, raw, tay, draft, repeat: newRepeat, kin });
   snapshot.current = { inbox: !slot, raw, tay, draft, repeat: newRepeat, kin };
   useEffect(() => {
@@ -586,6 +586,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
 
   /* ---------- Nhắc ---------- */
   const coKin = useKin((s) => s.co) && Boolean(eff.time);
+  const kinRieng = useKin((s) => s.moi) !== kin && coKin; // chỉ nói ra khi việc này khác cài đặt chung
   const doiKin = async () => {
     setKin(!kin);
     if (!kin && !(await xinKin())) useStore.getState().say('Bật “Thông báo toàn màn hình” cho Nhịp ở trang vừa mở nhé.');
@@ -594,7 +595,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
   const luuKin = (id: string, chuoiCu: ReadonlySet<string>) => {
     const { data } = useStore.getState();
     const ma = [id, data.tasks.find((t) => t.id === id)?.repeatSeriesId, ...(data.taskSeries ?? []).map((s) => s.id).filter((s) => !chuoiCu.has(s))].filter((m): m is string => Boolean(m));
-    if (kin || ma.some((m) => laKin(useKin.getState().viec, m))) datKinViec(ma, kin);
+    if (ma.some((m) => laKin(m) !== kin)) datKinViec(ma, kin);
   };
   const chuoiNay = () => new Set((useStore.getState().data.taskSeries ?? []).map((s) => s.id));
   const remindChoices = [...new Set([...REMIND_CHOICES, ...(draft.remind !== '' ? [Number(draft.remind)] : [])])].sort((a, b) => a - b);
@@ -1162,7 +1163,7 @@ function FormBody(props: (EditProps & { task: Task }) | CreateProps) {
         </FormGroup>
 
         </>)}
-        {row('remind', 'Nhắc', (draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind))) + (coKin && kin ? ', sáng màn hình' : ''), draft.remind !== '' || (coKin && kin), <>
+        {row('remind', 'Nhắc', (draft.remind === '' ? 'Mặc định' : fmtRemind(Number(draft.remind))) + (kinRieng ? (kin ? ', sáng màn hình' : ', không sáng màn hình') : ''), draft.remind !== '' || kinRieng, <>
         <FormGroup label="Nhắc" tag="trước giờ bắt đầu" hint={remindHint}>
           <ChoiceRow label="Nhắc" items={remindItems} value={draft.remind === '' ? 'def' : draft.remind} onPick={(k) => {
             cham('remind');
