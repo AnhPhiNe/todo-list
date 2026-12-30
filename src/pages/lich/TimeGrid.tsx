@@ -1,4 +1,4 @@
-import { memo, type KeyboardEvent, type PointerEvent } from 'react';
+import { Fragment, memo, type KeyboardEvent, type PointerEvent } from 'react';
 import { Icon } from '../../components/Icon';
 import { CoGap } from '../../components/UuTien';
 import { EvTip } from './EvTip';
@@ -233,15 +233,24 @@ function TimeGridBase({ L, liftId }: Props) {
                   const cls =
                     'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
                     (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 30 ? ' tiny' : '') + (ht >= 40 && ht < 66 ? ' snug' : '') + (lanes > 1 ? ' lane' : '') + (hep ? ' hep' : '') + (liftId === ev.id ? ' lifting' : '');
+                  const cho = { left: `calc(${(lane / lanes) * 100}% + 3px)`, width: hep ? 'calc(62% - 6px)' : `calc(${100 / lanes}% - 6px)` };
+                  /** kéo mép dưới để đổi độ dài; `lech` là quãng từ ngón tay tới giờ kết thúc thật */
+                  const keoMep = (e: PointerEvent<HTMLElement>) => {
+                    e.stopPropagation();
+                    if (e.button === 0) startDrag(e, { k: 'rz', id: ev.id, lech: ev.start + ev.duration - a - (e.clientY - e.currentTarget.closest('.col')!.getBoundingClientRect().top) / k });
+                  };
+                  // khối thấp (việc 15 phút) không đủ chỗ đặt tay nắm bên trong: cho nó thò xuống dưới mép, nhưng không lấn sang việc kế tiếp
+                  const duoi = top + ht;
+                  const ho = Math.max(0, Math.min(15, ...list.filter((o) => o.id !== ev.id && o.start >= ev.start + ev.duration).map((o) => (o.start - a) * k - duoi)));
                   return (
+                    <Fragment key={ev.id}>
                     <div
-                      key={ev.id}
                       className={cls}
                       tabIndex={0}
                       role="button"
                       data-id={ev.id}
                       aria-label={`${ev.title}, ${fmtClock(ev.start)} đến ${endClock(ev.start + ev.duration)}${gap ? ', gấp' : ''}${clashing ? ', trùng giờ' : ''}${missed ? ', bị lỡ' : ''}. Mũi tên để dời, Enter để mở`}
-                      style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, left: `calc(${(lane / lanes) * 100}% + 3px)`, width: hep ? 'calc(62% - 6px)' : `calc(${100 / lanes}% - 6px)` }}
+                      style={{ ['--c' as string]: labelOf(ev.labelId).color, top, height: ht, ...cho }}
                       onPointerDown={(e) => onEvDown(e, ev)}
                       onClick={() => {
                         if (movedRef.current) return;
@@ -277,13 +286,28 @@ function TimeGridBase({ L, liftId }: Props) {
                           className="rz"
                           aria-hidden="true"
                           title="Kéo để đổi thời lượng"
-                          onPointerDown={(e) => {
-                            e.stopPropagation();
-                            if (e.button === 0) startDrag(e, { k: 'rz', id: ev.id, lech: (top + ht + 3 - (e.clientY - e.currentTarget.closest('.col')!.getBoundingClientRect().top)) / k });
-                          }}
+                          onPointerDown={keoMep}
                         />
                       )}
                     </div>
+                    {!ev.done && ht < 34 && (
+                      <span
+                        className={'rzThap' + (ho < 6 ? ' sat' : '')}
+                        aria-hidden="true"
+                        title="Kéo để đổi thời lượng"
+                        data-rz={ev.id}
+                        style={{ top: duoi, ...cho, ['--ho' as string]: `${ho}px` }}
+                      >
+                        <i
+                          onPointerDown={keoMep}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            if (!movedRef.current) api.openDetail(ev.id);
+                          }}
+                        />
+                      </span>
+                    )}
+                    </Fragment>
                   );
                 })}
                 {gop.map((g) => (

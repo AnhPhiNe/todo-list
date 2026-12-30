@@ -253,13 +253,25 @@ describe('Lịch · kéo khoảng để tạo việc', () => {
 });
 
 describe('Lịch · khối trên lưới', () => {
-  it('khối quá thấp (tiny) không có tay nắm đổi thời lượng, khối thường có; giờ luôn nằm dưới tên', () => {
+  it('khối quá thấp (tiny) có tay nắm vắt qua mép dưới, khối thường có ở bên trong; giờ luôn nằm dưới tên', () => {
     load([mk('lo', { title: 'Gọi nhanh', start: 600, duration: 15 }), mk('hi', { title: 'Soạn slide', start: 700, duration: 60 })]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
     expect(evOf('lo').classList.contains('tiny')).toBe(true);
     expect(evOf('lo').querySelector('.rz')).toBeNull();
+    expect(document.querySelector('[data-rz=lo] i')).not.toBeNull();
+    expect(document.querySelector('[data-rz=hi]')).toBeNull();
     expect(evOf('hi').querySelector('.rz')).not.toBeNull();
     expect(evOf('hi').querySelector('small')).toHaveTextContent('11:40–12:40');
+  });
+
+  it('việc 15 phút: kéo mép dưới thì dài ra; việc kế tiếp sát bên thì tay nắm không lấn sang', () => {
+    load([mk('lo', { title: 'Gọi nhanh', start: 600, duration: 15 }), mk('ke', { title: 'Kế tiếp', start: 615, duration: 60 })]);
+    renderLich(`/lich?v=d&date=${TOMORROW()}`);
+    expect(document.querySelector<HTMLElement>('[data-rz=lo]')!.style.getPropertyValue('--ho')).toBe('0px');
+    pointer('pointerdown', document.querySelector('[data-rz=lo] i')!, 50, yOf(615));
+    pointer('pointermove', window, 50, yOf(645));
+    pointer('pointerup', window, 50, yOf(645));
+    expect(useStore.getState().data.tasks.find((t) => t.id === 'lo')).toMatchObject({ start: 600, duration: 45 });
   });
 });
 
