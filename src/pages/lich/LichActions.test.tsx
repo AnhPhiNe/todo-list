@@ -267,7 +267,7 @@ describe('Lịch · khối trên lưới', () => {
   it('việc 15 phút: kéo mép dưới thì dài ra; việc kế tiếp sát bên thì tay nắm không lấn sang', () => {
     load([mk('lo', { title: 'Gọi nhanh', start: 600, duration: 15 }), mk('ke', { title: 'Kế tiếp', start: 615, duration: 60 })]);
     renderLich(`/lich?v=d&date=${TOMORROW()}`);
-    expect(document.querySelector<HTMLElement>('[data-rz=lo]')!.style.getPropertyValue('--ho')).toBe('0px');
+    expect(parseFloat(document.querySelector<HTMLElement>('[data-rz=lo]')!.style.getPropertyValue('--ho'))).toBeLessThan(2);
     pointer('pointerdown', document.querySelector('[data-rz=lo] i')!, 50, yOf(615));
     pointer('pointermove', window, 50, yOf(645));
     pointer('pointerup', window, 50, yOf(645));

@@ -229,7 +229,9 @@ function TimeGridBase({ L, liftId }: Props) {
                   const liveNow = L.isLive(ev);
                   const gap = !ev.done && Boolean(task?.urgent);
                   const top = (Math.max(ev.start, a) - a) * k;
-                  const ht = Math.max(22, (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
+                  // quãng tới việc kế tiếp (px): khối thấp được nới tối thiểu 22px cho dễ đọc, nhưng không chồm lên việc sát ngay dưới
+                  const toiKe = Math.min(b - ev.start, ...list.filter((o) => o.id !== ev.id && o.start >= ev.start + ev.duration).map((o) => o.start - ev.start)) * k;
+                  const ht = Math.max(Math.min(22, toiKe - 1.5), (Math.min(ev.start + ev.duration, b) - Math.max(ev.start, a)) * k - 3);
                   const cls =
                     'ev' + (ev.done ? ' done' : '') + (clashing ? ' clash' : '') + (missed ? ' missed' : '') + (liveNow ? ' live' : '') + (task?.repeatSeriesId ? ' rep' : '') +
                     (selId === ev.id ? ' sel' : '') + (ht < 40 ? ' short' : '') + (ht < 30 ? ' tiny' : '') + (ht >= 40 && ht < 66 ? ' snug' : '') + (lanes > 1 ? ' lane' : '') + (hep ? ' hep' : '') + (liftId === ev.id ? ' lifting' : '');
@@ -241,7 +243,7 @@ function TimeGridBase({ L, liftId }: Props) {
                   };
                   // khối thấp (việc 15 phút) không đủ chỗ đặt tay nắm bên trong: cho nó thò xuống dưới mép, nhưng không lấn sang việc kế tiếp
                   const duoi = top + ht;
-                  const ho = Math.max(0, Math.min(15, ...list.filter((o) => o.id !== ev.id && o.start >= ev.start + ev.duration).map((o) => (o.start - a) * k - duoi)));
+                  const ho = Math.max(0, Math.min(15, toiKe - ht));
                   return (
                     <Fragment key={ev.id}>
                     <div
@@ -292,7 +294,7 @@ function TimeGridBase({ L, liftId }: Props) {
                     </div>
                     {!ev.done && ht < 34 && (
                       <span
-                        className={'rzThap' + (ho < 6 ? ' sat' : '')}
+                        className="rzThap"
                         aria-hidden="true"
                         title="Kéo để đổi thời lượng"
                         data-rz={ev.id}
