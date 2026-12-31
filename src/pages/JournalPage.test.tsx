@@ -69,7 +69,7 @@ describe('trang Nhật ký', () => {
     fireEvent.change(screen.getByLabelText('Điều vui'), { target: { value: 'Xong việc sớm' } });
     // chưa lưu: chưa vào nhật ký, mới là nháp
     expect(useStore.getState().data.journal).toHaveLength(0);
-    expect(screen.getByText('Nháp tự lưu trên máy')).toBeInTheDocument();
+    expect(screen.getByText('Tự lưu khi bạn ngừng viết')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Lưu nhật ký' }));
     expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 3, answers: ['Xong việc sớm', '', ''] }]);
     // lưu rồi thì chỉ báo Đã lưu, không để nút mờ nằm đó
@@ -171,7 +171,7 @@ describe('trang Nhật ký', () => {
     expect(within(sec).getByRole('button', { name: /^Lọc · Tuyệt/ })).toBeInTheDocument();
   });
 
-  it('qua nửa đêm: sang ngày mới, nháp của hôm qua vẫn còn trong danh sách', () => {
+  it('qua nửa đêm: sang ngày mới, trang hôm qua đã tự lưu', () => {
     render(page());
     expect(screen.getByRole('heading', { name: /22\/11/ })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('radio', { name: 'Hơi chán' }));
@@ -189,11 +189,83 @@ describe('trang Nhật ký', () => {
       document.dispatchEvent(new Event('visibilitychange'));
     });
     expect(screen.getByRole('heading', { name: /23\/11/ })).toBeInTheDocument();
-    expect(screen.getByText('Nháp')).toBeInTheDocument();
     expect(screen.getByLabelText('Điều vui')).toHaveValue('');
-    // mở lại nháp hôm qua: chữ còn nguyên
-    fireEvent.click(screen.getByRole('button', { name: /nháp chưa khép/ }));
-    expect(screen.getByLabelText('Điều vui')).toHaveValue('dở dang');
-    expect(screen.getByLabelText('Điều vui')).toHaveAttribute('placeholder', 'Điều nhỏ hôm đó khiến bạn vui…');
+    // trang hôm qua đã tự lưu, chữ còn nguyên và không lẫn sang ngày mới
+    expect(useStore.getState().data.journal).toEqual([{ date: '2026-11-22', mood: 1, answers: ['dở dang', '', ''] }]);
+  });
+});
+
+describe('Nhật ký tự lưu', () => {
+  beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+  afterEach(() => vi.useRealTimers());
+  const vui = () => screen.getByLabelText('Điều vui');
+  const go = (value: string) => fireEvent.change(vui(), { target: { value } });
+  const cho = () => act(() => void vi.advanceTimersByTime(2100));
+  const trang = () => useStore.getState().data.journal;
+
+  it('chưa chọn cảm xúc thì chỉ là nháp; chọn rồi ngừng gõ là lưu, không báo và không thêm bước Hoàn tác', () => {
+    render(page());
+    const buoc = useStore.getState().history.length;
+    go('Đi dạo ');
+    cho();
+    expect(trang()).toHaveLength(0);
+    expect(screen.getByText('Đang là nháp, chỉ có trên máy này')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    cho();
+    expect(trang()).toEqual([{ date: '2026-11-22', mood: 3, answers: ['Đi dạo', '', ''] }]);
+    expect(vui()).toHaveValue('Đi dạo '); // không cắt dấu cách khi đang gõ dở
+    expect(screen.getByText('✓ Đã lưu')).toBeInTheDocument();
+    expect(useStore.getState().history).toHaveLength(buoc);
+    go('Đi dạo với mẹ');
+    expect(screen.getByText('Đang lưu…')).toBeInTheDocument();
+    cho();
+    expect(trang()[0].answers[0]).toBe('Đi dạo với mẹ');
+  });
+
+  it('rời trang khi vừa gõ xong vẫn lưu', () => {
+    const { unmount } = render(page());
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    go('Vừa gõ xong');
+    unmount();
+    expect(trang()[0].answers[0]).toBe('Vừa gõ xong');
+  });
+
+  it('hoàn tác một việc khác không kéo lùi trang đã tự lưu', () => {
+    render(page());
+    act(() => useStore.getState().change('Đổi khác', (d) => ({ ...d, tasks: [] })));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    go('Giữ lại');
+    cho();
+    act(() => useStore.getState().undo());
+    expect(useStore.getState().data.tasks.length).toBeGreaterThan(0);
+    expect(trang()[0].answers[0]).toBe('Giữ lại');
+  });
+
+  it('máy khác sửa trang này lúc đang gõ thì không đè; nháp giống trang cũ thì hiện trang mới', () => {
+    render(page());
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    go('Bản máy này');
+    cho();
+    const xa = (chu: string, v: number) =>
+      act(() => useStore.setState((s) => ({ cloudVersion: v, data: { ...s.data, journal: [{ date: '2026-11-22', mood: 4, answers: [chu, '', ''] }] } })));
+    xa('Bản máy kia', 91);
+    expect(vui()).toHaveValue('Bản máy kia');
+    go('Đang gõ dở');
+    xa('Máy kia sửa tiếp', 92);
+    cho();
+    expect(trang()[0].answers[0]).toBe('Máy kia sửa tiếp');
+    expect(vui()).toHaveValue('Đang gõ dở');
+    expect(screen.getByRole('button', { name: 'Lưu cập nhật' })).toBeEnabled();
+  });
+
+  it('xóa trang rồi thì không tự lưu lại', () => {
+    setJournal([{ date: '2026-11-20', mood: 2, answers: ['Trang cũ', '', ''] }]);
+    render(page());
+    fireEvent.click(screen.getByRole('radio', { name: 'Ổn' }));
+    cho();
+    go('Sắp xóa');
+    fireEvent.click(screen.getByRole('button', { name: 'Xóa trang này' }));
+    cho();
+    expect(trang().map((e) => e.date)).toEqual(['2026-11-20']);
   });
 });

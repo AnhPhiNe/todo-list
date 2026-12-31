@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { addChip, dayLabel, draftDiffers, draftToEntry, entryToDraft, LIMITS, MOODS, whisper, type Draft } from '../../lib/journal';
 import { isRealEnter } from '../../lib/keys';
 import { fmtClock, type IsoDate } from '../../lib/time';
-import { clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, saveEntry, setDraft, tomorrowStart, useDrafts } from '../../store/journal';
+import { autoSaveEntry, clearDraft, deleteEntry, findTomorrowTask, getDrafts, planForTomorrow, saveEntry, setDraft, tomorrowStart, useDrafts } from '../../store/journal';
 import { MOBILE_Q, useMedia } from '../../lib/useMedia';
 import { useStore } from '../../store/store';
 import { anMung } from '../../ui/anMung';
@@ -26,6 +26,8 @@ interface Props {
 }
 
 const CHIPS: ReadonlyArray<readonly string[]> = [['Xong việc đúng hạn', 'Giữ trọn sự tập trung', 'Dành thời gian cho bản thân'], ['Tin nhắn làm gián đoạn', 'Ôm hơi nhiều việc', 'Ngủ hơi muộn'], []];
+/** ngừng gõ chừng này (ms) là tự lưu */
+const CHO_LUU = 2000;
 const LABELS = ['Điều vui', 'Điều vướng', 'Việc đầu tiên mai'] as const;
 
 /** Phần viết của một ngày: chọn cảm xúc, ba vùng chữ Vui/Vướng/Mai, "Viết thêm" gập. Chữ được giữ thành nháp ngay khi gõ. */
@@ -90,15 +92,58 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
     }
   }, [more]);
 
+  // Trang ngày cũ đã có sẵn: sửa lại là việc có chủ ý, giữ nút Lưu và Bỏ chỉnh sửa. Còn lại thì tự lưu.
+  const [tuLuu] = useState(() => isToday || !entry);
+  const [dangCho, setDangCho] = useState(false);
+  const hen = useRef<{ id: ReturnType<typeof setTimeout>; goc: JournalEntry | undefined } | null>(null);
+  const boHen = () => {
+    if (hen.current) clearTimeout(hen.current.id);
+    hen.current = null;
+    setDangCho(false);
+  };
+  const luuNgay = () => {
+    const h = hen.current;
+    if (!h) return;
+    boHen();
+    autoSaveEntry(date, h.goc);
+  };
+  /** Gọi trước khi ghi nháp. Nháp vốn đã khác trang đã lưu (vừa hoàn tác, máy khác vừa sửa) thì không tự lưu đè. */
+  const henLuu = (truoc: Draft) => {
+    if (!tuLuu) return;
+    const goc = hen.current ? hen.current.goc : entry;
+    if (!hen.current && entry && draftDiffers(truoc, entry, date)) return;
+    if (hen.current) clearTimeout(hen.current.id);
+    hen.current = { goc, id: setTimeout(luuNgay, CHO_LUU) };
+    setDangCho(true);
+  };
+  const luuRef = useRef(luuNgay);
+  luuRef.current = luuNgay;
+  // rời trang hoặc cất app khi vừa gõ xong: lưu luôn, không chờ
+  useEffect(() => {
+    const an = () => {
+      if (document.visibilityState === 'hidden') luuRef.current();
+    };
+    const di = () => luuRef.current();
+    document.addEventListener('visibilitychange', an);
+    window.addEventListener('pagehide', di);
+    return () => {
+      document.removeEventListener('visibilitychange', an);
+      window.removeEventListener('pagehide', di);
+      luuRef.current();
+    };
+  }, []);
+
   /** Ghi nháp. Đọc lại từ kho để không dùng bản cũ khi gõ nhanh. */
   const update = (patch: Partial<Draft>) => {
     const base = getDrafts()[date] ?? entryToDraft(entry);
+    henLuu(base);
     setDraft(date, { ...base, ...patch });
   };
   const setAnswer = (i: number, v: string) => {
     const base = getDrafts()[date] ?? entryToDraft(entry);
     const answers = [...base.answers] as Draft['answers'];
     answers[i] = v;
+    henLuu(base);
     setDraft(date, { ...base, answers });
   };
 
@@ -114,6 +159,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       say('Chưa có gì thay đổi');
       return;
     }
+    boHen();
     const label = dayLabel(date);
     const msg = entry
       ? isToday
@@ -133,6 +179,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
       setArmed(true);
       return;
     }
+    boHen();
     clearDraft(date);
     onLeave();
   };
@@ -185,9 +232,11 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
   const saved = Boolean(entry);
   const noMood = draft.mood === null;
   const daLuu = isToday && saved && !dirty && !noMood;
+  /** trang đã lưu, đang gõ thêm: sẽ tự lưu nên không hiện lại nút */
+  const sapLuu = saved && dirty && dangCho && !noMood;
   const lock = noMood || (saved && !dirty);
   const label = noMood ? 'Chọn cảm xúc để lưu' : saved ? (isToday ? 'Lưu cập nhật' : 'Lưu trang này') : isToday ? 'Lưu nhật ký' : 'Lưu trang này';
-  const why = noMood ? '' : saved && !dirty ? 'Chưa có gì thay đổi' : saved ? 'Có thay đổi chưa lưu, nháp đã được giữ' : 'Nháp tự lưu trên máy';
+  const why = noMood ? (dirty ? 'Đang là nháp, chỉ có trên máy này' : '') : sapLuu ? 'Đang lưu…' : saved && !dirty ? (tuLuu ? '✓ Đã lưu' : 'Chưa có gì thay đổi') : saved ? 'Có thay đổi chưa lưu, nháp đã được giữ' : 'Tự lưu khi bạn ngừng viết';
 
   /** gợi ý đã có trong ô thì thôi, khỏi hiện hai lần cùng một câu */
   const conGoiY = (i: number) => CHIPS[i].filter((t) => !draft.answers[i].toLowerCase().includes(t.toLowerCase()));
@@ -354,7 +403,7 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
 
       <div className={'nkAct' + (daLuu ? ' xong' : '')}>
         {/* đã lưu và chưa sửa gì: chỉ báo đã lưu, sửa chữ nào thì nút Lưu mới hiện lại */}
-        {!daLuu && (
+        {!daLuu && !sapLuu && (
           <button type="button" className="vCta" disabled={lock} onClick={finish}>
             {label}
           </button>
@@ -363,7 +412,10 @@ export function Compose({ date, isToday, entry, streakDays, title, summary, onLe
           {daLuu ? <b>✓ Đã lưu</b> : why}
         </span>
         {isToday && entry && (
-          <button type="button" className="nkDel" onClick={() => deleteEntry(date, 'Đã xóa nhật ký hôm nay')}>
+          <button type="button" className="nkDel" onClick={() => {
+              boHen();
+              deleteEntry(date, 'Đã xóa nhật ký hôm nay');
+            }}>
             Xóa trang này
           </button>
         )}

@@ -1,13 +1,13 @@
 /**
  * Kho riêng của trang Nhật ký.
  * - Nháp: chữ đang viết, tự lưu trên máy ở khóa riêng (không đi qua kho chính, không có Hoàn tác).
- *   Chỉ khi người dùng bấm lưu, nhật ký mới vào `data.journal` qua `change` (có Hoàn tác).
+ *   Bấm Lưu thì nhật ký vào `data.journal` qua `change` (có Hoàn tác); đã chọn cảm xúc thì ngừng gõ một lát là tự lưu, không báo.
  * - Đặt việc quan trọng nhất ngày mai vào Lịch.
  */
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { eventsOf, nextFreeStart } from '../lib/calendar';
-import { asTaskTitle, draftIsEmpty, emptyDraft, removeEntry, upsertEntry, type Draft } from '../lib/journal';
+import { asTaskTitle, draftDiffers, draftIsEmpty, draftToEntry, emptyDraft, removeEntry, sameEntry, upsertEntry, type Draft } from '../lib/journal';
 import { addDays, diffDays, fmtClock, type IsoDate } from '../lib/time';
 import { makeId } from './seed';
 import { useStore } from './store';
@@ -128,6 +128,41 @@ if (typeof window !== 'undefined') {
 export function saveEntry(entry: JournalEntry, message: string) {
   useStore.getState().change(message, (d) => ({ ...d, journal: upsertEntry(d.journal, entry) }));
 }
+
+const entryOf = (list: ReadonlyArray<JournalEntry>, date: IsoDate) => list.find((e) => e.date === date);
+const cungTrang = (a: JournalEntry | undefined, b: JournalEntry | undefined) => (a && b ? sameEntry(a, b) : a === b);
+
+/**
+ * Tự lưu nháp của một ngày, không thông báo và không thêm bước Hoàn tác.
+ * `goc` là trang đã lưu lúc bắt đầu gõ: nếu máy khác vừa đổi trang này thì thôi, để người dùng tự bấm Lưu, kẻo đè mất chữ.
+ */
+export function autoSaveEntry(date: IsoDate, goc: JournalEntry | undefined): boolean {
+  const draft = drafts[date];
+  const cu = entryOf(useStore.getState().data.journal, date);
+  if (!draft || !cungTrang(cu, goc) || !draftDiffers(draft, cu, date)) return false;
+  const entry = draftToEntry(date, draft);
+  if (!entry) return false;
+  useStore.setState((s) => ({
+    data: { ...s.data, journal: upsertEntry(s.data.journal, entry) },
+    // các bước Hoàn tác giữ cả ảnh chụp dữ liệu: ghi trang mới vào đó, để hoàn tác một việc khác không kéo lùi nhật ký
+    history: s.history.map((h) => (cungTrang(entryOf(h.data.journal, date), cu) ? { ...h, data: { ...h.data, journal: upsertEntry(h.data.journal, entry) } } : h)),
+  }));
+  return true;
+}
+
+// Trang vừa đổi từ máy khác: nháp ở đây chỉ là bản sao của trang cũ thì bỏ, để thấy trang mới. Nháp có chữ chưa lưu thì giữ.
+useStore.subscribe((s, p) => {
+  if (s.data.journal === p.data.journal || s.cloudVersion === p.cloudVersion) return;
+  const next = latest();
+  let doi = false;
+  for (const [date, d] of Object.entries(next)) {
+    const cu = entryOf(p.data.journal, date);
+    if (!cu || draftDiffers(d, cu, date) || cungTrang(cu, entryOf(s.data.journal, date))) continue;
+    delete next[date];
+    doi = true;
+  }
+  if (doi) commit(next);
+});
 
 export function deleteEntry(date: IsoDate, message: string) {
   const removedDraft = drafts[date];
